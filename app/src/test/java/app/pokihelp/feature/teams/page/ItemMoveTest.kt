@@ -132,8 +132,8 @@ class ItemMoveTest {
         // No advice (no brain): most used free items, the moved one and Incineroar's left out.
         val picks = replacementPicks(trial, move, data, null, u, stones)
         assertEquals(listOf("choicespecs", "focussash"), picks.map { it.itemId })
-        assertEquals("Most used on Clawitzer after Life Orb", picks[0].reason)
-        assertEquals("On 5% of Clawitzer's sets", picks[1].reason)
+        assertEquals("On 20% of its sets", picks[0].reason)
+        assertEquals("On 5% of its sets", picks[1].reason)
         assertTrue(picks.all { it.fromUsage })
         // The advice leads; a most used pick it also lists keeps the usage line.
         val both = replacementPicks(trial, move, data, suggest("focussash", "assaultvest"), u, stones)
@@ -142,10 +142,10 @@ class ItemMoveTest {
         assertEquals("Why assaultvest", both[1].reason)
     }
 
-    @Test fun theTopUsedItemSaysMostUsed() {
+    @Test fun theTopUsedItemSaysItsShare() {
         val other = ItemMove("sitrusberry", to = 1, from = 2)
         val picks = replacementPicks(itemMoveTrial(team, other), other, data, null, used("lumberry" to 0.4, "sitrusberry" to 0.3), stones)
-        assertEquals("Most used on Incineroar", picks.single().reason)
+        assertEquals("On 40% of its sets", picks.single().reason)
     }
 
     @Test fun nothingFreeMeansNoItem() {

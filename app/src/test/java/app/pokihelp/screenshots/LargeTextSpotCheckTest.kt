@@ -31,6 +31,7 @@ import app.pokihelp.feature.settings.SettingsContent
 import app.pokihelp.feature.settings.offlineStatus
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamsContent
+import app.pokihelp.feature.teams.page.NoSlotSources
 import app.pokihelp.feature.teams.page.SlotEditorPage
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageNav
@@ -75,7 +76,7 @@ class LargeTextSpotCheckTest {
     @Test fun teamSummary() = team(TeamTab.SUMMARY)
     @Test fun teamSpeed() = team(TeamTab.SPEED)
     @Test fun teamDamage() = team(TeamTab.DAMAGE)
-    @Test fun slotEditor() = at2x("slot_editor") { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {}) }
+    @Test fun slotEditor() = at2x("slot_editor") { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, previewTeamData, null, TeamPageNav(), {}, {}, {}, sources = NoSlotSources) }
     @Test fun settings() = at2x("settings") {
         SettingsContent(
             ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", DataCheckState.Idle, UpdateState.Idle, true, "0.2.0",

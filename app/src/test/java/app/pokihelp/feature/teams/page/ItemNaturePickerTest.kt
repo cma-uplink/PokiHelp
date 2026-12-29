@@ -37,7 +37,7 @@ class ItemNaturePickerTest {
         val s = itemSectionsFor(plain, usage(listOf("sitrusberry" to 0.63, "chopleberry" to 0.11)).items, stones, emptySet())
         assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry")), s.first())
         assertTrue(s.drop(1).none { (_, l) -> i("sitrusberry") in l })
-        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosting", "Defensive", "Speed", "Weather/Terrain", "Other"), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Defensive", "Boosting", "Speed", "Weather/Terrain", "Other"), s.map { it.first })
     }
 
     @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(plain, emptyList(), stones, emptySet()).any { it.first == FOR_THIS_SLOT })

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.RealData
@@ -25,6 +26,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -34,7 +36,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
 
 /** Owner, 0.43: base Camerupt's item picker lists Cameruptite, picking it makes Mega Camerupt, and the category chips narrow the list. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,12 +63,16 @@ class ItemPickerMegaUiTest {
         compose.setContent { PokiHelpTheme(darkTheme = false) { Surface(Modifier.fillMaxSize()) { ItemSheet(items, null, types, {}, {}) } } }
         compose.onAllNodes(row("Cameruptite")).onFirst().assertExists()
         compose.onAllNodes(row("Choice Scarf")).onFirst().assertExists()
-        compose.onNode(hasText("Mega Stone") and hasClickAction()).performClick()
+        // The category stands behind "+N ▾" until it is picked.
+        compose.onNode(hasContentDescription("more ", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Mega Stones") and hasClickAction()).performClick()
+        compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
         compose.onAllNodes(row("Cameruptite")).onFirst().assertExists()
         compose.onAllNodes(row("Choice Scarf")).assertCountEquals(0)
         // A tap on the picked chip clears it: every item again.
-        compose.onNode(hasText("Mega Stone") and hasClickAction()).performClick()
+        compose.onNode(hasText("Mega Stones") and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.onAllNodes(row("Choice Scarf")).onFirst().assertExists()
     }

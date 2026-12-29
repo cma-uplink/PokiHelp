@@ -74,7 +74,7 @@ class MovePickerPanelTest {
         show()
         compose.onNodeWithText(CHOSEN.uppercase()).assertExists()
         compose.onNode(hasContentDescription("Fake Out, Normal, Physical", substring = true)).assertExists()
-        compose.onNodeWithContentDescription("Clear move 1").performClick()
+        compose.onNodeWithContentDescription("Remove Fake Out").performClick()
         assertEquals(listOf<String?>(null), picked)
     }
 
@@ -93,16 +93,13 @@ class MovePickerPanelTest {
         compose.onNode(hasContentDescription("Filters") and state("Expanded")).assertExists()
         compose.onNodeWithText("Category").assertExists()
         compose.onNode(hasText("STAB") and hasContentDescription("Same type (STAB)")).assertExists()
-        // "Status" is past the end of the Category row at 360 dp: "+N ▾" holds it.
-        compose.onNode(hasContentDescription("more Category options", substring = true)).performClick()
-        compose.waitForIdle()
-        compose.onNode(hasText("Status") and hasAnyAncestor(hasTestTag(OPTIONS_DIALOG_TAG))).performClick()
-        compose.onNodeWithText("Done").performClick()
+        // All three categories fit on their row when the list has the whole 360 dp.
+        compose.onNode(hasText("Status") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         compose.waitForIdle()
         compose.onNode(hasContentDescription("Filters, 1 on")).assertExists()
         val status = moves.count { it.category == "Status" }
         compose.onNodeWithText(moveCountText(status)).assertExists()
-        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithContentDescription(CLEAR_FILTERS).performClick()
         compose.onNode(hasContentDescription("Filters") and state("Expanded")).assertExists()
         compose.onNodeWithText(moveCountText(moves.size)).assertExists()
     }

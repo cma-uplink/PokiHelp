@@ -60,7 +60,7 @@ class LabelGroupTest {
         assertTrue("LocalLabelGroupPixel.current" in read("core/designsystem/components/PixelFilterChip.kt"))
         assertTrue("forLabel(label, groupPixel)" in read("core/designsystem/components/SegmentedControl.kt"))
         assertTrue("PokiTypography.Default.tag" in read("core/designsystem/components/PixelTabRow.kt")) // the body face for every tab
-        assertEquals(1, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/PokemonSheet.kt")).count())
+        assertEquals(1, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/SheetHeader.kt")).count()) // the four small buttons
         assertTrue("LabelGroup(pixel = false)" in read("feature/teams/page/AbilityChooser.kt")) // wave 4: the ability chips moved there
         for (p in listOf(
             "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/CounterScreen.kt", "feature/teams/TeamDataUi.kt",

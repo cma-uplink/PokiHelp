@@ -9,11 +9,11 @@ import app.pokihelp.core.domain.brain.GapFix
 import app.pokihelp.core.domain.brain.GapReport
 import app.pokihelp.core.domain.brain.GapStage
 import app.pokihelp.core.domain.brain.TeamGap
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Fit team's button in the slot editor and Check gaps' sheet on the Summary (owner 2026-12-25): when they show, their words, their wiring. */
 class FitAndGapsUiTest {
@@ -25,13 +25,15 @@ class FitAndGapsUiTest {
         assertFalse(fitTeamShown(listOf(TeamSlot(), TeamSlot("incineroar")), 0))
     }
 
-    @Test fun fitTeamIsGoldBesideASecondaryAutofill() {
+    @Test fun fitTeamIsGoldAndAnUntouchedSetStartsWithAutofill() {
         val sheet = source("PokemonSheet.kt")
         assertEquals("Fill this Pokémon for your team", FIT_SPOKEN)
-        assertTrue(sheet.contains("style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary"))
-        assertTrue(sheet.contains("spokenText = FIT_SPOKEN"))
+        assertTrue(sheet.contains("val gold = if (fill != null && (untouched(slot) || fitting == null)) fill else fitting"))
         assertTrue(sheet.contains("actions.onApplySlot(index, p.result.slot)")) // one Undo step, from the preview's Apply changes
         assertFalse(sheet.contains("IntrinsicSize.Min"))
+        assertTrue(untouched(TeamSlot("garchomp", ability = "roughskin")))
+        assertFalse(untouched(TeamSlot("garchomp", item = "lifeorb")))
+        assertFalse(untouched(TeamSlot("garchomp", moves = listOf(null, "earthquake", null, null))))
     }
 
     @Test fun checkGapsShowsFromThreeMembers() {

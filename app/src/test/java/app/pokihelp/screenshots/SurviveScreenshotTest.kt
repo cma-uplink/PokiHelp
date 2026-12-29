@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.pokiType
@@ -22,6 +23,7 @@ import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.brain.tradeGoals
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
@@ -36,11 +38,13 @@ import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.liveThenKo
 import app.pokihelp.feature.calc.secondFoe
 import app.pokihelp.feature.calc.twoHitSurvive
-import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.OptimizePreviewBody
-import app.pokihelp.feature.teams.page.makeSpreadSource
+import app.pokihelp.feature.teams.page.SpreadAsk
+import app.pokihelp.feature.teams.page.SpreadChoices
+import app.pokihelp.feature.teams.page.SpreadStart
+import app.pokihelp.feature.teams.page.spreadFoes
 import app.pokihelp.feature.teams.page.teamScoreLine
 import org.junit.Test
 
@@ -78,16 +82,20 @@ class SurviveScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun makeSpreadTrade() = snap("survive_makespread") {
         PickerDialogPreview(MAKE_SPREAD, look.dark) {
             val s = SurviveFixtures.spread
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                MakeSpreadBody(s.options, s.chosen, s.made, s.current, makeSpreadSource(MetaBrainFixture.brain, 20), {}, {}, count = 20, onOptimize = {})
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                MakeSpreadBody(MetaBrainFixture.brain, OptimizeFixtures.ownerTeam, 5, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {})
             }
         }
     }
 
+    /** The question of the "Hit back" row, open in place. */
     @Test fun makeSpreadTradeList() = snap("survive_makespread_list") {
-        PickerDialogPreview("Live it, then OHKO back", look.dark) {
+        PickerDialogPreview("Hit back", look.dark) {
             val s = SurviveFixtures.spread
-            GoalListBody(s.options.filter { it.goal is SpreadGoal.LiveThenKo }, s.chosen, {})
+            val b = MetaBrainFixture.brain
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                MakeSpreadBody(b, OptimizeFixtures.ownerTeam, 5, SpreadChoices(s.options, spreadFoes(b, s.options, 20)), emptyList(), {}, null, {}, SpreadStart(ask = SpreadAsk.HIT_BACK))
+            }
         }
     }
 }
@@ -140,7 +148,7 @@ internal object SurviveFixtures {
         r to teamScoreLine(brain.score(t).total, brain.score(r.team(chosen)).total)
     }
 
-    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?, val current: app.pokihelp.core.data.Stats)
+    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?)
 
     /** Make spread for the owner's Swampert: the survive and trade goals together, one Live it, then OHKO back goal chosen. */
     val spread by lazy {
@@ -152,6 +160,6 @@ internal object SurviveFixtures {
             options.firstOrNull { it.goal is SpreadGoal.LiveThenKo && it.state == GoalState.REACH }?.goal
                 ?: options.firstOrNull { it.goal is SpreadGoal.LiveThenKo }?.goal,
         )
-        Spread(options, chosen, makeSpread(b, team, i, chosen), team[i].sp)
+        Spread(options, chosen, makeSpread(b, team, i, chosen))
     }
 }

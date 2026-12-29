@@ -7,31 +7,29 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.previewEditorState
+import app.pokihelp.feature.teams.previewTeamData
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,11 +40,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
 
 /**
- * The slot editor's compact Stat Points (owner, 2026-12-26): the bar key and column heads are behind the "?", a tap on a stat
- * opens its editor, and the card is at least 30% shorter than the old block (437 dp at 1×, 448 dp at 1.3× in the 0.39.1 goldens).
+ * The slot editor's compact Stat Points (owner, 2026-12-26): the explanation is behind the count, a tap on a stat opens its slider under
+ * its row, and the grid is far shorter than the old block (437 dp at 1×, 448 dp at 1.3× in the 0.39.1 goldens).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,52 +64,48 @@ class StatPointsCompactTest {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale), LocalInspectionMode provides true) {
             PokiHelpTheme(darkTheme = false) {
-                Surface(Modifier.fillMaxSize()) { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {}) }
+                Surface(Modifier.fillMaxSize()) { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, previewTeamData, null, TeamPageNav(), {}, {}, {}, sources = NoSlotSources) }
             }
         }
     }
 
-    /** A stat tile: a tab whose description starts with the stat's spoken name ("Attack 182, ..." and not "Special Attack ..."). */
-    private fun tile(name: String) = SemanticsMatcher("stat tile $name") {
-        it.config.getOrNull(SemanticsProperties.Role) == Role.Tab &&
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$name ") == true
-    }
+    /** A stat: a button whose description starts with the stat's short name and its base. */
+    private fun cell(name: String) = hasContentDescription("$name, base", substring = true)
 
-    private fun field(short: String) = hasContentDescription("$short SP Stat Points,", substring = true)
+    private fun field(short: String) = hasContentDescription("$short Stat Points, ", substring = true)
 
-    @Test fun theKeyAndColumnHeadsAreBehindTheQuestionMark() {
+    @Test fun theExplanationIsBehindTheCount() {
         show()
         for (gone in listOf("Nature +10%", "Lv 50", "Champions")) compose.onAllNodesWithText(gone, substring = true).assertCountEquals(0)
-        compose.onNodeWithContentDescription("Help: Stat Points").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Stat Points spent", substring = true).performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("amber what a +10% nature adds", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Tap a stat to edit it", substring = true).assertCountEquals(1)
     }
 
-    @Test fun tappingAStatSelectsItAndOpensItsEditor() {
+    @Test fun tappingAStatOpensItsSliderAndTappingItAgainClosesIt() {
         show()
-        compose.onNode(tile("HP")).assertExists()
-        compose.onAllNodes(field("HP")).assertCountEquals(1)
-        compose.onAllNodes(field("Atk")).assertCountEquals(0)
-        compose.onNode(tile("Attack")).performScrollTo().performClick()
+        compose.onAllNodes(field("HP")).assertCountEquals(0) // nothing open at first
+        compose.onNode(cell("Atk")).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onAllNodes(field("Atk")).assertCountEquals(1)
-        compose.onAllNodes(field("HP")).assertCountEquals(0)
-        assertEquals(true, compose.onNode(tile("Attack")).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
-        assertEquals(false, compose.onNode(tile("HP")).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
-        // The editor's steps and slider say which stat they change.
-        compose.onNodeWithContentDescription("Raise Atk SP").assertExists()
-        compose.onNodeWithContentDescription("Lower Atk SP").assertExists()
+        assertEquals("Open", compose.onNode(cell("Atk")).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        // The slider's steps say which stat they change.
+        compose.onNodeWithContentDescription("Raise Atk").assertExists()
+        compose.onNodeWithContentDescription("Lower Atk").assertExists()
+        compose.onNode(cell("Atk")).performClick()
+        compose.waitForIdle()
+        compose.onAllNodes(field("Atk")).assertCountEquals(0)
     }
 
-    @Test fun cardHeightAtNormalText() = checkHeight(1f, OLD_HEIGHT_1X)
+    @Test fun gridHeightAtNormalText() = checkHeight(1f, OLD_HEIGHT_1X)
 
-    @Test fun cardHeightAtLargeText() = checkHeight(1.3f, OLD_HEIGHT_13X)
+    @Test fun gridHeightAtLargeText() = checkHeight(1.3f, OLD_HEIGHT_13X)
 
     private fun checkHeight(fontScale: Float, old: Int) {
         show(fontScale)
-        val h = compose.onNodeWithTag(STAT_POINTS_CARD_TAG).getUnclippedBoundsInRoot().height
-        println("Stat Points card at ${fontScale}x: $h (was $old dp)")
-        assertTrue("card is $h, want at most ${old * 0.7f} dp", h <= (old * 0.7f).dp)
+        val top = compose.onNode(cell("HP")).getUnclippedBoundsInRoot().top
+        val h = compose.onNode(cell("Spe")).getUnclippedBoundsInRoot().bottom - top
+        assertTrue("the grid is $h, want at most ${old * 0.4f} dp", h <= (old * 0.4f).dp)
     }
 
     private companion object {

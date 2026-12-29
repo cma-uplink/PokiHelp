@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +20,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -28,7 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
 
 /** The Item Clause move's confirm: the suggestion, "Other item", "Move item" and Cancel. */
 @RunWith(RobolectricTestRunner::class)
@@ -47,7 +48,7 @@ class ItemMoveDialogTest {
     }
 
     private val picks = listOf(
-        ReplacementPick("choicespecs", "Choice Specs", "Most used on Clawitzer after Life Orb", true),
+        ReplacementPick("choicespecs", "Choice Specs", "On 21% of its sets", true),
         ReplacementPick("focussash", "Focus Sash", "Survives one hit from full HP", false),
     )
     private val moved = mutableListOf<String?>()
@@ -57,7 +58,7 @@ class ItemMoveDialogTest {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             PokiHelpTheme(darkTheme = false) {
                 Surface(Modifier.fillMaxSize()) {
-                    PixelDialogSurface { ItemMoveBody("Life Orb", "Clawitzer", "Garchomp", list, emptyMap(), true to "Battle data", { moved += it }, { cancelled++ }) }
+                    PixelDialogSurface { ItemMoveBody("Life Orb", ItemHolder("Clawitzer", null, "Water", "Life Orb"), ItemHolder("Garchomp", null, "Dragon", "Choice Scarf"), list, emptyMap(), true to "Battle data", { moved += it }, { cancelled++ }) }
                 }
             }
         }
@@ -66,9 +67,9 @@ class ItemMoveDialogTest {
     @Test fun titleBodyAndTheSuggestionShow() {
         show(picks)
         compose.onNodeWithText("Move Life Orb?").assertExists()
-        compose.onNodeWithText(moveItemBody("Clawitzer", "Life Orb")).assertExists()
-        compose.onNodeWithText("Choice Specs").assertExists()
-        compose.onNodeWithText("Most used on Clawitzer after Life Orb").assertExists()
+        compose.onNodeWithText(ITEM_CLAUSE_LINE).assertExists()
+        compose.onNodeWithContentDescription("Garchomp: Choice Scarf, then Life Orb").assertExists()
+        compose.onNodeWithContentDescription("Clawitzer: Life Orb, then Choice Specs").assertExists()
     }
 
     @Test fun moveItemHandsOverTheSuggestion() {
@@ -87,25 +88,25 @@ class ItemMoveDialogTest {
 
     @Test fun otherItemCanChooseAnotherPickOrNoItem() {
         show(picks)
-        compose.onNode(hasContentDescription("Choose another item for Clawitzer")).performClick()
-        compose.onNodeWithText("Focus Sash").performClick()
+        compose.onNodeWithText("Choose another item for Clawitzer").performClick()
         compose.onNodeWithText("Survives one hit from full HP").assertExists()
-        compose.onNode(hasContentDescription("Choose another item for Clawitzer")).performClick()
-        compose.onNodeWithText(NO_ITEM).performClick()
+        compose.onNodeWithText("Focus Sash").performClick()
+        compose.onNodeWithContentDescription("Clawitzer: Life Orb, then Focus Sash").assertExists()
+        compose.onNodeWithText(LEAVES_EMPTY).performClick()
         compose.onNode(hasContentDescription("Move Life Orb to Garchomp, Clawitzer gets no item")).performClick()
         assertEquals(listOf<String?>(null), moved)
     }
 
     @Test fun nothingFreeOffersNoItem() {
         show(emptyList())
-        compose.onNodeWithText(noFreeItemReason("Clawitzer")).assertExists()
+        compose.onNodeWithText("No free item suits Clawitzer").assertExists()
         compose.onNode(hasContentDescription("Move Life Orb to Garchomp, Clawitzer gets no item")).performClick()
         assertEquals(listOf<String?>(null), moved)
     }
 
     @Test fun moveWaitsForTheSuggestion() {
         show(null)
-        compose.onNodeWithText(FINDING_REPLACEMENT).assertExists()
+        compose.onNodeWithContentDescription("Clawitzer: Life Orb, then $FINDING_REPLACEMENT").assertExists()
         compose.onNode(hasContentDescription("Move Life Orb to Garchomp, Clawitzer gets no item")).assertIsNotEnabled()
     }
 }

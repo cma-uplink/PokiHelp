@@ -30,10 +30,11 @@ import app.pokihelp.feature.settings.offlineStatus
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamsContent
 import app.pokihelp.feature.teams.page.ItemPickerPreview
-import app.pokihelp.feature.teams.page.MovePickerPreview
 import app.pokihelp.feature.teams.page.MoveFilters
 import app.pokihelp.feature.teams.page.MoveMark
+import app.pokihelp.feature.teams.page.MovePickerPreview
 import app.pokihelp.feature.teams.page.NaturePickerPreview
+import app.pokihelp.feature.teams.page.NoSlotSources
 import app.pokihelp.feature.teams.page.SlotEditorPage
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageNav
@@ -98,7 +99,7 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun teamThreats() = team(TeamTab.THREATS)
     @Test fun teamSpeed() = team(TeamTab.SPEED)
     @Test fun teamDamage() = team(TeamTab.DAMAGE)
-    @Test fun slotEditor() = check { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {}) }
+    @Test fun slotEditor() = check { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, previewTeamData, null, TeamPageNav(), {}, {}, {}, sources = NoSlotSources) }
     @Test fun itemPicker() = check { ItemPickerPreview(look.dark) }
     @Test fun movePicker() = check { MovePickerPreview(look.dark) }
     @Test fun movePickerFilters() = check { MovePickerPreview(look.dark, filtersOpen = true, filters = MoveFilters(category = "Physical", marks = setOf(MoveMark.STAB))) }

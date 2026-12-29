@@ -11,12 +11,12 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.koWithin
 import app.pokihelp.feature.teams.memberSide
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.coroutines.cancellation.CancellationException
 
 class SlotHintsTest {
     private val data = RealData.data
@@ -30,15 +30,15 @@ class SlotHintsTest {
     }
 
     @Test fun speedLineNamesTheFastestOneOutspedAndTheTies() = assertEquals(
-        "Faster than 3 of the top 5, up to Bravo · ties 1",
+        "Faster than Bravo and 2 of the top 5 · ties 1",
         speedLine(share(listOf(e("Alpha", 100), e("Bravo", 120), e("Charlie", 90)), listOf(e("Delta", 130)), listOf(e("Echo", 150))), trickRoom = false),
     )
 
     @Test fun speedLineWithoutTiesHasNoTiePart() =
-        assertEquals("Faster than 1 of the top 2, up to Alpha", speedLine(share(listOf(e("Alpha", 100)), outspedBy = listOf(e("Bravo", 150))), false))
+        assertEquals("Faster than Alpha in the top 2", speedLine(share(listOf(e("Alpha", 100)), outspedBy = listOf(e("Bravo", 150))), false))
 
     @Test fun equalTopSpeedsNameTheMostUsedOne() =
-        assertEquals("Faster than 2 of the top 3, up to Alpha", speedLine(share(listOf(e("Alpha", 100), e("Bravo", 100)), outspedBy = listOf(e("Echo", 150))), false))
+        assertEquals("Faster than Alpha and 1 of the top 3", speedLine(share(listOf(e("Alpha", 100), e("Bravo", 100)), outspedBy = listOf(e("Echo", 150))), false))
 
     @Test fun outspeedingNoneSaysNone() =
         assertEquals("Faster than none of the top 3 · ties 1", speedLine(share(emptyList(), listOf(e("Delta", 90)), listOf(e("Echo", 150), e("Fox", 160))), false))
@@ -83,35 +83,35 @@ class SlotHintsTest {
 
     private val now = Stats(4, 0, 8, 0, 0, 32)
 
-    @Test fun moreIsThePlansHpAndHitStatMinusTodays() {
+    @Test fun theChangeNamesEachStatThatMoves() {
         val h = surviveOutcome("Garchomp", "Earthquake", 0, now, Stats(10, 0, 12, 0, 0, 32), Stat.DEF)
-        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", 10, Stats(10, 0, 12, 0, 0, 32)), h)
-        assertEquals("Survives Garchomp's Earthquake with 10 more SP", surviveText(h!!))
+        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", "+6 HP and +4 Def", Stats(10, 0, 12, 0, 0, 32)), h)
+        assertEquals("Survives Garchomp’s Earthquake with +6 HP and +4 Def", surviveText(h!!))
     }
 
     @Test fun theOtherStatDoesNotCount() =
-        assertEquals(2, (surviveOutcome("A", "B", 0, now, Stats(4, 0, 8, 0, 2, 32), Stat.SPD) as SurviveHint.Plan).more)
+        assertEquals("+2 SpD", (surviveOutcome("A", "B", 0, now, Stats(4, 0, 8, 0, 2, 32), Stat.SPD) as SurviveHint.Plan).change)
 
     @Test fun todaysSpreadGivesNoHint() = assertNull(surviveOutcome("A", "B", 0, now, now, Stat.DEF)) // survives already
 
     @Test fun theSameSpSplitAnotherWaySaysSo() {
         val plan = Stats(12, 0, 0, 0, 0, 32)
         val h = surviveOutcome("Garchomp", "Earthquake", 0, now, plan, Stat.DEF)
-        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", 0, plan), h)
-        assertEquals("Survives Garchomp's Earthquake with the same SP, split differently", surviveText(h!!))
+        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", "+8 HP and −8 Def", plan), h)
+        assertEquals("Survives Garchomp’s Earthquake with +8 HP and −8 Def", surviveText(h!!))
     }
 
-    @Test fun fewerSpSplitAnotherWaySaysHowManyFewer() {
+    @Test fun whatIsTakenAwayStandsAfterWhatIsAdded() {
         val plan = Stats(9, 0, 0, 0, 0, 32)
         val h = surviveOutcome("Garchomp", "Earthquake", 0, now, plan, Stat.DEF)
-        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", -3, plan), h)
-        assertEquals("Survives Garchomp's Earthquake with 3 fewer SP", surviveText(h!!))
+        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", "+5 HP and −8 Def", plan), h)
+        assertEquals("Survives Garchomp’s Earthquake with +5 HP and −8 Def", surviveText(h!!))
     }
 
     @Test fun impossibleOnlyForTheTopFive() {
         val h = surviveOutcome("Tyranitar", "Rock Slide", 4, now, null, Stat.DEF)
         assertEquals(SurviveHint.Impossible("Tyranitar", "Rock Slide"), h)
-        assertEquals("No spread survives Tyranitar's Rock Slide", surviveText(h!!))
+        assertEquals("No spread survives Tyranitar’s Rock Slide", surviveText(h!!))
         assertNull(surviveOutcome("Tyranitar", "Rock Slide", 5, now, null, Stat.DEF))
     }
 
@@ -128,8 +128,8 @@ class SlotHintsTest {
         val h = surviveHint(data, slot, listOf(snorlax, garchomp), doubles = false) as SurviveHint.Plan
         assertEquals("Garchomp", h.threat)
         assertEquals("Earthquake", h.move)
-        assertEquals(h.sp.hp + h.sp.def - 0, h.more)
-        assertTrue(h.more in 1..(66 - slot.sp.total))
+        assertEquals(spChange(slot.sp, h.sp), h.change)
+        assertTrue(h.sp.total in slot.sp.total + 1..66)
         assertEquals(slot.sp.atk, h.sp.atk) // the other SP stay
         assertEquals(slot.sp.spd, h.sp.spd)
         val me = memberSide(data, slot.copy(sp = h.sp), data.speciesById.getValue("incineroar")).copy(intimidate = false)

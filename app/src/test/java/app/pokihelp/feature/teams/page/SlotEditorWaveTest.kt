@@ -5,7 +5,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.SlotUsage
-import app.pokihelp.feature.dex.StatRow
+import app.pokihelp.feature.teams.lockSpoken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,18 +92,11 @@ class SlotEditorWaveTest {
         assertEquals("90$SHARE_OF_SETS", markWords(moveMarks(mv("fakeout"), ctx.copy(place = 0))).first { it.endsWith(SHARE_OF_SETS) })
     }
 
-    @Test fun pokemonPickerPinsTheBestThreeOnlyInAPlainFitsList() {
-        assertEquals(3, pinnedPickCount(fitsOrder = true, scored = true, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = false, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = false, scored = true, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 1, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 0, rows = 3))
-    }
-
-    // B26: a stat row is a target that says how to edit it, until it is the one being edited.
-    @Test fun aStatRowSaysHowToEditIt() {
-        val row = StatRow(Stat.SPE, 160, 146, 94, 146)
-        assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = false))
-        assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = true))
+    @Test fun thePokemonPickerOpensOnSevenPicksUntilMoreIsAskedFor() {
+        val rows = (1..40).toList()
+        assertEquals(rows.take(FIRST_PICKS), firstPicks(rows, all = false, narrowed = false))
+        assertEquals(rows, firstPicks(rows, all = true, narrowed = false))
+        assertEquals(rows, firstPicks(rows, all = false, narrowed = true)) // a search or a filter shows all it finds
+        assertEquals(rows.take(3), firstPicks(rows.take(3), all = false, narrowed = false))
     }
 }

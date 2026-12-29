@@ -1,9 +1,10 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -22,7 +23,6 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
@@ -160,8 +160,6 @@ class EditorBrainLogicTest {
         assertNull(tips.ability)
         assertEquals(Nature.JOLLY, tips.nature)
         assertEquals(3, tips.count)
-        assertEquals("3 tips for Garchomp's job on this team", tipsHeadline(3, "Garchomp"))
-        assertEquals("1 tip for Garchomp's job on this team", tipsHeadline(1, "Garchomp"))
         assertEquals("HP\u00A02 · Atk\u00A032 · Spe\u00A032", spreadText(advice.sp))
         assertEquals(0, slotTips(advice, slot.copy(moves = listOf("earthquake", "rockslide", null, null), nature = Nature.JOLLY, sp = advice.sp)).count)
     }

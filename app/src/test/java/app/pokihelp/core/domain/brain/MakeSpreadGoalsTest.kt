@@ -75,7 +75,6 @@ class MakeSpreadGoalsTest {
         // Every point placed, said once: what the goals need and where the rest went; never "SP left" beside a full spread.
         assertEquals(b.data.rules.maxSpTotal, made.sp.total)
         val line = app.pokihelp.feature.teams.page.madeSpreadLine(made)
-        assertTrue(line, line.startsWith("3 of 3 goals met · Goals need ") && "SP left" !in line)
-        if (made.spare > 0) assertTrue(line, "the other ${made.spare} SP go to" in line)
+        assertTrue(line, line.startsWith("3 of 3 goals met · Goals need ") && "SP" !in line)
     }
 }

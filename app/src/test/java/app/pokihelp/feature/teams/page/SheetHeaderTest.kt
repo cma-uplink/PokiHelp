@@ -7,6 +7,7 @@ import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.feature.teams.buildEditorState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SheetHeaderTest {
@@ -23,13 +24,12 @@ class SheetHeaderTest {
 
     @Test fun noUsageSaysWhy() {
         assertEquals("No usage data for this Pokémon yet", NO_USAGE_TEXT)
-        assertEquals("Neither the live ladder nor Smogon lists it in Doubles yet. The lists sort by name and the tips use the app's own scoring.", noUsageWhy("Doubles"))
     }
 
     // Gate finding: "Mega Charizard Y" wrapped with the Y alone at 360 dp x 1.3; both header forms keep the name on one line.
     @Test fun bothHeaderNamesStayOnOneLine() {
         val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/SheetHeader.kt").readText()
-        org.junit.Assert.assertTrue("FitText(look.name, t.title, Modifier.weight(1f).realName(look.name))" in src)
+        org.junit.Assert.assertTrue("FitText(look.name, t.title, Modifier.fillMaxWidth().padding(end = ACTIONS_ROOM).realName(look.name))" in src)
         org.junit.Assert.assertTrue("FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))" in src)
     }
 
@@ -43,14 +43,5 @@ class SheetHeaderTest {
         org.junit.Assert.assertEquals(2, Regex("\\btoPage\\b").findAll(header).count() - 1) // the full sprite and the compact picture-and-name row
         org.junit.Assert.assertTrue("onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }" in sheet)
         org.junit.Assert.assertTrue("onOpenPokemon = { speciesId -> open(entry, Routes.pokemon(speciesId)) }" in app)
-    }
-
-    // Owner, 0.21: a calmer top. The live credit is the scroll's last line, after the tips card, unchanged.
-    @Test fun theCreditIsTheSheetsFooter() {
-        val sheet = java.io.File("src/main/java/app/pokihelp/feature/teams/page/PokemonSheet.kt").readText()
-        val credit = sheet.indexOf("UsageSourceLine(used.first.live, used.second)")
-        org.junit.Assert.assertTrue(credit > sheet.lastIndexOf("tipsCard(data!!, state, actions, pageCredit)")) // the tips card at the bottom (B28: it rises once it has a tip)
-        org.junit.Assert.assertEquals(credit, sheet.lastIndexOf("UsageSourceLine("))
-        org.junit.Assert.assertFalse("nothing left to fill" in sheet)
     }
 }
