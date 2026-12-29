@@ -60,6 +60,7 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.art.Glyphs
 
 /** The widest a [PixelDialog] gets, so a tablet or landscape phone keeps a readable column. */
 val PixelDialogMaxWidth = 420.dp
@@ -142,17 +143,17 @@ fun Modifier.intoPadding(top: Dp = 0.dp, bottom: Dp = 0.dp, end: Dp = 0.dp): Mod
  * outside and Cancel are the same.
  */
 @Composable
-fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) =
-    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete) }
+fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, bin: Boolean = delete) =
+    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete, bin) }
 
 /** The [ConfirmDialog]'s content, for screenshots in a [PixelDialogSurface]. */
 @Composable
-fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) = Column {
+fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, bin: Boolean = delete) = Column {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
     if (text != null) Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton("Cancel", onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
-        PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary)
+        PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary, icon = if (bin) Glyphs.trash.icon else null)
     }
 }
 

@@ -149,6 +149,10 @@ fun PixelButton(
     ) {
         @Composable
         fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (label.isEmpty()) { // the dots alone
+                Box(Modifier.semantics { contentDescription = spoken }) { lead?.invoke() }
+                return@Row
+            }
             lead?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
         }
@@ -216,6 +220,7 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
  * 48dp (Pro 36dp) c4 tile with a 3dp step, or no tile at all ([boxed] false, the design's form for bars). Selected = the selection ink with a corner notch (UI audit A1);
  * the default tile is neutral. A close or dismiss cross ([PixelIcons.cross]) is drawn as the ink [PixelIcons.close] (A7: red
  * is only for destructive actions, which are labelled buttons or sheet rows, never a bare cross).
+ * [glyphSize] is the glyph without a tile (16dp for the cross at the end of a list row).
  * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
  */
 @Composable
@@ -230,6 +235,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
+    glyphSize: Dp = Dense.glyphButton,
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -248,7 +254,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink, onTile = selected) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else glyphSize, ink, onTile = selected) }
         }
         return
     }
@@ -279,7 +285,7 @@ private val ON_TILE = 20.dp
 internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
     if (drawn == null) PixelIcon(icon, null, size = box, tint = tint)
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else drawn.third, tint = tint) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else minOf(drawn.third, box), tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */

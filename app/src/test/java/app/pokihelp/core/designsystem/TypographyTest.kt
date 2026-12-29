@@ -133,8 +133,8 @@ class TypographyTest {
     }
 
     @Test fun textPageStyles() {
-        assertEquals(16f, poki.textBody.fontSize.value); assertEquals(24f, poki.textBody.lineHeight.value); assertEquals(FontWeight(400), poki.textBody.fontWeight)
-        assertEquals(18f, poki.textHeading.fontSize.value); assertEquals(24f, poki.textHeading.lineHeight.value); assertEquals(FontWeight(600), poki.textHeading.fontWeight)
+        assertEquals(14f, poki.textBody.fontSize.value); assertEquals(20f, poki.textBody.lineHeight.value); assertEquals(FontWeight(400), poki.textBody.fontWeight)
+        assertEquals(16f, poki.textHeading.fontSize.value); assertEquals(20f, poki.textHeading.lineHeight.value); assertEquals(FontWeight(600), poki.textHeading.fontWeight)
         for (s in listOf(poki.textBody, poki.textHeading)) assertEquals(AppFont.Body, s.fontFamily)
     }
 

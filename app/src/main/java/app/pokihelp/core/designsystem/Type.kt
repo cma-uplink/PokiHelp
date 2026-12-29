@@ -68,11 +68,13 @@ const val PixelChrome = false
 data class PokiTypography(
     val label: TextStyle, val tag: TextStyle, val eyebrow: TextStyle, val title: TextStyle, val headline: TextStyle, val display: TextStyle,
     val numberDense: TextStyle, val numberHero: TextStyle, val numberMid: TextStyle,
-    /** Long-text pages (Terms, Privacy, notices): body 16/24 and heading 18/24. */
+    /** Long-text pages (Terms, Privacy): body 14/20 and heading 16/20. */
     val textBody: TextStyle, val textHeading: TextStyle,
     val cardTitle: TextStyle, val bodyLarge: TextStyle, val body: TextStyle, val caption: TextStyle,
     /** The pixel face at the tag size (13/15, slight tracking): bottom-nav labels and type chips only (UI audit A2). */
     val pixelTag: TextStyle = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em),
+    /** Machine text such as a crash log: the phone's own monospace, 12/18. */
+    val log: TextStyle = bodyFace(400, 12, 18).copy(fontFamily = FontFamily.Monospace),
 ) {
     companion object {
         private val pixelLabel = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em)
@@ -84,7 +86,7 @@ data class PokiTypography(
             else bodyFace(600, 11, 14).copy(letterSpacing = 0.04.em),
             title = bodyFace(600, TitleSp.toInt(), 22), headline = bodyFace(600, 20, 24), display = bodyFace(600, 26, 32),
             numberDense = mono(500, 13, 18), numberHero = mono(600, 24, 28), numberMid = mono(600, 18, 22),
-            textBody = bodyFace(400, 16, 24), textHeading = bodyFace(600, 18, 24),
+            textBody = bodyFace(400, 14, 20), textHeading = bodyFace(600, 16, 20),
             cardTitle = bodyFace(600, 14, 18), bodyLarge = bodyFace(400, 14, 20), body = bodyFace(400, 13, 18),
             caption = bodyFace(500, 11, 14),
             pixelTag = pixelLabel,
