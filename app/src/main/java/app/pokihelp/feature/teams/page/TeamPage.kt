@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -162,6 +164,7 @@ fun TeamPage(
     onJumpBack: () -> Unit = {},
     cores: Boolean = true, // real tournament teams to take a proven core from
     builder: TeamBuilderSource? = null, // null in previews: the builder's buttons are off
+    example: Boolean = false, // the guide's team: the builder's buttons show, with nothing behind them
 ) {
     BackHandler(enabled = jumpedFrom != null, onBack = onJumpBack)
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
@@ -222,7 +225,8 @@ fun TeamPage(
         }
         true
     }
-    val (build, buildPage) = rememberTeamBuilder(builder, data, state.team, actions, onSlots) { nav.onOpenTool(Routes.build()) }
+    val (asked, buildPage) = rememberTeamBuilder(builder, data, state.team, actions, onSlots) { nav.onOpenTool(Routes.build()) }
+    val build = if (example) remember { TeamBuilderHost({}, { _, _ -> }, { team }, open = false) } else asked
     var details by rememberSaveable { mutableStateOf(false) } // the score details, a page of their own (B13)
     val detail = analysis?.summary?.takeIf { details && sheet == null && it.score != null }
     var speedLine by rememberSaveable { mutableStateOf(false) } // the Speed line on a page of its own (T8b)
@@ -245,7 +249,7 @@ fun TeamPage(
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
     if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null && fullLine == null && detail == null) Column(modifier.fillMaxSize()) {
         // A page of its own on a wide window has the six in its bar; scrolled away, the six take the name's place at 32dp (T2a).
-        val strip: @Composable (StripPlace, Modifier) -> Unit = { place, m -> TeamStrip(state.slots, state.rules, state.megaTypes, place, { edit(it, null) }, actions::onSwap, m, flagged) }
+        val strip: @Composable (StripPlace, Modifier) -> Unit = { place, m -> TeamStrip(state.slots, state.rules, state.megaTypes, place, { edit(it, null) }, actions::onSwap, m.tourSpot(TourSpot.TeamSix), flagged) }
         val inBar = compact && !wide
         val toTop = rememberCoroutineScope()
         TeamBar(
@@ -261,7 +265,7 @@ fun TeamPage(
             if (!wide) AnimatedVisibility(
                 !compact, enter = if (reduced) EnterTransition.None else expandVertically(tween(Motion.glideMs), clip = false), exit = if (reduced) ExitTransition.None else shrinkVertically(tween(Motion.glideMs), clip = false),
             ) { strip(StripPlace.ROW, Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding(), top = 2.dp, bottom = Spacing.sm)) }
-            if (!empty) TeamTabs(tab, onTab, wide)
+            if (!empty) TeamTabs(tab, onTab, wide, Modifier.tourSpot(TourSpot.TeamTabs))
             if (!empty) SavedDataLine(Modifier.padding(horizontal = screenPadding()))
             if (saveFailed) SaveFailedLine(onRetrySave)
         }
@@ -380,7 +384,7 @@ internal const val EMPTY_TEAM_ADD = "Add first Pokémon"
 @Composable
 private fun EmptyTeam(onAdd: () -> Unit, onBuild: () -> Unit, onCore: (() -> Unit)? = null) {
     EmptyState(BittoPose.Idle, EMPTY_TEAM_TITLE, null, Modifier.padding(top = Spacing.xs))
-    PixelButton(EMPTY_TEAM_ADD, onAdd, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), style = PixelButtonStyle.Primary, icon = PixelIcons.plus)
+    PixelButton(EMPTY_TEAM_ADD, onAdd, Modifier.tourSpot(TourSpot.AddFirst).fillMaxWidth().padding(bottom = Spacing.sm), style = PixelButtonStyle.Primary, icon = PixelIcons.plus)
     val rows = listOfNotNull(
         SheetAction(BUILD_TEAM, IconMeaning.BestSix, null, opensList = true, onClick = onBuild),
         onCore?.let { SheetAction(EMPTY_TEAM_CORE, IconMeaning.Counters, null, opensList = true, onClick = it) },

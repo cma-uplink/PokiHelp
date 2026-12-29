@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.tourSpot
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,16 +69,19 @@ internal fun CalcEntry(
     val lastPokemon = asks.indexOfLast { it.first != Ask.MOVE }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         asks.forEachIndexed { i, (ask, question) ->
-            // Changing the two over belongs to the second Pokémon: by then both are known.
-            Question(firstNumber + i, question, if (i == lastPokemon && state.canSwap) actions::onSwap else null, roomAbove = asks.getOrNull(i - 1)?.first == Ask.MOVE)
-            when (ask) {
-                Ask.MOVE -> {
-                    MoveRow(state, entry.pickMove)
-                    MoveHits(state, actions)
-                }
-                else -> {
-                    val side = if (ask == Ask.ATTACKER) CalcSide.ATTACKER else CalcSide.DEFENDER
-                    PokemonEntry(state, actions, side, question, openSet == side, entry, slotUsage, conditionsOpen)
+            val spot = when { goal != null -> null; ask == Ask.MOVE -> TourSpot.CalcMove; ask == Ask.ATTACKER -> TourSpot.CalcAttacker; else -> TourSpot.CalcDefender }
+            Column(Modifier.fillMaxWidth().tourSpot(spot), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Changing the two over belongs to the second Pokémon: by then both are known.
+                Question(firstNumber + i, question, if (i == lastPokemon && state.canSwap) actions::onSwap else null, roomAbove = asks.getOrNull(i - 1)?.first == Ask.MOVE)
+                when (ask) {
+                    Ask.MOVE -> {
+                        MoveRow(state, entry.pickMove)
+                        MoveHits(state, actions)
+                    }
+                    else -> {
+                        val side = if (ask == Ask.ATTACKER) CalcSide.ATTACKER else CalcSide.DEFENDER
+                        PokemonEntry(state, actions, side, question, openSet == side, entry, slotUsage, conditionsOpen)
+                    }
                 }
             }
         }

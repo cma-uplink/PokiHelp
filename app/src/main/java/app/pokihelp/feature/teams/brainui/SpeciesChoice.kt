@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -96,7 +98,7 @@ internal fun SpeciesChoice(data: GameData, usage: BestUsage?, onPick: (String) -
     LazyColumn(modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = side, end = side, bottom = Spacing.md)) {
         item(key = "search") {
             top?.invoke()
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.tourSpot(TourSpot.BuilderSearch).fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelSearchBar(query, { query = it }, "Search Pokémon", Modifier.weight(1f))
                 PixelButton(
                     if (typeNames.isEmpty()) "Filters" else "Filters ${typeNames.size}", { typing = true }, Modifier.heightIn(min = 48.dp), style = PixelButtonStyle.Secondary,

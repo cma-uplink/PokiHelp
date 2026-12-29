@@ -133,7 +133,7 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
 fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, arrangement: Arrangement.Vertical = Arrangement.Top, top: Dp = 0.dp) {
     val n = MaterialTheme.pokiColors
     val fire = rememberFeedback()
-    val pointedAt = TourSpots.lit?.let { it == navTourSpot(item.meaning) } == true // the tour lights the picture, not the mark
+    val pointedAt = TourSpots.lit?.let { it == navTourSpot(item.meaning) } == true // the guide lights the picture, not the mark
     Column(
         modifier.tourSpot(navTourSpot(item.meaning)).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
@@ -147,9 +147,12 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
     }
 }
 
-/** The tabs the first-run tour points at (wave 3 item 15): Teams for Check gaps, Calc for the calc. */
+/** The guide's name for each tab. */
 internal fun navTourSpot(meaning: IconMeaning): TourSpot? = when (meaning) {
-    IconMeaning.Teams -> TourSpot.Teams
-    IconMeaning.Calc -> TourSpot.Calc
+    IconMeaning.Home -> TourSpot.HomeTab
+    IconMeaning.Dex -> TourSpot.DexTab
+    IconMeaning.Calc -> TourSpot.CalcTab
+    IconMeaning.Teams -> TourSpot.TeamsTab
+    IconMeaning.Meta -> TourSpot.MetaTab
     else -> null
 }

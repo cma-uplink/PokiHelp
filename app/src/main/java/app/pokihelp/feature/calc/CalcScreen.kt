@@ -1,5 +1,9 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.runtime.snapshotFlow
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.TourSpots
+import app.pokihelp.core.designsystem.tourSpot
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
@@ -249,6 +253,8 @@ fun CalcContent(
     var tool by rememberSaveable { mutableStateOf(initialTool) }
     var openSet by rememberSaveable { mutableStateOf(initialSide) }
     val tabMotion = rememberTabMotion(tool.ordinal)
+    // The guide's lesson speaks about the first tab, wherever the page was left.
+    LaunchedEffect(Unit) { snapshotFlow { TourSpots.wanted }.collect { if (it in CALC_SPOTS) tool = CalcTool.DAMAGE } }
     val scroll = rememberScrollState()
     val rightScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -308,7 +314,7 @@ fun CalcContent(
                         }
                         // Compare takes the result's place; a set without an attack has nothing to compare.
                         if (state.inputs.compare != null && !state.noMove) CompareCard(state, actions, card, CalcPart.Different in openAtStart, onNumber)
-                        else if (!pro) ResultCard(state, card, rollsOpen = CalcPart.Rolls in openAtStart, onNumberPlaced = onNumber)
+                        else if (!pro) ResultCard(state, card.tourSpot(TourSpot.CalcResult), rollsOpen = CalcPart.Rolls in openAtStart, onNumberPlaced = onNumber)
                         if (!two && !pro) more(card)
                         if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, itemSwapsCaption(CalcSide.ATTACKER, displayName(state.attacker.species), state.move.name)) { actions.onItem(CalcSide.ATTACKER, it) }
                         if (pro) more(card)
@@ -364,6 +370,8 @@ fun CalcContent(
         null -> {}
     }
 }
+
+private val CALC_SPOTS = setOf(TourSpot.CalcAttacker, TourSpot.CalcMove, TourSpot.CalcDefender, TourSpot.CalcResult, TourSpot.CalcReverse)
 
 /** What can stand open when the screen is drawn for a picture. */
 enum class CalcPart { Rolls, Different, Conditions, OtherWays, MaxDamage, HitBack, BothHits }

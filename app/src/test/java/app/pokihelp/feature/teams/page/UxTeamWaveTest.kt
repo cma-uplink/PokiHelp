@@ -167,7 +167,7 @@ class UxTeamWaveTest {
         assertTrue(teamIsEmpty(List(6) { null }))
         assertFalse(teamIsEmpty(listOf(null, "garchomp", null, null, null, null)))
         val page = source("TeamPage.kt")
-        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide)"))
+        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide"))
         assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(page.substringAfter("private fun EmptyTeam(").substringBefore("\n}\n")).count())
         listOf(EMPTY_TEAM_TITLE, EMPTY_TEAM_ADD, BUILD_TEAM).forEach { assertTrue(it, it.isNotBlank()) }
         assertEquals("Start your team", EMPTY_TEAM_TITLE)

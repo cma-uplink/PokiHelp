@@ -1,5 +1,18 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.components.LocalShowLesson
+import app.pokihelp.feature.guide.metaShown
+import app.pokihelp.feature.guide.shouldOfferGuide
+import app.pokihelp.feature.guide.rememberGuideRunner
+import app.pokihelp.feature.guide.LESSON_WAY
+import app.pokihelp.feature.guide.GuideRunner
+import app.pokihelp.feature.guide.GuideRoutes
+import app.pokihelp.feature.guide.GuidePage
+import app.pokihelp.feature.guide.GuideListPage
+import app.pokihelp.feature.guide.GuideHost
+import app.pokihelp.feature.guide.GuideExamplePage
+import app.pokihelp.feature.guide.GUIDE_TITLE
 import app.pokihelp.feature.builder.buildEndedText
 import app.pokihelp.feature.builder.BUILD_TITLE
 import app.pokihelp.feature.builder.BuildPage
@@ -210,7 +223,6 @@ import app.pokihelp.feature.export.TeamSheetScreen
 import app.pokihelp.feature.firstrun.FirstRunFormatScreen
 import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
 import app.pokihelp.feature.firstrun.FirstRunStep
-import app.pokihelp.feature.firstrun.FirstRunTourHost
 import app.pokihelp.feature.firstrun.FirstRunViewScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.detailSamples
@@ -423,6 +435,7 @@ object Routes {
     const val MOVE = "move/{id}"
     fun move(id: String) = "move/$id"
     const val SEARCH = "search"
+    const val GUIDE = "guide"
 
     /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
     fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -461,6 +474,8 @@ fun PokiHelpAppUi(
     initialLook: StartupLook = StartupLook.DEFAULT,
     /** Called once the first-run step is known: MainActivity holds the splash until then. */
     onFirstRunKnown: () -> Unit = {},
+    /** The lesson that runs over the pages, if one does. */
+    guide: GuideRunner = rememberGuideRunner(),
 ) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(initialLook.theme)
@@ -511,15 +526,15 @@ fun PokiHelpAppUi(
     val settingsUnreadable by prefs.unreadable.collectAsStateWithLifecycle(true)
     val nav = rememberNavController()
     val currentEntry = nav.currentBackStackEntryAsState().value
-    val route = currentEntry?.destination?.route ?: Routes.HOME
+    val route = GuideRoutes.standsFor(currentEntry?.destination?.route ?: Routes.HOME) // a lesson's example page has the bars of the real one
     // The tab a pushed page belongs to stays lit in the bar.
     var lastTab by rememberSaveable { mutableStateOf<String?>(null) }
-    val lit = remember(currentEntry, lastTab) { litTab(route, lastTab, tabRoutes.filter { t -> runCatching { nav.getBackStackEntry(t) }.isSuccess }) }
+    val lit = remember(currentEntry, lastTab) { GuideRoutes.tabOf(currentEntry?.destination?.route) ?: litTab(route, lastTab, tabRoutes.filter { t -> runCatching { nav.getBackStackEntry(t) }.isSuccess }) }
     // Only a page that is really there: right after the phone is turned there is none yet, and Home would take the light.
-    if (currentEntry != null && route in tabRoutes) SideEffect { lastTab = route }
+    if (currentEntry != null && route in tabRoutes && !guide.running) SideEffect { lastTab = route }
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
     SideEffect { if (step != null) onFirstRunKnown() }
-    val externalNav = shouldHandleExternalNav(step)
+    val externalNav = shouldHandleExternalNav(step) && !guide.running // a shortcut or a notification waits for the lesson's end
     val snackbar = remember { SnackbarHostState() }
     // What's new: the bell's dot until this version's notes are opened (seeded at app start, see PokiHelpApp).
     val whatsNewSeen by prefs.whatsNewSeen.collectAsStateWithLifecycle(null)
@@ -724,13 +739,24 @@ fun PokiHelpAppUi(
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
+    // A lesson comes back to the page it was started on. Its pages go on top of that one: a tab as a fresh copy, so the user's own stays as it was.
+    val startLesson: (String) -> Unit = guide::start
+    fun guideGo(page: GuidePage?): Boolean {
+        val at = nav.currentBackStackEntry ?: return false
+        if (guide.base == null) guide.base = at.id
+        val onBase = at.id == guide.base
+        if (page == null && onBase || page != null && at.destination.route == page.route && (!onBase || page.route == Routes.HOME)) return false
+        while (nav.currentBackStackEntry?.id != guide.base && nav.previousBackStackEntry != null) if (!nav.popBackStack()) break
+        if (page != null && nav.currentBackStackEntry?.destination?.route.let { it != page.route || it != Routes.HOME }) nav.navigate(page.route)
+        return true
+    }
     CompositionLocalProvider(
         LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarEnd provides topBarEnd, LocalGoHome provides goHome, LocalLoadMeta provides loadMeta,
         LocalDataDate provides (liveDay ?: fileDay)?.let(::dateText),
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
-        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden, LocalWholeWindow provides wholeWindow,
+        LocalDontSuggest provides dontSuggest, LocalShowLesson provides startLesson, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden, LocalWholeWindow provides wholeWindow,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
@@ -750,7 +776,8 @@ fun PokiHelpAppUi(
               CompositionLocalProvider(
                   LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight, LocalTopBarTabs provides topBarTabs.takeIf { low },
               ) {
-              Row(Modifier.fillMaxSize()) {
+              // Under a lesson's grey the page is hidden from TalkBack: the card is what is read.
+              Row(Modifier.fillMaxSize().then(if (guide.running) Modifier.clearAndSetSemantics {} else Modifier)) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOfFirst { it.route == lit }, { i -> barTap(tabs[i].route) })
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
@@ -784,7 +811,7 @@ fun PokiHelpAppUi(
                         onWhatsNew = { whatsNewOpen = true; scope.launch { prefs.setWhatsNewSeen(BuildConfig.VERSION_NAME) } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
                         // A tab a handoff pushed on top (Open in calc...) shows a back arrow to the screen it came from.
-                        onBack = if (isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
+                        onBack = if (!guide.running && isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
                         regulationDates = remember(regulationFile, data?.regulation) { regulationFile?.regulations?.firstOrNull { it.name == data?.regulation }?.let { regulationDates(it.start, it.end) } },
@@ -806,6 +833,7 @@ fun PokiHelpAppUi(
                             Routes.TEAM_HISTORY -> "History"
                             Routes.TEAM_DIFF -> if (currentEntry?.arguments?.getString("b") == "now") "Compare with now" else "Compare versions"
                             Routes.PRO -> "All tools"
+                            Routes.GUIDE -> GUIDE_TITLE
                             Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
                             Routes.OPTIMIZER -> "Optimize SP"
                             Routes.MASS_CALC -> topBarTitle.current ?: "Vs the meta"
@@ -851,8 +879,8 @@ fun PokiHelpAppUi(
                         Box {
                         NavHost(
                             nav, startDestination = Routes.HOME,
-                            // Under the first-run overlay and the tour's coach mark the app is hidden from TalkBack too.
-                            modifier = if (firstRun || app.pokihelp.core.designsystem.TourSpots.showing) Modifier.clearAndSetSemantics {} else Modifier,
+                            // Under the first-run overlay the app is hidden from TalkBack too.
+                            modifier = if (firstRun) Modifier.clearAndSetSemantics {} else Modifier,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
@@ -943,14 +971,14 @@ fun PokiHelpAppUi(
                                         onOpenTeam = { id -> open(entry, Routes.team(id)) },
                                         onFix = { team, problem -> openBuilder(entry, team, problem) },
                                         onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
-                                        scrollToTop = remember(reselects) { reselects.of(Routes.META) }, moversAsked = moversAsked,
+                                        scrollToTop = remember(reselects) { reselects.of(Routes.META) }, moversAsked = moversAsked, show = metaShown(guide.card?.page),
                                     )
                                 } else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
                             composable(Routes.SETTINGS) { entry -> Dissolving {
                                 SettingsScreen(
                                     settingsVm, data, onBack = goBack, onOpen = { open(entry, settingsRoute(it)) },
-                                    onOpenUpdate = updateRequests::show, onAppCheckAsked = { updateRequests.checkAsked = true },
+                                    onOpenUpdate = updateRequests::show, onAppCheckAsked = { updateRequests.checkAsked = true }, onOpenGuide = { open(entry, Routes.GUIDE) },
                                     detail = { page, close -> settingsPage(page, close) },
                                 )
                             } }
@@ -964,6 +992,13 @@ fun PokiHelpAppUi(
                                 ),
                             ) { entry -> Dissolving {
                                 data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { handoff(entry, Routes.TEAMS) }, onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.GUIDE) { Dissolving {
+                                val finished by prefs.finishedLessons.collectAsStateWithLifecycle(emptySet())
+                                GuideListPage(finished, startLesson)
+                            } }
+                            for (example in GuideRoutes.ALL) composable(example) { Dissolving {
+                                CompositionLocalProvider(LocalNavAnimatedScope provides null) { data?.let { GuideExamplePage(example, guide, it) } ?: LoadingSkeleton() }
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
@@ -1178,25 +1213,22 @@ fun PokiHelpAppUi(
             }
             // A team shared into the app or a pokepast.es link: preview, then import and open it. Waits for first run (the share
             // stays in incoming), so the sheet never covers the first-run screens.
-            if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
+            if (!firstRun && !guide.running) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
             // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
             // The crash pop-up comes first: the update dialog opens on its own only after it was checked and closed.
             var crashNotice by rememberSaveable { mutableStateOf(app.pokihelp.core.crash.CrashNoticeState.CHECKING) }
-            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, container.downloadNotice, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
+            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, container.downloadNotice, prefs, updateRequests, dataReady = dataState is DataState.Ready && !guide.running && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && (whatsNewOpen || newerNotes != null)) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue, newerNotes) { whatsNewOpen = false; newerNotes = null }
             // Once after a crash: Report bug opens the log's page, or Not now.
             if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }
-            // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
-            // Not while the settings can't be read: the tour looks unseen then, and closing it could not be saved.
-            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE && !settingsUnreadable, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
-                // The team's own button is shown on a real team when there is one with a Pokémon; everything else from Home.
-                scope.launch {
-                    val team = if (spot == TourSpot.Improve) container.teams.teams.first().teams.firstOrNull { t -> t.slots.any { it.speciesId != null } }?.id else null
-                    if (team != null) nav.navigate(Routes.team(team, TeamTab.SUMMARY)) { launchSingleTop = true } else if (nav.currentBackStackEntry?.destination?.route != Routes.HOME) goTop(Routes.HOME)
-                }
+            // The first lesson, offered once when first run is over. Not while the settings can't be read: it looks unseen then, and closing it could not be saved.
+            LaunchedEffect(prefs, step, settingsUnreadable) {
+                if (step != FirstRunStep.DONE || settingsUnreadable || guide.running) return@LaunchedEffect
+                if (shouldOfferGuide(true, prefs.tourSeen.first(), isUpgrade(firstInstallTime, lastUpdateTime))) { nav.currentBackStackEntryFlow.first(); startLesson(LESSON_WAY) }
             }
+            GuideHost(guide, ::guideGo, onFinished = { id -> scope.launch { prefs.addFinishedLesson(id) } }) { scope.launch { prefs.setTourSeen(true) } }
           } } } }
         }
     }
@@ -1346,16 +1378,16 @@ internal fun MainTopBar(
         SelectPill(text, { setupOpen = true }, spoken = battleSetupSpoken(format, regulation), action = "Change battle format or open regulation", chevron = chevron)
     }
     val icons: @Composable () -> Unit = {
-        if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
+        if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, Modifier.tourSpot(TourSpot.Search), boxed = false)
         // Home only: the bell opens this version's notes; its dot shows until they are opened.
         if ("whatsNew" in drawn) WhatsNewBell(whatsNewDot, onWhatsNew)
         // Home only: Settings (the gear glyph) opens Settings.
-        if ("settings" in drawn) PixelIconButton(Glyphs.gear.icon, "Settings", onSettings, boxed = false)
+        if ("settings" in drawn) PixelIconButton(Glyphs.gear.icon, "Settings", onSettings, Modifier.tourSpot(TourSpot.Settings), boxed = false)
         // Teams only, once the screen has said what its menu holds.
         if ("more" in drawn && more != null) PixelIconButton(PixelIcons.more, more.spoken, more.onOpen, boxed = false)
     }
     if (low) OneLineTopBar(
-        title, tabs?.labels.orEmpty(), tabs?.selected ?: 0, tabs?.onSelect ?: {}, navigationIcon = onBack?.let { back -> { PixelIconButton(PixelIcons.back, "Back", back, boxed = false) } },
+        title, tabs?.labels.orEmpty(), tabs?.selected ?: 0, tabs?.onSelect ?: {}, tabsModifier = Modifier.tourSpot(TourSpot.DexTabs.takeIf { barTab == BarTab.Dex }), navigationIcon = onBack?.let { back -> { PixelIconButton(PixelIcons.back, "Back", back, boxed = false) } },
         titleEnd = { pill(formatPillText(format, regulation), true) },
     ) {
         if (help != null && "help" in drawn) TopBarHelpAction(help)

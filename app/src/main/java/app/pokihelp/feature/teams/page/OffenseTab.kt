@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.guide.LESSON_IMPROVE
+import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,7 +72,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: Strin
         GuessTag()
         Muted("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f))
     }
-    TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type }
+    Box(Modifier.tourSpot(TourSpot.TeamOffense)) { TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type } }
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
         ReachSheet(tile, moves, { opened = null }, { i, id -> opened = null; onMove(i, id) }) { opened = null; onEdit(it) }
@@ -130,6 +134,7 @@ internal val OFFENSE_HELP = HelpTopic(
         "A Pokémon with no moves yet counts by its own types until you pick moves.",
         "Tap a type to see each one's best move against it, and the moves that would hit it hard.",
     ),
+    lesson = LESSON_IMPROVE,
 )
 
 /** The grid's tiles in type order, so a type is in the same place as on Defense. */

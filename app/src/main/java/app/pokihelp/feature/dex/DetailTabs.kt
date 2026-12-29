@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.RankedPokemonRow
@@ -63,22 +65,24 @@ internal fun spreadSummary(spent: Int, maxTotal: Int, nature: Nature?): String =
  * with the Mega's first, and the way to a team built around this Pokémon.
  */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, onOpenAbility: (String) -> Unit) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, startSpread: Boolean = false, onOpenAbility: (String) -> Unit) {
     var natureOpen by rememberSaveable { mutableStateOf(false) }
-    var spreadOpen by rememberSaveable { mutableStateOf(false) }
+    var spreadOpen by rememberSaveable { mutableStateOf(startSpread) }
     val nature = state.inputs.picked ?: state.nature
     Column(Modifier.fillMaxWidth().padding(start = detailPad(), end = detailPad(), top = if (LocalWideDetail.current) Spacing.lg else 12.dp)) {
         if (state.species.isUpcoming) NotInChampionsNote(modifier = Modifier.padding(bottom = Spacing.sm))
         battleFormNote(state.species)?.let { Text(it, Modifier.padding(bottom = Spacing.sm), style = MaterialTheme.pokiType.body) }
-        StatBlock(state.stats, state.bst, spread = spreadOpen || state.inputs.sp.total > 0 || nature != null)
+        StatBlock(state.stats, state.bst, Modifier.tourSpot(TourSpot.PokemonStats), spread = spreadOpen || state.inputs.sp.total > 0 || nature != null)
         PixelDivider()
-        LeadRow("Try a spread", { spreadOpen = !spreadOpen }, value = if (spreadOpen) null else spreadSummary(state.maxSpTotal - state.spLeft, state.maxSpTotal, nature), open = spreadOpen)
-        if (spreadOpen) {
-            SpTiles(state.inputs.sp, state.maxSpPerStat, state.maxSpTotal, actions::onSp)
-            NatureField(nature ?: Nature.SERIOUS, { natureOpen = true }, Modifier.padding(top = 8.dp, bottom = 12.dp))
+        Column(Modifier.tourSpot(TourSpot.PokemonSpread)) {
+            LeadRow("Try a spread", { spreadOpen = !spreadOpen }, value = if (spreadOpen) null else spreadSummary(state.maxSpTotal - state.spLeft, state.maxSpTotal, nature), open = spreadOpen)
+            if (spreadOpen) {
+                SpTiles(state.inputs.sp, state.maxSpPerStat, state.maxSpTotal, actions::onSp)
+                NatureField(nature ?: Nature.SERIOUS, { natureOpen = true }, Modifier.padding(top = 8.dp, bottom = 12.dp))
+            }
         }
         PixelDivider()
-        AbilityRows(state.abilities, state.megaNotes, onOpenAbility)
+        Column(Modifier.tourSpot(TourSpot.PokemonAbility)) { AbilityRows(state.abilities, state.megaNotes, onOpenAbility) }
         if (onBuildAround != null) LeadRow(
             "Build a team around it", onBuildAround, spoken = "Build a team around ${state.name}", leading = { AppIcon(IconMeaning.BestSix, null, size = Dense.glyph) },
         )

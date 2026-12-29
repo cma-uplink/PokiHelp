@@ -1,5 +1,14 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import app.pokihelp.core.designsystem.LocalTourCover
+import app.pokihelp.core.designsystem.TourCover
+import app.pokihelp.core.designsystem.RevealTourSpots
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.padding
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.components.NotFoundPage
@@ -171,6 +180,7 @@ fun DetailContent(
     onBuildAround: (() -> Unit)? = null,
     onOpenMatchup: ((CalcInputs) -> Unit)? = null,
     onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) },
+    startSpread: Boolean = false, // "Try a spread" stands open (the guide)
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -180,6 +190,7 @@ fun DetailContent(
     val onAddToTeam = { if (canAdd) adding = true else onMessage("${state.name} can't go on a team yet.") }
     val taps = HeroTaps(onBack, onOpenInCalc, onCompare, onMessage, onAddToTeam) { viewer = true }
     val listState = rememberLazyListState()
+    RevealTourSpots(listState, TourSpot.PokemonTabs, TourSpot.PokemonStats, TourSpot.PokemonSpread, TourSpot.PokemonAbility, TourSpot.PokemonUsage, TourSpot.PokemonMatchups)
     var heroPx by remember { mutableIntStateOf(0) }
     var barPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -192,6 +203,9 @@ fun DetailContent(
             heroPx > 0 && headerCollapsed(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, heroPx, if (barPx > 0) barPx else barEstimate)
         }
     }
+    // The guide lights a part of the list only below the pinned header and tabs.
+    val cover = remember { TourCover() }
+    SideEffect { cover.height = (if (barPx > 0) barPx else barEstimate) + with(density) { 56.dp.toPx() } }
     val reduced = rememberReducedMotion()
     // Item 27: a tab changed (tap or swipe) while the header is collapsed opens at its own top, just under the pinned tabs,
     // not wherever the last tab was scrolled to. Judged when the tab is picked; the scroll waits for the new tab to compose.
@@ -217,7 +231,7 @@ fun DetailContent(
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     BoxWithConstraints(modifier.fillMaxSize()) {
-    CompositionLocalProvider(LocalWideDetail provides (beside && maxWidth >= WIDE_HERO_FROM)) {
+    CompositionLocalProvider(LocalWideDetail provides (beside && maxWidth >= WIDE_HERO_FROM), LocalTourCover provides cover) {
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }, motion = tabMotion),
@@ -227,13 +241,13 @@ fun DetailContent(
             HeroHeader(state, actions, taps, Modifier.onSizeChanged { heroPx = it.height }, canAdd)
         }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
-        item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
+        item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier.tourSpot(TourSpot.PokemonTabs)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         // The two tabs that read the live list say how old it is while there is no network.
         if (state.inputs.tab == DetailTab.USAGE || state.inputs.tab == DetailTab.MATCHUPS) item(contentType = "offline") { SideInsets(tabItem) { SavedDataLine(Modifier.padding(horizontal = detailPad())) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
-            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
-            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets, matchupHost) } }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround, startSpread) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem.tourSpot(TourSpot.PokemonUsage)) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem.tourSpot(TourSpot.PokemonMatchups)) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets, matchupHost) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
         item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
@@ -241,7 +255,8 @@ fun DetailContent(
     // D12: once the hero has left the top, one header row and the tabs fade in over the list (they snap under reduced motion).
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)
     AnimatedVisibility(collapsed, enter = fadeIn(fade), exit = fadeOut(fade)) {
-        Column(Modifier.fillMaxWidth()) {
+        DisposableEffect(cover) { onDispose { cover.bottom = 0f } }
+        Column(Modifier.fillMaxWidth().onGloballyPositioned { cover.bottom = it.boundsInRoot().bottom }) {
             CollapsedHeader(state, actions, taps, Modifier.onSizeChanged { barPx = it.height })
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } }
         }

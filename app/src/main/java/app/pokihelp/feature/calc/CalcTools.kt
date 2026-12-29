@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.tourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +63,7 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit, onProToo
     val spoken = proToolsSpoken(prepReady)
     val labelled = !isLargeText() && !LocalNarrowWindow.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SegmentedControl(CalcTool.entries.map { it.label }, selected.ordinal, { onSelect(CalcTool.entries[it]) }, Modifier.weight(1f), allowStack = false)
+        SegmentedControl(CalcTool.entries.map { it.label }, selected.ordinal, { onSelect(CalcTool.entries[it]) }, Modifier.weight(1f).tourSpot(TourSpot.CalcReverse), allowStack = false)
         PixelSurface(
             Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
             shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onProTools, role = Role.Button,

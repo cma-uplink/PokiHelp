@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PageTabs
 import app.pokihelp.core.designsystem.components.SavedDataLine
@@ -273,7 +275,7 @@ fun DexContent(
 
     Column(modifier.fillMaxSize().imePadding()) {
         // A new tab starts unfocused: a field still focused from the last tab would raise the keyboard by itself.
-        PageTabs(remember { DexTab.entries.map { it.label } }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })
+        Box(Modifier.tourSpot(TourSpot.DexTabs)) { PageTabs(remember { DexTab.entries.map { it.label } }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }) }
         SavedDataLine(rowPad)
         val empty: @Composable () -> Unit = { Box(Modifier.padding(vertical = Spacing.sm)) {
             // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".

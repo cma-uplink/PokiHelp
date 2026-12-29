@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.guide.LESSON_IMPROVE
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +76,7 @@ internal fun threatsHelp(clock: Boolean, sets: Boolean = false, fix: Boolean = f
         SETS_RULE.takeIf { sets },
         FIX_RULE.takeIf { fix },
     ),
+    lesson = LESSON_IMPROVE,
 )
 
 /** What a "Beats 78% of its sets" line reads: the hits above it are against the most used set. */
@@ -161,7 +165,7 @@ internal fun ThreatsTab(
 /** "17 of 20 answered", who against, and the "?". */
 @Composable
 private fun ThreatsHead(part: ThreatsPart, updating: Boolean, fix: Boolean, against: @Composable () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.tourSpot(TourSpot.TeamThreats).fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.midTitle, maxLines = 2)
         UpdatingText(updating)
         against()

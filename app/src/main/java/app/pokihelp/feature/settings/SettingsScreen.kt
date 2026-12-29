@@ -42,7 +42,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.notify.Notifier
 import app.pokihelp.core.notify.NotifyKind
 import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
+import app.pokihelp.feature.guide.GUIDE_TITLE
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.ui.LocalAppContainer
@@ -124,14 +124,14 @@ class SettingsActions(
     val onDownloadPictures: () -> Unit = {}, val onStopPictures: () -> Unit = {},
     val onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, val onNotificationSettings: () -> Unit = {},
     val onCheckData: () -> Unit = {}, val onBackup: () -> Unit = {}, val onCheckApp: () -> Unit = {}, val onOpenUpdate: () -> Unit = {},
-    val onShowTour: () -> Unit = {}, val onFeedback: () -> Unit = {}, val onOpen: (SettingsDetail) -> Unit = {}, val onStartFresh: suspend () -> Boolean = { false },
+    val onGuide: () -> Unit = {}, val onFeedback: () -> Unit = {}, val onOpen: (SettingsDetail) -> Unit = {}, val onStartFresh: suspend () -> Boolean = { false },
 )
 
 /** Settings: one list on a phone, the groups beside their rows on a tablet. [onOpen] opens a page on a phone; [detail] draws the same page in the right pane. */
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onBack: () -> Unit, onOpen: (SettingsDetail) -> Unit,
-    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit, detail: @Composable (SettingsDetail, () -> Unit) -> Unit,
+    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit, onOpenGuide: () -> Unit, detail: @Composable (SettingsDetail, () -> Unit) -> Unit,
 ) {
     val container = LocalAppContainer.current
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
@@ -171,7 +171,7 @@ fun SettingsScreen(
             vm::setTheme, vm::setFormat, vm::setProMode, vm::setReducedMotion, vm::setHaptics, vm::setSounds, vm::setMascot,
             vm::downloadPicturesNow, vm::stopPictures, alerts.onChange, alerts.openSettings,
             vm::checkData, container.backup::open, { vm.updates.check(force = true); onAppCheckAsked() }, onOpenUpdate,
-            vm::showTourAgain, { feedback = true }, onOpen, vm.prefs::startFresh,
+            onOpenGuide, { feedback = true }, onOpen, vm.prefs::startFresh,
         ),
         onBack, modifier, detail,
     )
@@ -238,7 +238,7 @@ internal fun SettingsLayout(
     val inPane = SettingsActions(
         actions.onTheme, actions.onFormat, actions.onProMode, actions.onReducedMotion, actions.onHaptics, actions.onSounds, actions.onMascot,
         actions.onDownloadPictures, actions.onStopPictures, actions.onNotify, actions.onNotificationSettings, actions.onCheckData, actions.onBackup,
-        actions.onCheckApp, actions.onOpenUpdate, actions.onShowTour, actions.onFeedback, { open = it }, actions.onStartFresh,
+        actions.onCheckApp, actions.onOpenUpdate, actions.onGuide, actions.onFeedback, { open = it }, actions.onStartFresh,
     )
     BackHandler(enabled = open != null) { open = null }
     Row(Modifier.fillMaxSize()) {
@@ -327,7 +327,7 @@ internal fun SectionRows(section: SettingsSection, state: SettingsState, actions
         }
         SettingsSection.About -> {
             VersionRow(state.versionName, state.updaterEnabled, state.update, actions.onCheckApp, actions.onOpenUpdate)
-            LinkSettingRow(SHOW_TOUR_AGAIN, null, actions.onShowTour)
+            LinkSettingRow(GUIDE_TITLE, "Lessons for every part of the app", actions.onGuide)
             LinkSettingRow(FEEDBACK_ROW_TITLE, FEEDBACK_ROW_SUBTITLE, actions.onFeedback)
             if (state.lastCrash != null) LinkSettingRow(LAST_CRASH_TITLE, state.lastCrash) { actions.onOpen(SettingsDetail.LastCrash) }
             LinkSettingRow("Terms", "Plain-language terms of use") { actions.onOpen(SettingsDetail.Terms) }

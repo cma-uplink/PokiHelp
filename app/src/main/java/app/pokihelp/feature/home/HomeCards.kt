@@ -385,7 +385,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBuild: () -> Unit, e
     PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = appIconVector(IconMeaning.Add), enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Build a team", onBuild, Modifier.weight(1f).tourSpot(TourSpot.BestSix), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+        PixelButton("Build a team", onBuild, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
     }
 }
 

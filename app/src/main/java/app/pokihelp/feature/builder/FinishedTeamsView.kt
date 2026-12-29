@@ -1,5 +1,7 @@
 package app.pokihelp.feature.builder
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,12 +65,14 @@ internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onS
     Text(if (f.teams.size > 1) "${f.teams.size} teams that play differently" else if (f.teams.isEmpty()) "No team found" else "Your team", Modifier.padding(vertical = Spacing.xs).semantics { heading() }, style = t.title)
     if (f.teams.size > 1) TeamCells(f, shown, onShow)
     f.teams.getOrNull(shown)?.let { team ->
-        GradeRow(team.score)
-        Text(team.plays, Modifier.padding(bottom = Spacing.xs), style = t.body)
-        team.differs?.let { Text(it, Modifier.padding(bottom = Spacing.xs), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            team.beats.forEach { MarkedLine(it, StatusTone.GOOD) }
-            team.risks.forEach { MarkedLine(it, StatusTone.WARN) }
+        Box(Modifier.tourSpot(TourSpot.FinishedGrade)) { GradeRow(team.score) }
+        Column(Modifier.tourSpot(TourSpot.FinishedWhy)) {
+            Text(team.plays, Modifier.padding(bottom = Spacing.xs), style = t.body)
+            team.differs?.let { Text(it, Modifier.padding(bottom = Spacing.xs), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                team.beats.forEach { MarkedLine(it, StatusTone.GOOD) }
+                team.risks.forEach { MarkedLine(it, StatusTone.WARN) }
+            }
         }
         SectionLabel("The six", Modifier.padding(top = Spacing.sm))
         team.slots.forEach { MemberRow(it, data, emptyList()) }
@@ -79,7 +83,7 @@ internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onS
 }
 
 @Composable
-private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.tourSpot(TourSpot.FinishedTeams).fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val pick = MaterialTheme.selection
     val c = MaterialTheme.colorScheme
     f.teams.forEachIndexed { i, team ->

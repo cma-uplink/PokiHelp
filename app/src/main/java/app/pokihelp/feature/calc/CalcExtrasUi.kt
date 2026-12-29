@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.feature.guide.LESSON_CALC
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +95,7 @@ val DAMAGE_HELP = HelpTopic(
         "Weather and field holds weather, screens and ally effects. HP, status and stat stages are in a Pokémon's set, under More conditions. Ways to do more damage lists better items and other changes.",
     ),
     "Garchomp's Earthquake into Incineroar: the card shows the damage range, the KO odds and who moves first.",
+    lesson = LESSON_CALC,
 )
 
 val REVERSE_HELP = HelpTopic(

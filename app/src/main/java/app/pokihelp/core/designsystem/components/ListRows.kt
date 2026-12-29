@@ -120,7 +120,7 @@ fun RankedPokemonRow(
 @Composable
 fun NameCaptionRow(
     name: String, caption: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, quiet: Boolean = false,
-    arrow: Boolean = false, divider: Boolean = true, tag: String? = null, captionLines: Int = 1, trailing: (@Composable () -> Unit)? = null,
+    arrow: Boolean = false, divider: Boolean = true, tag: String? = null, captionLines: Int = 1, nameLines: Int = 1, trailing: (@Composable () -> Unit)? = null,
 ) = Column(modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -134,7 +134,7 @@ fun NameCaptionRow(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     name, Modifier.weight(1f, fill = false), style = t.cardTitle, color = if (quiet) soft else androidx.compose.ui.graphics.Color.Unspecified,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = nameLines, overflow = TextOverflow.Ellipsis,
                 )
                 if (tag != null) MiniTag(tag)
             }

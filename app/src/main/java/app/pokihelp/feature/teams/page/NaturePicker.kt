@@ -4,6 +4,8 @@ import app.pokihelp.core.designsystem.components.natureRowFor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -65,7 +67,7 @@ internal fun ColumnScope.SetNatureBody(current: Nature, usage: SlotUsage?, effec
         val row = if (low) natureRowFor(maxHeight - 4.dp) else 48.dp
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = if (low) 4.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!low) ChosenNature(current, effects[current], share[current])
-            NatureGrid(current, onPick, share = share, row = row, tight = low) { natureTileSpoken(it, effects[it], share[it]) }
+            NatureGrid(current, onPick, Modifier.tourSpot(TourSpot.NatureTable), share = share, row = row, tight = low) { natureTileSpoken(it, effects[it], share[it]) }
             if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source)
         }
     }

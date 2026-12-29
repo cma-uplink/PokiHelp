@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import android.content.ClipData
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -381,13 +383,13 @@ private fun TeamsActions(onNew: () -> Unit, onPaste: () -> Unit, onBuild: (() ->
     @Composable
     fun Others(m: Modifier) {
         PixelButton("Paste", onPaste, m, PixelButtonStyle.Secondary, spokenText = "Paste team", pad = 10.dp)
-        if (onBuild != null) PixelButton("Build", onBuild, m, PixelButtonStyle.Secondary, spokenText = "Build a team", pad = 10.dp)
+        if (onBuild != null) PixelButton("Build", onBuild, m.tourSpot(TourSpot.BuildButton), PixelButtonStyle.Secondary, spokenText = "Build a team", pad = 10.dp)
         PixelButton("More", onMore, m, PixelButtonStyle.Secondary, spokenText = "More ways to add a team", pad = 10.dp, opensList = true)
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (tall) PixelButton("New team", onNew, Modifier.fillMaxWidth(), style, PixelIcons.plus, pad = 8.dp)
+        if (tall) PixelButton("New team", onNew, Modifier.fillMaxWidth().tourSpot(TourSpot.NewTeam), style, PixelIcons.plus, pad = 8.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (!tall) PixelButton("New team", onNew, Modifier.weight(1f), style, PixelIcons.plus, shorter = listOf("New"), pad = 8.dp)
+            if (!tall) PixelButton("New team", onNew, Modifier.weight(1f).tourSpot(TourSpot.NewTeam), style, PixelIcons.plus, shorter = listOf("New"), pad = 8.dp)
             Others(if (tall) Modifier.weight(1f) else Modifier)
         }
     }
