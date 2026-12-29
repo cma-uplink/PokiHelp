@@ -3,13 +3,13 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -19,16 +19,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Block
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelLines
@@ -108,6 +111,9 @@ fun SegmentedControl(
     allowStack: Boolean = true,
     enabled: Boolean = true,
     rows: Int = 1,
+    /** Holding a segment, for a choice behind it; [holdLabel] is what TalkBack calls it. */
+    onHold: ((Int) -> Unit)? = null,
+    holdLabel: String? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
@@ -139,7 +145,10 @@ fun SegmentedControl(
         @Composable
         fun Segment(i: Int, label: String, m: Modifier, blockInset: androidx.compose.ui.unit.Dp?) {
             val on = i == selected
-            Box(m.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
+            val pick = { selectFeedback(on)?.let(fire); onSelect(i) }
+            val tap = if (onHold == null) Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = pick)
+            else Modifier.combinedClickable(enabled = enabled, role = Role.RadioButton, onLongClickLabel = holdLabel, onLongClick = { onHold(i) }, onClick = pick).semantics { this.selected = on }
+            Box(m.then(tap), contentAlignment = Alignment.Center) {
                 if (on && blockInset != null) Block(Modifier.matchParentSize().padding(vertical = blockInset))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant

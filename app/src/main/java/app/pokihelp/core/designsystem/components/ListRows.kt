@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -313,4 +314,42 @@ private fun BeforeAfter(modifier: Modifier, content: @Composable () -> Unit) = L
         var x = 0
         for (p in listOf(a, arrow, b)) { p.placeRelative(x, (h - p.height) / 2); x += p.width + gap }
     }
+}
+
+/** What a change replaces, in captions: the old in soft ink, the arrow, the new in 600. When there is no room the old one ends in "…" first. */
+@Composable
+fun OldToNew(old: String, new: String, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
+    val newMax = maxWidth * 0.6f // the new one takes what it needs up to here, the old one all the rest
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val t = MaterialTheme.pokiType.caption
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(old, Modifier.weight(1f, fill = false), style = t, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelGlyph(Glyphs.arrowRight, tint = soft)
+        Text(new, Modifier.widthIn(max = newMax), style = t, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One Pokémon of a ranking that opens its page: its [rank] in a 20dp column (null: none known), then the [DexRow] with its types and [value]. */
+@Composable
+fun RankedDexRow(
+    rank: Int?, name: String, types: List<String>, spriteId: String?, value: String?, modifier: Modifier = Modifier, share: Boolean = false, onClick: (() -> Unit)? = null,
+) = Column(modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            rank?.toString().orEmpty(), Modifier.widthIn(min = 20.dp).clearAndSetSemantics {}, style = MaterialTheme.pokiType.label,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, softWrap = false,
+        )
+        DexRow(name, types, spriteId, Modifier.weight(1f), value = value, spokenValue = listOfNotNull(rank?.let { "rank $it" }, value.takeIf { share }).joinToString().ifEmpty { value }, share = share, onClick = onClick, divider = false)
+    }
+    PixelDivider()
+}
+
+/** The line under a shortened list that shows the rest ("Show more") or folds it again: 48dp, its words at the start, the arrow at the end. */
+@Composable
+fun FoldRow(text: String, open: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) = Row(
+    modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onToggle).semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" },
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+    PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }

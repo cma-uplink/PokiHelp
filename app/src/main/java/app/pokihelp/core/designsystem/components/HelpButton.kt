@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.hypot
 
@@ -133,6 +134,12 @@ fun EndOfTopBar(content: @Composable () -> Unit) {
         bar?.current = mine
         onDispose { if (bar?.current === mine) bar.current = null }
     }
+}
+
+/** Puts [note] at the end of the top bar while this screen is shown ("3 of 10" beside a quiz's title). */
+@Composable
+fun NoteInTopBar(note: String) = EndOfTopBar {
+    Text(note, Modifier.padding(end = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */

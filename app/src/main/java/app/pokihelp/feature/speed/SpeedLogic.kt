@@ -1,6 +1,5 @@
 package app.pokihelp.feature.speed
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -10,23 +9,27 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.domain.DEFAULT_NATURE
 import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
-import app.pokihelp.core.domain.damage.applyStage
-import app.pokihelp.core.domain.damage.chain
-import app.pokihelp.core.domain.damage.modify
-import kotlinx.serialization.Serializable
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.SearchQuery
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.applyStage
+import app.pokihelp.core.domain.damage.chain
 import app.pokihelp.core.domain.damage.doublesSpeedIn
-import app.pokihelp.core.domain.SearchQuery
+import app.pokihelp.core.domain.damage.modify
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.feature.calc.boostingNature
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.speciesAbilities
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.slotStats
+import kotlinx.serialization.Serializable
 
 /** The tiers a player can rank by. BST has no level-50 form: it is the base stat total. */
 @Serializable
@@ -97,16 +100,29 @@ data class StatRow(val species: Species, val kind: StatKind, val raw: Bench, val
 /** True when one of [s]'s abilities doubles its Speed in [w] (Swift Swim in Rain...): the list assumes it runs that ability. */
 fun weatherRush(s: Species, w: Weather): Boolean = w != Weather.NONE && speciesAbilities(s).any { doublesSpeedIn(it, w) }
 
-fun statRow(s: Species, kind: StatKind, tailwind: Boolean = false, weather: Weather = Weather.NONE): StatRow {
+/** Surge Surfer doubles Speed on Electric Terrain. */
+private const val SURGE_SURFER = "surgesurfer"
+
+/** True when [s] can have an ability that doubles its Speed in [w], or on Electric Terrain when [electric]. */
+fun fieldRush(s: Species, w: Weather, electric: Boolean): Boolean = weatherRush(s, w) || electric && SURGE_SURFER in speciesAbilities(s)
+
+/** Two sets of modifiers on one Pokémon: what counts for everyone and its own. A Scarf, paralysis or Iron Ball counts once; stages add up. */
+operator fun SpeedMods.plus(o: SpeedMods): SpeedMods = SpeedMods(
+    (stage + o.stage).coerceIn(-6, 6), tailwind || o.tailwind, scarf || o.scarf, paralyzed || o.paralyzed, weatherAbility || o.weatherAbility, ironBall || o.ironBall,
+)
+
+/** [everyone]: the modifiers every row gets (Choice Scarf, paralysis, a Speed stage). */
+fun statRow(
+    s: Species, kind: StatKind, tailwind: Boolean = false, weather: Weather = Weather.NONE, electric: Boolean = false, everyone: SpeedMods = SpeedMods(),
+): StatRow {
     val b = s.baseStats
     val raw = when (kind) {
         StatKind.BST -> b.total.let { Bench(it, it, it) }
         StatKind.HP -> Bench(statValue(b, kind, 0, SpeedNature.NEUTRAL), statValue(b, kind, 32, SpeedNature.NEUTRAL), statValue(b, kind, 32, SpeedNature.NEUTRAL))
         else -> Bench(statValue(b, kind, 0, SpeedNature.NEUTRAL), statValue(b, kind, 32, SpeedNature.NEUTRAL), statValue(b, kind, 32, SpeedNature.PLUS))
     }
-    // Tailwind and a weather Speed ability are exact doublings, so they chain as plain multiplications.
-    val x = if (kind != StatKind.SPE) 1 else (if (tailwind) 2 else 1) * (if (weatherRush(s, weather)) 2 else 1)
-    val shown = if (x == 1) raw else Bench(raw.zero * x, raw.n32 * x, raw.max * x)
+    val mods = everyone + SpeedMods(tailwind = tailwind, weatherAbility = fieldRush(s, weather, electric))
+    val shown = if (kind != StatKind.SPE || mods == SpeedMods()) raw else Bench(effectiveSpeed(raw.zero, mods), effectiveSpeed(raw.n32, mods), effectiveSpeed(raw.max, mods))
     return StatRow(s, kind, raw, shown)
 }
 
@@ -134,15 +150,38 @@ fun orderOf(mine: Int, theirs: Int, reversed: Boolean): Order = when {
     else -> Order.LAST
 }
 
-/** The word beside a team member's verdict icon. */
+/** What TalkBack says of a team member against the foe. */
 fun speedVerdict(o: Order): String = when (o) {
     Order.FIRST -> "Moves first"
     Order.LAST -> "Moves after"
     Order.TIE -> "Speed tie"
 }
 
-/** One team member in My team mode. [order] is against the opponent; null until one is picked. */
-data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean, val order: Order?)
+/** The same verdict in the one word a row has room for. */
+fun shortVerdict(o: Order): String = when (o) {
+    Order.FIRST -> "First"
+    Order.LAST -> "After"
+    Order.TIE -> "Tie"
+}
+
+/**
+ * [i] entering or leaving My team. "All" has one Tailwind for every row, My team one for each side: going in it counts for both, and coming
+ * back it stays only when both had it. The pin changes role (yours / the opponent), so its Scarf, paralysis and stage start clear.
+ */
+fun withTeamMode(i: SpeedInputs, on: Boolean): SpeedInputs = if (on == i.teamMode) i else i.copy(
+    teamMode = on, pin = i.pin?.copy(mods = SpeedMods()),
+    tailwind = if (on) i.tailwind else i.tailwind && i.myTailwind, myTailwind = on && i.tailwind,
+)
+
+/** The line under a team: how many of it move before the foe. Null without a foe. */
+fun movesFirstLine(rows: List<TeamSpeedRow>): String? {
+    if (rows.isEmpty() || rows.any { it.order == null }) return null
+    val n = rows.count { it.order == Order.FIRST }
+    return "$n of ${rows.size} ${if (n == 1) "moves" else "move"} first"
+}
+
+/** One team member in My team mode. [sp] is its Speed Stat Points. [order] is against the opponent; null until one is picked. */
+data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean, val order: Order?, val sp: Int = 0)
 
 /** What TalkBack reads for a team row: name, Speed, Scarf, verdict. */
 fun teamRowSpoken(r: TeamSpeedRow): String =
@@ -155,14 +194,16 @@ fun teamRowSpoken(r: TeamSpeedRow): String =
  */
 fun teamSpeedRows(
     data: GameData, slots: List<TeamSlot>, opponent: Int?, myTailwind: Boolean, trickRoom: Boolean, weather: Weather = Weather.NONE,
+    electric: Boolean = false, everyone: SpeedMods = SpeedMods(),
 ): List<TeamSpeedRow> {
     val rows = slots.mapNotNull { slot ->
         val species = battleSpecies(data, slot) ?: return@mapNotNull null
         val stats = slotStats(data, slot, species) ?: return@mapNotNull null
         val scarf = slot.item == "choicescarf"
-        val rush = doublesSpeedIn(battleAbility(slot, species), weather)
-        val speed = effectiveSpeed(stats.spe, SpeedMods(tailwind = myTailwind, scarf = scarf, weatherAbility = rush))
-        TeamSpeedRow(species, speed, scarf, opponent?.let { orderOf(speed, it, trickRoom) })
+        val ability = battleAbility(slot, species)
+        val rush = doublesSpeedIn(ability, weather) || electric && ability == SURGE_SURFER
+        val speed = effectiveSpeed(stats.spe, everyone + SpeedMods(tailwind = myTailwind, scarf = scarf, weatherAbility = rush))
+        TeamSpeedRow(species, speed, scarf, opponent?.let { orderOf(speed, it, trickRoom) }, slot.sp.spe)
     }
     return if (trickRoom) rows.sortedBy { it.speed } else rows.sortedByDescending { it.speed }
 }
@@ -177,24 +218,72 @@ fun orderVsRow(pinned: Int, row: StatRow, reversed: Boolean): Order {
 fun tieLabel(pinned: Int, row: StatRow): String? =
     row.shownValues.indexOf(pinned).takeIf { it >= 0 }?.let { "${row.labels[it]} $pinned" }
 
-sealed interface SpeedEntry {
-    /** [diff]: the pinned value minus this row's largest benchmark (+12 = yours is 12 higher); null without a pin. */
-    data class Tier(val row: StatRow, val vsPinned: Order?, val tie: String? = null, val diff: Int? = null) : SpeedEntry
-    data class Pinned(val species: Species, val kind: StatKind, val value: Int) : SpeedEntry
+/**
+ * One row of the table. [rank]: its place in the whole table, shared by equal values, whatever the search shows. [diff]: the pinned value
+ * minus the compared column (+12 = yours is 12 higher); null without a pin. [vsPinned] and [tie] also know the other columns.
+ * [reversed]: Trick Room, where the slower one moves first.
+ */
+data class SpeedTier(val row: StatRow, val vsPinned: Order?, val tie: String? = null, val diff: Int? = null, val rank: Int = 0, val reversed: Boolean = false)
+
+/** Rows in their order with their ranks: equal values share one, and the next one counts them ("4, 4, 6"). */
+fun buildEntries(rows: List<StatRow>, ascending: Boolean, reversed: Boolean, pinned: Int?, versus32: Boolean = false): List<SpeedTier> {
+    var rank = 0
+    var last: Int? = null
+    return sortTiers(rows, ascending).mapIndexed { i, r ->
+        if (r.key != last) { rank = i + 1; last = r.key }
+        if (pinned == null) SpeedTier(r, null, rank = rank)
+        else SpeedTier(r, orderVsRow(pinned, r, reversed), tieLabel(pinned, r), pinned - (if (versus32) r.shown.n32 else r.key), rank, reversed)
+    }
 }
 
-/** Sorted rows with the pinned line before the first row that comes strictly after it in list order (ties stay above it). */
-fun buildEntries(rows: List<StatRow>, ascending: Boolean, reversed: Boolean, pinned: Species?, kind: StatKind, value: Int): List<SpeedEntry> {
-    val sorted = sortTiers(rows, ascending)
-    if (pinned == null) return sorted.map { SpeedEntry.Tier(it, null) }
-    val at = sorted.indexOfFirst { if (ascending) it.key > value else it.key < value }.let { if (it < 0) sorted.size else it }
-    val tiers = sorted.map { SpeedEntry.Tier(it, orderVsRow(value, it, reversed), tieLabel(value, it), value - it.key) }
-    return tiers.take(at) + SpeedEntry.Pinned(pinned, kind, value) + tiers.drop(at)
-}
-
-/** The pinned Pokemon's choices. Stage/Scarf/paralysis apply to it only (Spe); SP and nature apply to any stat that has them. */
+/**
+ * The pinned Pokemon's choices. [mods] are its own only (Spe); SP and nature apply to any stat that has them. [natureOf]: the real nature
+ * picked for it, or its team's; without one [nature] stands. [spread]: all its Stat Points when a team brought it, so another stat reads its own.
+ */
 @Serializable
-data class PinConfig(val speciesId: String, val sp: Int = 32, val nature: SpeedNature = SpeedNature.PLUS, val mods: SpeedMods = SpeedMods())
+data class PinConfig(
+    val speciesId: String, val sp: Int = 32, val nature: SpeedNature = SpeedNature.PLUS, val mods: SpeedMods = SpeedMods(),
+    val natureOf: Nature? = null, val spread: Stats? = null,
+) {
+    /** What its nature does to [kind]. */
+    fun natureFor(kind: StatKind): SpeedNature = when {
+        natureOf == null -> nature
+        !kind.hasNature -> SpeedNature.NEUTRAL
+        natureOf.plus == kind.stat -> SpeedNature.PLUS
+        natureOf.minus == kind.stat -> SpeedNature.MINUS
+        else -> SpeedNature.NEUTRAL
+    }
+
+    /** Its Stat Points in [kind]. */
+    fun spFor(kind: StatKind): Int = kind.stat?.let { spread?.get(it) } ?: sp
+}
+
+/** The nature the Adjust row names: the picked one, else the common one that does what [PinConfig.nature] says for [kind]. */
+fun shownNature(pin: PinConfig, species: Species, kind: StatKind): Nature {
+    pin.natureOf?.let { return it }
+    val stat = kind.stat?.takeIf { kind.hasNature } ?: return DEFAULT_NATURE
+    return when (pin.nature) {
+        SpeedNature.PLUS -> boostingNature(species.baseStats, stat)
+        SpeedNature.MINUS -> Nature.entries.first { it.minus == stat }
+        SpeedNature.NEUTRAL -> DEFAULT_NATURE
+    }
+}
+
+/** A team member as something to compare: it brings its Stat Points, its nature and its Choice Scarf. */
+data class TeamPick(val pin: PinConfig, val species: Species, val slot: TeamSlot, val team: String, val value: Int)
+
+/** Every member of [teams], in their order; the same Pokémon with the same value counts once. */
+fun teamPicks(data: GameData, teams: List<Team>, kind: StatKind): List<TeamPick> = teams.flatMap { team ->
+    team.slots.mapNotNull { slot ->
+        val species = battleSpecies(data, slot) ?: return@mapNotNull null
+        val pin = PinConfig(species.id, slot.sp[kind.stat ?: Stat.SPE], mods = SpeedMods(scarf = slot.item == "choicescarf"), natureOf = slot.nature, spread = slot.sp)
+        val base = statValue(species.baseStats, kind, pin.spFor(kind).coerceIn(0, MAX_SP), pin.natureFor(kind))
+        TeamPick(pin, species, slot, team.name, if (kind == StatKind.SPE) effectiveSpeed(base, pin.mods) else base)
+    }
+}.distinctBy { it.species.id to it.value }
+
+/** The most Stat Points one stat takes. */
+internal const val MAX_SP = 32
 
 /** Saved across process death (SpeedViewModel), so every field must stay serializable. */
 @Serializable
@@ -205,14 +294,22 @@ data class SpeedInputs(
     val teamMode: Boolean = false, val teamId: String? = null, val myTailwind: Boolean = false,
     /** Spe only: every row, team member and the pin whose ability doubles Speed in it (Swift Swim in Rain...) is doubled. */
     val weather: Weather = Weather.NONE,
+    /** Electric Terrain: doubles Surge Surfer. */
+    val electric: Boolean = false,
+    /** Choice Scarf, paralysis and a stage for every row, team member and the pin (Spe only). */
+    val everyone: SpeedMods = SpeedMods(),
+    /** The You column compares with 32 SP instead of Max. */
+    val versus32: Boolean = false,
 )
 
 data class SpeedUiState(
-    val inputs: SpeedInputs, val entries: List<SpeedEntry>, val roster: List<Species>,
+    val inputs: SpeedInputs, val entries: List<SpeedTier>, val roster: List<Species>,
     val pinned: Species?, val pinnedBase: Int, val pinnedValue: Int,
     val teams: List<Team> = emptyList(), val team: Team? = null, val teamRows: List<TeamSpeedRow> = emptyList(),
     /** The pin against the top 50 of the real usage (All Pokémon, Spe only); [usage] (live or Smogon, this format's) is kept for the source line. */
     val meta: MetaSpeedShare? = null, val usage: BestUsage? = null, val doubles: Boolean = true,
+    /** The pinned Pokémon's place in the whole table; null when it is not in it. */
+    val pinnedRank: Int? = null,
 )
 
 /**
@@ -241,15 +338,15 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
 fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? =
     metaSpeedIn(speed, weather, data, if (doubles) usage?.doubles else usage?.singles)
 
-/** [metaSpeedIn] against [format] (live, rank-only, or the Smogon file's). */
-fun metaSpeedIn(speed: Int, weather: Weather, data: GameData, format: UsageFormat?): MetaSpeedShare? {
+/** [metaSpeedIn] against [format] (live, rank-only, or the Smogon file's). [electric]: Electric Terrain doubles those whose most used ability is Surge Surfer. */
+fun metaSpeedIn(speed: Int, weather: Weather, data: GameData, format: UsageFormat?, electric: Boolean = false): MetaSpeedShare? {
     val base = MetaSpeed.outspeedShare(speed, data, format) ?: return null
-    if (weather == Weather.NONE) return base
+    if (weather == Weather.NONE && !electric) return base
     // Keyed by the species id MetaSpeed resolved (a usage id can name the species by another key, or a Mega by its base).
     val mons = format?.pokemon.orEmpty()
         .mapNotNull { m -> (data.speciesById[m.id] ?: m.base?.let(data.speciesById::get))?.let { it.id to m } }.toMap()
     val all = (base.outspeeds + base.ties + base.outspedBy)
-        .map { e -> if (doublesSpeedIn(mons[e.id]?.abilities?.maxByOrNull { it.p }?.id, weather)) e.copy(speed = e.speed * 2) else e }
+        .map { e -> mons[e.id]?.abilities?.maxByOrNull { it.p }?.id.let { a -> if (doublesSpeedIn(a, weather) || electric && a == SURGE_SURFER) e.copy(speed = e.speed * 2) else e } }
         .sortedBy { mons[it.id]?.rank ?: Int.MAX_VALUE }
     val faster = all.filter { speed > it.speed }
     return MetaSpeedShare(faster.size.toDouble() / all.size, faster, all.filter { it.speed == speed }, all.filter { speed < it.speed })
@@ -266,17 +363,19 @@ fun buildSpeedState(
     val trickRoom = spe && inputs.trickRoom
     val pin = inputs.pin
     val pinned = pin?.let { data.speciesById[it.speciesId] }
-    val base = if (pin != null && pinned != null) statValue(pinned.baseStats, kind, pin.sp, pin.nature) else 0
+    val base = if (pin != null && pinned != null) statValue(pinned.baseStats, kind, pin.spFor(kind).coerceIn(0, MAX_SP), pin.natureFor(kind)) else 0
     val weather = if (spe) inputs.weather else Weather.NONE
-    val own = (pin?.mods ?: SpeedMods()).copy(weatherAbility = pinned != null && weatherRush(pinned, weather))
-    val value = if (spe) effectiveSpeed(base, own.copy(tailwind = tailwind)) else base
-    val rows = filterRows(roster.map { statRow(it, kind, tailwind, weather) }, inputs.query, inputs.types)
+    val own = (pin?.mods ?: SpeedMods()).copy(weatherAbility = pinned != null && fieldRush(pinned, weather, inputs.electric))
+    val value = if (spe) effectiveSpeed(base, inputs.everyone + own.copy(tailwind = tailwind)) else base
     // Trick Room forces turn order (slowest first), whatever the toggle says.
-    val entries = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, pinned, kind, value)
+    val rows = roster.map { statRow(it, kind, tailwind, weather, inputs.electric, inputs.everyone) }
+    val all = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, value.takeIf { pinned != null }, inputs.versus32)
+    val byId = all.associateBy { it.row.species.id }
+    val entries = filterRows(all.map { it.row }, inputs.query, inputs.types).map { byId.getValue(it.species.id) }
     val team = teams.firstOrNull { it.id == inputs.teamId } ?: teams.firstOrNull()
-    val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, weather) else emptyList()
+    val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, weather, inputs.electric, inputs.everyone) else emptyList()
     // Tailwind doubles the whole list, so it is left out here: the meta Speeds are unmodified.
     val best = usage?.of(doubles)
-    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, data, best?.format) else null
-    return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, best, doubles)
+    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, data, best?.format, inputs.electric) else null
+    return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, best, doubles, pinned?.let { byId[it.id]?.rank })
 }

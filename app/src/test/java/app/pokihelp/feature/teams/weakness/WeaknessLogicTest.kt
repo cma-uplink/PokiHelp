@@ -2,25 +2,32 @@ package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BuildSource
 import app.pokihelp.core.domain.brain.Candidate
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.ItemSuggestion
 import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.core.domain.brain.Swap
+import app.pokihelp.core.domain.brain.ThreatUse
+import app.pokihelp.core.domain.brain.WeaknessDetail
+import app.pokihelp.core.domain.brain.WeaknessFixes
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.teamOf
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import app.pokihelp.core.data.meta.BrainThreats
 import org.junit.Test
-import java.io.File
 
 class WeaknessLogicTest {
     private val data = RealData.data
@@ -119,6 +126,81 @@ class WeaknessLogicTest {
         assertEquals("Snorlax now has Thick Fat", ability.message)
         assertNull("not its ability", applyFix(data, team, Fix.SetAbility(1, "levitate", why)))
         assertNull(applyFix(data, team, Fix.OpenWeakness("Ground", why)))
+    }
+
+    @Test fun undoTakesBackOnlyWhatTheFixChanged() {
+        val before = teamOf(mon("heatran", item = "leftovers", moves = arrayOf("protect", "magmastorm")), mon("snorlax"))
+        val berry = applyFix(data, before, Fix.SetItem(0, "shucaberry", why))!!.team
+        assertEquals(before, undoChange(berry, before, berry))
+        // A move edited in between stays, and so does another member.
+        val edited = berry.copy(slots = berry.slots.mapIndexed { i, s -> if (i == 0) s.copy(moves = listOf("protect", "earthpower", null, null)) else if (i == 1) s.copy(ability = "thickfat") else s })
+        val undone = undoChange(edited, before, berry)
+        assertEquals("leftovers", undone.slots[0].item)
+        assertEquals(listOf("protect", "earthpower", null, null), undone.slots[0].moves)
+        assertEquals("thickfat", undone.slots[1].ability)
+        // The item was changed again: nothing of the fix is left to take back.
+        val other = berry.copy(slots = berry.slots.mapIndexed { i, s -> if (i == 0) s.copy(item = "airballoon") else s })
+        assertEquals(other, undoChange(other, before, berry))
+        // One move of four.
+        val taught = applyFix(data, before, Fix.AddMove(0, "earthpower", 1, why))!!.team
+        assertEquals(before, undoChange(taught, before, taught))
+        // A swapped-in Pokémon goes back whole, but not once it was edited or replaced.
+        val swapped = applyFix(data, before, add("rotomwash", replace = 1))!!.team
+        assertEquals(before, undoChange(swapped, before, swapped))
+        val kept = swapped.copy(slots = swapped.slots.mapIndexed { i, s -> if (i == 1) s.copy(item = "sitrusberry") else s })
+        assertEquals(kept, undoChange(kept, before, swapped))
+    }
+
+    @Test fun membersStandUnderWeakNeutralAndResists() {
+        fun m(id: String, x: Double) = MemberExposure(0, id, x, null)
+        val groups = exposureGroups(listOf(m("a", 0.5), m("b", 4.0), m("c", 0.0), m("d", 2.0)))
+        assertEquals(listOf("Weak" to listOf("b", "d"), "Resists" to listOf("a", "c")), groups.map { g -> g.word to g.members.map { it.speciesId } }) // no empty Neutral row
+        assertEquals(listOf("Neutral"), exposureGroups(listOf(m("a", 1.0))).map { it.word })
+    }
+
+    private fun detail(type: String, members: List<MemberExposure>, fixes: WeaknessFixes, vararg threatMoves: String) =
+        WeaknessDetail(type, listOf(type), members, threatMoves.map { ThreatUse(mon("garchomp"), "Meta", it, emptyList()) }, fixes)
+    private val noFixes = WeaknessFixes(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+
+    @Test fun aTerrainThatHelpsAlreadyIsNamed() {
+        val team = teamOf(mon("rillaboom", "grassysurge"), mon("heatran"))
+        val line = terrainLine(data, team, detail("Ground", emptyList(), noFixes, "earthquake", "earthpower"))!!
+        assertEquals("Grassy Terrain", line.name)
+        assertEquals("Halves Earthquake, you have it", line.note)
+        assertNull("nothing to press", line.fix)
+        assertNull("Earth Power is not halved", terrainLine(data, team, detail("Ground", emptyList(), noFixes, "earthpower")))
+        assertNull(terrainLine(data, teamOf(mon("heatran")), detail("Ground", emptyList(), noFixes, "earthquake")))
+        assertNull(terrainLine(data, team, detail("Fire", emptyList(), noFixes, "earthquake")))
+        assertEquals("Misty Terrain", terrainLine(data, teamOf(mon("heatran", moves = arrayOf("mistyterrain"))), detail("Dragon", emptyList(), noFixes))!!.name)
+    }
+
+    @Test fun fixesSayWhatGoesAndWhatComes() {
+        val team = teamOf(mon("heatran", item = "leftovers", moves = arrayOf("protect")), mon("incineroar"), mon("garchomp"), mon("snorlax"), mon("mamoswine"), mon("gengar"))
+        val rotom = add("rotomwash").suggestion
+        val fixes = noFixes.copy(
+            resisters = listOf(rotom, add("corviknight").suggestion), berries = listOf(0 to ItemSuggestion("shucaberry", 1.0, listOf(why))),
+            moves = listOf(Fix.AddMove(0, "earthpower", 0, why), Fix.AddMove(0, "earthpower", null, why)), swaps = listOf(Swap(1, rotom)),
+        )
+        val d = detail("Ground", listOf(MemberExposure(0, "heatran", 4.0, null), MemberExposure(1, "incineroar", 2.0, null)), fixes)
+        val lines = fixLines(data, team, d)
+        assertEquals(listOf("Leftovers" to "Shuca Berry"), lines.berries.map { it.old to it.new })
+        assertEquals(listOf("Protect" to "Earth Power", "Empty place" to "Earth Power"), lines.moves.map { it.old to it.new })
+        // The brain's own swap keeps its place; other resisters replace the most exposed member, each once.
+        assertEquals(listOf("Incineroar" to "Rotom-Wash", "Heatran" to "Corviknight"), lines.swaps.map { it.old to it.new })
+        assertTrue(lines.swaps.all { it.notOwned && it.button == "Swap in" })
+        lines.all.forEach { l -> assertNotNull(l.spoken, applyFix(data, team, l.fix!!)) }
+        // With a free place a resister is added instead.
+        val open = fixLines(data, teamOf(mon("heatran")), d.copy(fixes = noFixes.copy(resisters = listOf(rotom))))
+        assertEquals(listOf("Add"), open.swaps.map { it.button })
+        assertTrue(fixLines(data, team, d.copy(fixes = noFixes)).isEmpty)
+    }
+
+    @Test fun theShareIsOfTheThreatsOwnSets() {
+        val f = MetaFixtures.format(MetaFixtures.mon("garchomp", 1, 0.3, moves = listOf(Share("earthquake", 0.98))))
+        val use = ThreatUse(mon("garchomp"), "Meta", "earthquake", emptyList())
+        assertEquals(0.98, carryShare(use, f)!!, 0.0)
+        assertNull(carryShare(use.copy(moveId = "earthpower"), f))
+        assertNull(carryShare(use, null))
     }
 
     @Test fun problemsComeInTheSpecOrder() {

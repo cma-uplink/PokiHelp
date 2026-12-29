@@ -1,75 +1,60 @@
 package app.pokihelp.feature.speed
 
 import app.pokihelp.RealData
-import app.pokihelp.core.designsystem.ProDense
-import app.pokihelp.core.designsystem.StandardDense
 import app.pokihelp.core.domain.damage.Weather
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** tableSpec(row width, benchmarks, rank, column, You column, name minimum), all in dp, with widths close to the measured ones. */
+/** What the table says of itself: the Modifiers summary, the note under it, and what TalkBack reads for a row. */
 class TierLayoutTest {
     private val data = RealData.data
 
-    @Test fun phone411ShowsEveryColumn() {
-        val s = tableSpec(379f, 3, rankDp = 26f, colDp = 35f, youDp = 52f, nameMinDp = 100f)
-        assertEquals(TableSpec(true, 3, 116f), s)
-    }
-
-    @Test fun proModesSmallerSpriteGivesItsRoomToNamesAndColumns() {
-        assertEquals(T_SPRITE, StandardDense.listSprite.value) // pro off: the same table as before
-        val pro = ProDense.listSprite.value
-        assertEquals(TableSpec(true, 3, 124f), tableSpec(379f, 3, 26f, 35f, 52f, 100f, pro)) // 116 + 8
-        assertEquals(2, tableSpec(328f, 3, 26f, 35f, 0f, 125f).valueCols)
-        assertEquals(3, tableSpec(328f, 3, 26f, 35f, 0f, 125f, pro).valueCols) // a column kept at 360dp
-    }
-
-    @Test fun phone360Drops0SpFirst() = assertEquals(2, tableSpec(328f, 3, 26f, 35f, 52f, 100f).valueCols)
-
-    @Test fun phone320AtFont1KeepsRankAndMax() {
-        val s = tableSpec(288f, 3, 26f, 35f, 52f, 100f)
-        assertTrue(s.showRank)
-        assertEquals(1, s.valueCols)
-    }
-
-    @Test fun phone320AtFont13KeepsMaxAndYouAndDropsTheRank() {
-        val s = tableSpec(288f, 3, 34f, 46f, 66f, 130f)
-        assertFalse(s.showRank)
-        assertEquals(1, s.valueCols) // Max only; 0 SP and 32 SP go to TalkBack and the details
-        assertEquals(108f, s.nameDp, 0.01f)
-    }
-
-    @Test fun unpinnedTheYouRoomGoesToNames() {
-        val s = tableSpec(379f, 3, 26f, 35f, youDp = 0f, nameMinDp = 100f)
-        assertEquals(TableSpec(true, 3, 172f), s) // 116 + the 52dp column and its 4dp gap
-        assertEquals(2, tableSpec(379f, 3, 26f, 35f, 52f + 20f, 100f).valueCols) // a much wider You column drops 0 SP
-    }
-
-    @Test fun pinningMayDropOneColumnOnce() {
-        // A name block that must hold a 125dp chip pair: all columns unpinned, 0 SP goes when You appears.
-        assertEquals(3, tableSpec(379f, 3, 26f, 35f, 0f, 125f).valueCols)
-        assertEquals(2, tableSpec(379f, 3, 26f, 35f, 52f, 125f).valueCols)
-    }
-
-    @Test fun hpAndBstHaveFewerColumns() {
-        assertEquals(2, tableSpec(379f, 2, 26f, 35f, 52f, 100f).valueCols)
-        assertEquals(1, tableSpec(379f, 1, 26f, 35f, 52f, 100f).valueCols)
-    }
-
     @Test fun modifierSummaryIsShort() {
         assertEquals("None", modifierSummary(SpeedInputs()))
-        val i = SpeedInputs(weather = Weather.RAIN, tailwind = true, pin = PinConfig("garchomp", mods = SpeedMods(scarf = true, stage = 1)))
+        val i = SpeedInputs(weather = Weather.RAIN, tailwind = true, everyone = SpeedMods(scarf = true, stage = 1))
         assertEquals("Rain · Tailwind · Scarf · +1", modifierSummary(i))
         assertEquals("Rain · Their Tailwind · Trick Room · Scarf · +1", modifierSummary(i.copy(teamMode = true, trickRoom = true)))
-        assertEquals("My Tailwind · Para · -1", modifierSummary(SpeedInputs(teamMode = true, myTailwind = true, pin = PinConfig("x", mods = SpeedMods(paralyzed = true, stage = -1)))))
+        assertEquals("My Tailwind · Para · -1", modifierSummary(SpeedInputs(teamMode = true, myTailwind = true, everyone = SpeedMods(paralyzed = true, stage = -1))))
+        // The pin's own stand under Adjust, where they are set and cleared.
+        assertEquals("None", modifierSummary(SpeedInputs(pin = PinConfig("garchomp", mods = SpeedMods(scarf = true, stage = 1)))))
+    }
+
+    @Test fun theFieldRowNamesTheSideThatHasTailwind() {
+        assertEquals("None", fieldText(SpeedInputs()))
+        assertEquals("Tailwind", fieldText(SpeedInputs(tailwind = true)))
+        assertEquals("My Tailwind", fieldText(SpeedInputs(teamMode = true, myTailwind = true)))
+        assertEquals("Their Tailwind", fieldText(SpeedInputs(teamMode = true, tailwind = true)))
+        assertEquals(1, Regex("Tailwind").findAll(fieldText(SpeedInputs(teamMode = true, tailwind = true, myTailwind = true))).count())
+    }
+
+    @Test fun tailwindGoesIntoMyTeamForBothSides() {
+        val both = withTeamMode(SpeedInputs(tailwind = true), true)
+        assertEquals(listOf(true, true), listOf(both.tailwind, both.myTailwind))
+        assertEquals(listOf(true, false), withTeamMode(both, false).let { listOf(it.tailwind, it.myTailwind) })
+        // One side's Tailwind is not everyone's.
+        assertEquals(listOf(false, false), withTeamMode(both.copy(tailwind = false), false).let { listOf(it.tailwind, it.myTailwind) })
+        assertEquals(both, withTeamMode(both, true))
     }
 
     @Test fun rowsReadEveryBenchmarkAndTheUnmodifiedValue() {
-        val e = SpeedEntry.Tier(statRow(data.speciesById.getValue("garchomp"), StatKind.SPE, tailwind = true), null)
+        val e = SpeedTier(statRow(data.speciesById.getValue("garchomp"), StatKind.SPE, tailwind = true), null)
         assertEquals("Garchomp, Dragon and Ground. Spe: 0 SP 244, 32 SP 308, Max 338. Unmodified 169.", tierSpoken(e, boosted = false))
-        val plain = SpeedEntry.Tier(statRow(data.speciesById.getValue("garchomp"), StatKind.SPE), null)
+        val plain = SpeedTier(statRow(data.speciesById.getValue("garchomp"), StatKind.SPE), null)
         assertEquals("Garchomp, Dragon and Ground. Spe: 0 SP 122, 32 SP 154, Max 169. Doubled by its weather ability.", tierSpoken(plain, boosted = true))
+    }
+
+    @Test fun modifiersForEveryoneAreInTheSummaryOnce() {
+        val i = SpeedInputs(electric = true, everyone = SpeedMods(scarf = true), pin = PinConfig("garchomp", mods = SpeedMods(scarf = true)))
+        assertEquals("Electric Terrain · Scarf", modifierSummary(i))
+        assertEquals("Tailwind", modifierSummary(SpeedInputs(teamMode = true, tailwind = true, myTailwind = true))) // both sides
+    }
+
+    @Test fun theNoteSaysWhatNarrowsOrTurnsTheTable() {
+        assertEquals("Level 50", tableNote(SpeedInputs()))
+        assertEquals("Level 50 · Dragon · Lowest first", tableNote(SpeedInputs(types = setOf("Dragon"), lowestFirst = true)))
+        assertEquals("Level 50 · Slowest first", tableNote(SpeedInputs(trickRoom = true)))
+        assertEquals("Level 50", tableNote(SpeedInputs(kind = StatKind.ATK, trickRoom = true))) // Trick Room is about Speed only
+        assertEquals("", tableNote(SpeedInputs(kind = StatKind.BST))) // the same at every level
+        assertEquals("Dragon", tableNote(SpeedInputs(kind = StatKind.BST, types = setOf("Dragon"))))
     }
 }

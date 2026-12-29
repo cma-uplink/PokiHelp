@@ -2,22 +2,31 @@ package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +47,8 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
@@ -239,4 +250,60 @@ fun HpMeter(fraction: Float, modifier: Modifier = Modifier, height: Dp = BarHeig
     val x = MaterialTheme.pokiColors
     val fill = when { fraction > 0.5f -> x.success; fraction > 0.2f -> x.warning; else -> MaterialTheme.colorScheme.error }
     Canvas(modifier.fillMaxWidth().height(height)) { drawValueBar(fraction, fill, x.track) }
+}
+
+/** One Pokémon of a [SpriteStrip]; [badge] is its number when the order of the choice counts. */
+data class SpritePick(val spriteId: String?, val type: String, val name: String, val chosen: Boolean = false, val badge: Int? = null)
+
+private val STRIP_SPRITE = 48.dp
+private val STRIP_GAP = 8.dp
+
+/** Six Pokémon in one line to tap: 48dp sprites 8dp apart, smaller where the line is short (each still 48dp to tap down to a line of 288dp). The chosen ones have the ink outline and, with a [SpritePick.badge], their number. */
+@Composable
+fun SpriteStrip(picks: List<SpritePick>, modifier: Modifier = Modifier, enabled: Boolean = true, onPick: ((Int) -> Unit)? = null) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val side = minOf(STRIP_SPRITE, (maxWidth - STRIP_GAP * 5) / 6)
+    val short = side < STRIP_SPRITE
+    val cell = if (short) maxWidth / 6 else side // on a short line the room between the sprites is tapped too
+    val pick = MaterialTheme.selection
+    Row(horizontalArrangement = Arrangement.spacedBy(if (short) 0.dp else STRIP_GAP)) {
+        picks.forEachIndexed { i, p ->
+            Box(
+                Modifier.size(cell, STRIP_SPRITE)
+                    .then(if (onPick != null) Modifier.pixelClickable(enabled = enabled, role = Role.Button) { onPick(i) } else Modifier)
+                    .semantics(mergeDescendants = true) { contentDescription = p.name + (p.badge?.let { ", number $it" } ?: ""); if (onPick != null) selected = p.chosen },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(side)
+                        .then(if (p.chosen) Modifier.drawBehind { val o = 3.dp.toPx(); drawRect(pick.fill, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier)
+                        .then(if (p.chosen) Modifier.drawBehind { val o = 1.dp.toPx(); drawRect(pick.content, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier),
+                ) {
+                    SpriteSlot(p.spriteId, p.type, side, contentDescription = null, peekable = onPick == null, tapRetries = false)
+                    if (p.badge != null) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(18.dp).background(pick.fill, PixelShapes.c2), contentAlignment = Alignment.Center) {
+                        Text("${p.badge}", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, fontWeight = FontWeight.SemiBold, color = pick.content)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A short list of answers in a [PickerDialog], one line each; the chosen one is the ink row with its check. A tap applies at once. */
+@Composable
+fun ChoiceLines(options: List<String>, chosen: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) = Column(modifier.fillMaxWidth().selectableGroup().padding(bottom = 8.dp)) {
+    val pick = MaterialTheme.selection
+    options.forEachIndexed { i, o ->
+        val on = i == chosen
+        Box(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp).then(if (on) Modifier.pixelSurface(PixelShapes.c4, pick.fill, pick.fill) else Modifier)
+                .selectable(on, role = Role.RadioButton) { onPick(i) },
+        ) {
+            if (on) SelectedNotch(pick.notch)
+            Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(o, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, color = if (on) pick.content else Color.Unspecified)
+                if (on) PixelGlyph(Glyphs.check, tint = pick.content)
+            }
+        }
+        if (!on && i + 1 != chosen && i < options.lastIndex) PixelDivider(Modifier.padding(horizontal = 16.dp))
+    }
 }

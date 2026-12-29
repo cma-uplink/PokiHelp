@@ -103,7 +103,7 @@ internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifi
  * 48dp target. The whole line is one [link]. A narrow phone wraps it, so the date is never cut off.
  */
 @Composable
-private fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier, stacked: LiveSourceLines? = null) {
+internal fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier, stacked: LiveSourceLines? = null) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val uri = LocalUriHandler.current
     var textPx by remember { mutableIntStateOf(0) } // two lines take their own height, so they never touch the line below

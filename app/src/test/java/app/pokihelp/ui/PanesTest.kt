@@ -88,7 +88,8 @@ class PanesTest {
         }
         assertFalse(fillsWindow(Routes.KO_ODDS, WidthClass.Expanded, 800.dp))
         assertTrue(fillsWindow(Routes.COMPARE, WidthClass.Medium, 800.dp)); assertFalse(fillsWindow(Routes.COMPARE, WidthClass.Compact, 800.dp))
-        (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
+        (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES, Routes.SPEED, Routes.PRO)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
+        assertFalse(fillsWindow(Routes.TYPE_CHART, WidthClass.Expanded, 800.dp)) // a page of one column
     }
 
     @Test fun theShellAndPagesAreWired() {

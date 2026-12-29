@@ -106,6 +106,7 @@ import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.parseReleaseNotes
 import app.pokihelp.core.data.whatsNewDot
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
@@ -751,7 +752,7 @@ fun PokiHelpAppUi(
                             // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
                             Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
                             Routes.GUIDED -> STEP_BY_STEP
-                            Routes.WEAKNESS -> "Weakness"
+                            Routes.WEAKNESS -> topBarTitle.current ?: "Weakness"
                             Routes.MATCH_FINDER -> "Find by matchup"
                             Routes.PLANNER -> "Battle plan"
                             Routes.META_CHECK -> "Meta check"
@@ -770,11 +771,12 @@ fun PokiHelpAppUi(
                             Routes.MATCH_EDIT -> "Match"
                             Routes.MATCH_STATS -> "Match stats"
                             Routes.SEASONS -> "Season goals"
-                            Routes.DRILLS -> "Train"
+                            Routes.DRILLS -> topBarTitle.current ?: "Train"
                             Routes.TEAM_SHEET -> "Team sheet"
                             Routes.ABILITY -> topBarTitle.current ?: "Ability"
                             Routes.ITEM -> topBarTitle.current ?: "Item"
                             Routes.MOVE -> topBarTitle.current ?: "Move"
+                            Routes.REGULATION_DETAIL -> topBarTitle.current ?: "Regulation"
                             else -> "Regulation"
                         }
                         SubTopBar(subTitle, topBarHelp.current, actions = { topBarEnd.current?.invoke() }) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
@@ -911,7 +913,7 @@ fun PokiHelpAppUi(
                             ) { entry -> Dissolving {
                                 data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { handoff(entry, Routes.TEAMS) }, onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
+                            composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 val file = regulationFile
@@ -990,7 +992,10 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"), optional("advanced"))) { entry -> Dissolving {
                                 data?.let {
-                                    MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), entry.arg("advanced"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
+                                    MatchFinderScreen(
+                                        it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), entry.arg("advanced"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
+                                        onCompare = { a, b -> open(entry, Routes.compare(a, b)) },
+                                    )
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"), optional("foe"))) { entry -> Dissolving {
@@ -1079,7 +1084,7 @@ fun PokiHelpAppUi(
                                 data?.let { SeasonsScreen(onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.DRILLS, arguments = listOf(optional("mode"))) { entry -> Dissolving {
-                                data?.let { DrillsScreen(it, entry.arg("mode")) } ?: LoadingSkeleton()
+                                data?.let { DrillsScreen(it, entry.arg("mode"), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TEAM_SHEET, arguments = listOf(str("team"))) { entry -> Dissolving {
                                 data?.let { TeamSheetScreen(it, entry.arg("team").orEmpty()) } ?: LoadingSkeleton()

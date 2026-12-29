@@ -47,7 +47,7 @@ class FixOption(
  * plan, every job and the crowded-role limits; nothing the user marked "Don't suggest" comes in; the Pokémon a "Built around" team is
  * built around stays, and so does a slot with a locked move.
  */
-private class FixGuard(brain: TeamBrain, private val data: GameData, team: Team) {
+internal class FixGuard(brain: TeamBrain, private val data: GameData, team: Team) {
     private val b = brain as? DefaultTeamBrain
     val slots = sixSlots(team)
     private val facts: (TeamSlot) -> Member? = b?.let { it::member } ?: { memberFacts(data, it) }

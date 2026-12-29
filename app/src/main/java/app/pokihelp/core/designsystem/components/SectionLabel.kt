@@ -88,14 +88,14 @@ fun Modifier.drawnSize(width: Dp, height: Dp): Modifier = layout { m, _ ->
 
 /**
  * A small text button: the label alone in the accent colour with a 48dp target. The end of its line is the end of its text
- * ([atEnd]), so a link lines up with the page edge.
+ * ([atEnd]), so a link lines up with the page edge. [pad]: room beside the words inside the target, for links that stand side by side.
  */
 @Composable
-fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label, atEnd: Boolean = true, icon: Glyph? = null) {
+fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label, atEnd: Boolean = true, pad: Dp = 0.dp, icon: Glyph? = null) {
     val c = MaterialTheme.colorScheme
     Box(
         modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; if (enabled) onClick { onClick(); true } else disabled() },
+            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; if (enabled) onClick { onClick(); true } else disabled() }.padding(horizontal = pad),
         contentAlignment = if (atEnd) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         val ink = if (enabled) c.primary else c.onSurfaceVariant

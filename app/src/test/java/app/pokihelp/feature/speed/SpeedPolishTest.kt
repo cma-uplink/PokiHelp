@@ -1,23 +1,26 @@
 package app.pokihelp.feature.speed
 
+import androidx.lifecycle.SavedStateHandle
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.asBestPair
 import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import app.pokihelp.core.data.meta.asBestPair
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +28,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import androidx.lifecycle.SavedStateHandle
 
 /** J3: weather on the list and the pin, the You difference column, the meta outspeed share, the new actions. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,9 +72,9 @@ class SpeedPolishTest {
 
     @Test fun eachRowCarriesItsDifferenceFromThePin() {
         val st = buildSpeedState(data, garchomp)
-        val tiers = st.entries.filterIsInstance<SpeedEntry.Tier>()
+        val tiers = st.entries
         assertTrue(tiers.all { it.diff == 169 - it.row.key })
-        assertTrue(buildSpeedState(data, SpeedInputs()).entries.filterIsInstance<SpeedEntry.Tier>().all { it.diff == null })
+        assertTrue(buildSpeedState(data, SpeedInputs()).entries.all { it.diff == null })
         assertEquals("+12", signedDiff(12))
         assertEquals("-5", signedDiff(-5))
     }
@@ -120,8 +122,8 @@ class SpeedPolishTest {
             assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
             vm.onPin("garchomp")
             vm.onPinMods(SpeedMods(scarf = true, stage = 1))
-            vm.onPin("weavile") // a long press on another row keeps the chips
-            assertEquals(PinConfig("weavile", 32, SpeedNature.PLUS, SpeedMods(scarf = true, stage = 1)), vm.state.value.inputs.pin)
+            vm.onPin("weavile") // the Scarf was Garchomp's
+            assertEquals(PinConfig("weavile", 32, SpeedNature.PLUS), vm.state.value.inputs.pin)
             vm.onPin(null)
             vm.onPin("garchomp")
             assertEquals(PinConfig("garchomp"), vm.state.value.inputs.pin) // after unpinning it starts fresh
@@ -150,15 +152,10 @@ class SpeedPolishTest {
         assertEquals(4, diffChars(buildSpeedState(data, garchomp).entries)) // an ordinary pin keeps the same width: no reflow
         val fast = garchomp.copy(tailwind = true, pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true, stage = 2)))
         val st = buildSpeedState(data, fast)
-        val widest = st.entries.filterIsInstance<SpeedEntry.Tier>().maxOf { signedDiff(it.diff!!).length }
+        val widest = st.entries.maxOf { signedDiff(it.diff!!).length }
         assertTrue(widest >= 4)
         assertEquals(widest.coerceAtLeast(4), diffChars(st.entries)) // "+1014" gets 5, never clipped
         assertEquals("+1014", signedDiff(1014))
-    }
-
-    @Test fun narrowLargeTextDropsToNameMaxAndYou() {
-        // 320dp at 1.3: a 288dp row keeps only the name, Max and You (no rank), all on one line.
-        assertFalse(tableSpec(288f, 3, 34f, 46f, 68f, 130f).showRank) // narrowest table: name, Max and You only
     }
 
     @Test fun inputsSurviveProcessDeath() {
@@ -182,13 +179,13 @@ class SpeedPolishTest {
     }
 
     @Test fun trickRoomAndTieShowTheRealMargin() {
-        // Trick Room: yours is 20 slower (down arrow, "-20") and moves first (green).
+        // Trick Room: yours is 20 slower ("-20") and moves first (green).
         assertEquals(Order.FIRST, orderOf(100, 120, reversed = true))
         assertEquals("Yours is 20 slower, you move first.", diffSpoken(-20, Order.FIRST, StatKind.SPE, null))
-        assertTrue(SPEED_HELP.lines.any { "Trick Room" in it && "down arrow turns green" in it })
+        assertTrue(SPEED_HELP.lines.any { "Trick Room" in it && "a minus turns green" in it })
         // Pin at 122 = Garchomp's 0 SP: a tie on that column, but its Max (169) is 47 ahead, and that number is kept.
         val st = buildSpeedState(data, SpeedInputs(pin = PinConfig("garchomp", 0, SpeedNature.NEUTRAL)))
-        val row = st.entries.filterIsInstance<SpeedEntry.Tier>().first { it.row.species.id == "garchomp" }
+        val row = st.entries.first { it.row.species.id == "garchomp" }
         assertEquals(Order.TIE, row.vsPinned)
         assertEquals(-47, row.diff)
         assertEquals("Ties yours at 0 SP 122.", diffSpoken(row.diff!!, row.vsPinned!!, StatKind.SPE, row.tie))
@@ -213,9 +210,40 @@ class SpeedPolishTest {
         assertEquals(dry, metaSpeedIn(150, Weather.SUN, true, data, rain)) // no Chlorophyll user: unchanged
     }
 
-    @Test fun stagesAreSpokenAndModeSwitchClearsTheChips() {
-        assertEquals("Speed stage minus 1", stageSpoken(-1))
-        assertEquals("Speed stage plus 2", stageSpoken(2))
+    @Test fun electricTerrainDoublesMetaSurgeSurfers() {
+        val raichu = data.species.first { fieldRush(it, Weather.NONE, electric = true) }
+        val f = usageFile(doubles = format(mon(raichu.id, 1, 0.3, abilities = listOf(Share("surgesurfer", 0.9))), mon("incineroar", 2, 0.2)))
+        fun all(m: MetaSpeedShare) = m.outspeeds + m.ties + m.outspedBy
+        val plain = metaSpeedIn(150, Weather.NONE, data, f.doubles)!!
+        val lit = metaSpeedIn(150, Weather.NONE, data, f.doubles, electric = true)!!
+        assertEquals(all(plain).first { it.id != "incineroar" }.speed * 2, all(lit).first { it.id != "incineroar" }.speed)
+        assertEquals(all(plain).first { it.id == "incineroar" }.speed, all(lit).first { it.id == "incineroar" }.speed)
+        // The pinned one counts it too: twice as fast, so it passes more.
+        val pin = SpeedInputs(pin = PinConfig(raichu.id))
+        assertEquals(1.0, buildSpeedState(data, pin.copy(electric = true), usage = usage.asBestPair()).meta!!.share, 1e-9)
+    }
+
+    @Test fun newGameDataKeepsWhatThePlayerSet() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val games = MutableStateFlow(data)
+            val vm = SpeedViewModel(data, work = kotlinx.coroutines.Dispatchers.Unconfined, games = games)
+            vm.onPin("garchomp"); vm.onWeather(Weather.RAIN)
+            val faster = data.copy(species = data.species.map { if (it.id == "garchomp") it.copy(baseStats = it.baseStats.copy(spe = 150)) else it })
+            val before = vm.state.value.pinnedValue
+            games.value = faster
+            assertTrue(vm.state.value.pinnedValue > before)
+            assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
+            // A pin the new data no longer has is let go; the rest stays.
+            games.value = data.copy(species = data.species.filter { it.id != "garchomp" })
+            assertNull(vm.state.value.inputs.pin)
+            assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
+        } finally {
+            releaseMain()
+        }
+    }
+
+    @Test fun modeSwitchClearsTheChips() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             val vm = SpeedViewModel(data, work = kotlinx.coroutines.Dispatchers.Unconfined)
@@ -224,6 +252,26 @@ class SpeedPolishTest {
             vm.onTeamMode(true)
             assertEquals(SpeedMods(), vm.state.value.inputs.pin!!.mods)
             assertEquals("garchomp", vm.state.value.inputs.pin!!.speciesId)
+        } finally {
+            releaseMain()
+        }
+    }
+
+    @Test fun aTeamMembersBuildChangesStatByStatAndClearKeepsThePokemon() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val vm = SpeedViewModel(data, work = kotlinx.coroutines.Dispatchers.Unconfined)
+            vm.onPinAs(PinConfig("garchomp", 32, natureOf = Nature.JOLLY, spread = Stats(2, 32, 0, 0, 0, 32)))
+            vm.onPinSp(10)
+            val pin = vm.state.value.inputs.pin!!
+            assertEquals(listOf(10, 32), listOf(StatKind.SPE, StatKind.ATK).map(pin::spFor)) // only the ranked stat moved
+            vm.onPinNature(Nature.ADAMANT)
+            assertEquals(SpeedNature.PLUS, vm.state.value.inputs.pin!!.natureFor(StatKind.ATK))
+            vm.onEveryone(SpeedMods(paralyzed = true)); vm.onElectric(true); vm.onWeather(Weather.RAIN); vm.onTailwind(true); vm.onTrickRoom(true)
+            vm.onPinMods(SpeedMods(scarf = true))
+            vm.onClearModifiers()
+            assertEquals("None", modifierSummary(vm.state.value.inputs))
+            assertEquals("the pin's own stay", pin.copy(natureOf = Nature.ADAMANT, mods = SpeedMods(scarf = true)), vm.state.value.inputs.pin)
         } finally {
             releaseMain()
         }
