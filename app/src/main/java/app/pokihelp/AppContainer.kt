@@ -1,5 +1,6 @@
 package app.pokihelp
 
+import app.pokihelp.feature.ranked.linkVersions
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
@@ -156,7 +157,9 @@ class AppContainer(context: Context) {
     val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
-    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.keepLostVersions() }
+    /** Whether older matches got their team version ([linkVersions]). The versions of deleted teams stay until then: they name some of them. */
+    private val versionsLinked = CompletableDeferred<Boolean>()
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { !versionsLinked.await() || teamsFile.keepLostVersions() }
     val teamEdits = TeamEditBus(teamSaver)
     // Pro tools (pro spec 4.2): usage, tournament, regulation and effect files, fetched beside champions.json; the match log.
     val meta = MetaRepository(
@@ -198,6 +201,8 @@ class AppContainer(context: Context) {
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         // After the first frame, as is the alert job below: on a busy phone the start-up threads took the cores from the main thread.
         appScope.launch(Dispatchers.IO) { afterFirstFrame(); app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
+        // Matches of older app versions learn which team version they were played with, while the team's history still knows it.
+        appScope.launch(Dispatchers.IO) { afterFirstFrame(); versionsLinked.complete(linkVersions(matches, teams.teams, teamHistory)) }
         // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
         appScope.launch(Dispatchers.IO) { afterFirstFrame(); syncNotifyJobs() }
     }

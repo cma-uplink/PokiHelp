@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.ranked.withVersionKeys
+import app.pokihelp.feature.ranked.knownVersions
 import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.BlocksStore
 import app.pokihelp.core.data.HISTORY_NAMED_MAX
@@ -186,7 +188,9 @@ class BackupStores(
      */
     suspend fun restore(backup: BackupExtras, teamIds: Set<String>?, moved: Map<String, String> = emptyMap()): ExtrasRestored {
         val e = backup.copy(
-            matches = backup.matches.map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
+            // An older backup's matches find their team version in the history beside them, even when that history has no room here.
+            matches = withVersionKeys(backup.matches, knownVersions(backup.history.values.flatten().map { it.team.slots }, backup.matches))
+                .map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
             history = backup.history.entries.groupBy({ moved[it.key] ?: it.key }, { it.value }).mapValues { it.value.flatten() },
             blocks = backup.blocks.map { b -> b.teamId?.let(moved::get)?.let { b.copy(teamId = it) } ?: b },
         )

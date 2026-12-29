@@ -48,4 +48,16 @@ class TeamHashTest {
         for (other in listOf(chomp.copy(item = "choicescarf"), chomp.copy(ability = "sandveil"), chomp.copy(moves = listOf("dragonclaw", null, null, null)), chomp.copy(speciesId = "gible")))
             assertNotEquals("$other", k, versionKey(listOf(other, incin)))
     }
+
+    /** Dragging a member or a move to another place is the same team; a move changed and changed back is too. */
+    @Test fun theVersionKeyDoesNotDependOnAnyOrder() {
+        val four = chomp.copy(moves = listOf("dragonclaw", "earthquake", "protect", null))
+        val k = versionKey(listOf(four, incin))
+        assertEquals("members", k, versionKey(listOf(incin, four)))
+        assertEquals("moves", k, versionKey(listOf(four.copy(moves = listOf(null, "protect", "dragonclaw", "earthquake")), incin)))
+        val changed = four.copy(moves = four.moves.map { if (it == "protect") "rockslide" else it })
+        assertNotEquals(k, versionKey(listOf(changed, incin)))
+        assertEquals(k, versionKey(listOf(changed.copy(moves = changed.moves.map { if (it == "rockslide") "protect" else it }), incin)))
+        assertNotEquals("a move of another member", k, versionKey(listOf(four.copy(moves = incin.moves), incin.copy(moves = four.moves))))
+    }
 }

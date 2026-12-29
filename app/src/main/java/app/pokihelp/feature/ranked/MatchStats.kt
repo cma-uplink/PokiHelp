@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.domain.brain.canFixLoss
+import app.pokihelp.core.data.GameData
 import java.time.LocalDate
 import app.pokihelp.core.data.pro.versionKey
 import app.pokihelp.core.data.TeamSlot
@@ -107,17 +109,48 @@ fun versionSplit(matches: List<MatchRecord>, current: String, known: Map<String,
     matches.partition { versionOf(it, known) == current }.let { (now, before) -> winLoss(now) to winLoss(before) }
 
 /**
- * [versionLine] of the team version [match] was played with, against that team's earlier versions in the same format. Null without a team
- * or its version.
+ * [versionLine] of the team version [match] was played with, against that team's earlier versions in the same format; of the version
+ * its fix made, once that one has played ([MatchRecord.fixedVersion]). Null without a team or its version.
  */
 fun versionRecord(matches: List<MatchRecord>, match: MatchRecord, known: Map<String, String> = knownVersions(emptyList(), matches)): String? {
-    val key = versionOf(match, known)
-    if (match.teamId == null || key.isBlank()) return null
+    if (match.teamId == null) return null
     val games = matches.filter { it.teamId == match.teamId && it.format == match.format }
+    val key = match.fixedVersion.takeIf { f -> f.isNotBlank() && games.any { versionOf(it, known) == f } } ?: versionOf(match, known)
+    if (key.isBlank()) return null
     val now = games.filter { versionOf(it, known) == key }.ifEmpty { return null }
     val since = now.minOf { it.at }
     return versionLine(winLoss(now), winLoss(games.filter { versionOf(it, known) != key && it.at < since }))
 }
+
+/** Whether a team of [slots] is another version than the one [match] was played with. A match that kept neither key nor hash can't tell. */
+fun editedSince(match: MatchRecord, slots: List<TeamSlot>, known: Map<String, String>): Boolean {
+    val key = versionOf(match, known)
+    return key.isNotBlank() && key != versionKey(slots) && key != teamHash(slots)
+}
+
+/** "By team version" on the Stats page: [teamId]'s record with the version of now and with the ones before, in one [format]. */
+class VersionStats(val teamId: String, val format: BattleFormat?, val now: WinLoss, val before: WinLoss, val old: List<Pair<String, StatRow>>)
+
+/**
+ * The versions of [teamId] in [matches], with [slots] as the team is now (null once it is deleted). It hashes up to 60 saved versions and
+ * goes through the whole log, so call it off the main thread.
+ */
+fun versionStats(teamId: String, format: BattleFormat?, matches: List<MatchRecord>, slots: List<TeamSlot>?, history: List<TeamVersion>, timeText: (Long) -> String): VersionStats {
+    val known = knownVersions(history.map { it.team.slots } + listOfNotNull(slots), matches)
+    val games = inFormat(matches, format).filter { it.teamId == teamId }
+    // A deleted team has no version of now: the one it last played with stands for it.
+    val current = slots?.let(::versionKey) ?: games.maxByOrNull { it.at }?.let { versionOf(it, known) }.orEmpty()
+    val (now, before) = versionSplit(games, current, known)
+    val names = history.map { versionKey(it.team.slots) to it }.groupBy({ it.first }, { it.second })
+    return VersionStats(teamId, format, now, before, byVersion(games, known).filter { it.key != current }.map { versionLabel(it.key, current, names[it.key].orEmpty(), timeText) to it })
+}
+
+/** What the log's rows say beyond the match itself: the rating's change, and which losses get "Fix what beat you". */
+class LogExtras(val changes: Map<String, Int> = emptyMap(), val fixable: Set<String> = emptySet())
+
+/** [LogExtras] of the whole log; [teams]: the ids of the saved teams. Off the main thread: it goes through up to 3,000 matches. */
+fun logExtras(data: GameData, matches: List<MatchRecord>, teams: Set<String>): LogExtras =
+    LogExtras(ratingChanges(matches), matches.filter { it.teamId in teams && canFixLoss(data, it) }.mapTo(HashSet()) { it.id })
 
 /** Opponent preview species with 5+ games, by win rate up (all-tie rows count as 50%), then games down, then id; top 5. */
 fun worstMatchups(preview: List<StatRow>): List<StatRow> = preview.filter { it.wl.games >= WORST_MIN_GAMES }
@@ -152,13 +185,12 @@ fun byDay(matches: List<MatchRecord>, zone: ZoneId): List<Pair<LocalDate, List<M
 fun teamChipKeys(rows: List<StatRow>, team: String?): List<String> = rows.map { it.key }.let { if (team != null && team !in it) it + team else it }
 
 /**
- * The team's history names a version by its key: "This version" for the team's slots now; else a history version with the
- * same key (a named one first, then the newest), its name or "Version from 12 Dec, 14:32"; else "Earlier version".
+ * The team's history names a version by its key: "This version" for the team's slots now; else one of [same], the history's versions with
+ * that key (a named one first, then the newest), its name or "Version from 12 Dec, 14:32"; else "Earlier version".
  */
-fun versionLabel(key: String, currentKey: String?, history: List<TeamVersion>, timeText: (Long) -> String): String {
+fun versionLabel(key: String, currentKey: String?, same: List<TeamVersion>, timeText: (Long) -> String): String {
     if (key.isBlank()) return "Unknown version"
     if (key == currentKey) return "This version"
-    val same = history.filter { versionKey(it.team.slots) == key }
     val v = same.filter { it.label != null }.maxByOrNull { it.at } ?: same.maxByOrNull { it.at } ?: return "Earlier version"
     return v.label ?: "Version from ${timeText(v.at)}"
 }

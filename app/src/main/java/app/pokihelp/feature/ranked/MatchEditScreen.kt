@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
@@ -121,7 +123,7 @@ fun withPastedSix(record: MatchRecord, six: List<String>): MatchRecord {
  * and its place, and the shell offers Undo on its snackbar, which outlives this screen.
  */
 @Composable
-fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (MatchRecord, Int) -> Unit = { _, _ -> }) {
+fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (MatchRecord, Int) -> Unit = { _, _ -> }, onUnsaved: (Boolean) -> Unit = {}) {
     val container = LocalAppContainer.current
     val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
@@ -144,7 +146,12 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (
         }
     }
     // Back (the gesture or the bar's arrow, which goes through the same dispatcher) asks before an edit is thrown away.
-    BackHandler(enabled = unsavedMatchEdit(draft, start) || (id == "new" && resultChosen)) { askDiscard = true }
+    val unsaved = unsavedMatchEdit(draft, start) || (id == "new" && resultChosen)
+    BackHandler(enabled = unsaved) { askDiscard = true }
+    // Beside the log other taps can close this page too: the log asks before they do.
+    val tell by rememberUpdatedState(onUnsaved)
+    LaunchedEffect(unsaved) { tell(unsaved) }
+    DisposableEffect(Unit) { onDispose { tell(false) } }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val d = draft
         @Composable fun Titled(content: @Composable () -> Unit) = Column { PageBar(if (id == "new") "Add match" else "Edit match", beside = LocalPageBeside.current); content() }

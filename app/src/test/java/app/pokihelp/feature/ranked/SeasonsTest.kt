@@ -237,6 +237,30 @@ class SeasonsTest {
         assertEquals(1f, f(500, 2_000, 499), 0f)
     }
 
+    /** Only a text that is one number is a number: anything else would turn a finished "Master Ball 3" into rank 3. */
+    @Test fun aRankTextIsANumberOnlyWhenItIsNothingElse() {
+        fun of(text: String) = rankTarget(Goal("r", GoalKind.RANK, label = text))
+        mapOf("500" to 500, "5,000" to 5_000, "1,000,000" to 1_000_000, "Top 5,000" to 5_000, "top 500" to 500, "Rank 12" to 12, "#500" to 500, "Top #500" to 500, " Top 100 " to 100)
+            .forEach { (text, n) -> assertEquals(text, n, of(text)) }
+        listOf("Master Ball 3", "Top 5k", "Top 10-50", "Top 50%", "5,00", "500 or better", "Master", "", "0", "99999999999").forEach { assertNull(it, of(it)) }
+    }
+
+    @Test fun aStoredTickStaysTicked() {
+        val old = Goal("r", GoalKind.RANK, label = "Top 5,000", done = true)
+        assertTrue(ranked(goal = old).done)
+        assertTrue("a worse place logged since takes nothing away", ranked(9_000, goal = old).let { it.done && it.fraction == 1f && it.toGo == null })
+        assertTrue(ranked(9_000, goal = old.copy(label = "Master Ball 3")).done)
+        assertFalse(ranked(9_000, goal = old.copy(done = false)).done)
+    }
+
+    @Test fun anotherSeasonSaysWhenItEndedAndWhatItReached() {
+        val nov = dec.copy(id = "n", name = "Season Nov 2026", start = "2026-11-01", end = "2026-11-30")
+        val today = LocalDate.parse("2026-12-19")
+        assertEquals("Ended 30 Nov · 0 matches · 0-0", otherSeasonText(nov.copy(goals = emptyList()), emptyList(), today))
+        val goals = listOf(Goal("a", GoalKind.WINS, 30), Goal("b", GoalKind.RANK, label = "Master", done = true))
+        assertEquals("Ended 30 Nov · 0 matches · 0-0 · 1 of 2 goals done", otherSeasonText(nov.copy(goals = goals), emptyList(), today))
+    }
+
     /** A season as 0.51 saved it: the goal's text was free, and no ranks were kept. */
     @Test fun oldRankGoalsStillLoad() = runBlocking<Unit> {
         val ds = MemoryPrefsStore()

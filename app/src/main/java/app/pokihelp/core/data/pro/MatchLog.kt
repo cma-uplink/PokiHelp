@@ -59,7 +59,8 @@ data class MatchRecord(
     val setId: String? = null,             // Bo3: same id for games of one set
     val game: Int? = null,                 // Bo3: 1..3
     val replayId: String? = null,          // legacy: set only on matches saved by the removed replay review
-    val versionKey: String = "",           // versionKey(slots) at the time; groups team versions. Empty on matches saved by 0.51 and older
+    val versionKey: String = "",           // versionKey(slots) at the time; groups team versions. Empty on older matches until linkVersions finds theirs
+    val fixedVersion: String = "",         // versionKey of the team after "Fix what beat you" was applied for this loss; empty until then
 )
 
 // Defaults written, so a later change of a default never changes what a saved record means.
@@ -83,16 +84,18 @@ fun teamHash(slots: List<TeamSlot>): String = shortHash(buildJsonArray {
 
 /**
  * The team version a match counts for: like [teamHash] without nature and Stat Points, so a new Pokémon, move, item or ability
- * starts a new record and a new spread does not.
+ * starts a new record and a new spread does not. The order of the members and of their moves says nothing about the team, so
+ * both are sorted first.
  */
-fun versionKey(slots: List<TeamSlot>): String = shortHash(buildJsonArray {
-    slots.forEach { s ->
-        addJsonArray {
+fun versionKey(slots: List<TeamSlot>): String {
+    val members = slots.map { s ->
+        buildJsonArray {
             add(s.speciesId); add(s.ability); add(s.item)
-            addJsonArray { s.moves.forEach { add(it) } }
+            addJsonArray { s.moves.sortedBy { it.orEmpty() }.forEach { add(it) } }
         }
     }
-})
+    return shortHash(JsonArray(members.sortedBy { it.toString() }))
+}
 
 private fun shortHash(canonical: JsonArray): String {
     val text = GameJson.encodeToString(JsonArray.serializer(), canonical)

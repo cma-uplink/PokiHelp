@@ -1,5 +1,8 @@
 package app.pokihelp.feature.ranked
 
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.Stable
 import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -91,7 +94,6 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.canFixLoss
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.teams.StartFreshButton
@@ -132,9 +134,9 @@ fun toggleCapped(list: List<String>, id: String, cap: Int): List<String> = when 
  * team: today's name and the hash and version of its slots now. No team: none of them.
  */
 fun withTeam(draft: MatchRecord, original: MatchRecord?, team: Team?): MatchRecord = when {
-    draft.teamId == null -> draft.copy(teamName = "", teamHash = "", versionKey = "")
-    original != null && draft.teamId == original.teamId -> draft.copy(teamName = original.teamName, teamHash = original.teamHash, versionKey = original.versionKey)
-    team != null -> draft.copy(teamName = team.name, teamHash = teamHash(team.slots), versionKey = versionKey(team.slots))
+    draft.teamId == null -> draft.copy(teamName = "", teamHash = "", versionKey = "", fixedVersion = "")
+    original != null && draft.teamId == original.teamId -> draft.copy(teamName = original.teamName, teamHash = original.teamHash, versionKey = original.versionKey, fixedVersion = original.fixedVersion)
+    team != null -> draft.copy(teamName = team.name, teamHash = teamHash(team.slots), versionKey = versionKey(team.slots), fixedVersion = "")
     else -> draft
 }
 
@@ -214,6 +216,20 @@ suspend fun MatchLogStore.remove(id: String): Pair<MatchRecord, Int>? {
 internal fun summaryText(w: WinLoss, short: Boolean): String =
     headerText(w).let { if (short) it.replaceFirst(Regex(" match(es)?"), "") else it }
 
+/** Guards an unsaved edit beside the log: what would close it waits in [waiting] until the user said so. */
+@Stable
+internal class PaneGuard {
+    /** The page beside the log holds changes that are not saved; that page keeps this up to date. */
+    var unsaved by mutableStateOf(false)
+    var waiting by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
+    /** Does [action] at once when nothing is lost by it, else asks first. */
+    fun leave(action: () -> Unit) { if (unsaved) waiting = action else action() }
+    fun discard() { val go = waiting; waiting = null; unsaved = false; go?.invoke() }
+    fun keep() { waiting = null }
+}
+
 /** Beside the log on a wide window: its list is this wide. */
 private val LOG_PANE = 480.dp
 private const val PANE_STATS = "stats"
@@ -238,6 +254,7 @@ fun MatchLogScreen(
     var allFormats by rememberSaveable { mutableStateOf(false) }
     var fixing by rememberSaveable { mutableStateOf<String?>(null) }
     var pane by rememberSaveable { mutableStateOf(PANE_STATS) }
+    val guard = remember { PaneGuard() }
     val today = rememberToday()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val s = state
@@ -246,33 +263,45 @@ fun MatchLogScreen(
         val two = mayShowPageBeside(LocalWidthClass.current, LocalWindowHeight.current) && maxWidth >= LOG_PANE + 360.dp && s.matches.isNotEmpty()
         val teams = teamsState?.teams.orEmpty()
         val saved = remember(teams) { teams.associate { it.id to it.name } }
+        // Null for the first moment only; after a change the last ones stay until the new ones are there.
+        val extras by produceState<LogExtras?>(null, data, s.matches, saved) { value = withContext(Dispatchers.Default) { logExtras(data, s.matches, saved.keys) } }
+        val x = extras
+        if (x == null) { Column { PageBar("Match log"); SkeletonPage(Modifier.padding(screenPadding()), sprite = false) }; return@BoxWithConstraints }
+        fun show(page: String) { if (page != pane) guard.leave { pane = page } }
         val list: @Composable (Dp) -> Unit = { start ->
             MatchLogContent(
                 data, s, f, team, allFormats, today, ZoneId.systemDefault(), saved,
-                onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = { if (two) pane = it else onOpenMatch(it) }, onAdd = { if (two) pane = "new" else onOpenMatch("new") },
-                onStats = { if (two) pane = PANE_STATS else onOpenStats(team) }, onSeasons = { if (two) pane = PANE_SEASONS else onOpenSeasons() }, onTrack = onTrack.takeIf { TRACKER_READY },
-                onStartFresh = container.matches::startFresh, onFix = { fixing = it.id }, startPadding = start,
+                onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = { if (two) show(it) else onOpenMatch(it) }, onAdd = { if (two) show("new") else onOpenMatch("new") },
+                onStats = { if (two) show(PANE_STATS) else onOpenStats(team) }, onSeasons = { if (two) show(PANE_SEASONS) else onOpenSeasons() }, onTrack = onTrack.takeIf { TRACKER_READY },
+                onStartFresh = container.matches::startFresh, onFix = { fixing = it.id }, startPadding = start, extras = x,
                 onDelete = { m ->
                     scope.launch {
                         val gone = container.matches.remove(m.id)
-                        if (gone == null) snackbar.showResult("Couldn't delete the match. Try again.", ResultKind.Failure) else onDeleted(gone.first, gone.second)
+                        if (gone == null) snackbar.showResult("Couldn't delete the match. Try again.", ResultKind.Failure)
+                        else {
+                            // Its open page goes with it: saving that would bring the match back. Undo does that.
+                            if (pane == m.id) { guard.keep(); guard.unsaved = false; pane = PANE_STATS }
+                            onDeleted(gone.first, gone.second)
+                        }
                     }
                 },
             )
         }
         if (!two) list(screenPadding()) else MatchLogPanes({ list(24.dp) }) {
-            key(pane, team) {
+            // Only the stats follow the team filter; an open match or the goals stay as they are.
+            key(pane, team.takeIf { pane == PANE_STATS }) {
                 when (pane) {
                     PANE_STATS -> MatchStatsScreen(data, team, onOpenPokemon)
                     PANE_SEASONS -> SeasonsScreen(onOpenMatches = null)
-                    else -> MatchEditScreen(data, pane, onDone = { pane = PANE_STATS }, onDeleted = onDeleted)
+                    else -> MatchEditScreen(data, pane, onDone = { pane = PANE_STATS }, onDeleted = onDeleted, onUnsaved = { guard.unsaved = it })
                 }
             }
         }
+        if (guard.waiting != null) DiscardDialog(guard::discard, guard::keep)
         val lost = s.matches.firstOrNull { it.id == fixing }
         val lostTeam = lost?.let { m -> teams.firstOrNull { it.id == m.teamId } }
         if (lost != null && lostTeam != null) AfterLossSheet(
-            data, lost, lostTeam, onOpenTeam = { fixing = null; onOpenTeam(lostTeam.id) }, onDismiss = { fixing = null },
+            data, lost, s.matches, lostTeam, onOpenTeam = { fixing = null; onOpenTeam(lostTeam.id) }, onDismiss = { fixing = null },
             onResult = { text, undo ->
                 fixing = null
                 scope.launch {
@@ -299,15 +328,14 @@ fun MatchLogContent(
     savedNames: Map<String, String>, onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
     onStats: () -> Unit, onSeasons: () -> Unit, onTrack: (() -> Unit)?, modifier: Modifier = Modifier,
     onStartFresh: suspend () -> Boolean = { false }, onFix: (MatchRecord) -> Unit = {}, onDelete: (MatchRecord) -> Unit = {}, startPadding: Dp = screenPadding(),
+    /** The screen works these out off the main thread; a preview or a test does it here. */
+    extras: LogExtras = remember(state.matches, savedNames) { logExtras(data, state.matches, savedNames.keys) },
 ) {
     val inFormat = remember(state.matches, format, allFormats) { inFormat(state.matches, format.takeUnless { allFormats }) }
     val chips = remember(inFormat, team, savedNames) { teamChipKeys(byTeam(inFormat), team).map { k -> k to teamNameOf(state.matches, k, savedNames[k]) } }
     val shown = remember(inFormat, team) { (if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }).distinctBy { it.id } }
     val record = remember(shown) { winLoss(shown) }
-    val changes = remember(state.matches) { ratingChanges(state.matches) }
     val days = remember(shown, zone) { byDay(shown, zone) }
-    // A loss whose team is still saved and whose foes are known well enough gets the fix.
-    val fixable = remember(shown, savedNames) { shown.filter { it.teamId in savedNames && canFixLoss(data, it) }.map { it.id }.toSet() }
     val total = state.matches.size + state.unreadable
     val none = state.matches.isEmpty() && !state.error
     val itemMotion = rememberItemMotion() // a deleted match steps out, and back in on Undo
@@ -350,7 +378,7 @@ fun MatchLogContent(
                 item(key = "day $day") { SectionLabel(dayHeading(day, today), Modifier.padding(top = if (i == 0) 6.dp else 14.dp, bottom = 2.dp)) }
                 items(played, key = { it.id }) { m ->
                     DeletableRow({ onDelete(m) }, Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) {
-                        MatchRow(data, m, changes[m.id], { onOpenMatch(m.id) }, { onDelete(m) }, if (m.id in fixable) ({ onFix(m) }) else null)
+                        MatchRow(data, m, extras.changes[m.id], { onOpenMatch(m.id) }, { onDelete(m) }, if (m.id in extras.fixable) ({ onFix(m) }) else null)
                     }
                 }
             }

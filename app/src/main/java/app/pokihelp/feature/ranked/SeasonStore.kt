@@ -25,7 +25,7 @@ enum class GoalKind(val label: String) { RATING("Rating"), RANK("Rank"), WINS("W
 
 /**
  * [target]: a rating, a rank, a count, or a percent (WIN_RATE). A RANK goal saved by 0.51 and older has its text in [label] and no target: a
- * number in it is read as the target ([rankTarget]), a word ("Master") stays and is ticked [done] by hand.
+ * text that is one number is read as the target ([rankTarget]), words ("Master") stay and are ticked [done] by hand.
  */
 @Serializable
 data class Goal(val id: String, val kind: GoalKind, val target: Int = 0, val label: String = "", val done: Boolean = false)

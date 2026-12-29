@@ -1,5 +1,9 @@
 package app.pokihelp.feature.ranked
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -43,12 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.text.format.DateFormat
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.HistoryState
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
-import app.pokihelp.core.data.pro.versionKey
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -77,7 +78,6 @@ import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.LocalPageBeside
-import kotlinx.coroutines.flow.flowOf
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -110,19 +110,24 @@ fun MatchStatsScreen(data: GameData, teamId: String?, onOpenPokemon: (String) ->
     if (s == null || f == null || teamsState == null) { Column { PageBar("Stats", StatsHelp, LocalPageBeside.current); SkeletonPage(Modifier.padding(screenPadding())) }; return }
     val asked = when (shownFormat) { null -> f; "" -> null; else -> BattleFormat.valueOf(shownFormat!!) }
     val of = team?.ifEmpty { null } ?: versionTeam ?: remember(s.matches, asked) { byTeam(inFormat(s.matches, asked)).firstOrNull { it.key.isNotEmpty() }?.key }
-    // Null until the team's history has loaded: old matches find their version through it.
-    val history by remember(container, of) { of?.let { container.teamHistory.versions(it) } ?: flowOf(HistoryState(emptyList())) }.collectAsStateWithLifecycle(null)
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    val slots = teamsState?.teams?.firstOrNull { it.id == of }?.slots
+    // Null until the team's history has loaded: old matches find their version through it.
+    val versions by produceState<VersionStats?>(null, s.matches, asked, of, slots, is24h) {
+        if (of != null) container.teamHistory.versions(of).collectLatest { h ->
+            value = withContext(Dispatchers.Default) { versionStats(of, asked, s.matches, slots, h.versions) { versionTime(it, ZoneId.systemDefault(), is24h) } }
+        }
+    }
     MatchStatsContent(
-        data, s.matches, asked, team, of, teamsState?.teams.orEmpty(), history?.versions, { versionTime(it, ZoneId.systemDefault(), is24h) },
+        data, s.matches, asked, team, of, teamsState?.teams.orEmpty(), versions,
         onFormat = { shownFormat = it?.name.orEmpty() }, onTeam = { team = it; versionTeam = null }, onVersionTeam = { versionTeam = it }, onOpenPokemon = onOpenPokemon,
     )
 }
 
-/** [format] and [team] null: all of them. [versionTeam]: the team whose versions show; its [history] is null while it loads. */
+/** [format] and [team] null: all of them. [versionTeam]: the team whose versions show; [versions] is null, or another team's, until they are worked out. */
 @Composable
 fun MatchStatsContent(
-    data: GameData, matches: List<MatchRecord>, format: BattleFormat?, team: String?, versionTeam: String?, saved: List<Team>, history: List<TeamVersion>?, timeText: (Long) -> String,
+    data: GameData, matches: List<MatchRecord>, format: BattleFormat?, team: String?, versionTeam: String?, saved: List<Team>, versions: VersionStats?,
     onFormat: (BattleFormat?) -> Unit, onTeam: (String?) -> Unit, onVersionTeam: (String) -> Unit, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val t = MaterialTheme.pokiType
@@ -163,26 +168,20 @@ fun MatchStatsContent(
             if (team == null) Part("By team") { teams.forEach { r -> StatLine(nameOf(r.key), r) } }
             if (versionTeam != null) Part("By team version") {
                 if (team == null) SelectRow("Team", nameOf(versionTeam), { open = "version" })
-                val games = formatted.filter { it.teamId == versionTeam }
-                if (history == null) SkeletonBlock(Modifier.padding(top = 8.dp).fillMaxWidth().height(96.dp))
+                val v = versions?.takeIf { it.teamId == versionTeam && it.format == format }
+                if (v == null) SkeletonBlock(Modifier.padding(top = 8.dp).fillMaxWidth().height(96.dp))
                 else {
-                    val now = saved.firstOrNull { it.id == versionTeam }?.slots
-                    val known = remember(history, now, matches) { knownVersions(history.map { it.team.slots } + listOfNotNull(now), matches) }
-                    // A deleted team has no version of now: the one it last played with stands for it.
-                    val current = now?.let(::versionKey) ?: games.maxByOrNull { it.at }?.let { versionOf(it, known) }.orEmpty()
-                    val (this_, before) = versionSplit(games, current, known)
-                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text(versionLine(this_, before), style = t.cardTitle) }
-                    if (this_.games > 0) StatLine("This version", StatRow("now", emptyList(), this_))
-                    val versions = byVersion(games, known)
-                    if (before.games > 0) {
-                        StatLine("Before", StatRow("before", emptyList(), before))
-                        val old = versions.filter { it.key != current }
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Text(versionLine(v.now, v.before), style = t.cardTitle) }
+                    if (v.now.games > 0) StatLine("This version", StatRow("now", emptyList(), v.now))
+                    if (v.before.games > 0) {
+                        StatLine("Before", StatRow("before", emptyList(), v.before))
+                        val old = v.old
                         if (old.size > 1) TextLink(if (allVersions) "Hide the ${old.size} versions" else "Show the ${old.size} versions", { allVersions = !allVersions }, atEnd = false)
-                        if (allVersions && old.size > 1) old.forEach { r -> StatLine(versionLabel(r.key, current, history, timeText), r) }
+                        if (allVersions && old.size > 1) old.forEach { (label, r) -> StatLine(label, r) }
                     }
                 }
             }
-            val worst = worstMatchups(preview)
+            val worst = remember(preview) { worstMatchups(preview) }
             Part("Worst matchups") {
                 if (worst.isEmpty()) Text("Shows once you have met a Pokémon at team preview $WORST_MIN_GAMES or more times.", style = t.body, color = c.onSurfaceVariant)
                 worst.forEach { r -> StatLine(pokemon(r.key), r, data) { onOpenPokemon(r.key) } }
@@ -191,8 +190,8 @@ fun MatchStatsContent(
                 (if (allTheirs) preview else preview.take(THEIR_ROWS)).forEach { r -> SeenLine(data, r, seenSix) { open = r.key } }
                 if (preview.size > THEIR_ROWS) TextLink(if (allTheirs) "Show fewer" else "Show all ${preview.size}", { allTheirs = !allTheirs }, atEnd = false)
             }
-            byMyLeads(shown).let { l -> if (l.isNotEmpty()) Part("My leads") { l.forEach { r -> StatLine(r.ids.joinToString(" + ", transform = ::pokemon), r, data) } } }
-            byTheirLeads(shown).let { l -> if (l.isNotEmpty()) Part("Their leads") { l.forEach { r -> StatLine(r.ids.joinToString(" + ", transform = ::pokemon), r, data) } } }
+            remember(shown) { byMyLeads(shown) }.let { l -> if (l.isNotEmpty()) Part("My leads") { l.forEach { r -> StatLine(r.ids.joinToString(" + ", transform = ::pokemon), r, data) } } }
+            remember(shown) { byTheirLeads(shown) }.let { l -> if (l.isNotEmpty()) Part("Their leads") { l.forEach { r -> StatLine(r.ids.joinToString(" + ", transform = ::pokemon), r, data) } } }
         }
     }
     when (open) {
@@ -272,7 +271,7 @@ private fun previewStats(): List<MatchRecord> = buildList {
     repeat(5) { add(MatchRecord("l$it", 100L + it, BattleFormat.DOUBLES, MatchResult.LOSS, teamId = "t", teamName = "Rain", oppPreview = listOf("garchomp"), oppBrought = listOf("garchomp"))) }
 }
 
-@Composable private fun StatsSample() = MatchStatsContent(previewDetailData, previewStats(), BattleFormat.DOUBLES, null, "t", emptyList(), emptyList(), { "12 Dec, 14:32" }, {}, {}, {}, {})
+@Composable private fun StatsSample() = MatchStatsContent(previewDetailData, previewStats(), BattleFormat.DOUBLES, null, "t", emptyList(), versionStats("t", BattleFormat.DOUBLES, previewStats(), null, emptyList()) { "" }, {}, {}, {}, {})
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1400) @Composable private fun StatsLight() =
     PokiHelpTheme(darkTheme = false) { Surface { StatsSample() } }

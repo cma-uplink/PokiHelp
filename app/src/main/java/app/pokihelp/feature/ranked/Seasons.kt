@@ -37,8 +37,12 @@ fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
 fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
     (season.ratings.map { it.at to it.value } + inSeason.mapNotNull { m -> m.rating?.let { m.at to it } }).maxByOrNull { it.first }?.second
 
-/** The rank a goal asks for: its number, or the number typed as its text by an older version ("Top 5,000"); null for a word. */
-fun rankTarget(goal: Goal): Int? = if (goal.target > 0) goal.target else goal.label.filter(Char::isDigit).take(6).toIntOrNull()?.takeIf { it > 0 }
+/** A label that is one whole number and nothing else, but for "Top", "Rank" or "#" before it: "Top 5,000", "#500". */
+private val RANK_LABEL = Regex("""(?:(?:top|rank)\s*)?(?:#\s*)?(\d{1,3}(?:,\d{3})+|\d+)""", RegexOption.IGNORE_CASE)
+
+/** The rank a goal asks for: its number, or the number typed as its text by an older version ("Top 5,000"); null for words ("Master Ball 3", "Top 5k"). */
+fun rankTarget(goal: Goal): Int? = if (goal.target > 0) goal.target
+    else RANK_LABEL.matchEntire(goal.label.trim())?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull()?.takeIf { it > 0 }
 
 /** The newest place logged. */
 fun latestRank(season: Season): Int? = season.ranks.maxByOrNull { it.at }?.value
@@ -87,8 +91,8 @@ fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalP
             if (target == null) GoalProgress("Rank ${goal.label}", if (goal.done) 1f else 0f, goal.done, if (goal.done) null else "reach ${goal.label}", "", goal.label)
             else {
                 val now = latestRank(season)
-                // One ticked by hand before the ranks were logged stays reached.
-                val done = if (now == null) goal.done else now <= target
+                // One ticked by hand in an older version stays reached, whatever is logged since.
+                val done = goal.done || now != null && now <= target
                 GoalProgress(
                     "Rank ${now?.let(::n) ?: "not logged"} to ${n(target)}", if (done) 1f else rankFraction(season.ranks, target), done, if (done) null else "reach rank ${n(target)}",
                     now?.let(::n) ?: NONE_YET, "to ${n(target)}",

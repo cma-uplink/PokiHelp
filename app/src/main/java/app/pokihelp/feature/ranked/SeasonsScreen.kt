@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.PixelShapes
@@ -286,31 +287,30 @@ fun SeasonsContent(
                     if (freeGoalKinds(current.goals).isNotEmpty()) PixelButton("Add goal", { sheet = PickKind(current.id) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
                     PixelButton("Log rating", { sheet = LogRating(current.id) }, Modifier.weight(1f))
                 }
-                if (!cheer) {
-                    PixelDivider()
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(current.reminder, role = Role.Switch) { onReminder(current.id, it) },
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Weekly reminder", Modifier.weight(1f), style = t.cardTitle)
-                        PixelSwitch(current.reminder, null)
-                    }
-                    PixelDivider()
-                    if (notifyOff) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusMark(StatusTone.WARN)
-                        Text(NOTIFICATIONS_OFF, Modifier.weight(1f), style = t.body)
-                        TextLink("Open settings", onOpenSettings, spoken = "Open notification settings")
-                    }
+                PixelDivider()
+                // The cheer stands where the season's name and pencil do, so its dates are one line further down.
+                if (cheer) OpenLine("Edit season", "${daysLeftText(current, today)} · ${recordText(inSeason)}") { sheet = EditSeason(current, isNew = false) }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(current.reminder, role = Role.Switch) { onReminder(current.id, it) },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Weekly reminder", Modifier.weight(1f), style = t.cardTitle)
+                    PixelSwitch(current.reminder, null)
+                }
+                PixelDivider()
+                if (notifyOff) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(StatusTone.WARN)
+                    Text(NOTIFICATIONS_OFF, Modifier.weight(1f), style = t.body)
+                    TextLink("Open settings", onOpenSettings, spoken = "Open notification settings")
                 }
             }
-            if (others.isNotEmpty() && !cheer) {
+            if (others.isNotEmpty()) {
                 SectionLabel("Other seasons", Modifier.padding(top = 12.dp))
                 others.forEach { o ->
-                    val record = headerText(winLoss(seasonMatches(o, matches, zone)))
-                    OpenLine(o.name, if (o.startDate.isAfter(today)) "${daysLeftText(o, today)} · $record" else record) { sheet = EditSeason(o, isNew = false) }
+                    OpenLine(o.name, otherSeasonText(o, seasonMatches(o, matches, zone), today)) { sheet = EditSeason(o, isNew = false) }
                 }
             }
-            if (current != null && !cheer) {
+            if (current != null) {
                 OpenLine("New season", "Start another one") { newSeason() }
                 if (onOpenMatches != null) OpenLine("Match log", "The matches behind these goals", onClick = onOpenMatches)
             }
@@ -343,7 +343,7 @@ fun SeasonsContent(
         }
         is PickKind -> PixelBottomSheet({ sheet = null }, title = "Add goal") {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-                freeGoalKinds(seasons.firstOrNull { it.id == sh.seasonId }?.goals.orEmpty()).forEach { k -> OpenLine(k.label, goalDetail(k), Modifier.heightIn(min = 52.dp)) { sheet = GoalNumber(sh.seasonId, k) } }
+                freeGoalKinds(seasons.firstOrNull { it.id == sh.seasonId }?.goals.orEmpty()).forEach { k -> OpenLine(k.label, goalDetail(k), minHeight = 52.dp) { sheet = GoalNumber(sh.seasonId, k) } }
             }
         }
         is GoalNumber -> {
@@ -366,8 +366,15 @@ fun SeasonsContent(
 
 /** A line of a list that opens something. */
 @Composable
-private fun OpenLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    EventLine(name, caption, modifier, onClick, soft = true) { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun OpenLine(name: String, caption: String, minHeight: Dp = 48.dp, onClick: () -> Unit) =
+    EventLine(name, caption, onClick = onClick, soft = true, captionLines = 2, minHeight = minHeight) { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+/** "Ended 30 Nov · 41 matches · 22-19 · 53.7% · 2 of 3 goals done"; the goals only when it has some. */
+internal fun otherSeasonText(o: Season, played: List<MatchRecord>, today: LocalDate): String =
+    listOfNotNull(
+        daysLeftText(o, today), headerText(winLoss(played)),
+        o.goals.ifEmpty { null }?.let { g -> "${g.count { goalProgress(it, o, played).done }} of ${g.size} ${if (g.size == 1) "goal" else "goals"} done" },
+    ).joinToString(" · ")
 
 private fun plainMatches(n: Int) = if (n == 1) "1 match" else String.format(Locale.US, "%,d matches", n)
 /** "20 matches · 12-8". */

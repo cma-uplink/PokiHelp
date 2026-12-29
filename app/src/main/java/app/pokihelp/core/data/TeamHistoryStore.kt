@@ -79,11 +79,11 @@ class TeamHistoryStore(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val debounceMs: Long = HISTORY_DEBOUNCE_MS,
-    private val keepOrphans: () -> Boolean = { false },
+    private val keepOrphans: suspend () -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.Default,
 ) : TeamHistoryRecorder {
     /** The app's store; lets AppContainer wire it in one line. */
-    constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope, keepOrphans: () -> Boolean) :
+    constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope, keepOrphans: suspend () -> Boolean) :
         this(context.teamHistoryDataStore, teams, scope, keepOrphans = keepOrphans)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

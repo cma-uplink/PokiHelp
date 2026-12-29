@@ -20,7 +20,7 @@ class RankedHeadersTest {
     @Test fun theLogAndStatsKeepEveryPart() {
         for (piece in listOf("Couldn't read the log. Nothing was changed.", "unreadable, kept as they are", "nearCapText(", "summaryText(", "Add match", "TRACKER_READY", "AFTER_LOSS", "All teams"))
             assertTrue("MatchLogScreen lost $piece", piece in log)
-        for (piece in listOf("StatsHelp", "All formats", "By team", "Worst matchups", "My leads", "Their leads", "Small sample", "WORST_MIN_GAMES", "versionLabel("))
+        for (piece in listOf("StatsHelp", "All formats", "By team", "Worst matchups", "My leads", "Their leads", "Small sample", "WORST_MIN_GAMES", "versionStats("))
             assertTrue("MatchStatsScreen lost $piece", piece in stats)
     }
 }

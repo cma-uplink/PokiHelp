@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import kotlinx.coroutines.NonCancellable
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.components.statusGlyph
 import androidx.compose.foundation.layout.Arrangement
@@ -88,9 +89,9 @@ internal fun worstLossLine(r: LossReport): String = if (r.losing > 0) "It beats 
 /** What the sheet knows: [report] once the loss is read ([searching] until the changes are tried), or [failed]. */
 internal data class LossRead(val report: LossReport? = null, val searching: Boolean = true, val failed: Boolean = false)
 
-/** The sheet's content without the search. [edited]: the team is another version than the one that lost. */
+/** The sheet's content without the search. [edited]: the team is another version than the one that lost. [record]: how that version did ([versionRecord]). */
 @Composable
-internal fun AfterLossBody(read: LossRead, edited: Boolean, data: GameData, slots: List<TeamSlot>, onOpenTeam: () -> Unit = {}, onAgain: () -> Unit = {}, onApply: (MatchupFix) -> Unit = {}) {
+internal fun AfterLossBody(read: LossRead, edited: Boolean, data: GameData, slots: List<TeamSlot>, onOpenTeam: () -> Unit = {}, onAgain: () -> Unit = {}, onApply: (MatchupFix) -> Unit = {}, record: String? = null) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val report = read.report
@@ -114,7 +115,7 @@ internal fun AfterLossBody(read: LossRead, edited: Boolean, data: GameData, slot
             }
             PixelDivider(Modifier.padding(top = 8.dp))
         }
-        if (edited && !read.searching) Text(AFTER_LOSS_EDITED, Modifier.padding(top = 8.dp), style = t.caption, color = soft)
+        if (!read.searching) listOfNotNull(record, AFTER_LOSS_EDITED.takeIf { edited }).forEach { Text(it, Modifier.padding(top = 8.dp), style = t.caption, color = soft) }
         val fix = report?.fix
         when {
             read.failed -> { Line(StatusTone.WARN, FIX_FAILED, strong = true); Open(onOpenTeam) }
@@ -176,11 +177,12 @@ private fun Open(onOpenTeam: () -> Unit) = PixelButton("Open team", onOpenTeam, 
 private fun one(x: Double) = String.format(Locale.US, "%.1f", x)
 
 /**
- * The sheet and the search for a saved lost [match] of [team], as the team is now. The search stops when the sheet closes. [onResult] gets
+ * The sheet and the search for a saved lost [match] of [team], as the team is now. The search stops when the sheet closes. [log]: every match, for the
+ * record of its version. After Apply the match keeps the key of the version it led to ([MatchRecord.fixedVersion]). [onResult] gets
  * "Changed Archaludon" with its Undo (it runs after the sheet is gone; false when the team was edited since) after Apply, or what went wrong without one.
  */
 @Composable
-internal fun AfterLossSheet(data: GameData, match: MatchRecord, team: Team, onOpenTeam: () -> Unit, onDismiss: () -> Unit, onResult: (text: String, undo: (suspend () -> Boolean)?) -> Unit) {
+internal fun AfterLossSheet(data: GameData, match: MatchRecord, log: List<MatchRecord>, team: Team, onOpenTeam: () -> Unit, onDismiss: () -> Unit, onResult: (text: String, undo: (suspend () -> Boolean)?) -> Unit) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
     val brain by remember(data, team.id) { container.brainHub.brains(data, team.id) }.collectAsStateWithLifecycle(null)
@@ -206,15 +208,28 @@ internal fun AfterLossSheet(data: GameData, match: MatchRecord, team: Team, onOp
         var changed = false
         return container.teams.update { l -> l.map { if (it.id == team.id && it.slots == from) it.copy(slots = next).also { changed = true } else it } } && changed
     }
+    suspend fun link(version: String) = withContext(NonCancellable) {
+        container.matches.update { l -> l.map { if (it.id == match.id) it.copy(fixedVersion = version) else it } }
+    }
+    // Matches of older app versions hold only the hash of their exact six: the team's history knows its version.
+    val about by produceState<Pair<String?, Boolean>>(null to false, log, match, slots) {
+        value = withContext(Dispatchers.Default) {
+            val known = knownVersions(container.teamHistory.all(listOf(team.id)).versions.values.flatten().map { it.team.slots } + listOf(slots), log)
+            versionRecord(log, match, known) to editedSince(match, slots, known)
+        }
+    }
     PixelBottomSheet(onDismiss, title = AFTER_LOSS) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            AfterLossBody(read, match.versionKey.isNotBlank() && versionKey(slots) != match.versionKey, data, slots, onOpenTeam, { runs++ }) { fix ->
+            AfterLossBody(read, about.second, data, slots, onOpenTeam, { runs++ }, record = about.first, onApply = { fix ->
                 val next = applyChanges(slots, listOf(fix.change))
                 scope.launch {
                     if (!put(slots, next)) onResult(CHANGE_FAILED, null)
-                    else onResult("Changed ${fix.change.who}") { put(next, slots) }
+                    else {
+                        link(versionKey(next))
+                        onResult("Changed ${fix.change.who}") { put(next, slots).also { if (it) link(match.fixedVersion) } }
+                    }
                 }
-            }
+            })
         }
     }
 }

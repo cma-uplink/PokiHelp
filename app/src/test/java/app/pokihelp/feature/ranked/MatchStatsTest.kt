@@ -85,12 +85,12 @@ class MatchStatsTest {
         val v2 = Team("t", "Rain", listOf(TeamSlot("pelipper", item = "damprock")))
         val v3 = Team("t", "Rain", listOf(TeamSlot("kingdra")))
         val history = listOf(TeamVersion("a", 1_000, v1), TeamVersion("b", 2_000, v2, label = "Damp Rock"), TeamVersion("c", 3_000, v1))
-        val time: (Long) -> String = { "T$it" }
-        assertEquals("This version", versionLabel(versionKey(v3.slots), versionKey(v3.slots), history, time))
-        assertEquals("Version from T3000", versionLabel(versionKey(v1.slots), versionKey(v3.slots), history, time))
-        assertEquals("Damp Rock", versionLabel(versionKey(v2.slots), null, history, time))
-        assertEquals("Earlier version", versionLabel("000000000000", null, history, time))
-        assertEquals("Unknown version", versionLabel("", null, history, time))
+        fun label(key: String, current: String?) = versionLabel(key, current, history.filter { versionKey(it.team.slots) == key }) { "T$it" }
+        assertEquals("This version", label(versionKey(v3.slots), versionKey(v3.slots)))
+        assertEquals("Version from T3000", label(versionKey(v1.slots), versionKey(v3.slots)))
+        assertEquals("Damp Rock", label(versionKey(v2.slots), null))
+        assertEquals("Earlier version", label("000000000000", null))
+        assertEquals("Unknown version", label("", null))
         assertEquals("12 Dec, 14:32", versionTime(1_765_549_920_000, ZoneId.of("UTC"), true))
         assertEquals("12 Dec, 2:32 PM", versionTime(1_765_549_920_000, ZoneId.of("UTC"), false))
     }
@@ -142,6 +142,46 @@ class MatchStatsTest {
         val alone = byVersion(old + new, knownVersions(emptyList(), new))
         assertEquals(listOf(WinLoss(3), WinLoss(0, 1)), alone.map { it.wl })
         assertEquals(teamHash(before), alone[0].key)
+    }
+
+    /** The after-loss sheet's note. An old match knows its version through the history; when nothing does, its exact hash still says "the same six". */
+    @Test fun aLossKnowsWhenTheTeamChangedSince() {
+        val spread = listOf(chomp.copy(sp = Stats(32, 32, 0, 0, 2, 0)))
+        val item = listOf(chomp.copy(item = "choicescarf"))
+        val new = played(LOSS, listOf(chomp), true, 1)
+        assertEquals(listOf(false, false, true), listOf(listOf(chomp), spread, item).map { editedSince(new, it, emptyMap()) })
+        val old = played(LOSS, listOf(chomp), false, 1)
+        val known = knownVersions(listOf(listOf(chomp)), emptyList())
+        assertEquals(listOf(false, false, true), listOf(listOf(chomp), spread, item).map { editedSince(old, it, known) })
+        assertEquals(listOf(false, true), listOf(listOf(chomp), item).map { editedSince(old, it, emptyMap()) })
+        assertFalse(editedSince(old.copy(teamHash = ""), item, emptyMap()))
+    }
+
+    /** Once the version a fix led to has played, the sheet shows that one's record. */
+    @Test fun theRecordFollowsTheFix() {
+        val fixed = listOf(chomp.copy(item = "choicescarf"))
+        val loss = played(LOSS, listOf(chomp), true, 2).copy(fixedVersion = versionKey(fixed))
+        val before = listOf(played(WIN, listOf(chomp), true, 1), loss)
+        assertEquals("This version: 1-1", versionRecord(before, loss))
+        assertEquals("This version: 2-0. Before: 1-1", versionRecord(before + played(WIN, fixed, true, 3) + played(WIN, fixed, true, 4), loss))
+    }
+
+    /** An open edit beside the log is only closed once the user said so. */
+    @Test fun anUnsavedEditAsksBeforeItsPageGoes() {
+        val g = PaneGuard()
+        var page = "a"
+        g.leave { page = "b" }
+        assertEquals("b", page)
+        g.unsaved = true
+        g.leave { page = "stats" }
+        assertEquals("b", page)
+        g.keep()
+        assertNull(g.waiting)
+        assertTrue(g.unsaved)
+        g.leave { page = "stats" }
+        g.discard()
+        assertEquals("stats", page)
+        assertFalse(g.unsaved)
     }
 
     // ---- The log's rows ----
