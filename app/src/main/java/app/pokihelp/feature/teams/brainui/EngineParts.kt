@@ -193,16 +193,19 @@ fun EngineLinkRow(title: String, caption: String?, onClick: () -> Unit, modifier
 
 /** The search at work: what it tries and how far it is ([count]), the bar ([share] null: no end known) and Stop, which keeps what is found so far. */
 @Composable
-fun EngineProgress(words: String, count: String?, share: Float?, onStop: (() -> Unit)?, modifier: Modifier = Modifier, stop: String = "Stop", stopSpoken: String = "Stop and show what is found so far") = Column(modifier.fillMaxWidth()) {
+fun EngineProgress(words: String, count: String?, share: Float?, onStop: (() -> Unit)?, modifier: Modifier = Modifier, stop: String = "Stop", stopSpoken: String = "Stop and show what is found so far", countAfterWords: Boolean = false) = Column(modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     Row(
         Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         LoadingDots()
-        Text(words, Modifier.weight(1f), style = t.body)
         // The count changes too often to be read out.
-        if (count != null) Text(count, Modifier.clearAndSetSemantics {}, style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        if (countAfterWords && count != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(words, Modifier.weight(1f, fill = false), style = t.body)
+            Text(count, Modifier.clearAndSetSemantics {}, style = t.body, maxLines = 1, softWrap = false)
+        } else Text(words, Modifier.weight(1f), style = t.body)
+        if (!countAfterWords && count != null) Text(count, Modifier.clearAndSetSemantics {}, style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
     PixelProgressBar(share, Modifier.padding(bottom = 12.dp))
     if (onStop != null) EngineWayOn(stop, onStop, stopSpoken)

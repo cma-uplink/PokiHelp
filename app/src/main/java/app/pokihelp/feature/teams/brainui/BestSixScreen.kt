@@ -153,7 +153,7 @@ internal fun BestSixPage(
             }
             else -> Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = screenPadding()).padding(top = 4.dp, bottom = Spacing.lg),
+                    .padding(horizontal = screenPadding()).padding(bottom = Spacing.lg),
             ) {
                 val brief by session.brief.collectAsStateWithLifecycle()
                 if (s is BestSixState.Running) Working(s.progress, fixedSlots(anchor, brief?.slot, mustHave, data), data, session::cancel)

@@ -250,7 +250,7 @@ internal fun madeSpreadLine(m: MadeSpread): String {
 internal fun TopCountButton(count: Int, onCount: (Int) -> Unit, prefix: String = "Top") {
     var open by remember { mutableStateOf(false) }
     PixelButton(
-        "$prefix $count", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, opensList = true, pad = 10.dp,
+        "$prefix $count", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, opensList = true, pad = 8.dp,
         spokenText = "Against the top $count. Change",
     )
     if (open) app.pokihelp.core.designsystem.components.OptionsDialog("Top foes", app.pokihelp.core.data.TEAM_FOE_COUNTS.map { n ->

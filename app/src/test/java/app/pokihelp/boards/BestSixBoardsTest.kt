@@ -56,7 +56,8 @@ class BestSixBoardsTest(look: String) : BoardTest(look) {
         wait { s.topUsage.value.isNotEmpty() }
         s.build()
         wait { s.state.value is BestSixState.Done }
-        wait { !there("Watch out for") || compose.onAllNodesWithText("Watch out for").fetchSemanticsNodes().isEmpty() }
+        // Its row gets a count, or goes, once the matchups are worked out.
+        wait { compose.onAllNodesWithText("Watch out for").fetchSemanticsNodes().all { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].size > 1 } }
         return s
     }
 
@@ -86,8 +87,10 @@ class BestSixBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("B7-best6-working") fun working() {
         val s = session(Paused(f.brain)).apply { toggleMustHave("pelipper") }
         page(s)
+        compose.mainClock.autoAdvance = false // the dots never stand still
         s.build()
-        wait { there("60%") }
+        wait { s.state.value == BestSixState.Running(0.6f) }
+        repeat(3) { shadowOf(Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeByFrame() }
         save()
     }
 

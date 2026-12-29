@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +45,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -51,6 +53,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ConfirmDialog
 import app.pokihelp.core.designsystem.components.GradeSize
@@ -223,7 +226,7 @@ internal fun GuidedContent(ui: GuidedUi, data: GameData, modifier: Modifier = Mo
         val choosing = ui.step == GuidedStep.ANCHOR && ui.anchorId == null && !ui.loading
         val head: @Composable () -> Unit = {
             StepBar(
-                GuidedStep.entries.size, if (ui.complete) GuidedStep.entries.size else ui.step.ordinal, labels = GuidedStep.entries.map(::rulerLabel),
+                GuidedStep.entries.size, if (ui.complete) GuidedStep.entries.size else ui.step.ordinal, labels = GuidedStep.entries.map(::rulerLabel).let { all -> if (LocalNarrowWindow.current && isLargeText()) all.map { it.substringAfter(' ') } else all }, // no room for the number too
                 reached = ui.reached.ordinal, onStep = { act.onStep(GuidedStep.entries[it]) },
             )
             // The finished team is only looked at: a stray tap there must not take somebody out.
@@ -267,7 +270,7 @@ private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions, picksNote
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = ui.progress
-    if (progress != null) return EngineProgress("Filling the rest…", "${(progress * 100).roundToInt()}%", progress, null)
+    if (progress != null) return EngineProgress("Filling the rest…", "${(progress * 100).roundToInt()}%", progress, null, countAfterWords = true)
     when (ui.trouble) {
         GuidedTrouble.STEP, GuidedTrouble.AUTO -> EngineFailed("Couldn't work this out. Your picks are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm))
         GuidedTrouble.NO_TEAM -> MarkedLine("No full team found with these picks. Take one out, or go on yourself.", StatusTone.WARN, Modifier.padding(vertical = Spacing.sm))
@@ -301,7 +304,8 @@ private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions, picksNote
         PixelDivider()
     }
     picksNote()
-    c.lanes.forEach { LaneSection(it, ui, data, act) }
+    val under = c.headline != null || c.foes.isNotEmpty() || c.lines.isNotEmpty() || ui.step == GuidedStep.WEAK
+    c.lanes.forEachIndexed { i, lane -> LaneSection(lane, ui, data, act, Modifier.padding(top = if (i > 0 || under) 12.dp else 0.dp)) }
 }
 
 /** Foes under "Beats N" before "Show all". */
@@ -341,8 +345,8 @@ private fun FoeRow(foe: GuidedFoe) = Column {
 
 /** One lane: its title, then its picks, or the note when it has none. */
 @Composable
-private fun LaneSection(lane: GuidedLaneView, ui: GuidedUi, data: GameData, act: GuidedActions) {
-    SectionLabel(lane.title, Modifier.padding(top = 12.dp))
+private fun LaneSection(lane: GuidedLaneView, ui: GuidedUi, data: GameData, act: GuidedActions, modifier: Modifier = Modifier) {
+    SectionLabel(lane.title, modifier)
     if (lane.picks.isEmpty()) { lane.note?.let { Text(it, Modifier.padding(vertical = 4.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     lane.picks.forEach { p -> PickRow(p, data, megaTypes, added = ui.team.any { it.speciesId == p.candidate.speciesId }, full = ui.full, ownedMarked = ui.ownedMarked, act) }
@@ -383,14 +387,17 @@ private fun PickRow(p: GuidedPick, data: GameData, megaTypes: Map<String, List<S
             Box(Modifier.drawnHeight(32.dp)) { AccentToggle(if (rest > 0) "+$rest more" else "Its set", more, if (rest > 0) "$rest more reasons for $name" else "The set of $name") { more = !more } }
         }
         if (added) AddedButton(name) { act.onTake(p) }
-        else if (isLargeText()) PixelIconButton(Glyphs.plus.icon, addSpoken(name, full), { act.onAdd(p) }, enabled = !full) // the words keep the room
+        else if (isLargeText()) PixelIconButton(PixelIcons.plus, addSpoken(name, full), { act.onAdd(p) }, enabled = !full) // the words keep the room
         else PixelButton(
-            GUIDED_ADD, { act.onAdd(p) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = Glyphs.plus.icon, enabled = !full,
-            maxLines = 1, spokenText = addSpoken(name, full), tight = true,
+            GUIDED_ADD, { act.onAdd(p) }, Modifier.offset(y = BUTTON_UP), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.plus, enabled = !full,
+            maxLines = 1, spokenText = addSpoken(name, full), tight = true, pad = 12.dp,
         )
     }
     PixelDivider()
 }
+
+/** A 40dp button stands in a 48dp target: this puts its drawn top level with the sprite beside it. */
+private val BUTTON_UP = (-4).dp
 
 /** What the Add button says; with six chosen the bar and the row of six already show why it is dimmed, so the reason is only spoken. */
 private fun addSpoken(name: String, full: Boolean) = if (full) "Add $name. All six are chosen" else "Add $name"
@@ -400,7 +407,7 @@ private fun addSpoken(name: String, full: Boolean) = if (full) "Add $name. All s
 private fun AddedButton(name: String, onClick: () -> Unit) {
     val pick = MaterialTheme.selection
     PixelSurface(
-        Modifier.semantics { selected = true }, shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, border = pick.fill, onClick = onClick, role = Role.Button, tileHeight = 40.dp,
+        Modifier.offset(y = BUTTON_UP).semantics { selected = true }, shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, border = pick.fill, onClick = onClick, role = Role.Button, tileHeight = 40.dp,
     ) {
         SelectedNotch(pick.notch)
         Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
