@@ -81,19 +81,22 @@ val SPECIAL_SETUP = setOf("nastyplot", "calmmind", "quiverdance")
 /** Shell Smash raises both. */
 val SETUP_MOVES = PHYSICAL_SETUP + SPECIAL_SETUP + "shellsmash"
 val PIVOT_MOVES = setOf("uturn", "voltswitch", "flipturn", "partingshot")
-val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon")
+val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon", "rockwrecker", "meteorassault")
 /** Never suggested, on any set: a lost turn after it, or a one-hit KO that misses seven times in ten. A move the user holds stays. */
 val NEVER_SUGGESTED = RECHARGE_MOVES + OHKO_MOVES
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
+/** Fail in most turns of a real battle: when the user is hit first, before it ate a Berry, without a terrain. Only where players run them. */
+val UNRELIABLE_MOVES = setOf("focuspunch", "belch", "steelroller")
+
 /**
- * Not in the spec's table: moves that charge a turn, faint or hurt the user, or hit turns later. Move choice takes
+ * Not in the spec's table: moves that charge a turn, faint or hurt the user, hit turns later, or often fail ([UNRELIABLE_MOVES]). Move choice takes
  * [AWKWARD_PENALTY] off them (and off negative-priority attacks); the charge moves are fine in their own weather.
  */
 val AWKWARD_MOVES = setOf(
     "skyattack", "solarbeam", "solarblade", "fly", "bounce", "dig", "dive", "phantomforce", "meteorbeam", "electroshot",
     "explosion", "selfdestruct", "mistyexplosion", "finalgambit", "futuresight", "steelbeam", "lastresort",
-)
+) + UNRELIABLE_MOVES
 val WEATHER_CHARGE_MOVES: Map<String, FieldKind> = mapOf("solarbeam" to FieldKind.SUN, "solarblade" to FieldKind.SUN, "electroshot" to FieldKind.RAIN)
 const val AWKWARD_PENALTY = 30.0
 

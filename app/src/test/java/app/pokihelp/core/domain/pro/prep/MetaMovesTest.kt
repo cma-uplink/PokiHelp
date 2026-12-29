@@ -119,6 +119,16 @@ class MetaMovesTest {
         for ((role, plan) in r.plans) assertTrue("$role ${plan.moves}", plan.moves.none { it in app.pokihelp.core.domain.damage.OHKO_MOVES })
     }
 
+    /** Focus Punch fails when its user is hit first, which two foes nearly always manage: no engine offers it to a Pokémon whose players don't run it. */
+    @Test fun aMoveThatOftenFailsIsNotSuggested() {
+        val unreliable = app.pokihelp.core.domain.brain.UNRELIABLE_MOVES
+        for (id in listOf("incineroar", "rillaboom")) {
+            val species = data.speciesById.getValue(id)
+            assertTrue(id, "focuspunch" in species.learnset)
+            assertTrue(id, brain.builds.learnable(species).none { it.id in unreliable })
+        }
+    }
+
     /**
      * S5, one judge: on Auto, team Optimize never offers a set that lowers the team score (the brain's TeamScorer, the score Fit
      * climbs); a member it would lower stays as it is and says why.
