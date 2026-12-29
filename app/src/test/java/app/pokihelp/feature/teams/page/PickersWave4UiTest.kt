@@ -91,7 +91,7 @@ class PickersWave4UiTest {
         val picked = mutableListOf<Nature>()
         show { Column(Modifier.height(700.dp)) { SetNatureBody(Nature.JOLLY, null, { natureEffect(base, sp, it, 32) }, { picked += it }) } }
         // The line over the table says what Jolly does to this Pokémon.
-        compose.onNodeWithText("Spe 154 → 169 · SpA 100 → 90").assertExists()
+        compose.onNodeWithText("Spe 154 → 169 · SpA 100 → 90", useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Jolly, raises Speed to 169, lowers Sp. Atk to 90").assertIsSelected()
         compose.onNodeWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90").assertIsNotSelected().performClick()
         compose.onNodeWithContentDescription("Serious, neutral").performClick()
