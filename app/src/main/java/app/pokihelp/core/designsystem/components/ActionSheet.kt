@@ -188,6 +188,11 @@ fun LongPressMenu(actions: List<SheetAction>, onDismiss: () -> Unit) {
                 if (r == null) drawRect(scrim) else {
                     drawRect(scrim, size = Size(size.width, r.top.toFloat()))
                     drawRect(scrim, Offset(0f, r.bottom.toFloat()), Size(size.width, size.height - r.bottom))
+                    // Beside a page or a rail the row is not as wide as the window.
+                    val start = (r.left - side).coerceAtLeast(0).toFloat()
+                    val end = (r.right + side).toFloat()
+                    if (start > 0f) drawRect(scrim, Offset(0f, r.top.toFloat()), Size(start, r.height.toFloat()))
+                    if (end < size.width) drawRect(scrim, Offset(end, r.top.toFloat()), Size(size.width - end, r.height.toFloat()))
                 }
             },
         ) {
@@ -195,7 +200,9 @@ fun LongPressMenu(actions: List<SheetAction>, onDismiss: () -> Unit) {
                 val menu = m.first().measure(k.copy(minWidth = 0, minHeight = 0))
                 layout(k.maxWidth, k.maxHeight) {
                     val r = row ?: IntRect.Zero
-                    menu.placeRelative(k.maxWidth - side - menu.width, menuTop(r.top, r.bottom, menu.height, k.maxHeight, gap))
+                    // At the end edge of the row, which on a phone is the page's.
+                    val x = if (layoutDirection == LayoutDirection.Rtl) r.left else r.right - menu.width
+                    menu.place(x.coerceIn(0, (k.maxWidth - menu.width).coerceAtLeast(0)), menuTop(r.top, r.bottom, menu.height, k.maxHeight, gap))
                 }
             }
         }

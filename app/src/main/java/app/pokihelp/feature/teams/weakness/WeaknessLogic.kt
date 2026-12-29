@@ -228,16 +228,17 @@ fun threatsTagLabel(t: BrainThreats?): String = if (t == null || t.isSample) "Sa
 /** What the weakness screen shows. */
 sealed interface WeaknessUi {
     data object Loading : WeaknessUi
+    /** An old link: the team or the type is not there. */
+    data object NotFound : WeaknessUi
     data class Problem(val title: String, val body: String) : WeaknessUi
     /** [hasMeta]: false when no sample teams could be read; the threats card then says so. */
     data class Ready(val team: Team, val detail: WeaknessDetail, val chips: List<String>, val hasMeta: Boolean, val threats: BrainThreats? = null) : WeaknessUi
 }
 
 /** Spec 7.3 edge cases, in order; null means "analyse [type] for [team]". */
-fun weaknessProblem(team: Team?, storeError: Boolean, type: String?): WeaknessUi.Problem? = when {
+fun weaknessProblem(team: Team?, storeError: Boolean, type: String?): WeaknessUi? = when {
     team == null && storeError -> WeaknessUi.Problem("Couldn't read your teams", "Try again in a moment.")
-    team == null -> WeaknessUi.Problem("Team not found", "It may have been deleted.")
-    type == null -> WeaknessUi.Problem("Unknown type", "This type isn't in the game.")
+    team == null || type == null -> WeaknessUi.NotFound
     team.slots.none { it.speciesId != null } -> WeaknessUi.Problem("No Pokémon yet", "Add Pokémon to your team first.")
     else -> null
 }

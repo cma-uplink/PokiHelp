@@ -25,13 +25,13 @@ class MetaEverythingPlacedTest {
             "COPY_TO_MY_TEAMS", "PLAN_AGAINST", "WITH_CHIP", "WITHOUT_CHIP", "NO_TEAMS_MATCH", "libraryMenuTitle(",
         )) assertTrue(s, s in all)
         for (name in listOf(
-            "LADDER_NOTE", "RANK_ONLY_NOTE", "SP_NOTE", "WATCH_NOTE", "WATCH_RULE", "WATCH_EMPTY_TEAM", "NO_GAPS", "LOAD_TITLE", "LOAD_BODY", "NO_MONTHLY_TITLE",
+            "LADDER_NOTE", "RANK_ONLY_NOTE", "SP_NOTE", "WATCH_NOTE", "WATCH_RULE", "WATCH_EMPTY_TEAM", "NO_GAPS", "NO_MONTHLY_TITLE",
             "NO_MONTHLY_BODY", "DOUBLES_ONLY", "SINGLES_TEAMS_BODY", "LIVE_NO_BIG_CHANGES",
         )) assertTrue("$name is declared and used", Regex("\\b$name\\b").findAll(all).count() >= 2)
     }
 
     @Test fun theTabsAreFixed() {
         assertFalse("scrollable = true" in screen)
-        assertTrue("PixelTabRow(META_TABS" in screen)
+        assertTrue("PageTabs(META_TABS" in screen)
     }
 }

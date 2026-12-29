@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.art.ItemArt
@@ -36,8 +37,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -93,7 +92,7 @@ fun ItemContent(
     data: GameData, itemId: String, best: BestUsage?, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val usage = realUsage(best)
-    val item = data.itemsById[itemId] ?: return EmptyState(BittoPose.NoResults, "Item not found", "It may have left the game data.", modifier)
+    val item = data.itemsById[itemId] ?: return NotFoundPage(modifier)
     TitleInTopBar(item.name)
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     val users = remember(usage, itemId, data) { usage?.let { itemUsers(it, itemId, data) }.orEmpty().map { ShareRow(it.species, it.share) }.sortedByDescending { it.share } }

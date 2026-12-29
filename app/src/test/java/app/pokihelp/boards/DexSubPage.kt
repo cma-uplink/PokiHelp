@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,15 +19,18 @@ import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
+import app.pokihelp.core.designsystem.components.SavedDataLine
 import app.pokihelp.core.designsystem.components.TopBarEnd
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarTitle
 import app.pokihelp.core.designsystem.isNarrowWindow
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.widthClassFor
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.SubTopBar
 import app.pokihelp.ui.fillsWindow
+import app.pokihelp.ui.showsLiveData
 
 /**
  * A page opened from a tab as the shell draws it: its bar with Back and [title] (the page's own title comes first; [bar] false: the page draws its
@@ -50,7 +54,8 @@ internal fun DexSubPage(
             if (rail) PixelNavigationRail(NAV, tab.ordinal, {})
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                 Column(if (whole) Modifier else Modifier.widthIn(max = MaxContentWidth)) {
-                    if (bar) SubTopBar(own.current ?: title.orEmpty(), help.current, actions = { end.current?.invoke() }) {}
+                    if (bar) SubTopBar(if (own.lost) "Wardeko" else own.current ?: title.orEmpty(), help.current, actions = { end.current?.invoke() }) {}
+                    if (bar && !own.lost && showsLiveData(route)) SavedDataLine(Modifier.padding(horizontal = screenPadding()))
                     Box(Modifier.weight(1f)) { content() }
                     if (tabs && !rail) BottomBar(tab)
                 }

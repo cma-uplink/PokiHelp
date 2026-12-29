@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,12 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.EndOfTopBar
+import app.pokihelp.core.designsystem.components.HelpQuestion
+import app.pokihelp.core.designsystem.components.LocalLongPressName
+import app.pokihelp.core.designsystem.components.LocalSpritePeek
+import app.pokihelp.core.designsystem.components.LocalTopBarTabs
+import app.pokihelp.core.designsystem.components.LongPressMenu
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -53,6 +60,7 @@ import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.dex.LocalPokemonMenu
 import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.ui.LocalOpenBeside
 import app.pokihelp.ui.LocalPaneLayout
@@ -72,7 +80,7 @@ fun usageLine(s: MetaState, online: Boolean): UsageLine = when {
     else -> UsageLine.SOURCE
 }
 
-/** The day the Usage list was built: the live ranks' or the file's. */
+/** Where the Usage list comes from and the day it was built. */
 internal fun usageWords(s: MetaState): SourceWords? = s.live?.let { liveWords(it.updated) } ?: s.file?.let { fileWords(it.label, it.generatedAt) }
 
 /** "Offline · saved 26 Dec 2026"; a list that is not the live one is named: "Offline · Smogon · saved 15 Dec 2026". */
@@ -80,10 +88,14 @@ fun offlineText(s: MetaState): String = listOfNotNull("Offline", s.file?.label?.
 
 const val USAGE_SEARCH = "Search Pokémon"
 
-/** Usage's first row: List or Tiers, the search and the "?"; while [searching] the field takes its place, with a cross that ends it. */
+/**
+ * Usage's first row: List or Tiers, the search and the "?"; while [searching] the field takes its place, with a cross that ends it. On a
+ * landscape phone (Z12) the search and the "?" stand in the top bar and [line], where the numbers come from, takes the row's start.
+ */
 @Composable
 internal fun UsageHeadRow(
     view: Int, onView: (Int) -> Unit, query: String, onQuery: (String) -> Unit, searching: Boolean, onSearching: (Boolean) -> Unit, onAbout: () -> Unit, modifier: Modifier = Modifier,
+    line: @Composable () -> Unit = {},
 ) = Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     if (searching) {
         val focus = remember { FocusRequester() }
@@ -91,12 +103,25 @@ internal fun UsageHeadRow(
         LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
         PixelSearchBar(query, onQuery, USAGE_SEARCH, Modifier.weight(1f), focusRequester = focus)
         PixelIconButton(PixelIcons.close, "Close search", { onQuery(""); onSearching(false) }, Modifier.pastEdge(), boxed = false)
+    } else if (tabsInBar()) {
+        EndOfTopBar {
+            Row {
+                PixelIconButton(PixelIcons.search, "Search", { onSearching(true) }, boxed = false)
+                HelpQuestion(ABOUT_DATA, onAbout)
+            }
+        }
+        Box(Modifier.weight(1f)) { line() }
+        SegmentedControl(USAGE_VIEWS, view, onView, Modifier.width(200.dp))
     } else {
         SegmentedControl(USAGE_VIEWS, view, onView, Modifier.weight(1f))
         PixelIconButton(PixelIcons.search, "Search", { onSearching(true) }, boxed = false)
         MetaHelp(onAbout)
     }
 }
+
+/** The top bar draws the tabs (a landscape phone). */
+@Composable
+private fun tabsInBar(): Boolean = LocalTopBarTabs.current != null
 
 /**
  * The Usage tab (M1, M2): the header row, one line that says where the numbers come from or what is missing, then the ranked list or
@@ -124,21 +149,23 @@ internal fun UsageTab(
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val trend = alone && trendFits(minOf(maxWidth - screenPadding() * 2, MaxContentWidth).value, scale)
-        MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-            item(key = "view") {
-                UsageHeadRow(view, onView, query, onQuery, searching, onSearching, { about = true }, Capped.padding(bottom = if (searching || usageLine(s, online) == UsageLine.SOURCE) Spacing.xs else 0.dp))
-            }
-            if (!searching) item(key = "line") {
-                when (usageLine(s, online)) {
-                    UsageLine.SOURCE -> usageWords(s)?.let { MetaSourceLine(it.text, { about = true }, Capped, it.spoken) }
-                    UsageLine.OFFLINE -> MetaStatusLine(offlineText(s), Capped) { RetryButton(checking, true, onCheck, "Check for new meta data again") }
-                    UsageLine.RANKS_ONLY -> MetaStatusLine(LIVE_USAGE_MEANS, Capped)
-                    UsageLine.SMOGON -> {
-                        LaunchedEffect(s.doubles) { onFallbackShown() } // the gate, read from files when the line shows
-                        LiveFallbackNotice(fallback, onFallbackRetry, Capped)
-                    }
+        val line: @Composable () -> Unit = {
+            when (usageLine(s, online)) {
+                UsageLine.SOURCE -> usageWords(s)?.let { MetaSourceLine(it.text, { about = true }, Capped, it.spoken) }
+                UsageLine.OFFLINE -> MetaStatusLine(offlineText(s), Capped) { RetryButton(checking, true, onCheck, "Check for new meta data again") }
+                UsageLine.RANKS_ONLY -> MetaStatusLine(LIVE_USAGE_MEANS, Capped)
+                UsageLine.SMOGON -> {
+                    LaunchedEffect(s.doubles) { onFallbackShown() } // the gate, read from files when the line shows
+                    LiveFallbackNotice(fallback, onFallbackRetry, Capped)
                 }
             }
+        }
+        val oneRow = tabsInBar() // the line stands in the head row
+        MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
+            item(key = "view") {
+                UsageHeadRow(view, onView, query, onQuery, searching, onSearching, { about = true }, Capped.padding(bottom = if (searching || usageLine(s, online) == UsageLine.SOURCE) Spacing.xs else 0.dp), line)
+            }
+            if (!searching && !oneRow) item(key = "line") { line() }
             // The search takes the line's place, but shares that are not the live list's keep their source's name.
             if (searching && s.live == null) usageWords(s)?.let { w -> item(key = "line") { MetaSourceLine(w.text, { about = true }, Capped, w.spoken) } }
             if (!searching && view == TIERS_VIEW) {
@@ -153,13 +180,25 @@ internal fun UsageTab(
             itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
                 Column(Capped.openBesideMark(r.id)) { // marked while its page is open beside (wave 3 item 3)
                     if (i > 0) PixelDivider()
-                    MetaUsageRow(r, usageSetLine(r.mon, data), { onOpen(r.id) }, trend = trend)
+                    HeldRow(r.id, { onOpen(r.id) }) { MetaUsageRow(r, usageSetLine(r.mon, data), { onOpen(r.id) }, trend = trend) }
                 }
             }
         }
     }
     if (sharing) TierShareSheet(s, tiers, onMessage) { sharing = false }
     if (about && info != null) SourceInfoSheet(info, checking, onCheck) { about = false }
+}
+
+/** [content] with the menu of a held row (Z8) in place of the peek card; as it is where the app gives no menu. */
+@Composable
+private fun HeldRow(id: String, onOpen: () -> Unit, content: @Composable () -> Unit) {
+    val menu = LocalPokemonMenu.current ?: return content()
+    var held by remember(id) { mutableStateOf(false) }
+    val hold = remember(id) { { _: String, _: Boolean -> held = true } }
+    Box {
+        CompositionLocalProvider(LocalSpritePeek provides hold, LocalLongPressName provides "Options", content = content)
+        if (held) LongPressMenu(menu(id, onOpen)) { held = false }
+    }
 }
 
 /** Above the tiers: what they are, the switch for names under the sprites, and Share as a picture. */

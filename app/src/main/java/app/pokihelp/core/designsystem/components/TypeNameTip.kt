@@ -65,11 +65,13 @@ internal fun Modifier.longPressReveal(onLongPress: () -> Unit): Modifier = point
             true
         }
         if (lifted == null) {
+            lastPeekDown = down.uptimeMillis // the row's own long press leaves this one to the icon
             onLongPress()
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.forEach { it.consume() }
             } while (event.changes.any { it.pressed })
+            lastPeekDown = -1L
         }
     }
 }

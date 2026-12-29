@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.data.meta.BestUsage
@@ -20,8 +21,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 
@@ -32,7 +31,7 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
 
 @Composable
 fun AbilityContent(data: GameData, abilityId: String, best: BestUsage?, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
-    val a = data.abilitiesById[abilityId] ?: return EmptyState(BittoPose.NoResults, "Ability not found", "It may have left the game data.", modifier)
+    val a = data.abilitiesById[abilityId] ?: return NotFoundPage(modifier)
     TitleInTopBar(a.name)
     val holders = remember(data, abilityId, best) { byShare(legalHolders(data, abilityId).map { it.first }, abilityId, realUsage(best)) { it.abilities } }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.md)) {

@@ -101,6 +101,9 @@ fun MoreInTopBar(action: MoreAction) {
 class TopBarTitle {
     var current: String? by mutableStateOf(null)
         internal set
+    /** The page has nothing to show ([NotFoundPage]): the bar says the app's name, whatever the page is called. */
+    var lost: Boolean by mutableStateOf(false)
+        internal set
 }
 
 val LocalTopBarTitle = staticCompositionLocalOf<TopBarTitle?> { null }

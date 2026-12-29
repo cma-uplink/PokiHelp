@@ -1,5 +1,15 @@
 package app.pokihelp.ui
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.components.LocalDataDate
+import app.pokihelp.core.designsystem.components.LocalGoHome
+import app.pokihelp.core.designsystem.components.LocalTopBarTabs
+import app.pokihelp.core.designsystem.components.OneLineTopBar
+import app.pokihelp.core.designsystem.components.SavedDataLine
+import app.pokihelp.core.designsystem.components.TopBarHelpAction
+import app.pokihelp.core.designsystem.components.TopBarTabs
+import app.pokihelp.feature.dex.LocalLoadMeta
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.teams.page.TeamSlotRequest
 import app.pokihelp.feature.dex.AddedToTeam
 import app.pokihelp.core.data.pro.MatchRecord
@@ -262,8 +272,10 @@ import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.RowScope
@@ -695,11 +707,19 @@ fun PokiHelpAppUi(
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
     val topBarEnd = remember { TopBarEnd() }
+    val topBarTabs = remember { TopBarTabs() }
+    // The day of the saved data, for the offline line of every page with live data.
+    val liveDay by remember(container, format) { container.meta.shownUsage(format == BattleFormat.DOUBLES).map { it.updated }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+    val fileDay by remember(container) { container.meta.usage.map { it?.generatedAt }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+    val resultsDay by remember(container) { container.meta.tournaments.map { it?.generatedAt }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
+    val loadMeta: suspend () -> Unit = remember(container, format) { { container.meta.checkForUpdate(force = true); container.meta.refreshLive(format == BattleFormat.DOUBLES) } }
+    val goHome = remember(nav) { { goTop(Routes.HOME) } }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarEnd provides topBarEnd,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarEnd provides topBarEnd, LocalGoHome provides goHome, LocalLoadMeta provides loadMeta,
+        LocalDataDate provides (liveDay ?: fileDay)?.let(::dateText),
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
@@ -709,7 +729,8 @@ fun PokiHelpAppUi(
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
-            onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
+            onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } },
+            onOpenInCalc = { id -> nav.currentBackStackEntry?.let { handoff(it, Routes.CALC) { calcRequests.trySend(id) } } }) {
             DontSuggestHost(dontSuggest, blocks)
             if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
@@ -718,7 +739,10 @@ fun PokiHelpAppUi(
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = bar && widthClass != WidthClass.Compact
-              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight) {
+              val low = isLowWindow(widthClass, maxHeight)
+              CompositionLocalProvider(
+                  LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight, LocalTopBarTabs provides topBarTabs.takeIf { low },
+              ) {
               Row(Modifier.fillMaxSize()) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOfFirst { it.route == lit }, { i -> barTap(tabs[i].route) })
                 Box(
@@ -739,7 +763,7 @@ fun PokiHelpAppUi(
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
-                topBar = {
+                topBar = { Column {
                     // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
                     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                     if (tab != null) MainTopBar(
@@ -757,8 +781,9 @@ fun PokiHelpAppUi(
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
                         regulationDates = remember(regulationFile, data?.regulation) { regulationFile?.regulations?.firstOrNull { it.name == data?.regulation }?.let { regulationDates(it.start, it.end) } },
+                        low = low, tabs = topBarTabs.current, end = topBarEnd.current,
                     ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && !drawsOwnBar(route)) { // these draw their own bar
-                        val subTitle = when (route) {
+                        val subTitle = if (topBarTitle.lost) AppIdentity.APP_NAME else when (route) {
                             Routes.SPEED -> "Stat tiers"
                             Routes.COUNTERS -> "Counters"
                             Routes.TYPE_CHART -> "Type chart"
@@ -797,7 +822,10 @@ fun PokiHelpAppUi(
                         }
                         SubTopBar(subTitle, topBarHelp.current, actions = { topBarEnd.current?.invoke() }) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
-                },
+                    if (!firstRun && !topBarTitle.lost && showsLiveData(route)) SavedDataLine(
+                        Modifier.padding(horizontal = screenPadding()), day = if (route == Routes.TOURNAMENT || route == Routes.META_CHECK) resultsDay?.let(::dateText) else LocalDataDate.current,
+                    )
+                } },
                 bottomBar = {
                     if (bar && !rail) PixelNavigationBar(navItems, tabs.indexOfFirst { it.route == lit }, { i -> barTap(tabs[i].route) })
                 },
@@ -1170,6 +1198,12 @@ fun PokiHelpAppUi(
     }
 }
 
+/** Pages with live data whose offline line the shell draws under the top bar. Home, Dex, Meta, a team and a Pokémon draw it themselves: tabs or a header stand in between. */
+internal fun showsLiveData(route: String?): Boolean = route in setOf(
+    Routes.CALC, Routes.SPEED, Routes.COUNTERS, Routes.ABILITY, Routes.ITEM, Routes.MOVE, Routes.REGULATION_DETAIL, Routes.WEAKNESS, Routes.MATCH_FINDER, Routes.PLANNER, Routes.META_CHECK,
+    Routes.TOURNAMENT, Routes.OPTIMIZER, Routes.MASS_CALC, Routes.RULES, Routes.BOARD, Routes.BEST_SIX, Routes.GUIDED, Routes.DRILLS, Routes.TEAM_SHEET, Routes.COLLECTION,
+)
+
 /** Pushed pages that draw their own top bar. */
 internal fun drawsOwnBar(route: String?): Boolean = route in Routes.SETTINGS_PAGES || route in setOf(Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS, Routes.OWNED_BUILD)
 
@@ -1237,15 +1271,16 @@ internal class TopBarSpec(val titleDp: Float, val actions: Int)
 internal enum class BarTab { Home, Dex, Calc, Teams, Meta }
 
 /**
- * What a tab's bar shows as actions: Home search, the what's-new bell and Settings, Teams search and More, any other tab search
- * and (when its screen has help) "?"; never more than two besides More and the bell. A [pushed] copy of Home (it has the back
+ * What a tab's bar shows as actions: Home search, the what's-new bell and Settings, Teams search and More, Calc search
+ * and (when its screen has help) "?", Meta nothing (its search and "?" stand in the row under its tabs); never more than two besides More and the bell. A [pushed] copy of Home (it has the back
  * arrow) leaves the bell to the Home tab itself, so it still fits a 320dp bar.
  */
 internal fun barActions(tab: BarTab, help: Boolean = true, pushed: Boolean = false): List<String> = when (tab) {
     BarTab.Home -> listOfNotNull("search", "whatsNew".takeUnless { pushed }, "settings")
     BarTab.Teams -> listOf("search", "more")
     BarTab.Dex -> listOfNotNull("help".takeIf { help }) // A3: the Dex's own search field is its one search
-    else -> listOfNotNull("help".takeIf { help }, "search")
+    BarTab.Meta -> emptyList()
+    BarTab.Calc -> listOfNotNull("help".takeIf { help }, "search")
 }
 
 /**
@@ -1290,6 +1325,9 @@ internal fun MainTopBar(
     more: MoreAction? = null,
     onBack: (() -> Unit)? = null, // set on a pushed tab copy: draws the back arrow, counted as one more 48dp target
     regulationDates: String? = null, // when the regulation runs, for the pill's pop-up
+    low: Boolean = false, // a landscape phone: one line, with the page's [tabs] and what it puts at its [end]
+    tabs: TopBarTabs.Tabs? = null,
+    end: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -1299,7 +1337,27 @@ internal fun MainTopBar(
     fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     val pad = screenPadding()
     val large = isLargeText()
-    BoxWithConstraints {
+    val drawn = barActions(barTab, help = help != null, pushed = onBack != null) // what this bar draws: the one list the width model counts
+    val pill: @Composable (String, Boolean) -> Unit = { text, chevron ->
+        SelectPill(text, { setupOpen = true }, spoken = battleSetupSpoken(format, regulation), action = "Change battle format or open regulation", chevron = chevron)
+    }
+    val icons: @Composable () -> Unit = {
+        if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
+        // Home only: the bell opens this version's notes; its dot shows until they are opened.
+        if ("whatsNew" in drawn) WhatsNewBell(whatsNewDot, onWhatsNew)
+        // Home only: Settings (the gear glyph) opens Settings.
+        if ("settings" in drawn) PixelIconButton(Glyphs.gear.icon, "Settings", onSettings, boxed = false)
+        // Teams only, once the screen has said what its menu holds.
+        if ("more" in drawn && more != null) PixelIconButton(PixelIcons.more, more.spoken, more.onOpen, boxed = false)
+    }
+    if (low) OneLineTopBar(
+        title, tabs?.labels.orEmpty(), tabs?.selected ?: 0, tabs?.onSelect ?: {}, navigationIcon = onBack?.let { back -> { PixelIconButton(PixelIcons.back, "Back", back, boxed = false) } },
+        titleEnd = { pill(formatPillText(format, regulation), true) },
+    ) {
+        if (help != null && "help" in drawn) TopBarHelpAction(help)
+        icons()
+        end?.invoke()
+    } else BoxWithConstraints {
         // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
         // Measured once per titles, text size and width, not on every recomposition of the bar.
         val backTab = barTab.takeIf { onBack != null }
@@ -1307,28 +1365,17 @@ internal fun MainTopBar(
         val (pillText, chevron) = remember(format, regulation, pad, maxWidth, bars, large, type, density, measurer) {
             pillFor(format, regulation, pad.value, maxWidth.value, bars, large) { textWidth(it, type.label).value }
         }
-        val drawn = barActions(barTab, help = help != null, pushed = onBack != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(
             title = title, help = help.takeIf { "help" in drawn },
             navigationIcon = onBack?.let { back ->
                 { PixelIconButton(PixelIcons.back, "Back", back, Modifier.padding(start = (pad - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }
             },
-            titleEnd = {
-                SelectPill(
-                    pillText, { setupOpen = true }, spoken = battleSetupSpoken(format, regulation), action = "Change battle format or open regulation", chevron = chevron,
-                )
-            },
+            titleEnd = { pill(pillText, chevron) },
             actions = { Row(Modifier.layout { m, k ->
                 val p = m.measure(k)
                 layout((p.width - (TopBarGeometry.M3_END - TopBarGeometry.end(large)).dp.roundToPx()).coerceAtLeast(0), p.height) { p.placeRelative(0, 0) }
             }) {
-                if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
-                // Home only: the bell opens this version's notes; its dot shows until they are opened.
-                if ("whatsNew" in drawn) WhatsNewBell(whatsNewDot, onWhatsNew)
-                // Home only: Settings (the gear glyph) opens Settings.
-                if ("settings" in drawn) PixelIconButton(Glyphs.gear.icon, "Settings", onSettings, boxed = false)
-                // Teams only, once the screen has said what its menu holds.
-                if ("more" in drawn && more != null) PixelIconButton(PixelIcons.more, more.spoken, more.onOpen, boxed = false)
+                icons()
                 // The last glyph's edge lines up with the content below (M3 adds 4dp of its own).
                 Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
             } },

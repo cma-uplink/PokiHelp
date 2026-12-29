@@ -38,12 +38,11 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.FoldRow
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.LinkedSource
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.RankedDexRow
@@ -70,7 +69,7 @@ private val CELL = 48.dp
 
 /**
  * One regulation of the history: what it added and removed, then everything legal in it, the most used first while it is the current one.
- * Sources stand before the long list. An id the file doesn't have (an old link, or a data update dropped it) shows "Regulation not found".
+ * Sources stand before the long list. An id the file doesn't have (an old link, or a data update dropped it) shows "Not found".
  */
 @Composable
 fun RegulationDetailScreen(regId: String?, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier) =
@@ -82,7 +81,7 @@ fun RegulationDetailContent(
     today: LocalDate = remember { LocalDate.now() },
 ) {
     val reg = regulationById(file, regId)
-        ?: return EmptyState(BittoPose.NoResults, "Regulation not found", "It may have left the regulation list.", modifier)
+        ?: return NotFoundPage(modifier)
     TitleInTopBar(regulationName(reg.name))
     HelpInTopBar(RegulationDetailHelp)
     // Today's usage belongs to the regulation played today: an ended or coming one never shows it as its own.

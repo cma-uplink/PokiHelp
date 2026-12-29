@@ -1,6 +1,10 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.feature.calc.Rosters
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.isLargeText
@@ -129,6 +133,18 @@ internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, file
     )
 }
 
+/** The menu of a held Pokémon row (Z8), by species id and what opening the row does. Null (previews, tests) leaves the row its peek card. */
+val LocalPokemonMenu = staticCompositionLocalOf<((speciesId: String, onOpen: () -> Unit) -> List<SheetAction>)?> { null }
+
+/** The rows of that menu; what is null can't be done with this Pokémon. Don't suggest stands last, under a line. */
+internal fun pokemonMenu(onOpen: () -> Unit, onAdd: (() -> Unit)?, onCompare: (() -> Unit)?, onCalc: (() -> Unit)?, onDontSuggest: (() -> Unit)?): List<SheetAction> = listOfNotNull(
+    SheetAction("Open", IconMeaning.Dex, onClick = onOpen),
+    onAdd?.let { SheetAction("Add to team", IconMeaning.Add, onClick = it) },
+    onCompare?.let { SheetAction("Compare", PixelIcons.compare, onClick = it) },
+    onCalc?.let { SheetAction("Open in Calc", IconMeaning.Calc, onClick = it) },
+    onDontSuggest?.let { SheetAction(DONT_SUGGEST, Glyphs.ban.icon, onClick = it).apart() },
+)
+
 /**
  * App root: gives every [SpriteSlot] below a long press that opens the peek card for its Pokémon, over whatever screen or sheet
  * is open. Nothing to peek until [data] is loaded. [shownUsage] is the usage the app shows for a format (live first, then Smogon);
@@ -139,16 +155,28 @@ fun ProvidePokemonPeek(
     data: GameData?, doubles: Boolean, shownUsage: (Boolean) -> Flow<ShownUsage>, usageFile: StateFlow<UsageFile?>, onOpenPage: (String) -> Unit,
     onMessage: (String) -> Unit = {}, onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, // B8: what "Add to team" did
     onCompare: ((String) -> Unit)? = null, // item 23: opens Compare with this Pokémon on side A and side B empty
+    onOpenInCalc: ((String) -> Unit)? = null, // the held row's menu
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
     var peekingShiny by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     val open = remember { { spriteId: String, shiny: Boolean -> peekingShiny = shiny; peeking = spriteId } }
-    CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, content = content)
+    val dont = LocalDontSuggest.current
+    val dontSuggest: (GameData, String) -> (() -> Unit)? = { d, id -> dont?.let { x -> newMemberSlot(d, id)?.speciesId?.let { own -> { x.ask(listOf(BlockTarget(BlockKind.POKEMON, own, displayName(d, own)))) } } } }
+    val compare by rememberUpdatedState(onCompare)
+    val calc by rememberUpdatedState(onOpenInCalc)
+    val menu = remember(data, dont) {
+        data?.let { d -> { id: String, onOpen: () -> Unit ->
+            pokemonMenu(
+                onOpen, newMemberSlot(d, id)?.let { { adding = id } }, compare?.let { go -> { go(id) } },
+                calc?.takeIf { id in Rosters.of(d).attackerIds }?.let { go -> { go(id) } }, dontSuggest(d, id),
+            )
+        } }
+    }
+    CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, LocalPokemonMenu provides menu, content = content)
     // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
     adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage, onAdded) { adding = null } } }
-    val dont = LocalDontSuggest.current
     val id = peeking ?: return
     val species = data?.let { d -> remember(d, id) { speciesForSprite(d, id) } }
     if (data == null || species == null) {
@@ -163,7 +191,7 @@ fun ProvidePokemonPeek(
         data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
         onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
-        onDontSuggest = dont?.let { d -> newMemberSlot(data, species.id)?.speciesId?.let { id -> { peeking = null; d.ask(listOf(BlockTarget(BlockKind.POKEMON, id, displayName(data, id)))) } } },
+        onDontSuggest = dontSuggest(data, species.id)?.let { ask -> { peeking = null; ask() } },
         openShiny = peekingShiny,
     )
 }

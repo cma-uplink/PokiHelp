@@ -57,11 +57,10 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
@@ -116,7 +115,7 @@ fun TournamentScreen(data: GameData, id: String, team: Int?, onOpenTeam: (String
     }
     val t = file?.tournaments?.firstOrNull { it.id == id }
     if (t == null) {
-        EmptyState(BittoPose.NoResults, "Tournament not found", "It isn't in the latest tournament data.", Modifier.fillMaxSize())
+        NotFoundPage()
         return
     }
     Box(Modifier.fillMaxSize()) {

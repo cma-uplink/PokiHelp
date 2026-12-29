@@ -38,6 +38,7 @@ import app.pokihelp.core.data.sprites.Missing
 import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelSnackbarWindow
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.showResult
@@ -138,8 +139,8 @@ fun TeamEditorScreen(
                 SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
             }
             TeamEditorScreenState.Missing -> Column {
-                TeamBar("Team", nav.onBack)
-                EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
+                TeamBar(AppIdentity.APP_NAME, nav.onBack)
+                NotFoundPage()
             }
             TeamEditorScreenState.Unreadable -> Column {
                 TeamBar("Team", nav.onBack)

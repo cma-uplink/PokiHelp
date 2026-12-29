@@ -86,6 +86,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonTeamCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusText
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -185,7 +186,7 @@ fun TeamsScreen(
             }
         }
     }
-    val s = state ?: return
+    val s = state ?: return Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { repeat(3) { SkeletonTeamCard() } }
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",

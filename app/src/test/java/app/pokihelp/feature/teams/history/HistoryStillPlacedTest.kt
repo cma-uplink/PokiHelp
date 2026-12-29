@@ -13,7 +13,7 @@ class HistoryStillPlacedTest {
 
     @Test fun historyKeepsEveryPart() {
         for (piece in listOf("Pick a version to compare with", "Compare with now", "Compare with another version", "Some earlier versions couldn't be read.", "No versions yet",
-            "Teams couldn't be read", "Team not found", "\"Restore\"", "Name this version", "emptyError = null", "spokenArrows(", "versionDays(", "undoRestore("))
+            "Teams couldn't be read", "NotFoundPage(", "\"Restore\"", "Name this version", "emptyError = null", "spokenArrows(", "versionDays(", "undoRestore("))
             assertTrue("HistoryScreen lost $piece", piece in src)
     }
 }

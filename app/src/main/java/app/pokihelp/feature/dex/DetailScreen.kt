@@ -1,6 +1,9 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.designsystem.components.PixelIconButton
+import androidx.compose.foundation.layout.padding
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.components.NotFoundPage
+import app.pokihelp.core.designsystem.components.PageBar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -16,8 +19,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.background
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.designsystem.components.SavedDataLine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -67,7 +69,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.components.tabContent
@@ -97,7 +98,7 @@ fun DetailScreen(
 ) {
     if (speciesId !in data.speciesById) {
         DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
-        NotFound(onBack, modifier)
+        NotFound(modifier)
         return
     }
     val container = LocalAppContainer.current
@@ -148,10 +149,10 @@ fun DetailScreen(
 }
 
 @Composable
-internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun NotFound(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
-        PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
-        EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.")
+        PageBar(AppIdentity.APP_NAME, beside = LocalPageBeside.current)
+        NotFoundPage()
     }
 }
 
@@ -227,6 +228,8 @@ fun DetailContent(
         }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
+        // The two tabs that read the live list say how old it is while there is no network.
+        if (state.inputs.tab == DetailTab.USAGE || state.inputs.tab == DetailTab.MATCHUPS) item(contentType = "offline") { SideInsets(tabItem) { SavedDataLine(Modifier.padding(horizontal = detailPad())) } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
@@ -291,6 +294,6 @@ private val atk32 = Stats(0, 32, 0, 0, 0, 0)
     PreviewDetail(true, previewDetailState(DetailTab.STATS, "garchompmega", shiny = true, sp = atk32, plus = Stat.ATK))
 
 @Preview(showBackground = true, heightDp = 400) @Composable private fun NotFoundLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { NotFound() } }
 @Preview(showBackground = true, heightDp = 400, backgroundColor = 0xFF1B1B1F) @Composable private fun NotFoundDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { NotFound() } }

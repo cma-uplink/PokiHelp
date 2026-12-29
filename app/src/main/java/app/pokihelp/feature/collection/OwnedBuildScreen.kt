@@ -1,6 +1,8 @@
 package app.pokihelp.feature.collection
 
 import androidx.compose.runtime.LaunchedEffect
+import app.pokihelp.core.designsystem.components.NotFoundPage
+import app.pokihelp.core.designsystem.components.PageBar
 import app.pokihelp.feature.teams.spOfTotal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +104,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonCard(Modifier.padding(screenPadding()), lines = 4)
-        OwnedBuildState.Missing -> BuildNotice(onDone) { EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.") }
+        OwnedBuildState.Missing -> Column(Modifier.fillMaxSize()) { PageBar(AppIdentity.APP_NAME); NotFoundPage() }
         OwnedBuildState.Unreadable -> BuildNotice(onDone) { EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") }
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm, vm::save, onDone)
     }

@@ -16,8 +16,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,6 +39,8 @@ import app.pokihelp.core.designsystem.components.ChangeNumber
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LoadProblem
+import app.pokihelp.core.designsystem.components.LoadProblemState
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonCard
@@ -45,14 +49,15 @@ import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.TrendChart
 import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberOnline
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.datastatus.DataStatusLink
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.meta.trendPoints
 import app.pokihelp.feature.pro.trendSpoken
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** One section of the Usage tab: 16dp above its label, [caption] beside it, and [showAll] at the end of the line while rows are hidden. */
 @Composable
@@ -69,8 +74,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false,
         return
     }
     if (usage == null) {
-        // The data status page says what loaded and what didn't, with a Retry.
-        EmptyState(BittoPose.Sleeping, "No usage stats yet", "Meta data hasn't loaded. Open the Meta tab and tap Check now.") { DataStatusLink() }
+        NoMetaData()
         return
     }
     val e = usage.entry
@@ -94,6 +98,18 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false,
         if (!cup) UsageFooter(usage, null) else if (tour != null) UsageFooter(usage, tour)
     }
 }
+
+/** No list is on the phone at all: no connection (Z2) or a file that can't be read (Z3), with a try of its own. */
+@Composable
+private fun NoMetaData() {
+    val load = LocalLoadMeta.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    LoadProblemState(if (rememberOnline()) LoadProblem.Unreadable else LoadProblem.Offline, { if (!busy) { busy = true; scope.launch { try { load() } finally { busy = false } } } }, busy = busy)
+}
+
+/** Asks for the meta files again, and the live ranks within their limits; provided by the app shell. */
+val LocalLoadMeta = staticCompositionLocalOf<suspend () -> Unit> { {} }
 
 @Composable
 private fun NoLadderUse(usage: UsageView) =
