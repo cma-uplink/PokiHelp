@@ -73,6 +73,8 @@ data class PokiTypography(
     val cardTitle: TextStyle, val bodyLarge: TextStyle, val body: TextStyle, val caption: TextStyle,
     /** The pixel face at the tag size (13/15, slight tracking): bottom-nav labels and type chips only (UI audit A2). */
     val pixelTag: TextStyle = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em),
+    /** One pixel letter as high as the number beside it: a grade next to its score. */
+    val pixelLetter: TextStyle = departure(22),
     /** Machine text such as a crash log: the phone's own monospace, 12/18. */
     val log: TextStyle = bodyFace(400, 12, 18).copy(fontFamily = FontFamily.Monospace),
 ) {

@@ -1,42 +1,29 @@
 package app.pokihelp.feature.teams.brainui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.OneRowChips
-import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PixelSwitch
-import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import app.pokihelp.feature.calc.calcRoster
-import app.pokihelp.feature.calc.filterRoster
-import app.pokihelp.feature.teams.megaTypesByItem
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -44,38 +31,54 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.OneRowChips
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.GamePlan
-import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.domain.brain.MemberPick
-import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.feature.calc.ExpandRow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.calc.filterRoster
+import app.pokihelp.feature.teams.megaTypesByItem
 import kotlinx.coroutines.flow.StateFlow
 
 /** Build around (spec 2026-12-25): Best 6 with one chosen Pokémon kept and partners picked for it. */
@@ -147,7 +150,16 @@ internal fun AnchorHeader(data: GameData, anchorId: String, slot: TeamSlot?, onC
 internal fun PlayItAs(role: AnchorRole, warning: String?, onRole: (AnchorRole) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
     SectionLabel(PLAY_IT_AS)
     SegmentedControl(AnchorRole.entries.map { it.label }, role.ordinal, { onRole(AnchorRole.entries[it]) }, Modifier.fillMaxWidth())
-    if (warning != null) MarkedLine(warning, StatusTone.WARN, Modifier.padding(top = 10.dp))
+    if (warning != null) LimitLine(warning, Modifier.padding(top = 8.dp))
+}
+
+/** One limit that stands alone, not in a list of marks: "!" close to its words. */
+@Composable
+internal fun LimitLine(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    PixelGlyph(Glyphs.watch, modifier = Modifier.padding(top = 5.dp), height = 10.dp, tint = statusInk(StatusTone.WARN))
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 
 /** The anchor's profile: what it brings, what to watch out for, what partners should bring. Each line is one line; empty sections hide. */

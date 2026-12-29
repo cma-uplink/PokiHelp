@@ -349,7 +349,10 @@ private fun LaneSection(lane: GuidedLaneView, ui: GuidedUi, data: GameData, act:
     SectionLabel(lane.title, modifier)
     if (lane.picks.isEmpty()) { lane.note?.let { Text(it, Modifier.padding(vertical = 4.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
-    lane.picks.forEach { p -> PickRow(p, data, megaTypes, added = ui.team.any { it.speciesId == p.candidate.speciesId }, full = ui.full, ownedMarked = ui.ownedMarked, act) }
+    lane.picks.forEachIndexed { i, p ->
+        if (i > 0) PixelDivider()
+        PickRow(p, data, megaTypes, added = ui.team.any { it.speciesId == p.candidate.speciesId }, full = ui.full, ownedMarked = ui.ownedMarked, act)
+    }
 }
 
 /** "Rocky Helmet · Bold · Follow Me": the set in one line, with the move its lane asks it for. */
@@ -393,7 +396,6 @@ private fun PickRow(p: GuidedPick, data: GameData, megaTypes: Map<String, List<S
             maxLines = 1, spokenText = addSpoken(name, full), tight = true, pad = 12.dp,
         )
     }
-    PixelDivider()
 }
 
 /** A 40dp button stands in a 48dp target: this puts its drawn top level with the sprite beside it. */

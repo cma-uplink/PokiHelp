@@ -137,12 +137,12 @@ class GuidedDraftTest {
         val before = vm.ready()
         val edits = AnchorEdits(data, "x", { vm.ui.value.team }, vm::setsEdited)
         edits.onNature(0, Nature.QUIET)
-        edits.onSp(0, Stat.HP, 7); edits.onSp(0, Stat.HP, 3)
+        edits.onSp(0, Stat.HP, 1); edits.onSp(0, Stat.HP, 0) // the points are all spent: only down
         edits.onMove(0, 3, "stealthrock")
         edits.onNature(1, Nature.QUIET) // only the first one is edited here
         val slot = vm.ready().team[0]
         assertEquals(Nature.QUIET, slot.nature)
-        assertEquals(3, slot.sp[Stat.HP])
+        assertEquals(0, slot.sp[Stat.HP])
         assertEquals("stealthrock", slot.moves[3])
         assertEquals(before.team.drop(1), vm.ui.value.team.drop(1))
         assertEquals("the draft has it", vm.ui.value.team, decodeDraft(kept, data)?.team)

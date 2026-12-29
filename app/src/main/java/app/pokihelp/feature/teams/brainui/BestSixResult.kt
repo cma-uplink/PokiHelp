@@ -57,6 +57,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.WidthClass
@@ -87,6 +88,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.domain.brain.BestKind
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
@@ -118,7 +120,7 @@ internal class BestSixResultActions(
 )
 
 /** The pane with the answer on a wide page; the members get the rest. */
-private val ANSWER_PANE = 440.dp
+private val ANSWER_PANE = 488.dp
 /** Narrower than this the two panes would crowd each other. */
 private val TWO_PANES_FROM = 800.dp
 
@@ -136,7 +138,7 @@ internal fun BestSixResult(s: BestSixResultState, data: GameData, engine: TeamBr
                 Answer(s, data, act, show)
                 AfterMembers(s, engine, act, whyNot)
             }
-            ResultBar(s, act)
+            ResultBar(s, act, inPane = true)
         }
         PixelVerticalDivider()
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = Spacing.xl).padding(top = Spacing.sm, bottom = Spacing.lg)) {
@@ -187,10 +189,10 @@ private fun GradeWords(s: BestSixResultState) = Row(
                 PixelGlyph(Glyphs.check, tint = MaterialTheme.pokiColors.success)
                 Text("Saved as ${s.savedAs}", style = t.cardTitle)
             }
-            Text("In My teams", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("In My teams", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(view.headline, style = t.cardTitle)
-            s.team.worst?.let { MarkedLine(worstLine(it, s.team.slots.size), StatusTone.WARN) }
+            s.team.worst?.let { LimitLine(worstLine(it, s.team.slots.size)) }
         }
         if (s.saveFailed) MarkedLine("Couldn't save the team. Try again.", StatusTone.BAD)
     }
@@ -243,19 +245,23 @@ private fun KindRow(team: BestTeam, onKind: (BestKind) -> Unit) {
         BestKind.entries.forEach { kind ->
             val x = if (kind == team.kind) team else team.alternatives.firstOrNull { it.kind == kind }
             val on = x === team
+            val raised = x != null && !on
+            val fill = if (x == null) quiet.fill else if (on) pick.fill else MaterialTheme.pokiColors.raisedFill
             val ink = if (x == null) quiet.content else if (on) pick.content else c.onSurface
             Box(
-                Modifier.weight(1f).fillMaxHeight().selectable(on, enabled = x != null, role = Role.RadioButton) { if (!on) onKind(kind) }
-                    .pixelSurface(PixelShapes.c4, if (x == null) quiet.fill else if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, if (x == null) quiet.border else if (on) pick.fill else c.outline)
-                    .semantics(mergeDescendants = true) { contentDescription = "${kind.label}, ${x?.let { gradeView(it.score).spoken } ?: SAME_AS_STRONGEST}" }
-                    .heightIn(min = 56.dp),
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).selectable(on, enabled = x != null, role = Role.RadioButton) { if (!on) onKind(kind) }
+                    .pixelSurface(
+                        PixelShapes.c4, fill, if (x == null) quiet.border else if (on) pick.fill else c.outline,
+                        depth = if (raised) SlabDepth.Raised else SlabDepth.None, ramp = if (raised) slabRampFor(fill) else null,
+                    )
+                    .semantics(mergeDescendants = true) { contentDescription = "${kind.label}, ${x?.let { gradeView(it.score).spoken } ?: SAME_AS_STRONGEST}" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (on) Box(Modifier.matchParentSize()) { SelectedNotch(pick.notch) }
-                Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = if (raised) 0.dp else 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     OneLineText(kind.label, style = t.caption, color = ink)
                     if (x != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(x.score.grade?.label ?: "–", style = t.pixelTag, color = ink)
+                        Text(x.score.grade?.label ?: "–", style = t.pixelLetter, color = ink)
                         Text("${x.score.total.roundToInt()}", style = t.numberMid, color = ink)
                     } else Text(SAME_AS_STRONGEST, style = t.caption, color = ink, textAlign = TextAlign.Center, maxLines = 2)
                 }
@@ -302,7 +308,7 @@ private fun MemberRow(s: BestSixResultState, pick: MemberPick, data: GameData, m
     var set by rememberSaveable(name) { mutableStateOf(false) }
     var others by rememberSaveable(name) { mutableStateOf(false) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 63.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).heightIn(min = 60.dp).semantics(mergeDescendants = true) { stateDescription = if (set) "Expanded" else "Collapsed" }
                     .pixelClickable(role = Role.Button, onClickLabel = if (set) "Hide its set" else "Show its set") { set = !set }.padding(vertical = 4.dp),
@@ -423,9 +429,9 @@ internal fun watchLines(engine: TeamBrain?, team: BestTeam, saved: Boolean): Lis
     return foes.map { "${it.foe.name}: ${beatenWords(it, team.slots.size)}" } + partHighlights(team.score).drop(1).map { it.text }
 }
 
-/** The bar that stays: Save and Share, or once saved the way to the team and a new build. */
+/** The bar that stays: Save and Share, or once saved the way to the team and a new build. [inPane]: on the margins of the wide page's pane, with no line. */
 @Composable
-private fun ResultBar(s: BestSixResultState, act: BestSixResultActions) = BottomActionBar {
+private fun ResultBar(s: BestSixResultState, act: BestSixResultActions, inPane: Boolean = false) = BottomActionBar(pad = if (inPane) Spacing.xl else 16.dp, line = !inPane) {
     if (s.savedAs == null) {
         PixelButton("Save team", act.onSave, Modifier.weight(1.6f), spokenText = "Save as new team", maxLines = 1)
         PixelButton("Share", act.onShare, Modifier.weight(1f), style = PixelButtonStyle.Secondary, spokenText = "Share as a picture", maxLines = 1)

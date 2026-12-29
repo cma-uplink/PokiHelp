@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -19,9 +20,9 @@ import androidx.compose.ui.unit.dp
  * weight(1f) only: fillMaxHeight here would take the whole screen.
  */
 @Composable
-fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun BottomActionBar(modifier: Modifier = Modifier, pad: Dp = 16.dp, line: Boolean = true, content: @Composable RowScope.() -> Unit) {
     Column(modifier.fillMaxWidth().bottomBarRoom().background(MaterialTheme.colorScheme.background)) {
-        PixelDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.Top, content)
+        if (line) PixelDivider()
+        Row(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.Top, content)
     }
 }

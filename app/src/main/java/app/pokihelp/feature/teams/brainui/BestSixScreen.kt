@@ -62,6 +62,7 @@ import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
@@ -74,10 +75,10 @@ import app.pokihelp.feature.teams.share.cardMembers
 import app.pokihelp.feature.teams.share.cardSubLine
 import app.pokihelp.feature.teams.share.renderTeamCard
 import app.pokihelp.ui.LocalAppContainer
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). With an anchor ([around] from the route, or
@@ -149,7 +150,10 @@ internal fun BestSixPage(
                         session::alternatives, session::swapIn, session::showKind, { picking = it }, { session.save() }, { sharing = true },
                         { savedId?.let(onOpenTeam) }, session::build,
                     ),
-                ) { WhyNotRow(engine, data, s.team.slots, null, session.keptSlots(s.team), onUse = session::useAnyway) }
+                ) {
+                    WhyNotRow(engine, data, s.team.slots, null, session.keptSlots(s.team), onUse = session::useAnyway)
+                    if (engine is DefaultTeamBrain) PixelDivider()
+                }
             }
             else -> Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -220,7 +224,7 @@ internal fun checkingLine(fixed: List<String>): String = when (fixed.size) {
 /** The search at work (B7): who is in for sure, what it does and how far it is, and Cancel, which goes back to the setup as it was. */
 @Composable
 private fun Working(progress: Float, fixed: List<TeamSlot>, data: GameData, onCancel: () -> Unit) {
-    SixStrip(fixed, data, Modifier.padding(top = Spacing.sm, bottom = Spacing.lg))
+    SixStrip(fixed, data, Modifier.padding(bottom = Spacing.lg))
     EngineProgress(
         checkingLine(fixed.mapNotNull { battleSpecies(data, it)?.let(::displayName) }), "${(progress * 100).roundToInt()}%", progress, onCancel,
         stop = "Cancel", stopSpoken = "Cancel and go back to the setup",
@@ -308,19 +312,19 @@ internal fun MemberPickDialog(mode: PickMode, team: BestTeam, data: GameData, an
                 if (without) "Tick who should not be in the team." else "Tick who has to stay.", Modifier.padding(bottom = Spacing.xs),
                 style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            slots.forEach { slot ->
+            slots.forEachIndexed { i, slot ->
                 val id = slot.speciesId!!
-                val s = battleSpecies(data, slot) ?: return@forEach
+                val s = battleSpecies(data, slot) ?: return@forEachIndexed
                 val on = id in chosen
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { chosen = if (on) chosen - id else chosen + id },
+                    Modifier.fillMaxWidth().heightIn(min = if (i < slots.lastIndex) 47.dp else 48.dp).toggleable(on, role = Role.Checkbox) { chosen = if (on) chosen - id else chosen + id },
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PixelCheckbox(on, null)
                     SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, contentDescription = null)
                     Text(displayName(s), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 }
-                PixelDivider()
+                if (i < slots.lastIndex) PixelDivider()
             }
             val all = chosen.size == slots.size
             PixelButton(
