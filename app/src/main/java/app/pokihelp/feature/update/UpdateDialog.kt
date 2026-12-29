@@ -186,7 +186,7 @@ private val previewActions = UpdateDialogActions({}, {}, {}, {}, {}, {}, {}, {},
 internal class UpdateDialogStates : PreviewParameterProvider<UpdateDialogState> {
     override val values = sequenceOf(
         UpdateDialogState.Offer,
-        UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB · 8s left"),
+        UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB"),
         UpdateDialogState.NeedsPermission,
         UpdateDialogState.Ready,
         UpdateDialogState.Installing,

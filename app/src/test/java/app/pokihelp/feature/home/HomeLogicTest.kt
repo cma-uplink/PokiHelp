@@ -1,50 +1,53 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.home.SeasonNow
+import app.pokihelp.feature.ranked.GoalProgress
+import app.pokihelp.feature.ranked.WinLoss
+import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.judge
+import app.pokihelp.feature.teams.page.foeThreats
+import app.pokihelp.feature.teams.threatOf
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.designsystem.components.sourceLineText
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.liveSourceLines
-import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
-import app.pokihelp.core.designsystem.components.sourceLineText
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.feature.calc.defaultInputs
-import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.ranked.Goal
 import app.pokihelp.feature.ranked.GoalKind
 import app.pokihelp.feature.ranked.Season
-import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.feature.search.searchTools
-import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.TypeCoverage
-import app.pokihelp.feature.teams.broughtField
-import app.pokihelp.feature.teams.page.Foes
-import app.pokihelp.feature.teams.page.TeamTab
-import app.pokihelp.feature.teams.page.foeThreats
-import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.teamListItems
-import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.tracker.GameLog
 import app.pokihelp.feature.tracker.TrackerSession
 import app.pokihelp.feature.tracker.TrackerStage
 import app.pokihelp.ui.Routes
-import java.time.LocalDate
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 class HomeLogicTest {
     private val data = RealData.data
@@ -336,4 +339,7 @@ class HomeLogicTest {
             assertEquals(text, "$label $value"); assertTrue(text, value.isNotEmpty())
         }
     }
+
+    @Test fun theSeasonIsReadAsOneButton() =
+        assertEquals("My season. Season Dec 2026, 20 matches · 12-8 · 60.0%. Wins 12 of 30", seasonSpoken(SeasonNow("Season Dec 2026", WinLoss(12, 8), GoalProgress("Wins 12 of 30", 0.4f, false, "18 wins to go"))))
 }

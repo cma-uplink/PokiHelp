@@ -6,7 +6,7 @@ const val CHANGELOG_ASSET = "changelog.md"
 /** The notes under one "### New" heading of a release; [title] null for notes before any heading. */
 data class NoteGroup(val title: String?, val lines: List<String>)
 
-/** One "## x.y.z" section of the changelog: its version, its notes in groups, in file order, and its day (yyyy-MM-dd) when the heading has one. */
+/** One "## x.y.z" section of the changelog: its version, its notes in groups, in file order, and its day (yyyy-MM-dd) when it has one. */
 data class Release(val version: String, val groups: List<NoteGroup>, val date: String? = null) {
     /** Every note, without the groups. */
     val lines: List<String> get() = groups.flatMap { it.lines }
@@ -18,9 +18,10 @@ private val bullet = Regex("""^[-*]\s*(.*)$""")
 
 /**
  * The releases of a changelog, newest first as the file lists them. A "## " heading whose first word is a version starts a
- * release, with its day when that is written after it; "- " or "* " lines are its notes, "### New" starts a group of them, and an
- * indented line goes on the end of the note above it. Anything else (the title, intro text, a heading that isn't a version and the
- * notes under it) is left out.
+ * release, with its day when that is written after it or is a "### 2026-12-28" heading of its own (the release workflow wants
+ * nothing but the version on the "## " line); "- " or "* " lines are its notes, "### New" starts a group of them, and an indented
+ * line goes on the end of the note above it. Anything else (the title, intro text, a heading that isn't a version and the notes
+ * under it) is left out.
  */
 fun parseChangelog(text: String): List<Release> {
     val releases = mutableListOf<Release>()
@@ -42,7 +43,11 @@ fun parseChangelog(text: String): List<Release> {
     for (raw in text.lines()) {
         val line = raw.trimEnd('\r', ' ', '\t')
         when {
-            line.startsWith("###") -> { closeGroup(); title = line.trimStart('#').trim().ifEmpty { null } }
+            line.startsWith("###") -> {
+                closeGroup()
+                val heading = line.trimStart('#').trim()
+                if (headerDay.matches(heading)) date = heading else title = heading.ifEmpty { null }
+            }
             line.startsWith("#") -> {
                 close()
                 val header = versionHeader.matchEntire(line)?.groupValues
@@ -62,6 +67,16 @@ fun parseChangelog(text: String): List<Release> {
 /** The [notes] a newer version came with (its text on GitHub), read as the changelog is; any heading in them starts a group. */
 fun parseReleaseNotes(version: String, notes: String): Release =
     parseChangelog("## $version\n" + notes.lines().joinToString("\n") { if (it.startsWith("#")) "###" + it.trimStart('#') else it }).first()
+
+/** [release]'s notes as changelog text, without the version line: [parseReleaseNotes] reads the same release from it. */
+fun changelogText(release: Release): String = buildString {
+    // Loose notes come first in a release, so they need no heading.
+    release.date?.let { append("### ").append(it).append('\n') }
+    for (g in release.groups) {
+        g.title?.let { append("### ").append(it).append('\n') }
+        g.lines.forEach { append("- ").append(it).append('\n') }
+    }
+}
 
 /** This version's notes, null when the changelog has none, and every release before it. */
 fun notesFor(releases: List<Release>, current: String): Pair<Release?, List<Release>> {

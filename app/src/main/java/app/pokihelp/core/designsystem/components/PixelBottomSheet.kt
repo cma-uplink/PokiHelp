@@ -1,5 +1,15 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -100,7 +110,8 @@ internal fun sheetLimits(windowHeight: Dp): Pair<Dp, Dp> = if (windowHeight < LO
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, the scrim, a 3-dash handle; at most [SHEET_MAX_SHARE] of the window high and 640dp wide.
  * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
- * [title] adds a header row: the title and a close X.
+ * [title] adds a header row: the title and a close X. [half]: it opens at about half the window; a drag up (on the header or the list) takes it to
+ * its full height, and one down on the header closes it.
  *
  * Open and close slide in whole steps over [PokiMotion.sheetInMs] / [PokiMotion.sheetOutMs] (item 15). M3's own slide specs are
  * internal, so the sheet itself never slides: it starts open, like the reduced-motion sheet, and its content is drawn stepping up
@@ -115,6 +126,7 @@ fun PixelBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     titleAction: (@Composable () -> Unit)? = null, // a small action before the close X, such as SheetClearAction
+    half: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberSheetShown()) return
@@ -129,7 +141,11 @@ fun PixelBottomSheet(
     // The sheet is a window of its own, whose root density is the context's: carry the screen's, so a sheet always scales its text
     // as the screen under it does (wave 3 item 5: with a density set in code, as the screenshot tests do, it was lost).
     val density = LocalDensity.current
-    val (maxHeight, maxWidth) = sheetLimits(with(density) { LocalWindowInfo.current.containerSize.height.toDp() })
+    val window = LocalWindowInfo.current.containerSize.height
+    val limits = sheetLimits(with(density) { window.toDp() })
+    val grow = remember(half, window, density) { if (half) SheetGrow(window * SHEET_HALF_SHARE, with(density) { limits.first.toPx() }) else null }
+    val maxHeight = grow?.let { with(density) { it.height.toDp() } } ?: limits.first
+    val maxWidth = limits.second
     ModalBottomSheet(
         onDismissRequest = close,
         modifier = modifier,
@@ -150,16 +166,48 @@ fun PixelBottomSheet(
             (if (reduced) Modifier else Modifier.graphicsLayer { translationY = slide.shiftPx(size.height) })
                 .closeOnDragDown({ slide.state }, bottomInsets) { latestClose() }
                 .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
-                .heightIn(max = maxHeight).fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
+                .heightIn(max = maxHeight).then(if (grow != null) Modifier.onSizeChanged { grow.laidOut(it.height) } else Modifier).fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
+                .then(if (grow != null) Modifier.nestedScroll(grow) else Modifier),
         ) {
             // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
             // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
-            SheetHeader(title, close, titleAction)
+            Box(if (grow != null && !grow.full) Modifier.draggable(rememberDraggableState { grow.drag(it) }, Orientation.Vertical, onDragStopped = { if (grow.dropped()) latestClose() }) else Modifier) {
+                SheetHeader(title, close, titleAction)
+            }
             content()
         }
     } }
+}
+
+/** How much of the window a half sheet opens with: the design shows 420 of 800. */
+private const val SHEET_HALF_SHARE = 0.525f
+
+/** The most height of a half sheet in px: it grows from [start] to [max] with a drag up, before its list scrolls, but not past its content. */
+@Stable
+internal class SheetGrow(private val start: Float, private val max: Float) : NestedScrollConnection {
+    var height by mutableFloatStateOf(start)
+        private set
+    /** The height of the whole content once all of it shows; until then unknown. */
+    private var content by mutableFloatStateOf(Float.MAX_VALUE)
+    private val top: Float get() = minOf(max, content)
+    val full: Boolean get() = height >= top
+
+    /** The sheet was laid out [px] high: less than it may be means that all of its content shows. */
+    fun laidOut(px: Int) { if (px < height - 1f) content = px.toFloat() else if (px > content) content = Float.MAX_VALUE }
+
+    fun drag(dy: Float) { height = (minOf(height, top) - dy).coerceIn(0f, top) }
+
+    /** After a drag on the header: true closes the sheet (a quarter of it gone); otherwise it never stays under its opening height. */
+    fun dropped(): Boolean = minOf(start, content).let { least -> (height < least * 0.75f).also { if (!it) height = height.coerceAtLeast(least) } }
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y >= 0 || full) return Offset.Zero
+        val before = height
+        drag(available.y)
+        return Offset(0f, before - height)
+    }
 }
 
 /**

@@ -73,6 +73,7 @@ internal object HomeFixtures {
         "Smogon", "Smogon, Nov 2026", "https://www.smogon.com/stats/", winner, "Limitless", MOVERS_TITLE, winnerSource = "Limitless TCG", winnerUrl = "https://play.limitlesstcg.com/",
     )
     val page = HomePage(HomeTeams.Loaded(teams), calc, teams.associateWith { glance }, live, season, battle)
+    val oneTeam = teams.take(1).let { one -> HomePage(HomeTeams.Loaded(one), calc, one.associateWith { glance() }, live, season) }
     val release = AppRelease("0.51.0", 5100, "## New\n- Home shows what to do next.\n- Every screen has one plain look.\n- Update inside the app.", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.51.0")
     val update = UpdateState.Available(release)
 

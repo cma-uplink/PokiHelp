@@ -1,6 +1,7 @@
 package app.pokihelp.core.crash
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -85,6 +86,14 @@ fun CrashNoticeHost(onReport: () -> Unit, onState: (CrashNoticeState) -> Unit = 
     }
 }
 
+@Composable
+private fun TwoButtons(later: String, onLater: () -> Unit, gold: String, onGold: () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val m = Modifier.weight(1f).fillMaxHeight()
+        PixelButton(later, onLater, m, style = PixelButtonStyle.Secondary)
+        PixelButton(gold, onGold, m)
+    }
+
 /** The pop-up's content, without the window (previews and screenshot tests draw it inline). */
 @Composable
 fun CrashNoticeBody(onReport: () -> Unit, onLater: () -> Unit) {
@@ -93,9 +102,5 @@ fun CrashNoticeBody(onReport: () -> Unit, onLater: () -> Unit) {
         // A sentence: it wraps at word breaks at 360 dp and 1.3×.
         Text(CRASH_NOTICE_TITLE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val m = Modifier.weight(1f).fillMaxHeight()
-        PixelButton("Not now", onLater, m, style = PixelButtonStyle.Secondary)
-        PixelButton("Report bug", onReport, m)
-    }
+    TwoButtons("Not now", onLater, "Report bug", onReport)
 }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.data.meta.UsageFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
@@ -7,13 +8,12 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
-import app.pokihelp.core.data.meta.LiveMovers
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TopThreats
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
@@ -26,17 +26,11 @@ import app.pokihelp.feature.ranked.SeasonsState
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.feature.tracker.TrackerLoad
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -63,6 +57,12 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** A saved team on Home: what its card draws, and the slots its glance is worked out from. */
 data class HomeTeam(val item: TeamListItem, val slots: List<TeamSlot>) { val id: String get() = item.id }

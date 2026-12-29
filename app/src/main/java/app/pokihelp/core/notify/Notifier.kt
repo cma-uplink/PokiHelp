@@ -1,5 +1,6 @@
 package app.pokihelp.core.notify
 
+import app.pokihelp.AppIdentity
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,7 +15,6 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import app.pokihelp.AppIdentity
 import app.pokihelp.MainActivity
 import app.pokihelp.R
 import app.pokihelp.core.data.update.DownloadNote
@@ -105,6 +105,12 @@ object Notifier {
             .setAutoCancel(!note.running)
         if (note.running) b.setProgress(100, note.percent ?: 0, note.percent == null)
         try { nm.notify(id, b.build()) } catch (e: SecurityException) { } // permission withdrawn between the check and here
+    }
+
+    /** At app start: a download that was running when the app was closed is over, so its notification goes. One that says how it ended stays. */
+    fun dropDeadDownload(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching { if (nm.activeNotifications.any { it.id == DOWNLOAD_ID && it.isOngoing }) nm.cancel(DOWNLOAD_ID) }
     }
 
     /** Opens Wardeko on [target]; null just opens the app. Explicit and immutable: nothing outside can change it. */

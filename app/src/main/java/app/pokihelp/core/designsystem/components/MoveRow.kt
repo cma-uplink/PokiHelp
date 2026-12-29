@@ -1,5 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.art.typeIconSide
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,14 +98,16 @@ internal fun Modifier.moveSpoken(name: String, type: String, category: String): 
  * one [caption], then BP / Acc / PP right-aligned in columns ([moveNumberCell]; "–" when the move has none). [used] ("98%") takes
  * the place of PP. TalkBack reads "Iron Head, Steel, Physical, Power 80, accuracy 100, 15 PP".
  * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
- * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP), for a one-line row that is narrow; all are still read aloud.
+ * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP, 0 none), for a one-line row that is narrow; all are still read aloud.
  * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
+ * [typeSize]: the type symbol, 32dp where a whole list is moves (the Dex).
  * [under]: a small tag under the name, inside the row's 48dp (the Pokémon page's "Common"), so the row keeps its height.
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true, caption: String? = null, used: String? = null, under: (@Composable () -> Unit)? = null,
+    typeSize: Dp = Dense.glyph,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -111,7 +116,7 @@ fun MoveRow(
             .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MoveTypeTile(type, nameOnLongPress = iconTips)
+        MoveTypeTile(type, Modifier.size(typeSlot(typeSize)), size = typeSize, nameOnLongPress = iconTips)
         val nameAndCategory: @Composable (Modifier) -> Unit = { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // One line, never split mid-word ("Flamethrow/er" at 360 dp x 1.3): shrink to the caption size, then "…".
@@ -123,15 +128,15 @@ fun MoveRow(
                 MoveCategorySymbol(category, nameOnLongPress = iconTips)
             }
         }
-        val label = moveNumbersSpoken(power, accuracy, pp) + (used?.let { ", used $it" } ?: "")
+        val label = listOfNotNull(if (columns > 0) moveNumbersSpoken(power, accuracy, pp) else null, used?.let { "used $it" }).joinToString()
         val numbers: @Composable (Modifier) -> Unit = { m ->
             // A text, not a description, so TalkBack keeps the order: name, type, category, then the numbers.
             Row(m.clearAndSetSemantics { this[SemanticsProperties.Text] = listOf(AnnotatedString(label)) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val w = Modifier.width(moveNumberCell())
-                Text(if (power > 0) power.toString() else "–", w, style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                if (columns >= 1) Text(if (power > 0) power.toString() else "–", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (columns >= 2) Text(accuracy?.toString() ?: "–", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (used != null) Text(used, Modifier.width(moveUsedCell()), style = t.numberDense, color = MaterialTheme.pokiColors.value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-                else if (columns >= 3) Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                else if (columns >= 3) Text(pp.toString(), Modifier.width(movePpCell()), style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
             }
         }
         Column(Modifier.weight(1f)) {
@@ -152,6 +157,10 @@ internal fun moveNumbersSpoken(power: Int, accuracy: Int?, pp: Int): String =
 @Composable
 internal fun moveNumberCell(): Dp = 28.dp * maxOf(1f, LocalDensity.current.fontScale)
 
+/** The PP column: 24dp, for two digits. */
+@Composable
+internal fun movePpCell(): Dp = 24.dp * maxOf(1f, LocalDensity.current.fontScale)
+
 /** The "Used" column: 36dp, for "100%". */
 @Composable
 internal fun moveUsedCell(): Dp = 36.dp * maxOf(1f, LocalDensity.current.fontScale)
@@ -166,6 +175,20 @@ fun MoveListHeader(modifier: Modifier = Modifier, columns: Int = 3, used: Boolea
         @Composable fun head(text: String, width: Dp) = Text(text, Modifier.width(width), style = t, color = ink, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
         head("BP", moveNumberCell())
         if (columns >= 2) head("Acc", moveNumberCell())
-        if (used) head("Used", moveUsedCell()) else if (columns >= 3) head("PP", moveNumberCell())
+        if (used) head("Used", moveUsedCell()) else if (columns >= 3) head("PP", movePpCell())
+    }
+}
+
+/** The width the type symbol takes: a bigger one gets all it draws, so the names keep their gap. */
+@Composable
+private fun typeSlot(typeSize: Dp): Dp = if (typeSize > Dense.glyph) typeIconSide(typeSize) else typeSize
+
+/** The heads over a whole list of [MoveRow]s, on their line: "Name" where the names start, after a [typeSize] symbol, then BP, Acc and PP. */
+@Composable
+fun MoveRowHeads(typeSize: Dp = Dense.glyph, modifier: Modifier = Modifier) = ColumnHead(modifier) {
+    Spacer(Modifier.width(typeSlot(typeSize)))
+    Text("Name", Modifier.weight(1f), maxLines = 1, softWrap = false)
+    listOf("BP" to moveNumberCell(), "Acc" to moveNumberCell(), "PP" to movePpCell()).forEach { (head, w) ->
+        Text(head, Modifier.width(w), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
 }

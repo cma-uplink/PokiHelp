@@ -103,6 +103,34 @@ fun RankedPokemonRow(
     }
 }
 
+/**
+ * One named thing with one line about it: an ability, an item. 48dp, or the sprite row's 56 with a picture ([leading]); [trailing] stands at
+ * the end, and [arrow] after it says the row opens a page. [quiet]: the name in soft ink, for something that can't be used yet. With [onClick] the
+ * whole row is one button.
+ */
+@Composable
+fun NameCaptionRow(
+    name: String, caption: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, quiet: Boolean = false,
+    arrow: Boolean = false, divider: Boolean = true, trailing: (@Composable () -> Unit)? = null,
+) = Column(modifier.fillMaxWidth()) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (leading != null) listRowHeight() else 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(name, style = t.cardTitle, color = if (quiet) soft else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!caption.isNullOrEmpty()) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing?.invoke()
+        if (arrow) PixelGlyph(Glyphs.chevronRight, tint = soft)
+    }
+    if (divider) PixelDivider()
+}
+
 /** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */
 @Composable
 fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier) {

@@ -80,6 +80,9 @@ private val SEGMENT_LABEL_STEPS = listOf(13, 12, 11)
 /** The row (and each segment's target) is 48dp; the visible track is [LocalDenseTokens] segmentTrack (Pro 36dp). */
 private val TARGET = 48.dp
 
+/** One option in a control of several rows; the touch area reaches 48dp past its edge. */
+private val ROW_SEGMENT = 40.dp
+
 /** Index of the first label size (biggest first) whose labels fit side by side, or -1 when even the smallest does not. */
 internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Float>>, extraPerSegmentPx: Float, trackPaddingPx: Float): Int =
     widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
@@ -90,7 +93,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
  * a corner notch ([SelectedNotch]), so selection is never colour alone; it slides to a new choice in 200 ms (at once under reduced
  * motion). At most four options.
  * Disabled is the quiet tile, never faded. Labels (the tag, the body face since A2) step 13 -> 12 -> 11sp
- * to stay side by side; only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
+ * to stay side by side; [rows] over 1 puts the options in that many equal rows of 40dp in one track (the six stats). Only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
 fun SegmentedControl(
@@ -104,6 +107,7 @@ fun SegmentedControl(
     /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
     allowStack: Boolean = true,
     enabled: Boolean = true,
+    rows: Int = 1,
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
@@ -146,7 +150,12 @@ fun SegmentedControl(
         }
         val bounded = constraints.hasBoundedWidth
         val fill = if (bounded) Modifier.fillMaxWidth() else Modifier
-        if (sideBySide) {
+        if (rows > 1) Column(Modifier.fillMaxWidth().selectableGroup().then(trackChrome).padding(TRACK_BORDER + TRACK_PADDING)) {
+            val perRow = (options.size + rows - 1) / rows
+            options.indices.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth()) { row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).heightIn(min = ROW_SEGMENT), 0.dp) } }
+            }
+        } else if (sideBySide) {
             val visualInset = ((TARGET - LocalDenseTokens.current.segmentTrack) / 2).coerceAtLeast(0.dp)
             // A minimum, not fixed (Q22); the min is passed down so the segments still fill 48dp.
             Box(fill.heightIn(min = TARGET).selectableGroup(), propagateMinConstraints = true) {

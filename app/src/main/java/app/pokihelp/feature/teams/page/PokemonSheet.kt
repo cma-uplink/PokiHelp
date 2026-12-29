@@ -84,7 +84,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.ReorderColumn
 import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatusMark
@@ -116,6 +115,7 @@ import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY

@@ -292,7 +292,7 @@ private fun BlockLine(row: BlockRow, onRemove: () -> Unit) = Column(Modifier.fil
             Text(row.name, style = MaterialTheme.pokiType.cardTitle)
             Text(row.where, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        PixelIconButton(PixelIcons.cross, "Remove ${row.name}", onRemove, Modifier.offset(x = 12.dp), boxed = false, glyphSize = 16.dp)
+        PixelIconButton(PixelIcons.cross, "Remove ${row.name}", onRemove, Modifier.offset(x = 12.dp), boxed = false, iconSize = 16.dp)
     }
     PixelDivider()
 }

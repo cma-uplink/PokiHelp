@@ -35,7 +35,7 @@ fun updateDialogState(run: UpdateRun, canInstall: Boolean): UpdateDialogState = 
     UpdateRun.Idle -> UpdateDialogState.Offer
     is UpdateRun.Downloading -> {
         val percent = progressPercent(run.bytes, run.total)
-        UpdateDialogState.Downloading(percent, percent?.let { "$it%" } ?: "Downloading…", progressLine(run.bytes, run.total, run.bytesPerSec))
+        UpdateDialogState.Downloading(percent, percent?.let { "$it%" } ?: "Downloading…", progressLine(run.bytes, run.total))
     }
     is UpdateRun.Ready -> if (canInstall) UpdateDialogState.Ready else UpdateDialogState.NeedsPermission
     UpdateRun.Installing, UpdateRun.Installed -> UpdateDialogState.Installing

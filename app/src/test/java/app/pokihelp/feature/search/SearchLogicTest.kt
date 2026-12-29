@@ -1,10 +1,10 @@
 package app.pokihelp.feature.search
 
 import app.pokihelp.RealData
-import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.SearchQuery
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.search
+import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.dex.SEARCH_HINT
 import app.pokihelp.feature.dex.SEARCH_TIPS
 import org.junit.Assert.assertEquals
@@ -38,5 +38,19 @@ class SearchLogicTest {
     @Test fun everyTipIsAKnownFilter() = (SEARCH_TIPS + SEARCH_EXAMPLES).forEach { tip ->
         val r = search(tip, RealData.data)
         assertFalse(tip, r.incomplete); assertTrue(tip, r.filters.isNotEmpty()); assertTrue(tip, r.filters.none { it is QueryFilter.Unknown }); assertFalse(tip, r.isEmpty)
+    }
+
+    /** TalkBack hears the name first, then everything the row shows as pictures. */
+    @Test fun resultsAreSpokenWithTheirNames() {
+        val d = app.pokihelp.RealData.data
+        val chomp = d.speciesById.getValue("garchomp")
+        assertEquals("Garchomp, Dragon and Ground, owned, rank 7", speciesSpoken(chomp, 7, owned = true))
+        assertEquals("Garchomp, Dragon and Ground", speciesSpoken(chomp, null, owned = false))
+        val quake = d.movesById.getValue("earthquake")
+        assertEquals("Earthquake, Ground, Physical, 100 power. ${quake.desc}", moveSpoken(quake))
+        val room = d.movesById.getValue("trickroom")
+        assertEquals("Trick Room, Psychic, Status, no power. ${room.desc}", moveSpoken(room))
+        assertEquals("Life Orb. Boosts moves.", textSpoken("Life Orb", "Boosts moves."))
+        assertEquals("Life Orb", textSpoken("Life Orb", ""))
     }
 }

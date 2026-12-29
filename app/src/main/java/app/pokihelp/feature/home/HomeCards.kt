@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
@@ -264,8 +265,8 @@ private fun KeyCard(modifier: Modifier = Modifier, gap: Dp = 0.dp, content: @Com
     PixelCard(modifier, kind = CardKind.Hero, contentPadding = PaddingValues(12.dp), contentGap = gap, content = content)
 
 /**
- * The parts of a page: the header (tile, name and [sub]) that opens the team, with [mascot] docked at its end and its bubble under
- * it, the sprites, then [lines], and [button] with the page [dots] at the row's end.
+ * The parts of a page: the header (tile, name and [sub]) that opens the team, with [mascot] docked at its end and its bubble over
+ * the sprites for a moment, the sprites, then [lines], and [button] with the page [dots] at the row's end.
  */
 @Composable
 private fun TeamPage(
@@ -289,7 +290,9 @@ private fun TeamPage(
             }
         }
     }
-    if (mascot != null) MascotRow(mascot.cue, mascot.state, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, onSpotShown = mascot.onShown, content = header)
+    if (mascot != null) MascotRow(
+        mascot.cue, mascot.state, Modifier.fillMaxWidth().zIndex(1f), verticalAlignment = Alignment.Top, onSpotShown = mascot.onShown, bubbleOver = true, content = header,
+    )
     else Row(Modifier.fillMaxWidth(), content = header)
     // A tap shortcut for sighted users only: cleared first, so TalkBack meets no unlabelled stop here ("Open team" below says it).
     BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }.pixelClickable(onClick = onOpen).padding(top = 12.dp, bottom = 4.dp)) {
@@ -476,7 +479,7 @@ internal fun homeToolColumns(labelDps: List<Float>, rowDp: Float): Int {
  */
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) = Column(modifier.fillMaxWidth()) {
-    LinkHeader("Tools", "Open all tools", { onOpen(Routes.PRO) }, caption = "All tools")
+    LinkHeader("Tools", "Open all tools", { onOpen(Routes.PRO) }, Modifier.tourSpot(TourSpot.AllTools), caption = "All tools")
     val measurer = rememberTextMeasurer()
     val label = MaterialTheme.pokiType.label
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -603,12 +606,26 @@ fun HomeCreditFooter(credits: List<HomeCredit>, selectedRegulation: String, modi
     }
 }
 
+/** My season: the heading and what is under it are one button that opens Season goals. */
+@Composable
+fun SeasonSection(season: SeasonNow, onOpen: () -> Unit, modifier: Modifier = Modifier) = Column(
+    modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClick = onOpen)
+        .clearAndSetSemantics { contentDescription = seasonSpoken(season); role = Role.Button; onClick("Open Season goals") { onOpen(); true } },
+) {
+    SectionLabel("My season") { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    SeasonBlock(season)
+}
+
+/** "My season. Season Dec 2026, 20 matches · 12-8 · 60.0%. Wins 12 of 30" */
+internal fun seasonSpoken(s: SeasonNow): String =
+    listOfNotNull("My season", "${s.name}, ${headerText(s.record)}", s.goal?.text).joinToString(". ")
+
 /** This season so far: its name and record on one line (two when they do not fit), then the goal closest to done with its bar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SeasonBlock(season: SeasonNow, modifier: Modifier = Modifier) {
+private fun SeasonBlock(season: SeasonNow, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
-    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(season.name, Modifier.padding(end = 8.dp), style = t.cardTitle)
             Text(headerText(season.record), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

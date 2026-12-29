@@ -220,7 +220,6 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
  * 48dp (Pro 36dp) c4 tile with a 3dp step, or no tile at all ([boxed] false, the design's form for bars). Selected = the selection ink with a corner notch (UI audit A1);
  * the default tile is neutral. A close or dismiss cross ([PixelIcons.cross]) is drawn as the ink [PixelIcons.close] (A7: red
  * is only for destructive actions, which are labelled buttons or sheet rows, never a bare cross).
- * [glyphSize] is the glyph without a tile (16dp for the cross at the end of a list row).
  * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
  */
 @Composable
@@ -235,7 +234,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
-    glyphSize: Dp = Dense.glyphButton,
+    iconSize: Dp = Dense.glyphButton, // the drawing (16dp for the cross at the end of a list row); the tile and its target keep their size
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -254,7 +253,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else glyphSize, ink, onTile = selected) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else iconSize, ink, onTile = selected) }
         }
         return
     }
@@ -268,7 +267,7 @@ fun PixelIconButton(
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph) }
+        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph, iconSize) }
     }
 }
 

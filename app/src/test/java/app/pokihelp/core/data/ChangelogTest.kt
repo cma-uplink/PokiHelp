@@ -76,6 +76,29 @@ class ChangelogTest {
         assertEquals(listOf("Loose note.", "A", "B goes on"), r[0].lines)
     }
 
+    /** The workflow's check takes only the bare version after "## ", so the day has its own heading; older app versions skip "#" lines. */
+    @Test fun theDayCanBeAHeadingOfItsOwn() {
+        val r = parseChangelog("## 0.51.0\n### 2026-12-28\n### New\n- A\n## 0.50.0\n- C")
+        assertEquals(listOf(Release("0.51.0", listOf(NoteGroup("New", listOf("A"))), "2026-12-28"), Release("0.50.0", listOf(NoteGroup(null, listOf("C"))))), r)
+        assertEquals("2026-12-28", parseReleaseNotes("0.51.0", "### 2026-12-28\n### New\n- A").date)
+    }
+
+    @Test fun aReleaseSurvivesARotation() {
+        val r = Release("0.51.0", listOf(NoteGroup(null, listOf("Loose.")), NoteGroup("New", listOf("A", "B")), NoteGroup("Fixed", listOf("C"))), "2026-12-28")
+        assertEquals(r, parseReleaseNotes(r.version, changelogText(r)))
+        assertEquals(r.copy(date = null), parseReleaseNotes(r.version, changelogText(r.copy(date = null))))
+    }
+
+    /** The release workflow greps for "## <version>" alone on its line and cuts the notes there. */
+    @Test fun theNewestReleasesHaveTheirDayAndGroups() {
+        val text = File("../CHANGELOG.md").readText()
+        assertTrue(Regex("(?m)^## ${Regex.escape(BuildConfig.VERSION_NAME)}\\r?$").containsMatchIn(text))
+        for (r in parseChangelog(text).filter { !isNewerVersion("0.48.0", it.version) }) {
+            assertTrue(r.version, r.date != null)
+            assertTrue(r.version, r.groups.all { it.title in listOf("New", "Better", "Fixed") })
+        }
+    }
+
     @Test fun aNewerVersionsNotesReadTheSameWay() {
         assertEquals(Release("0.52.0", listOf(NoteGroup("New", listOf("A")), NoteGroup("Fixed", listOf("B")))), parseReleaseNotes("0.52.0", "## New\r\n- A\r\n\r\n### Fixed\r\n- B"))
         assertEquals(Release("0.52.0", emptyList()), parseReleaseNotes("0.52.0", ""))

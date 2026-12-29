@@ -6,12 +6,12 @@ import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiDarkExtended
 import app.pokihelp.core.designsystem.PokiLightColors
 import app.pokihelp.core.designsystem.PokiLightExtended
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class WidgetManifestTest {
     private val ns = "http://schemas.android.com/apk/res/android"
