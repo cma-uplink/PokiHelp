@@ -39,8 +39,7 @@ class DetailTextTest {
 
     // Item 16: "Level 50" once in the header (the Lv 50 column), and the Total row says "total" once (aloud in full).
     @Test fun statBlockSaysEachThingOnce() {
-        assertEquals(listOf("Base", "Champions", "Lv 50"), STAT_BLOCK_HEAD)
-        assertEquals(1, STAT_BLOCK_HEAD.count { "50" in it })
+        assertEquals("Base" to "Lv 50", STAT_BLOCK_HEAD)
         assertEquals("Base stat total 525", totalSpoken(525))
     }
 }

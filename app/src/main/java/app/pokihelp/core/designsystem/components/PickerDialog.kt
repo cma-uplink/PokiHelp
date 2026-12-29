@@ -83,8 +83,8 @@ internal const val PICKER_DIALOG_MAX_SHARE = 0.85f
 /** How long the card takes to fade and grow in (and out): three steps. Reduced motion: no animation. */
 internal const val PICKER_DIALOG_MS = 150
 
-/** The card's height cap: [PICKER_DIALOG_MAX_SHARE] of the [window], and never more than the [room] left beside the keyboard. */
-internal fun pickerCardMaxHeight(window: Dp, room: Dp): Dp = minOf(window * PICKER_DIALOG_MAX_SHARE, room)
+/** The card's height cap: [share] of the [window], and never more than the [room] left beside the keyboard. */
+internal fun pickerCardMaxHeight(window: Dp, room: Dp, share: Float = PICKER_DIALOG_MAX_SHARE): Dp = minOf(window * share, room)
 
 /** The scrim's opacity at [progress] 0..1 of the open, in the same whole steps as the card ([dialogPopFrame]). */
 internal fun pickerScrimAlpha(progress: Float): Float =
@@ -106,6 +106,7 @@ fun PickerDialog(
     modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleLines: Int = 1, // more for a card named by its content (a long form name), which must read in full
+    maxShare: Float = PICKER_DIALOG_MAX_SHARE, // a card drawn higher than the others
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberPickerShown()) return
@@ -126,7 +127,7 @@ fun PickerDialog(
             }
         }
         CompositionLocalProvider(LocalDensity provides density) {
-            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, titleLines = titleLines, content = content)
+            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, titleLines = titleLines, maxShare = maxShare, content = content)
         }
     }
 }
@@ -144,6 +145,7 @@ fun PickerDialogLayout(
     insets: WindowInsets = WindowInsets.safeDrawing,
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleLines: Int = 1,
+    maxShare: Float = PICKER_DIALOG_MAX_SHARE,
     content: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val c = MaterialTheme.colorScheme
@@ -161,7 +163,7 @@ fun PickerDialogLayout(
     ) {
         Column(
             modifier.testTag(PICKER_DIALOG_TAG).widthIn(max = PickerDialogMaxWidth).fillMaxWidth()
-                .heightIn(max = pickerCardMaxHeight(windowHeight, maxHeight))
+                .heightIn(max = pickerCardMaxHeight(windowHeight, maxHeight, maxShare))
                 .graphicsLayer { val f = dialogPopFrame(progress()); scaleX = f.scale; scaleY = f.scale; alpha = f.alpha }
                 .background(c.surfaceContainerLow, PixelShapes.c8).pixelBorder(color = c.outline, shape = PixelShapes.c8)
                 // A tap on the card's own padding is not a tap on the scrim beneath it.

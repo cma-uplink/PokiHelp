@@ -88,9 +88,16 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 /** The tabs that open a page beside their list on a wide window. */
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
-/** Pages that use the whole width off a phone: a page beside the list, or two panes of their own (Stat tiers, All tools). */
-internal fun usesWholeWidth(route: String?): Boolean =
-    opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.SPEED || route == Routes.PRO
+/**
+ * Whether [route] takes the window's whole width instead of [app.pokihelp.core.designsystem.MaxContentWidth]: the list tabs, Home, the match log, the
+ * tracker, Settings, Stat tiers and All tools where a page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
+ */
+internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: Dp): Boolean = when {
+    route == Routes.POKEMON -> true
+    route == Routes.COLLECTION -> widthClass == WidthClass.Expanded
+    route == Routes.COMPARE -> widthClass != WidthClass.Compact // its numbers and its damage stand side by side
+    else -> (opensBeside(route) || route == Routes.HOME || route == Routes.MATCHES || route == Routes.TRACKER || route == Routes.SPEED || route == Routes.PRO || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
+}
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
@@ -99,8 +106,8 @@ val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
 val LocalWindowHeight = staticCompositionLocalOf { Dp.Infinity }
 
 /**
- * True inside the page shown beside a list (wave 3 item 3): that page drops its back arrow (the list is right there, and system
- * back still closes the page) and starts with its header collapsed, so its content shows at once.
+ * True inside the page shown beside a list: that page drops its back arrow (the list is right there, and system back still closes the
+ * page). The Pokémon page has its own wide header there.
  */
 val LocalPageBeside = staticCompositionLocalOf { false }
 

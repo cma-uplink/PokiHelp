@@ -18,7 +18,7 @@ class DetailTabsTest {
     @Test fun moveFiltersCountTypeAndCategories() {
         val s = previewDetailState(DetailTab.MOVES)
         assertEquals(0, moveFilterCount(s))
-        assertEquals(3, moveFilterCount(s.copy(inputs = s.inputs.copy(moveType = "Ground", categories = setOf("Physical", "Special")))))
+        assertEquals(3, moveFilterCount(s.copy(inputs = s.inputs.copy(moveTypes = setOf("Ground"), categories = setOf("Physical", "Special")))))
     }
 
     @Test fun natureButtonSaysTheNatureAndItsStats() {

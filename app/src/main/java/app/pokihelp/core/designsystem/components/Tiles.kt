@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -125,13 +126,62 @@ fun SideTile(role: String, name: String, type: String, spriteId: String?, chosen
 
 /** What to log in the tracker: 56dp, three in a row, an 18dp icon beside the word. */
 @Composable
-fun LogButton(label: String, icon: IconMeaning, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = PixelSurface(
-    modifier.heightIn(min = 56.dp).widthIn(min = 104.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
+fun LogButton(label: String, icon: IconMeaning, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    LogButton(label, onClick, modifier, enabled) { AppIcon(icon, null, size = AppIconSize.section) }
+
+/** The same with any [icon], which gets 18dp. */
+@Composable
+fun LogButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: @Composable () -> Unit) = PixelSurface(
+    modifier.heightIn(min = 56.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
     contentColor = MaterialTheme.colorScheme.onSurface, depth = SlabDepth.Raised, onClick = onClick, enabled = enabled,
 ) {
     Row(Modifier.align(Alignment.Center).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(icon, null, size = AppIconSize.section)
+        icon()
         PixelText(label)
+    }
+}
+
+/**
+ * One choice of a two-column grid: who, or which move. 72dp (56 for a word alone), [leading] before the name, [caption] under it; ink with
+ * the notch when [chosen] (null: a tap goes on at once and nothing stays chosen).
+ */
+@Composable
+fun ChoiceTile(
+    label: String, onClick: () -> Unit, modifier: Modifier = Modifier, caption: String? = null, height: Dp = 72.dp, chosen: Boolean? = null, enabled: Boolean = true, leading: @Composable () -> Unit,
+) {
+    val pick = MaterialTheme.selection
+    val c = MaterialTheme.colorScheme
+    val on = chosen == true
+    PixelSurface(
+        modifier.fillMaxWidth().heightIn(min = height).then(if (chosen != null) Modifier.semantics { selected = on } else Modifier), shape = PixelShapes.c4,
+        color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, border = if (on) pick.fill else c.outline, contentColor = if (on) pick.content else c.onSurface,
+        depth = SlabDepth.Raised, onClick = onClick, enabled = enabled,
+    ) {
+        if (on) SelectedNotch(pick.notch)
+        Row(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading()
+            Column(Modifier.weight(1f)) {
+                Text(breakAfterHyphen(label), Modifier.realName(label), style = MaterialTheme.pokiType.label)
+                caption?.let { Text(it, style = MaterialTheme.pokiType.caption, color = if (on) pick.content else c.onSurfaceVariant) }
+            }
+        }
+    }
+}
+
+/** One Pokémon of a strip to choose from: its sprite in a 60dp tile, ink with the notch when [chosen]. Give each the same weight. */
+@Composable
+fun SpriteTile(name: String, type: String, spriteId: String?, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, shiny: Boolean = false) {
+    val pick = MaterialTheme.selection
+    val c = MaterialTheme.colorScheme
+    PixelSurface(
+        modifier.heightIn(min = 60.dp).semantics { contentDescription = name; selected = chosen }, shape = PixelShapes.c4, color = if (chosen) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        border = if (chosen) pick.fill else c.outline, depth = SlabDepth.Raised, onClick = onClick, role = Role.RadioButton,
+    ) {
+        if (chosen) SelectedNotch(pick.notch)
+        Box(Modifier.align(Alignment.Center)) { SpriteSlot(spriteId, type, Dense.listSprite, shiny = shiny, contentDescription = null, peekable = false, tapRetries = false) }
     }
 }
 
@@ -163,11 +213,13 @@ private val STEP = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.u
 
 /**
  * One Pokémon on the field in the tracker: 108dp (142 with large text), its sprite, name and item, the HP bar with its number, and
- * [tags] (its stat stages). The tile opens the Pokémon.
+ * [tags] (its stat stages), then [warnings] in the watch colours (its status). A long item takes a second line with large text. The tile
+ * opens the Pokémon.
  */
 @Composable
 fun BattleTile(
     name: String, item: String, type: String, spriteId: String?, hp: Float, hpText: String, onClick: () -> Unit, modifier: Modifier = Modifier, tags: List<String> = emptyList(),
+    warnings: List<String> = emptyList(), shiny: Boolean = false,
 ) = PixelSurface(
     modifier.fillMaxWidth().heightIn(min = if (isLargeText()) 142.dp else 108.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
     contentColor = MaterialTheme.colorScheme.onSurface, depth = SlabDepth.Raised, onClick = onClick,
@@ -175,17 +227,20 @@ fun BattleTile(
     val t = MaterialTheme.pokiType
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(spriteId, type, Dense.listSprite, contentDescription = null, peekable = false, tapRetries = false)
+            SpriteSlot(spriteId, type, Dense.listSprite, shiny = shiny, contentDescription = null, peekable = false, tapRetries = false)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(name, style = t.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             HpMeter(hp, Modifier.weight(1f))
             Text(hpText, style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
-        Row(Modifier.heightIn(min = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { tags.forEach { MiniTag(it, dense = true) } }
+        FlowRow(Modifier.heightIn(min = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            tags.forEach { MiniTag(it, dense = true) }
+            warnings.forEach { MiniTag(it, dense = true, tone = StatusTone.WARN) }
+        }
     }
 }
 

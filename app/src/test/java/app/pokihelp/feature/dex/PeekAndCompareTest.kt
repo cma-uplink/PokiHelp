@@ -20,24 +20,24 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.RealData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.LocalSpritePeek
 import app.pokihelp.core.designsystem.components.PEEK_ACTION
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
-import kotlinx.coroutines.Dispatchers
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -146,13 +146,6 @@ class PeekAndCompareTest {
         compose.waitForIdle()
         val row = compose.onNode(hasClickAction() and hasText("Dragonite")).fetchSemanticsNode()
         assertEquals(listOf("Dragonite", "number 149", "Dragon and Flying"), row.config[SemanticsProperties.Text].map { it.text }.take(3))
-    }
-
-    @Test fun peekButtonsStackOnAPhone() {
-        // 360 dp less the sheet's padding at 1×: three full labels don't fit one row, so Add to team goes above the other two.
-        assertFalse(peekButtonsOneRow(328f, listOf(70f, 62f, 52f)))
-        assertTrue(peekButtonsOneRow(600f, listOf(70f, 62f, 52f)))
-        assertEquals("Compare", PEEK_COMPARE)
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertExistsCompat() { assertExists() }

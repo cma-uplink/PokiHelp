@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.hypot
 
@@ -100,9 +102,6 @@ fun MoreInTopBar(action: MoreAction) {
 class TopBarTitle {
     var current: String? by mutableStateOf(null)
         internal set
-    /** A short word at the bar's end ("3 of 10"). */
-    var note: String? by mutableStateOf(null)
-        internal set
 }
 
 val LocalTopBarTitle = staticCompositionLocalOf<TopBarTitle?> { null }
@@ -117,14 +116,30 @@ fun TitleInTopBar(title: String) {
     }
 }
 
+/** A control at the end of a sub-screen's top bar (My Pokémon's gold "Add"): set by that screen, drawn by the shell. */
+class TopBarEnd {
+    var current: (@Composable () -> Unit)? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarEnd = staticCompositionLocalOf<TopBarEnd?> { null }
+
+/** Puts [content] at the end of the top bar while this is shown. */
+@Composable
+fun EndOfTopBar(content: @Composable () -> Unit) {
+    val bar = LocalTopBarEnd.current
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(bar) {
+        val mine: @Composable () -> Unit = { latest() }
+        bar?.current = mine
+        onDispose { if (bar?.current === mine) bar.current = null }
+    }
+}
+
 /** Puts [note] at the end of the top bar while this screen is shown ("3 of 10" beside a quiz's title). */
 @Composable
-fun NoteInTopBar(note: String) {
-    val bar = LocalTopBarTitle.current
-    DisposableEffect(bar, note) {
-        bar?.note = note
-        onDispose { if (bar?.note == note) bar.note = null }
-    }
+fun NoteInTopBar(note: String) = EndOfTopBar {
+    Text(note, Modifier.padding(end = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */

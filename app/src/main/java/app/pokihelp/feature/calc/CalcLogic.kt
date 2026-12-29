@@ -237,9 +237,12 @@ enum class Counter(val label: String, val max: Int) {
 
 fun itemName(data: GameData, id: String?): String = if (id == null) "No item" else data.itemsById[id]?.name ?: id
 
+/** Whether a player can bring [s] (a Mega through its stone): the rule of [calcRoster] for one Pokémon. */
+internal fun canBring(s: Species): Boolean = s.status == "legal" && !s.isBattleOnly
+
 /** Species a player can bring: legal, no battle-only formes (Megas stay, chosen via their stone). */
 fun calcRoster(data: GameData): List<Species> =
-    data.species.filter { it.status == "legal" && !it.isBattleOnly }.sortedWith(compareBy({ it.num }, { it.name }))
+    data.species.filter(::canBring).sortedWith(compareBy({ it.num }, { it.name }))
 
 fun attackerRoster(data: GameData, roster: List<Species>): List<Species> = roster.filter { defaultMoveId(data, it) != null }
 

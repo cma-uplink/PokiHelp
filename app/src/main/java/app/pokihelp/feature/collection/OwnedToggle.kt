@@ -17,18 +17,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.ownedKey
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
 /**
  * H4, the Pokémon page's hero icon row, before the star (spec 6.2). Acts on [ownedKey], so a Mega page marks its base.
- * Hidden for upcoming species; disabled while My Pokémon can't be read. Removing a Pokémon with builds asks first.
+ * An upcoming Pokémon can be marked too; disabled while My Pokémon can't be read. Removing a Pokémon with builds asks first.
  */
 @Composable
 fun OwnedToggleButton(
@@ -36,7 +31,6 @@ fun OwnedToggleButton(
     // The Pokémon page's labelled action row draws its own tile: (owned, ready, spoken label, click).
     render: (@Composable (owned: Boolean, ready: Boolean, spoken: String, onClick: () -> Unit) -> Unit)? = null,
 ) {
-    if (species.isUpcoming) return
     if (LocalInspectionMode.current) { // previews and screenshot tests have no app container: the "not owned yet" look
         if (render != null) render(false, true, "Add to My Pokémon", {})
         else CompositionLocalProvider(LocalContentColor provides tint) { PixelIconButton(PixelIcons.plus, "Add to My Pokémon", {}, boxed = false) }
@@ -75,13 +69,5 @@ fun OwnedToggleButton(
             enabled = ready, boxed = false, feedback = if (entry == null) null else Feedback.Tap,
         )
     }
-    if (confirm && entry != null) RemoveSheet(name, entry.builds.size, { remove() }) { confirm = false }
+    if (confirm && entry != null) RemoveDialog(name, entry.builds.size, { confirm = false; remove() }) { confirm = false }
 }
-
-/** Spec 6.2's confirm: "Remove Garchomp and its 2 builds?" with Remove and Keep. */
-@Composable
-internal fun RemoveSheet(name: String, builds: Int, onRemove: () -> Unit, onDismiss: () -> Unit) = ActionSheet(
-    "Remove $name and its ${if (builds == 1) "build" else "$builds builds"}?",
-    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", null, destructive = true, onClick = onRemove), SheetAction("Keep", PixelIcons.check) {}),
-    onDismiss,
-)

@@ -70,6 +70,7 @@ import app.pokihelp.feature.teams.weakness.chipTypes
 import app.pokihelp.feature.teams.weakness.finderUi
 import app.pokihelp.feature.typechart.ChartView
 import app.pokihelp.feature.typechart.TypeChartContent
+import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.Routes
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -86,7 +87,7 @@ class ToolsBoardsTest(look: String) : BoardTest(look) {
     private val rain = ToolsFixtures.rain
     private val sun = ToolsFixtures.sun
 
-    private fun page(title: String, tab: Int = 0, rail: Boolean = false, route: String? = null, content: @Composable () -> Unit) = show { DexSubPage(title, rail, tab, route, content) }
+    private fun page(title: String, tab: Int = 0, rail: Boolean = false, route: String? = null, content: @Composable () -> Unit) = show { DexSubPage(title, rail, route = route, tab = BarTab.entries[tab], content = content) }
     private fun tap(description: String) { compose.onNode(hasContentDescription(description, substring = true) and hasClickAction()).performClick(); compose.waitForIdle() }
     private fun tapText(text: String) { compose.onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick(); compose.waitForIdle() }
 

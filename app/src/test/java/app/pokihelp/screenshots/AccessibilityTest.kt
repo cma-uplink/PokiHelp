@@ -1,5 +1,33 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.feature.tracker.PairBody
+import app.pokihelp.feature.ranked.versionStats
+import app.pokihelp.feature.ranked.MatchStatsContent
+import app.pokihelp.core.domain.pro.live.pairNumbers
+import app.pokihelp.core.designsystem.PokiDarkColors
+import androidx.compose.ui.graphics.toArgb
+import java.time.ZoneId
+import java.time.LocalDate
+import app.pokihelp.feature.ranked.RatingPoint
+import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.ranked.Goal
+import app.pokihelp.feature.ranked.GoalKind
+import app.pokihelp.feature.ranked.SeasonsContent
+import app.pokihelp.feature.ranked.MatchEditContent
+import app.pokihelp.feature.ranked.MatchLogContent
+import app.pokihelp.feature.tracker.TrackerCalls
+import app.pokihelp.feature.tracker.IdeasState
+import app.pokihelp.feature.tracker.BattlePage
+import app.pokihelp.feature.tracker.TrackerStage
+import app.pokihelp.feature.tracker.PlanState
+import app.pokihelp.feature.tracker.PreviewCalls
+import app.pokihelp.feature.tracker.PreviewPage
+import app.pokihelp.feature.tracker.SetupPage
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.data.pro.MatchLogState
+import app.pokihelp.boards.TrackerSample
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.onRoot
@@ -58,11 +86,13 @@ import app.pokihelp.feature.settings.SettingsActions
 @Config(qualifiers = "w360dp-h1600dp-xhdpi")
 @OptIn(ExperimentalRoborazziApi::class)
 class AccessibilityTest(look: Look) : ScreenshotTest(look) {
-    private fun check(content: @Composable () -> Unit) {
+    private val darkEdge = PokiDarkColors.outline.toArgb()
+
+    private fun check(fields: Boolean = false, content: @Composable () -> Unit) {
         show(content)
         compose.onRoot().checkRoboAccessibility(
             RoborazziATFAccessibilityCheckOptions(
-                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings),
+                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings(fields)),
                 RoborazziATFAccessibilityChecker.CheckLevel.Warning,
             ),
         )
@@ -71,13 +101,15 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     /**
      * Not findings: text partly scrolled out under a fading edge (ATF marks it itself; the fade is the measured colour), and the
      * Pokémon page's "Moves" tab beside its Usage tab's "Moves" section heading, the same word for the same thing on purpose.
+     * [fields]: in the dark a text field's edge has more pixels than its short text, so ATF reads the edge's colour as the text's ([darkEdge]).
      */
-    private val notFindings = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
+    private fun notFindings(fields: Boolean) = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
         override fun describeTo(description: Description) { description.appendText("text against a scrolling edge, or the Moves tab and heading") }
         override fun matchesSafely(item: AccessibilityViewCheckResult): Boolean {
             val m = item.metadata ?: return false
             return m.getBoolean("KEY_IS_AGAINST_SCROLLABLE_EDGE", false) ||
-                (item.accessibilityHierarchyCheck.simpleName == "DuplicateSpeakableTextCheck" && m.getString("KEY_SPEAKABLE_TEXT", "") == "Moves")
+                (item.accessibilityHierarchyCheck.simpleName == "DuplicateSpeakableTextCheck" && m.getString("KEY_SPEAKABLE_TEXT", "") == "Moves") ||
+                (fields && item.accessibilityHierarchyCheck.simpleName == "TextContrastCheck" && m.getInt("KEY_FOREGROUND_COLOR", 0) == darkEdge)
         }
     }
 
@@ -113,6 +145,41 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun metaMovers() = check { MoversTab(ScreenFixtures.metaState, rememberLazyListState(), false, {}, {}) }
     @Test fun home() = check { HomeContent(previewDetailData, HomeUiState(), ScreenFixtures.homePage, {}, onOpenUpdate = {}) }
     @Test fun pokemonUsage() = check { DetailContent(previewDetailState(DetailTab.USAGE), previewDetailData, object : DetailActions {}, {}, {}, {}) }
+
+    // The tracker and the match log (design 0.51, batch 11).
+    @Test fun trackerSetUp() = check { Column { SetupPage(TrackerSample.data, TrackerSample.setup, listOf(TrackerSample.TEAM), true, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
+    @Test fun trackerPreview() = check {
+        Column { PreviewPage(TrackerSample.data, TrackerSample.read(TrackerSample.battle.session.copy(stage = TrackerStage.PREVIEW)), PlanState(null, null), TrackerSample.usage, 2, PreviewCalls()) }
+    }
+    @Test fun trackerBattle() = check { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
+    /** The pair pop-up: every move row opens its details. */
+    @Test fun trackerPair() = check {
+        val live = TrackerSample.live
+        val m = live.matchups!!.first()
+        PairBody(TrackerSample.data, live, m, Result.success(pairNumbers(TrackerSample.data, live.view, m.mine, m.theirs))) {}
+    }
+    @Test fun matchStats() = check {
+        val m = TrackerSample.record
+        val log = List(12) { m.copy(id = "m$it", at = m.at - it, result = if (it < 7) MatchResult.WIN else MatchResult.LOSS) }
+        MatchStatsContent(TrackerSample.data, log, BattleFormat.DOUBLES, null, "rain", listOf(TrackerSample.TEAM), versionStats("rain", BattleFormat.DOUBLES, log, TrackerSample.TEAM.slots, emptyList()) { "" }, {}, {}, {}, {})
+    }
+    @Test fun matchLog() = check {
+        val m = TrackerSample.record
+        MatchLogContent(
+            TrackerSample.data, MatchLogState(listOf(m, m.copy(id = "b", at = m.at - 90_000_000, result = MatchResult.LOSS, rating = 1_598))), BattleFormat.DOUBLES, null, false,
+            LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), emptyMap(), {}, {}, {}, {}, {}, {}, {}, onFix = {}, onDelete = {},
+        )
+    }
+    @Test fun matchEdit() = check(fields = true) {
+        MatchEditContent(TrackerSample.data, TrackerSample.record, listOf(TrackerSample.TEAM), existing = true, resultChosen = true, {}, {}, {}, {}, today = LocalDate.of(2026, 12, 28))
+    }
+    @Test fun seasons() = check {
+        val goals = GoalKind.entries.map { Goal(it.name, it, if (it == GoalKind.WIN_RATE) 55 else 1_700) }
+        SeasonsContent(
+            listOf(Season("dec", "Season Dec 2026", "2026-12-01", "2026-12-31", goals, ranks = listOf(RatingPoint(1, 9_000), RatingPoint(2, 8_420)))), listOf(TrackerSample.record),
+            LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), false, {}, {}, { _, _, _ -> }, { _, _ -> }, {},
+        )
+    }
 
     private fun team(tab: TeamTab) {
         val analysis = ScreenFixtures.teamAnalysis

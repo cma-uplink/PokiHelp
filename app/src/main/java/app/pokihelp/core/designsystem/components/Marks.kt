@@ -67,14 +67,14 @@ fun PageDots(count: Int, current: Int, onNext: () -> Unit, modifier: Modifier = 
     }
 }
 
-/** A small quiet tag: "Not owned", "Ally", "+1 Spe". 18dp, 16 in [dense] rows, 22 with large text. */
+/** A small quiet tag: "Not owned", "Ally", "+1 Spe". 18dp, 16 in [dense] rows, 22 with large text. [tone] gives it a state's fill, "Poison". */
 @Composable
-fun MiniTag(text: String, modifier: Modifier = Modifier, dense: Boolean = false) {
-    val c = MaterialTheme.colorScheme
+fun MiniTag(text: String, modifier: Modifier = Modifier, dense: Boolean = false, tone: StatusTone = StatusTone.NEUTRAL) {
+    val k = toneColors(tone).let { if (tone == StatusTone.NEUTRAL) it.copy(fill = MaterialTheme.colorScheme.run { if (dense) surfaceContainer else surfaceContainerHigh }) else it }
     Box(
-        modifier.heightIn(min = if (isLargeText()) 22.dp else if (dense) 16.dp else 18.dp).background(c.surfaceContainerHigh, PixelShapes.c2).padding(horizontal = 5.dp),
+        modifier.heightIn(min = if (isLargeText()) 22.dp else if (dense) 16.dp else 18.dp).background(k.fill, PixelShapes.c2).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = MaterialTheme.pokiType.caption, color = c.onSurface, maxLines = 1, softWrap = false) }
+    ) { Text(text, style = MaterialTheme.pokiType.caption, color = k.ink, maxLines = 1, softWrap = false) }
 }
 
 /** The mark of one choice of several, 20dp with an 8dp ink square when [chosen]. Decorative: the row is the radio button. */
@@ -145,13 +145,13 @@ fun MatchupSquare(tone: StatusTone, spoken: String, onClick: () -> Unit, modifie
     }
 }
 
-/** Brought or led: a 48dp toggle that stands under a 48dp sprite, ink when on. */
+/** Brought or led: a 48dp toggle that stands under a 48dp sprite (wider at the end of a row), ink when on. */
 @Composable
-fun BringMark(label: String, on: Boolean, onChange: (Boolean) -> Unit, spoken: String, modifier: Modifier = Modifier) {
+fun BringMark(label: String, on: Boolean, onChange: (Boolean) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 48.dp) {
     val pick = MaterialTheme.selection
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.size(48.dp).semantics { contentDescription = spoken }, shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        modifier.size(width, 48.dp).semantics { contentDescription = spoken }, shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
         border = if (on) pick.fill else c.outline, contentColor = if (on) pick.content else c.onSurface, depth = SlabDepth.Raised,
         onClick = { onChange(!on) }, role = Role.Checkbox, toggleState = androidx.compose.ui.state.ToggleableState(on),
     ) {

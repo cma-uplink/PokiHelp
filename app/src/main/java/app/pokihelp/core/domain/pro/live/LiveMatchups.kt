@@ -30,13 +30,19 @@ private val best = compareBy<Scored>({ it.hit.charges }, { -it.hit.koChance }, {
 
 /** My supported damaging move ranked by [best] (ties: slot order). */
 fun myBest(ctx: BattleContext, m: Me, foe: Foe): Scored? =
-    ctx.myMoves(m).filter { calcSupports(it) }.mapNotNull { mv -> scoreMine(ctx, m, mv, foe) }.minWithOrNull(best)
-        ?.let { s -> if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = true).all { f -> koOnce(ctx.mine(m, s.move, f), f.hp, f.sitrus) >= SURE } }) s.coversAll() else s }
+    ctx.myMoves(m).filter { calcSupports(it) }.mapNotNull { mv -> scoreMine(ctx, m, mv, foe) }.minWithOrNull(best)?.let { checkMine(ctx, m, foe, it) }
+
+/** My hit [s] with the sets left out looked at, when it is close to sure. */
+internal fun checkMine(ctx: BattleContext, m: Me, foe: Foe, s: Scored): Scored =
+    if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = true).all { f -> koOnce(ctx.mine(m, s.move, f), f.hp, f.sitrus) >= SURE } }) s.coversAll() else s
 
 /** Their known attack ranked by [best], into my exact build and current HP. */
 fun theirBest(ctx: BattleContext, foe: Foe, m: Me): Scored? =
-    foe.moves.mapNotNull { mv -> scoreTheirs(ctx, foe, mv, m) }.minWithOrNull(best)
-        ?.let { s -> if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = false).all { f -> koOnce(ctx.theirs(f, s.move, m.side), m.hp, m.sitrus) >= SURE } }) s.coversAll() else s }
+    foe.moves.mapNotNull { mv -> scoreTheirs(ctx, foe, mv, m) }.minWithOrNull(best)?.let { checkTheirs(ctx, foe, m, it) }
+
+/** The same for their hit [s] on me. */
+internal fun checkTheirs(ctx: BattleContext, foe: Foe, m: Me, s: Scored): Scored =
+    if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = false).all { f -> koOnce(ctx.theirs(f, s.move, m.side), m.hp, m.sitrus) >= SURE } }) s.coversAll() else s
 
 /** A KO this sure for the top sets counts as sure for all of them; then the sets left out are checked ([BattleContext.survivors]). */
 private const val SURE = 1 - 1e-9

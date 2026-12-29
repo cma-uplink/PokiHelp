@@ -24,7 +24,9 @@ sealed interface LoggedEvent {
     /** [hp]: per target, its HP after the hit (null = not given). [targets] holds both foes (and the ally) for a spread move. */
     @Serializable @SerialName("move")
     data class Move(val user: Ref, val moveId: String, val targets: List<Ref> = emptyList(), val hp: List<Int?> = emptyList(),
-                    val crit: Boolean = false, val missed: Boolean = false) : LoggedEvent
+                    val crit: Boolean = false, val missed: Boolean = false,
+                    /** The [targets] whose HP is the calculated one, saved as it stood: it sets their HP but says nothing about a set. */
+                    val calculatedFor: List<Ref> = emptyList()) : LoggedEvent
     @Serializable @SerialName("switch")
     data class SwitchIn(val ref: Ref, val position: Int) : LoggedEvent
     @Serializable @SerialName("hp")
@@ -38,19 +40,24 @@ sealed interface LoggedEvent {
     data class Mega(val ref: Ref, val formId: String) : LoggedEvent
     @Serializable @SerialName("status")
     data class SetStatus(val ref: Ref, val status: Status) : LoggedEvent
-    /** [stat]: [SPE] or [ATK]; [value] -6..6. */
+    /** [stat]: one of [STAGES]; [value] -6..6. */
     @Serializable @SerialName("stage")
     data class Stage(val ref: Ref, val stat: String, val value: Int) : LoggedEvent
-    /** [key]: one of [FieldKey]; [value]: null = off, "on" for toggles, a Weather / Terrain name for those two. */
+    /** [key]: one of [FieldKey]; [value]: null = off, "on" for toggles, a Weather / Terrain name for those two. [left]: turns left, set by hand. */
     @Serializable @SerialName("field")
-    data class Field(val key: String, val value: String?) : LoggedEvent
+    data class Field(val key: String, val value: String?, val left: Int? = null) : LoggedEvent
 }
 
 const val SPE = "spe"
 const val ATK = "atk"
+const val DEF = "def"
+const val SPA = "spa"
+const val SPD = "spd"
+/** The five stages with their short names, in the order the Pokémon's pop-up reads them, two in a line. */
+val STAGES = listOf(ATK to "Atk", SPD to "SpD", DEF to "Def", SPE to "Spe", SPA to "SpA")
 const val ON = "on"
 
-/** Field keys and how many turns each lasts, counting the turn it was set (no extenders such as Light Clay). */
+/** Field keys and how many turns each lasts, counting the turn it was set (without an item such as Light Clay: see [FieldEntry.turns]). */
 enum class FieldKey(val key: String, val label: String, val turns: Int) {
     MY_TAILWIND("tw_me", "Tailwind (you)", TAILWIND_TURNS), THEIR_TAILWIND("tw_them", "Tailwind (them)", TAILWIND_TURNS), TRICK_ROOM("tr", "Trick Room", TRICK_ROOM_TURNS),
     WEATHER("weather", "Weather", FIELD_TURNS), TERRAIN("terrain", "Terrain", FIELD_TURNS),
@@ -102,18 +109,27 @@ data class TrackerSession(
     fun withGame(change: (GameLog) -> GameLog): TrackerSession = copy(games = games.dropLast(1) + change(game))
 
     /**
-     * [event] added to the current turn. An HP or stage edit right after another one on the same Pokémon (and stat) replaces it,
+     * [event] added to the current turn. An HP, stage or turns-left edit right after another one of the same thing replaces it,
      * so stepper taps and typing are one log and one undo.
      */
     fun log(event: LoggedEvent): TrackerSession = withGame { g ->
         val turn = g.turns.lastOrNull().orEmpty()
         val last = turn.lastOrNull()
         val same = (event is LoggedEvent.Hp && last is LoggedEvent.Hp && last.ref == event.ref) ||
+            (event is LoggedEvent.Field && last is LoggedEvent.Field && event.left != null && last.left != null && last.key == event.key) ||
             (event is LoggedEvent.Stage && last is LoggedEvent.Stage && last.ref == event.ref && last.stat == event.stat)
         g.copy(turns = g.turns.dropLast(1) + listOf((if (same) turn.dropLast(1) else turn) + event))
     }
 
     fun nextTurn(): TrackerSession = withGame { g -> g.copy(turns = g.turns + listOf(emptyList())) }
+
+    /** The current game with the entry at [index] of [turn] (from 0) changed to [event], or gone when null. */
+    fun changeEntry(turn: Int, index: Int, event: LoggedEvent?): TrackerSession = withGame { g ->
+        g.copy(turns = g.turns.mapIndexed { t, l -> if (t != turn) l else l.mapIndexedNotNull { i, e -> if (i == index) event else e } })
+    }
+
+    /** The current game as it was just before the entry at [index] of [turn]. */
+    fun before(turn: Int, index: Int): TrackerSession = withGame { g -> g.copy(turns = g.turns.take(turn) + listOf(g.turns.getOrNull(turn).orEmpty().take(index))) }
 
     val canUndo: Boolean get() = game.turns.size > 1 || game.turns.lastOrNull().orEmpty().isNotEmpty()
 

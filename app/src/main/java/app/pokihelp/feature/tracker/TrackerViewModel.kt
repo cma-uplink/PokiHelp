@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.feature.calc.CalcInputs
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
@@ -65,9 +66,10 @@ import app.pokihelp.core.domain.pro.abilityShares
 
 /**
  * One of theirs: the belief, whether the current game's logs stopped fitting ([Belief.misfitAt], so the card's note and the
- * sheet's guesses come from the same belief), and its Speed now and with no boosts.
+ * sheet's guesses come from the same belief), and its Speed now and with no boosts;
+ * [speedEarlier] is the latter as the games before the running one left it, null in the first game.
  */
-data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange) {
+data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange, val speedEarlier: SpeedRange? = null) {
     // Grouping up to 1,000 sets is too slow for every redraw: once per belief.
     val itemShares: List<Weighted<String?>> by lazy { belief.itemShares() }
     val abilityShares: List<Weighted<String>> by lazy { belief.abilityShares() }
@@ -103,7 +105,10 @@ sealed interface IdeasState {
 /** The Suggested bring from the brain; [note] says why there is none. */
 data class PlanState(val plan: BringPlan?, val note: String?)
 
-/** End game save: [ConfirmDrop] = the log is full and saving removes the oldest match. A finished save is [Idle]: the battle is gone, and the sheet with it. */
+/** A best-of-1 match just saved: the battle as it ended, and the fresh session [nextId] that set up starts over with. */
+data class SavedResult(val nextId: String, val battle: TrackerSession, val result: MatchResult, val matchId: String)
+
+/** End game save: [ConfirmDrop] = the log is full and saving removes the oldest match. After a finished save it is [Idle]: the game has its result. */
 sealed interface EndState {
     data object Idle : EndState
     data object Saving : EndState
@@ -151,14 +156,18 @@ class TrackerViewModel(
     val resumePrompt = MutableStateFlow(false)
     /** A one-off line for the screen (paste notes, save results). */
     val message = MutableStateFlow<String?>(null)
-    /** The last match saved, for "Open match". */
-    val lastSaved = MutableStateFlow<String?>(null)
-    /** The best-of-1 match just saved, for the mascot: the game is back at set up once saved. Gone once the next battle starts or is dropped. */
+    /** The best-of-1 match just saved, for the sheet that says so: set up is already behind it. Null again once that sheet is closed. */
     val lastResult = MutableStateFlow<SavedResult?>(null)
     val ideasOpen = MutableStateFlow(false)
     val endState = MutableStateFlow<EndState>(EndState.Idle)
+    /** The End game sheet is open; its answers stay in it until the save worked. */
+    val ending = MutableStateFlow(false)
     private val saveLock = Mutex()
     private var lastTurnTap = Long.MIN_VALUE / 2
+    /** The rating of the newest match that has one, for End game to start with. */
+    val lastRating: Flow<Int?> = combine(matches.state, current.map { it?.session?.format }.distinctUntilChanged()) { m, f ->
+        m.matches.filter { it.rating != null && (f == null || it.format == f) }.maxByOrNull { it.at }?.rating
+    }
     /** The app's format, kept current so ending a battle starts the next one in it. */
     private var formatNow = BattleFormat.DOUBLES
     /** A number in a Pokémon's HP field, not logged yet: it may be on the way to another number (null = emptied). */
@@ -245,23 +254,25 @@ class TrackerViewModel(
         val base = field.copy(theirTailwind = false, trickRoom = false)
         return s.oppPreview.withIndex().mapNotNull { (j, sp) ->
             sp ?: return@mapNotNull null
+            // Kept under its own key: it doesn't change while this game runs, and the belief of now goes on from its own last one.
+            val earlier = if (read.earlierSpeedSeen(j)) fold(engine, inf, sp, read.observations[j].take(read.gameStart[j]), cancel, key = "$sp earlier") else null
             val belief = fold(engine, inf, sp, read.observations[j], cancel)
             val m = read.theirs[j]
             val now = if (m.active) inf.speed(belief, theirStateOf(m, field), field) else inf.speed(belief, TheirSpeedState(), base)
             // Only this game's logs can be undone, so only they raise the misfit note.
-            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
+            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base), earlier?.let { inf.speed(it, TheirSpeedState(), base) })
         }.toMap()
     }
 
-    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Belief {
-        val c = synchronized(cache) { cache[species] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
+    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit, key: String = species): Belief {
+        val c = synchronized(cache) { cache[key] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
         val fast = inf as? DefaultSetInference
         var b = c?.belief ?: fast?.prior(species, cancel) ?: inf.prior(species)
         for (k in (c?.obs?.size ?: 0) until obs.size) {
             cancel()
             b = fast?.update(b, obs[k], cancel) ?: inf.update(b, obs[k])
         }
-        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b) }
+        synchronized(cache) { cache[key] = Cached(engine, obs.toList(), b) }
         return b
     }
 
@@ -295,7 +306,7 @@ class TrackerViewModel(
         if (!open) return@transformLatest emit(IdeasState.Closed)
         val s = c?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@transformLatest emit(IdeasState.Closed)
         val read = c.read ?: return@transformLatest emit(IdeasState.Failed)
-        if (b?.session != s) return@transformLatest // stale ideas stay, marked stale on screen
+        if (b?.session != s) return@transformLatest // stale ideas stay, hidden on screen until the new ones are there
         val opp = b.opp ?: return@transformLatest emit(IdeasState.Failed)
         val engine = b.engine ?: return@transformLatest emit(IdeasState.Failed)
         emit(
@@ -316,6 +327,7 @@ class TrackerViewModel(
         .mapLatest { (k, brain) ->
             val (slots, preview, doubles) = k ?: return@mapLatest null
             if (brain.context.doubles != doubles) return@mapLatest PlanState(null, "Suggested picks follow the app's format. Switch it to ${if (doubles) "Doubles" else "Singles"} to see them.")
+            if (preview.all { it == null }) return@mapLatest PlanState(null, null) // nobody to plan against
             val opp = preview.filterNotNull().mapNotNull { data.speciesById[it] }.map { slotWithSpecies(TeamSlot(), it) }
             try {
                 val p = withContext(compute) { brain.bringFour(sixSlots(slots), opp) { ensureActive() } }
@@ -331,10 +343,20 @@ class TrackerViewModel(
 
     // Resume prompt
     fun onResume() { resumePrompt.value = false }
+    /** "End" on the battle in progress: a running game opens its End game sheet; before the first turn there is nothing to save. */
+    fun onEndFromResume() {
+        val s = session ?: return
+        if (s.stage == TrackerStage.BATTLE) { onResume(); if (s.game.result == null) onEnding(true) } else onDiscard()
+    }
+    fun onEnding(open: Boolean) {
+        onEndHandled()
+        ending.value = open
+    }
     fun onDiscard() {
         lastResult.value = null
         resumePrompt.value = false
         ideasOpen.value = false
+        ending.value = false
         dropUnreadable()
         typed = null
         setSession(fresh(formatNow))
@@ -345,14 +367,12 @@ class TrackerViewModel(
     fun onTeam(team: Team) = setUp { it.copy(teamId = team.id, teamName = team.name, slots = sixSlots(team.slots)) }
     fun onFormat(doubles: Boolean) = setUp { it.copy(format = if (doubles) BattleFormat.DOUBLES else BattleFormat.SINGLES) }
     fun onOpponent(index: Int, speciesId: String?) = setUp { s ->
-        s.copy(oppPreview = s.oppPreview.toMutableList().also { it[index] = speciesId }, oppFacts = s.oppFacts.filterNot { refOf(it)?.index == index })
+        s.copy(oppPreview = s.oppPreview.toMutableList().also { it[index] = speciesId }, oppFacts = s.oppFacts.filterNot { factRef(it)?.index == index })
     }
     fun onClearOpponents() = setUp { it.copy(oppPreview = List(6) { null }, oppFacts = emptyList()) }
-    fun onPaste(text: String) {
-        val r = pasteTheirTeam(text, data)
-        if (r.preview.all { it == null }) { message.value = "No Pokémon found in that text."; return }
-        setUp { it.copy(oppPreview = r.preview, oppFacts = r.facts) }
-        message.value = (listOf("Their team is in.") + r.notes.take(3)).joinToString(" ")
+    fun onPaste(r: PasteResult) {
+        val change = { s: TrackerSession -> withPasted(s, r, data) }
+        if (session?.stage == TrackerStage.SETUP) setUp(change) else edit(change)
     }
     /** A set-up change. Picks made in preview were for the old team, format or preview: they go when one of those changes,
      *  so the plan can fill them again. */
@@ -364,7 +384,8 @@ class TrackerViewModel(
     fun onBestOf3(on: Boolean) = edit { it.copy(bestOf3 = on) }
     fun onSetName(name: String) = edit { it.copy(setName = name.take(40)) }
 
-    fun canStart(s: TrackerSession): Boolean = filledCount(s.slots) >= pickCount(s.doubles) && s.oppPreview.any { it != null }
+    /** Their six may still be empty: they are added as they come in. */
+    fun canStart(s: TrackerSession): Boolean = filledCount(s.slots) >= pickCount(s.doubles)
     fun onStart() {
         val s = session ?: return
         if (!canStart(s)) return
@@ -422,6 +443,19 @@ class TrackerViewModel(
         commitTyped()
         edit { it.undo() }
     }
+    /** The entry at [index] of [turn] (from 0) becomes [e], or goes when null; everything after it is replayed. */
+    fun onChangeEntry(turn: Int, index: Int, e: LoggedEvent?) {
+        commitTyped()
+        edit { it.changeEntry(turn, index, e) }
+    }
+    /** One of theirs that was not in the preview takes an empty place; its index, or null when there is none. */
+    fun onAddFoe(speciesId: String): Int? {
+        val s = session ?: return null
+        s.oppPreview.indexOf(speciesId).takeIf { it >= 0 }?.let { return it }
+        val at = s.oppPreview.indexOf(null).takeIf { it >= 0 } ?: return null
+        edit { it.copy(oppPreview = it.oppPreview.toMutableList().also { l -> l[at] = speciesId }) }
+        return at
+    }
     fun onIdeas(open: Boolean) { ideasOpen.value = open }
 
     /** HP set to a value (a chip, a stepper); repeated edits on one Pokémon are one log. */
@@ -443,16 +477,9 @@ class TrackerViewModel(
         typed = null
         if (hp != null && hp != monOf(ref)?.hp) edit { it.log(LoggedEvent.Hp(ref, hp)) }
     }
-    /** A stepper: [delta] applied to the number in the field, else the latest HP, so quick taps all count. */
-    fun stepHp(ref: Ref, delta: Int) {
-        val m = monOf(ref) ?: return
-        val from = typed?.takeIf { it.first == ref }?.second ?: m.hp
-        setHp(ref, (from + delta).coerceIn(0, m.maxHp))
-    }
     fun stepStage(ref: Ref, stat: String, delta: Int) {
         val m = monOf(ref) ?: return
-        val now = if (stat == SPE) m.spe else m.atk
-        log(LoggedEvent.Stage(ref, stat, (now + delta).coerceIn(-6, 6)))
+        log(LoggedEvent.Stage(ref, stat, (m.stage(stat) + delta).coerceIn(-6, 6)))
     }
     private fun monOf(ref: Ref): MonNow? = current.value?.read?.let { r -> (if (ref.mine) r.mine else r.theirs).getOrNull(ref.index) }
 
@@ -460,7 +487,7 @@ class TrackerViewModel(
      * Saves the game to the match log under its fixed id, once: a second call while saving does nothing, and a retry replaces.
      * The write runs on the app scope and can't be cancelled by leaving the screen. A full log asks first ([EndState.ConfirmDrop]).
      */
-    fun onEndGame(result: MatchResult, note: String, dropOldest: Boolean = false) {
+    fun onEndGame(result: MatchResult, note: String, rating: Int? = null, dropOldest: Boolean = false) {
         if (endState.value == EndState.Saving) return
         commitTyped()
         val c = current.value ?: return
@@ -475,7 +502,7 @@ class TrackerViewModel(
                 val speeds = lastEngine?.let { e ->
                     try { withContext(compute) { beliefs(s, read, e) }.mapValues { it.value.speedBase } } catch (x: Exception) { null }
                 }.orEmpty()
-                val record = matchRecordOf(s, read, speeds, result, note, id, now())
+                val record = matchRecordOf(s, read, speeds, result, note, id, now(), rating)
                 val log = matches.state.first()
                 val outcome = if (log.error) null else capOutcome(log.matches, log.unreadable, record)
                 when {
@@ -483,21 +510,20 @@ class TrackerViewModel(
                     outcome == CapOutcome.DROPS_OLDEST && !dropOldest -> endState.value = EndState.ConfirmDrop
                     !matches.update { list -> list.filterNot { it.id == record.id } + record } -> endState.value = EndState.Failed("Couldn't save to the match log. Try again.")
                     else -> {
-                        lastSaved.value = record.id
                         ideasOpen.value = false
                         // The battle may have been ended meanwhile; only the game that was saved is marked.
                         if (session?.id == s.id && session?.gameNumber == s.gameNumber) {
                             if (s.bestOf3) {
                                 edit { it.withGame { g -> g.copy(result = result, note = note.trim(), matchId = record.id) } }
-                                message.value = "Game ${s.gameNumber} saved."
                             } else {
                                 val next = fresh(s.format)
                                 setSession(next)
-                                lastResult.value = SavedResult(next.id, result)
+                                lastResult.value = SavedResult(next.id, s, result, record.id)
                                 persist(clear = true)
-                                message.value = if (outcome == CapOutcome.DROPS_OLDEST) "Saved to the match log. Your oldest match was removed." else "Saved to the match log."
                             }
+                            if (outcome == CapOutcome.DROPS_OLDEST) message.value = "Your oldest match was removed."
                         }
+                        ending.value = false
                         endState.value = EndState.Idle
                     }
                 }
@@ -510,23 +536,34 @@ class TrackerViewModel(
     fun onEndHandled() { if (endState.value != EndState.Saving) endState.value = EndState.Idle }
 
     fun onNextGame() = edit { s -> if (s.game.result == null) s else s.copy(games = s.games + GameLog(), stage = TrackerStage.PREVIEW) }
+    /** The set is over: its games are in the match log, so the battle goes and set up starts over. */
     fun onEndSet() {
         val s = session ?: return
         ideasOpen.value = false
         setSession(fresh(s.format))
         persist(clear = true)
-        message.value = "Set ended."
+    }
+    /** The sheet about the last saved game was closed. */
+    fun onResultShown() { lastResult.value = null }
+    /** What the battle page does. */
+    fun calls(onOpenCalc: (CalcInputs) -> Unit): TrackerCalls = object : TrackerCalls {
+        override fun log(e: LoggedEvent) = this@TrackerViewModel.log(e)
+        override fun nextTurn() = onNextTurn()
+        override fun undo() = onUndo()
+        override fun change(turn: Int, index: Int, e: LoggedEvent?) = onChangeEntry(turn, index, e)
+        override fun setHp(r: Ref, hp: Int) = this@TrackerViewModel.setHp(r, hp)
+        override fun typeHp(r: Ref, hp: Int?) = this@TrackerViewModel.typeHp(r, hp)
+        override fun commitTyped() = this@TrackerViewModel.commitTyped()
+        override fun stepStage(r: Ref, stat: String, delta: Int) = this@TrackerViewModel.stepStage(r, stat, delta)
+        override fun addFoe(speciesId: String) = onAddFoe(speciesId)
+        override fun paste(r: PasteResult) = onPaste(r)
+        override fun ideas(open: Boolean) = onIdeas(open)
+        override fun discard() = onDiscard()
+        override fun openCalc(inputs: CalcInputs) = onOpenCalc(inputs)
     }
     override fun onCleared() = commitTyped() // saved on the app scope
 
     fun onMessageShown() { message.value = null }
-}
-
-private fun refOf(e: LoggedEvent): Ref? = when (e) {
-    is LoggedEvent.Item -> e.ref
-    is LoggedEvent.Ability -> e.ref
-    is LoggedEvent.Move -> e.user
-    else -> null
 }
 
 /** The engine's view of the current position (spec 5.7): actives by position, my bench, field and turn. */
