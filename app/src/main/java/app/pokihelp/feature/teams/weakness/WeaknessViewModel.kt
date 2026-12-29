@@ -12,6 +12,7 @@ import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,10 +20,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 
 /**
@@ -66,8 +70,29 @@ class WeaknessViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeaknessUi.Loading)
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val messages: SharedFlow<String> = _messages
+    /** What each fix does to the team's score, as the brain grades both teams; filled one after the other. */
+    val changes: StateFlow<Map<Fix, Double>> = combine(state, brains) { s, b -> (s as? WeaknessUi.Ready)?.let { it to b } }
+        .transformLatest { on ->
+            emit(emptyMap())
+            val (s, brain) = on ?: return@transformLatest
+            val job = currentCoroutineContext()
+            val now = brain.score(s.team.slots) { job.ensureActive() }.total
+            var done = emptyMap<Fix, Double>()
+            fixLines(data, s.team, s.detail).all.mapNotNull { it.fix }.forEach { fix ->
+                val next = applyFix(data, s.team, fix) ?: return@forEach
+                done = done + (fix to brain.score(next.team.slots) { job.ensureActive() }.total - now)
+                emit(done)
+            }
+        }
+        .catch { emit(emptyMap()) } // a brain failure leaves the rows without their numbers
+        .flowOn(work)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** What was done, and how to take it back. */
+    class Done(val text: String, val undo: () -> Unit)
+
+    private val _messages = MutableSharedFlow<Done>(extraBufferCapacity = 4)
+    val messages: SharedFlow<Done> = _messages
 
     fun onType(t: String) { type.value = knownTypes(listOf(t)).firstOrNull() ?: return }
 
@@ -76,6 +101,6 @@ class WeaknessViewModel(
         val now = team.value?.first ?: return
         val done = applyFix(data, now, fix) ?: return
         applyEdit(done.team)
-        _messages.tryEmit(done.message)
+        _messages.tryEmit(Done(done.message) { team.value?.first?.let { applyEdit(undoChange(it, now, done.team)) } })
     }
 }

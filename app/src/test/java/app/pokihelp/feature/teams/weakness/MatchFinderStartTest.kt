@@ -71,21 +71,21 @@ class MatchFinderStartTest {
         assertEquals("", finderSuggestions(TopThreats(emptyList(), null, null)).source)
     }
 
-    @Test fun noOwnedRowsMeansNoOwnedSection() {
+    @Test fun noOwnedRowsLeaveTheListWhole() {
         val rows = findByMatchup(data, app.pokihelp.feature.calc.calcRoster(data), listOf("Ground"), FinderMode.IMMUNE, true, emptySet(), true)
         assertTrue(rows.isNotEmpty())
-        val (mine, rest) = splitOwned(rows, ownedFirst = true)
-        assertTrue(mine.isEmpty())
-        assertEquals(rows.size, rest.size)
+        assertTrue(rows.none { it.owned })
+        assertEquals(findByMatchup(data, app.pokihelp.feature.calc.calcRoster(data), listOf("Ground"), FinderMode.IMMUNE, true, emptySet(), false), rows)
     }
 
     @Test fun ownedRowsLeadWhenOwnedFirst() {
         val owned = setOf("rotomwash")
         val rows = findByMatchup(data, app.pokihelp.feature.calc.calcRoster(data), listOf("Ground"), FinderMode.IMMUNE, true, owned, true)
-        val (mine, rest) = splitOwned(rows, true)
-        assertEquals(listOf("rotomwash"), mine.map { it.species.id })
-        assertTrue(rest.none { it.owned })
-        assertTrue(splitOwned(rows, false).first.isEmpty())
+        assertEquals("rotomwash", rows.first().species.id)
+        assertTrue(rows.first().owned && rows.drop(1).none { it.owned })
+        val off = findByMatchup(data, app.pokihelp.feature.calc.calcRoster(data), listOf("Ground"), FinderMode.IMMUNE, true, owned, false)
+        assertEquals(rows.size, off.size)
+        assertFalse(off.first().owned)
     }
 
     @Test fun theDexEntryOpensTheTypeSentence() {
