@@ -1,21 +1,20 @@
 package app.pokihelp.core.notify
 
+import app.pokihelp.core.data.meta.LegalIds
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
-import app.pokihelp.core.data.meta.RankSnapshot
-import app.pokihelp.core.data.meta.MoverRow
-import app.pokihelp.core.data.meta.LegalIds
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.ui.LaunchTarget
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 private class Posted(val kind: NotifyKind, val title: String, val text: String, val target: LaunchTarget?, val id: Int, val source: String?)
 
@@ -110,7 +109,7 @@ class NotifyRunTest {
         val env = FakeEnv().apply { switches = NotifySwitches(update = true); release = release() }
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals(NotifyKind.UPDATE, p.kind); assertEquals("Wardeko 0.19.0 is available", p.title); assertEquals("Faster updates.", p.text)
+        assertEquals(NotifyKind.UPDATE, p.kind); assertEquals("Wardeko 0.19.0 is available", p.title); assertEquals("What’s new", p.text)
         assertEquals(LaunchTarget.UpdateDialog(1900), p.target); assertEquals(7101, p.id)
         assertEquals(1900, env.state.lastNotifiedUpdate)
         NotifyRun(env).runAll()
@@ -145,8 +144,8 @@ class NotifyRunTest {
         env.regs = regFile("regm", "regmd", "regme")
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals(NotifyKind.REGULATION, p.kind); assertEquals("Reg REGME is live: 2 Pokémon added, 1 removed.", p.text); assertEquals(LaunchTarget.Regulation, p.target)
-        assertEquals("src · 1 Dec 2026", p.source) // names its source and date
+        assertEquals(NotifyKind.REGULATION, p.kind); assertEquals("New regulation: REGME", p.title); assertEquals("Rules and schedule", p.text); assertEquals(LaunchTarget.Regulation, p.target)
+        assertEquals("Reg REGME is live: 2 Pokémon added, 1 removed.\nsrc · 1 Dec 2026", p.source) // opened: what changed, its source and date
         assertEquals("regme", env.state.lastRegulation)
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
@@ -159,7 +158,7 @@ class NotifyRunTest {
         }
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals(NotifyKind.WATCHLIST, p.kind); assertEquals("D up 3 places", p.text); assertEquals(LaunchTarget.Meta, p.target)
+        assertEquals(NotifyKind.WATCHLIST, p.kind); assertEquals("Watchlist: D", p.title); assertEquals("#1, up 3 places", p.text); assertEquals(LaunchTarget.Meta, p.target)
         assertEquals("2026-12-23", env.state.watchSent["d:up"])
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
@@ -185,7 +184,7 @@ class NotifyRunTest {
         val env = FakeEnv(monday).apply { switches = NotifySwitches(watchlist = true); state = NotifyState(weeklySentWeek = "2026-W52"); current = ranks("a", "b"); this.rows = rows }
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals("Watchlist: this week", p.title); assertEquals("Rising: Garchomp.", p.text)
+        assertEquals("Watchlist: this week", p.title); assertEquals("Garchomp +4", p.text)
         assertEquals(isoWeek(monday), env.state.weeklySentWeek)
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
@@ -198,7 +197,7 @@ class NotifyRunTest {
         env.teams = listOf(team("t1", listOf("kingambit", "a"), setOf("kingambit")))
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals(NotifyKind.TEAMS, p.kind); assertEquals("Rain has no answer to Kingambit", p.text)
+        assertEquals(NotifyKind.TEAMS, p.kind); assertEquals("Rain", p.title); assertEquals("No answer to Kingambit", p.text)
         assertEquals(LaunchTarget.Team("t1", "kingambit"), p.target); assertEquals(teamNotificationId("t1"), p.id)
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
@@ -213,7 +212,7 @@ class NotifyRunTest {
         NotifyRun(env).runAll()
         assertTrue(env.posts.isEmpty())
         // And the call site's guard is the only thing keeping threatText safe:
-        try { threatText("Rain", emptyList()); fail("threatText must reject an empty list") } catch (e: NoSuchElementException) { }
+        try { threatText(emptyList()); fail("threatText must reject an empty list") } catch (e: NoSuchElementException) { }
     }
 
     @Test fun aSourceFlipIsSilent() = runTest {
