@@ -71,6 +71,7 @@ internal fun calcTeamPicks(data: GameData, teams: List<Team>, attacker: Boolean,
 internal fun SpeciesPickerSheet(
     roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit,
     fromTeams: List<TeamPick> = emptyList(), onPickTeam: (TeamPick) -> Unit = {}, // "From your teams" lists first, until a search starts
+    noteOf: (Species) -> (@Composable () -> Unit)? = { null }, // a line under a name
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
@@ -93,7 +94,7 @@ internal fun SpeciesPickerSheet(
                 // The Dex list's row: 32dp sprite, type symbols after the name, 48dp min.
                 PokemonListRow(
                     s.num, displayName(s), s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
-                    note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null, // Compare lists upcoming forms
+                    note = if (s.isUpcoming) ({ NotInChampionsNote() }) else noteOf(s), // Compare lists upcoming forms
                 )
             }
             // Said, not blank: a search can match nothing, or Species Clause can hide every form (Rotom-Wash picked hides all Rotom).

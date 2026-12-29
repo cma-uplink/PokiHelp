@@ -43,6 +43,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.midTitle
 import app.pokihelp.core.designsystem.pokiType
@@ -130,7 +131,7 @@ internal fun WhyNotContent(load: Load<WhyNot>, slots: List<TeamSlot>, data: Game
         }
         is Load.Ready -> if (load.value.replaced == null || load.value.slots == null) {
             WhyNotTitle(data, TeamSlot(speciesId), slot?.let(slots::getOrNull), speciesId)
-            load.value.rule?.let { MarkedLine(it, StatusTone.WARN, Modifier.padding(top = 4.dp)) }
+            load.value.rule?.let { RuleLine(it, Modifier.padding(top = 4.dp)) }
             EngineWayOn("Choose another", onAnother, modifier = Modifier.padding(top = Spacing.sm))
         } else WhyNotBody(load.value, slots, data) { onUse(load.value) }
     }
@@ -149,6 +150,15 @@ private fun WhyNotTitle(data: GameData, into: TeamSlot, out: TeamSlot?, chosen: 
     PixelDivider()
 }
 
+/** The rule the change breaks ("Second Mega"), beside a "!": it can be made all the same. */
+@Composable
+internal fun RuleLine(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+) {
+    PixelGlyph(Glyphs.watch, height = 10.dp, tint = statusInk(StatusTone.WARN))
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+}
+
 /** The answer: the score with it, what it wins and what it loses, the set it plays, the first rule it breaks, then "Use it anyway". */
 @Composable
 internal fun WhyNotBody(why: WhyNot, before: List<TeamSlot>, data: GameData, onUse: () -> Unit) {
@@ -161,17 +171,17 @@ internal fun WhyNotBody(why: WhyNot, before: List<TeamSlot>, data: GameData, onU
     if (after != null) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         val words = buildAnnotatedString {
             append("Score ")
-            withStyle(SpanStyle(color = soft, fontWeight = FontWeight.Normal)) { append("${oneDecimal(why.before)} → ") }
-            append(oneDecimal(after))
+            withStyle(SpanStyle(color = soft, fontWeight = FontWeight.Normal)) { append(oneDecimal(why.before)) }
+            append(" → ${oneDecimal(after)}")
         }
         Text(words, Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Score ${oneDecimal(why.before)} to ${oneDecimal(after)}" }, style = t.numberMid)
         EngineGain(after - why.before)
     }
     if (why.wins.isNotEmpty()) { SectionLabel("What it wins"); why.wins.forEach { MarkedLine(it.text, StatusTone.GOOD) } }
     if (why.loses.isNotEmpty()) { SectionLabel("What it loses", Modifier.padding(top = 12.dp)); why.loses.forEach { MarkedLine(it.text, StatusTone.BAD) } }
-    if (slot == null) { why.rule?.let { MarkedLine(it, StatusTone.WARN) }; return }
+    if (slot == null) { why.rule?.let { RuleLine(it) }; return }
     Text(buildSummary(slot, data), Modifier.padding(top = 12.dp), style = t.caption, color = soft)
-    why.rule?.let { MarkedLine(it, StatusTone.WARN, Modifier.padding(top = Spacing.sm)) }
+    why.rule?.let { RuleLine(it, Modifier.padding(top = Spacing.sm)) }
     // Never the gold action: the screen behind it keeps its own.
     PixelButton(if (after != null && after > why.before) WHY_USE_BETTER else WHY_USE, onUse, Modifier.fillMaxWidth().padding(top = 12.dp), style = PixelButtonStyle.Secondary)
 }

@@ -46,6 +46,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -90,7 +91,7 @@ fun BestSixScreen(
     onStepByStep: ((String?) -> Unit)? = null,
 ) {
     val container = LocalAppContainer.current
-    val vm: BestSixViewModel = viewModel(factory = viewModelFactory { initializer { BestSixViewModel(container.bestSixSearch, around, createSavedStateHandle()) } })
+    val vm: BestSixViewModel = viewModel(key = bestSixKey(around), factory = viewModelFactory { initializer { BestSixViewModel(container.bestSixSearch, around, createSavedStateHandle()) } })
     DisposableEffect(vm) { vm.shown(true); onDispose { vm.shown(false) } }
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // The Top N the teams are scored against: opening Best 6 asks for those foes' live sets, so the brain can read them live.
@@ -99,14 +100,17 @@ fun BestSixScreen(
     BestSixPage(
         vm.session, data, around, source, foes, { n -> container.appScope.launch { container.preferences.setTeamFoeCount(n) } }, format,
         onOpenTeam, onOpenCollection, onStepByStep,
-    )
+    ) { FewPicksNote(data) }
 }
+
+/** One view model per Pokémon the page is opened around: the same place in the back stack can be given another one. */
+internal fun bestSixKey(around: String?) = "best6-$around"
 
 /** The page itself, on the values it shows; [source] names where "most used" comes from. */
 @Composable
 internal fun BestSixPage(
     session: BestSixSession, data: GameData, around: String?, source: String?, foes: Int, onFoes: (Int) -> Unit, format: BattleFormat?,
-    onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit, onStepByStep: ((String?) -> Unit)?,
+    onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit, onStepByStep: ((String?) -> Unit)?, picksNote: @Composable () -> Unit = {},
 ) {
     val anchor by session.anchor.collectAsStateWithLifecycle()
     val state by session.state.collectAsStateWithLifecycle()
@@ -165,7 +169,7 @@ internal fun BestSixPage(
                         onOpenCollection, session::build, onStepByStep?.let { go -> { go(anchor) } },
                     )
                     val notes: @Composable () -> Unit = {
-                        FewPicksNote(data)
+                        picksNote()
                         if (s is BestSixState.Failed) EngineFailed(BUILD_FAILED, session::build, Modifier.padding(vertical = Spacing.sm))
                     }
                     val pick = anchor
@@ -183,6 +187,8 @@ internal fun BestSixPage(
         if (mode == PickMode.WITHOUT) session.rebuildWithout(ids) else session.rebuildKeeping(ids)
     }
     // Leave out and Must have: the same picker, many at a time, team species only and never the anchor.
+    val brain by session.engine.collectAsStateWithLifecycle()
+    val blocked = remember(brain) { blockedPokemon(brain) }
     val open = choice
     if (open != null) {
         val roster = remember(data, anchor) { choiceRoster(data, anchor) }
@@ -190,13 +196,13 @@ internal fun BestSixPage(
         ChoicePickerSheet(
             open, roster, if (must) mustHave else leaveOut, { displayName(data, it) },
             onToggle = if (must) session::toggleMustHave else session::toggleLeaveOut, onDismiss = { choice = null },
-            note = if (must) MUST_HAVE_LIMIT else null, full = must && mustHave.size >= MUST_HAVE_MAX,
+            note = if (must) MUST_HAVE_LIMIT else null, full = must && mustHave.size >= MUST_HAVE_MAX, blocked = blocked,
         )
     }
     // One picker for "Build around" and the anchor's Change: every legal Pokémon, Mega forms too.
     if (choosing) {
         val roster = remember(data) { calcRoster(data) }
-        SpeciesPickerSheet(roster, { id -> choosing = false; session.setAnchor(id) }, { choosing = false })
+        SpeciesPickerSheet(roster, { id -> choosing = false; session.setAnchor(id) }, { choosing = false }, noteOf = { s -> if (isBlocked(s, blocked)) ({ DontSuggestNote() }) else null })
     }
 }
 
@@ -239,7 +245,7 @@ internal val BestSixHelp = HelpTopic(
         "The build goes on when you leave the page. A message says when it is ready.",
     ),
 )
-internal const val NO_OWNED_TITLE = "You have not marked any Pokémon."
+internal const val NO_OWNED_TITLE = "You have not marked any Pokémon. The team comes from all Pokémon."
 internal const val NO_OWNED_AROUND_LINE = "No Pokémon marked, so its partners come from all Pokémon."
 
 /**
@@ -296,10 +302,10 @@ internal fun MemberPickDialog(mode: PickMode, team: BestTeam, data: GameData, an
     // The anchor (slot 0) always stays, so it is never offered to leave out or to keep.
     val slots = remember(team, anchored) { team.slots.filter { it.speciesId != null }.let { if (anchored) it.drop(1) else it } }
     PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) {
+        DialogTitle(title, onDismiss)
         Column {
-            Text(title, style = MaterialTheme.pokiType.title)
             Text(
-                if (without) "Tick who should not be in the team." else "Tick who has to stay.", Modifier.padding(top = 4.dp, bottom = Spacing.xs),
+                if (without) "Tick who should not be in the team." else "Tick who has to stay.", Modifier.padding(bottom = Spacing.xs),
                 style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             slots.forEach { slot ->

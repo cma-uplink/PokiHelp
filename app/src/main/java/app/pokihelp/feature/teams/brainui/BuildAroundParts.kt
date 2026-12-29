@@ -186,7 +186,7 @@ internal fun choiceRoster(data: GameData, anchor: String?): List<Species> {
 @Composable
 internal fun ChoicePickerSheet(
     title: String, roster: List<Species>, chosen: List<String>, nameOf: (String) -> String, onToggle: (String) -> Unit, onDismiss: () -> Unit,
-    note: String? = null, full: Boolean = false,
+    note: String? = null, full: Boolean = false, blocked: Set<String> = emptySet(),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
@@ -207,7 +207,7 @@ internal fun ChoicePickerSheet(
                         .padding(end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PokemonListRow(s.num, displayName(s), s.types, s.spriteId, Modifier.weight(1f).padding(start = 16.dp))
+                    PokemonListRow(s.num, displayName(s), s.types, s.spriteId, Modifier.weight(1f).padding(start = 16.dp), note = if (isBlocked(s, blocked)) ({ DontSuggestNote() }) else null)
                     if (on) PixelIcon(PixelIcons.check, null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -223,3 +223,6 @@ internal const val OTHER_PICKS = "Other picks"
 internal const val YOUR_SWAP = "Your swap"
 internal const val NO_OTHER_PICK = "No other pick fits this slot"
 
+/** "On your Don't suggest list" under a name in a list to choose from. */
+@Composable
+internal fun DontSuggestNote() = Text(ON_DONT_SUGGEST, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)

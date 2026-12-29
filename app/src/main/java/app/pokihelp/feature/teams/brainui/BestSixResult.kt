@@ -81,6 +81,7 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.disabledLook
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
@@ -319,7 +320,7 @@ private fun MemberRow(s: BestSixResultState, pick: MemberPick, data: GameData, m
                     reasons.firstOrNull()?.let { Text(it.text, style = t.caption) }
                 }
             }
-            if (!anchor) AccentToggle(OTHER_PICKS, others, "$OTHER_PICKS for $name") { others = !others }
+            if (!anchor) AccentToggle(OTHER_PICKS, others, "$OTHER_PICKS for $name", twoLines = isLargeText()) { others = !others }
         }
         if (set) Column(Modifier.padding(start = 52.dp, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             pick.candidate.buildLabel?.let { Text(it, style = t.caption, color = soft) }
@@ -331,15 +332,15 @@ private fun MemberRow(s: BestSixResultState, pick: MemberPick, data: GameData, m
     }
 }
 
-/** Accent words with an arrow at a row's end that open and close what is under the row: 48dp high, at least 48 wide. */
+/** Accent words with an arrow at a row's end that open and close what is under the row: 48dp high, at least 48 wide. [twoLines]: a word a line, so the text beside it keeps its room. */
 @Composable
-internal fun AccentToggle(label: String, open: Boolean, spoken: String, onToggle: () -> Unit) = Row(
+internal fun AccentToggle(label: String, open: Boolean, spoken: String, twoLines: Boolean = false, onToggle: () -> Unit) = Row(
     Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onToggle)
         .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; stateDescription = if (open) "Expanded" else "Collapsed"; onClick(if (open) "Close" else "Open") { onToggle(); true } },
     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Text(label, style = MaterialTheme.pokiType.label, color = accent, maxLines = 1, softWrap = false)
+    Text(if (twoLines) label.replace(' ', '\n') else label, style = MaterialTheme.pokiType.label, color = accent, maxLines = if (twoLines) 2 else 1, softWrap = false)
     PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = accent)
 }
 
@@ -382,6 +383,7 @@ private fun AfterMembers(s: BestSixResultState, engine: TeamBrain?, act: BestSix
     val team = s.team
     val size = team.slots.size
     val watch by produceState<List<String>?>(null, engine, team.slots, s.savedAs != null) {
+        value = null // never the last team's lines under this one
         value = withContext(Dispatchers.Default) { runCatching { watchLines(engine, team, saved = s.savedAs != null) }.getOrDefault(emptyList()) }
     }
     var brings by rememberSaveable { mutableStateOf(false) }
@@ -398,7 +400,7 @@ private fun AfterMembers(s: BestSixResultState, engine: TeamBrain?, act: BestSix
     val lines = watch
     if (lines == null || lines.isNotEmpty()) {
         var open by rememberSaveable { mutableStateOf(false) }
-        ExpandRow(if (lines == null) WATCH_OUT else "$WATCH_OUT ${lines.size}", open, { open = !open }, what = "what to watch out for")
+        ExpandRow(WATCH_OUT, open, { open = !open }, what = "what to watch out for", trailing = lines?.let { "${it.size}" })
         if (open) Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) { lines?.forEach { MarkedLine(it, StatusTone.WARN) } }
         PixelDivider()
     }

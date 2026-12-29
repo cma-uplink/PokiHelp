@@ -1,11 +1,5 @@
 package app.pokihelp.screenshots
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestKind
 import app.pokihelp.core.domain.brain.BestTeam
@@ -17,8 +11,10 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.rolePlan
 import app.pokihelp.core.domain.brain.worstMatchups
+import app.pokihelp.feature.teams.brainui.BestSixResult
+import app.pokihelp.feature.teams.brainui.BestSixResultActions
+import app.pokihelp.feature.teams.brainui.BestSixResultState
 import app.pokihelp.feature.teams.brainui.Load
-import app.pokihelp.feature.teams.brainui.Result
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 
@@ -30,10 +26,9 @@ class BestThreeScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun oneCardWithARole() = snap("best_three_one") { Body(withRole.copy(plan = rolePlan(MetaBrainFixture.brain, withRole.slots, AnchorRole.SWEEP)), anchored = true) }
 
     @androidx.compose.runtime.Composable
-    private fun Body(team: BestTeam, anchored: Boolean = false) = Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        // The first two members are enough to see the card; the rest look the same.
-        Result(team.copy(members = team.members.take(2)), MetaBrainFixture.brain.data, false, anchored, emptySet(), { MutableStateFlow(Load.Loading) }, { _, _ -> }, {})
-    }
+    private fun Body(team: BestTeam, anchored: Boolean = false) = BestSixResult(
+        BestSixResultState(team, anchored), MetaBrainFixture.brain.data, MetaBrainFixture.brain, BestSixResultActions({ MutableStateFlow(Load.Loading) }),
+    )
 
     companion object {
         private fun team(kind: BestKind, vararg ids: String): BestTeam {

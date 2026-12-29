@@ -494,7 +494,7 @@ class BestSixSession(
     }
 
     /** What the last swap changed, so the screen can offer Undo: [out] left, [into] came in. */
-    class SwapUndo(val out: String?, val into: String, internal val state: BestSixState.Done, internal val swapped: Set<Int>, internal val savedId: String?)
+    class SwapUndo(val out: String?, val into: String, internal val state: BestSixState.Done, internal val swapped: Set<Int>, internal var savedId: String?)
 
     private val _undo = MutableStateFlow<SwapUndo?>(null)
     /** The last swap ("Other picks" or "Use it anyway") while it can be taken back; a new swap replaces it, a new build clears it. */
@@ -566,8 +566,18 @@ class BestSixSession(
         scope.launch {
             val ok = try { store.update { teams -> team = team.copy(name = freeTeamName(name, teams.map { it.name })); listOf(team) + teams } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             saving = false
-            _saveFailed.value = !ok
-            if (ok) { names[team.id] = team.name; _savedId.value = team.id; onSaved(team.id) }
+            if (ok) names[team.id] = team.name
+            markSaved(best, team.id.takeIf { ok })
+            if (ok) onSaved(team.id)
         }
+    }
+
+    /** The write of [best] ended: only that team is saved as [id] (null: it failed), and not one that a swap or another kind put on screen meanwhile. */
+    private fun markSaved(best: BestTeam, id: String?) {
+        val now = (_state.value as? BestSixState.Done)?.team ?: return
+        val undo = _undo.value
+        if (now.slots == best.slots) { _saveFailed.value = id == null; _savedId.value = id }
+        else if (undo != null && undo.state.team.slots == best.slots) undo.savedId = id // taking the swap back finds it saved
+        else if (now.alternatives.any { it.kind == best.kind && it.slots == best.slots }) left[best.kind] = (left[best.kind]?.first ?: emptySet()) to id
     }
 }

@@ -1,9 +1,13 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.GuidedStep
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -36,8 +40,8 @@ class GuidedDraftTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
     @After fun tearDown() { made.forEach { it.viewModelScope.cancel() }; Thread.sleep(50); releaseMain() }
 
-    private fun vm(anchor: String? = null, brains: MutableStateFlow<TeamBrain> = MutableStateFlow(brain)) =
-        GuidedBuildViewModel(brains, TeamsStore(MemoryPrefsStore()), anchor, newId = { "new" }, drafts = drafts).also { made += it }
+    private fun vm(anchor: String? = null, brains: MutableStateFlow<TeamBrain> = MutableStateFlow(brain), saved: SavedStateHandle? = null) =
+        GuidedBuildViewModel(brains, TeamsStore(MemoryPrefsStore()), anchor, newId = { "new" }, drafts = drafts, saved = saved).also { made += it }
     private suspend fun GuidedBuildViewModel.ready() = withTimeout(60_000) { ui.first { !it.loading && it.progress == null && it.team[0].speciesId != null } }
 
     /** Garchomp on step 3 with one partner. */
@@ -83,6 +87,74 @@ class GuidedDraftTest {
         val after = vm.ready()
         assertEquals(before.team, after.team)
         assertEquals(before.step, after.step)
+    }
+
+    @Test fun twoQuickRolesKeepThePartners() = runBlocking {
+        val vm = started()
+        val partner = vm.ui.value.team[1]
+        vm.setRole(AnchorRole.SWEEP)
+        vm.setRole(AnchorRole.LEAD) // before the first one's set is there
+        assertEquals("the partner is on screen all the time", partner.speciesId, vm.ui.value.team[1].speciesId)
+        val after = vm.ready()
+        assertEquals(AnchorRole.LEAD, after.role)
+        assertEquals(partner.speciesId, after.team[1].speciesId)
+        assertEquals(partner.speciesId, decodeDraft(kept, data)?.team?.get(1)?.speciesId)
+    }
+
+    @Test fun newGameDataWhileTheSetIsWorkedOutStartsItAgain() = runBlocking {
+        val brains = MutableStateFlow<TeamBrain>(brain)
+        started()
+        val vm = vm(brains = brains)
+        val partner = vm.ready().team[1].speciesId
+        vm.setRole(AnchorRole.SUPPORT)
+        brains.value = MetaBrainFixture.newBrain()
+        val after = vm.ready()
+        assertEquals("garchomp", after.team[0].speciesId)
+        assertEquals(partner, after.team[1].speciesId)
+        assertEquals(AnchorRole.SUPPORT, after.role)
+        assertTrue("Next is open", guidedBar(after).all { it.blocked == null })
+    }
+
+    @Test fun aChangedPokemonComesBackAfterTheEndOfTheProcess() = runBlocking {
+        val saved = SavedStateHandle()
+        val vm = vm("kingambit", saved = saved)
+        vm.ready(); vm.startOver(); vm.setAnchor("garchomp"); vm.ready(); vm.next()
+        val before = vm.ready()
+        val again = vm("kingambit", saved = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })).ready()
+        assertEquals("garchomp", again.anchorId)
+        assertEquals(before.team, again.team)
+        assertEquals(GuidedStep.COVERS, again.step)
+        // Started over and nothing chosen yet: the choice is open again, not the Pokémon the page was opened with.
+        vm.startOver()
+        val open = vm("kingambit", saved = saved)
+        withTimeout(5_000) { open.ui.first { !it.loading } }
+        assertNull(open.ui.value.anchorId)
+    }
+
+    @Test fun editingTheAnchorsSetKeepsThePartners() = runBlocking {
+        val vm = started()
+        while (vm.back()) Unit
+        val before = vm.ready()
+        val edits = AnchorEdits(data, "x", { vm.ui.value.team }, vm::setsEdited)
+        edits.onNature(0, Nature.QUIET)
+        edits.onSp(0, Stat.HP, 7); edits.onSp(0, Stat.HP, 3)
+        edits.onMove(0, 3, "stealthrock")
+        edits.onNature(1, Nature.QUIET) // only the first one is edited here
+        val slot = vm.ready().team[0]
+        assertEquals(Nature.QUIET, slot.nature)
+        assertEquals(3, slot.sp[Stat.HP])
+        assertEquals("stealthrock", slot.moves[3])
+        assertEquals(before.team.drop(1), vm.ui.value.team.drop(1))
+        assertEquals("the draft has it", vm.ui.value.team, decodeDraft(kept, data)?.team)
+        // An item that a partner holds moves over in one step.
+        val taken = before.team[1].item
+        edits.onReplaceTeam(app.pokihelp.core.data.Team("", "", vm.ui.value.team.mapIndexed { i, s -> if (i == 0) s.copy(item = taken) else if (i == 1) s.copy(item = null) else s }))
+        assertEquals(listOf(taken, null), vm.ui.value.team.take(2).map { it.item })
+        // Another Pokémon never comes in this way.
+        edits.onApplySlot(0, TeamSlot("pelipper"))
+        assertEquals("garchomp", vm.ui.value.team[0].speciesId)
+        while (edits.canUndo.value) edits.onUndo()
+        assertEquals("undo goes all the way back", before.team, vm.ready().team)
     }
 
     @Test fun startOverAndSavingForgetTheDraft() = runBlocking {

@@ -1,9 +1,6 @@
 package app.pokihelp.boards
 
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import android.os.Looper
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
 
 /** Best 6 (B6 to B9) and Build around (B10): the real page on the real search, with the fixture data. */
 class BestSixBoardsTest(look: String) : BoardTest(look) {
@@ -48,7 +46,8 @@ class BestSixBoardsTest(look: String) : BoardTest(look) {
         TeamsSubPage(bars, rail) { BestSixPage(s, data, around, "Smogon", 20, {}, BattleFormat.DOUBLES, {}, {}, {}) }
     }
 
-    private fun wait(what: () -> Boolean) = compose.waitUntil(180_000) { what() }
+    /** Waits for work that ends on the main thread: the looper runs between two looks. */
+    private fun wait(what: () -> Boolean) = compose.waitUntil(60_000) { shadowOf(Looper.getMainLooper()).idle(); what() }
     private fun there(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     /** The page after a finished build from every Pokémon. */

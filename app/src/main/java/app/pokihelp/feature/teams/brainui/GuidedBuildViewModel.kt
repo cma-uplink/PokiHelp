@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.TEAM_SIZE
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,7 +69,8 @@ enum class GuidedTrouble { STEP, AUTO, NO_TEAM }
  * The guided build (guided spec G1): five steps around one anchor, picks added one at a time, "Auto the rest" at any step, then the
  * finished team and Save. All brain work runs on [dispatcher], one job at a time; [nameOf] names the anchor for the saved team. Every change
  * goes to [drafts], so the build comes back after leaving the page or the end of the process; a page opened around another Pokémon starts
- * its own and takes the draft's place with its first change.
+ * its own and takes the draft's place with its first change. [saved] remembers which Pokémon this page is about by now: after Change that is
+ * no longer [initialAnchor], and the draft is still this page's own.
  */
 class GuidedBuildViewModel(
     brains: Flow<TeamBrain>,
@@ -77,6 +80,7 @@ class GuidedBuildViewModel(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val drafts: GuidedDrafts? = null,
+    private val saved: SavedStateHandle? = null,
 ) : ViewModel() {
     private val brain = brains.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val _ui = MutableStateFlow(GuidedUi(loading = drafts != null))
@@ -84,15 +88,20 @@ class GuidedBuildViewModel(
     private var job: Job? = null
     private var engine: GuidedBuild? = null
     private var saving = false
+    /** The Pokémon on the Don't suggest list: choosing one by hand is fine, but its row says so. */
+    val blocked: StateFlow<Set<String>> = brain.map(::blockedPokemon).stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    /** Whether the anchor being worked out replaces the draft: picked by hand, not just opened. */
+    private var startChanges = false
     /** "Play it as" per anchor while the screen lives: going back to an anchor finds the choice again. */
     private val roles = HashMap<String, AnchorRole>()
 
     init {
-        if (drafts == null) { if (initialAnchor != null) start(initialAnchor) }
+        val mine = if (saved?.contains(ANCHOR) == true) saved.get<String>(ANCHOR)?.ifEmpty { null } else initialAnchor
+        if (drafts == null) { if (mine != null) start(mine) }
         else viewModelScope.launch {
             val draft = drafts.read()
             if (_ui.value.anchorId != null) return@launch // a Pokémon was picked while the draft was read
-            if (draft != null && (initialAnchor == null || draft.anchorId == initialAnchor)) resume(draft) else if (initialAnchor != null) start(initialAnchor) else _ui.value = GuidedUi()
+            if (draft != null && (mine == null || draft.anchorId == mine)) resume(draft) else if (mine != null) start(mine) else _ui.value = GuidedUi()
         }
         // New game data or usage: what the step says is worked out again, without what the data no longer knows.
         viewModelScope.launch {
@@ -100,7 +109,9 @@ class GuidedBuildViewModel(
                 val s = _ui.value
                 if (s.anchorId == null || s.progress != null) return@collect
                 val clean = GuidedDraft(s.anchorId, s.role, s.step, s.reached, s.complete, s.team).cleaned(it.context.data)
-                if (clean == null) startOver() else { _ui.update { u -> u.copy(team = clean.team, complete = clean.complete) }; load() }
+                if (clean == null) startOver()
+                else if (clean.team[0].speciesId == null) start(clean.anchorId, startChanges, clean.team.drop(1)) // its set was still being worked out
+                else { _ui.update { u -> u.copy(team = clean.team, complete = clean.complete) }; load() }
             }
         }
     }
@@ -112,8 +123,9 @@ class GuidedBuildViewModel(
 
     private fun resume(d: GuidedDraft) {
         roles[d.anchorId] = d.role
+        saved?.set(ANCHOR, d.anchorId)
         _ui.value = GuidedUi(d.step, d.reached, d.complete, d.anchorId, d.team, role = d.role)
-        if (d.team[0].speciesId == null) start(d.anchorId) else load()
+        if (d.team[0].speciesId == null) start(d.anchorId, keep = d.team.drop(1)) else load()
     }
 
     private fun keepDraft() {
@@ -124,21 +136,25 @@ class GuidedBuildViewModel(
     /** Picks the anchor: the team starts again from it, on step 1. */
     fun setAnchor(id: String) = start(id, change = true)
 
-    /** The anchor with its set for the role it plays; the partners [keep] stay beside it. */
+    /** The anchor with its set for the role it plays; the partners [keep] stay beside it, also while the set is worked out or after an error. */
     private fun start(id: String, change: Boolean = false, keep: List<TeamSlot> = emptyList()) {
         job?.cancel()
         val role = roles[id] ?: AnchorRole.AUTO
-        _ui.value = GuidedUi(anchorId = id, role = role, loading = true)
+        startChanges = change
+        saved?.set(ANCHOR, id)
+        _ui.value = GuidedUi(anchorId = id, role = role, loading = true, team = six(listOf(TeamSlot()) + keep))
         job = viewModelScope.launch {
             val slot = try { withContext(dispatcher) { engine()?.anchorSlot(id, role) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             if (slot == null) { _ui.update { it.copy(loading = false, trouble = GuidedTrouble.STEP) }; return@launch }
             // Item Clause: a partner that holds what the new set asks for gives it up.
-            val others = keep.map { if (it.item != null && it.item == slot.item) it.copy(item = null) else it }
-            _ui.update { it.copy(team = (listOf(slot) + others + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)) }
+            val others = _ui.value.team.drop(1).map { if (it.item != null && it.item == slot.item) it.copy(item = null) else it }
+            _ui.update { it.copy(team = six(listOf(slot) + others)) }
             if (change) keepDraft()
             load()
         }
     }
+
+    private fun six(slots: List<TeamSlot>) = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
 
     /** "Play it as": the anchor takes the role's set, on step 1; its partners stay. */
     fun setRole(role: AnchorRole) {
@@ -152,6 +168,7 @@ class GuidedBuildViewModel(
     /** Everything goes: the page is back at choosing a Pokémon. */
     fun startOver() {
         job?.cancel()
+        saved?.set(ANCHOR, "")
         _ui.value = GuidedUi()
         drafts?.save(null)
     }
@@ -193,7 +210,7 @@ class GuidedBuildViewModel(
     fun add(pick: GuidedPick) {
         val s = _ui.value
         val at = s.team.indexOfFirst { it.speciesId == null }
-        if (at < 0 || s.progress != null || s.team.any { it.speciesId == pick.candidate.speciesId }) return
+        if (at <= 0 || s.progress != null || s.team.any { it.speciesId == pick.candidate.speciesId }) return
         val held = s.team.mapNotNullTo(HashSet()) { it.item }
         // Item Clause: two picks from one list may both hold the same item; the second one gives it up.
         val slot = pick.candidate.slot.let { if (it.item != null && it.item in held) it.copy(item = null) else it }
@@ -213,8 +230,16 @@ class GuidedBuildViewModel(
     /** The finished team with the changes ticked in Improve team; it stays finished. */
     fun improved(slots: List<TeamSlot>) = change(slots, stay = true)
 
+    /** "Edit its set": the anchor's set as the player wants it; the same six Pokémon, and a partner may have given up its item. */
+    fun setsEdited(slots: List<TeamSlot>) {
+        val s = _ui.value
+        if (s.progress != null || slots == s.team || slots.map { it.speciesId } != s.team.map { it.speciesId }) return
+        change(slots)
+        if (s.step != GuidedStep.FILL) load()
+    }
+
     private fun change(team: List<TeamSlot>, stay: Boolean = false) {
-        _ui.update { it.copy(team = team, savedId = null, saveFailed = false, complete = stay && it.complete, trouble = null) }
+        _ui.update { it.copy(team = team, savedId = null, saveFailed = false, complete = stay && it.complete, trouble = null, content = if (it.complete) GuidedStepContent() else it.content) } // never the old team's score under the new one
         keepDraft()
         if (_ui.value.step == GuidedStep.FILL) load()
     }
@@ -247,7 +272,7 @@ class GuidedBuildViewModel(
     /** Works the step out again after an error. */
     fun retry() {
         val s = _ui.value
-        if (s.trouble == GuidedTrouble.AUTO) autoRest() else if (s.team[0].speciesId == null) s.anchorId?.let { start(it) } else load()
+        if (s.trouble == GuidedTrouble.AUTO) autoRest() else if (s.team[0].speciesId == null) s.anchorId?.let { start(it, startChanges, s.team.drop(1)) } else load()
     }
 
     private fun load() {
@@ -283,4 +308,6 @@ class GuidedBuildViewModel(
             if (ok) { keepDraft(); onSaved(id) }
         }
     }
+
+    private companion object { const val ANCHOR = "guidedAnchor" }
 }

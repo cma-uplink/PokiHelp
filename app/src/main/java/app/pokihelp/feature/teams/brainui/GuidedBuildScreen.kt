@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -62,6 +63,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectedNotch
@@ -72,6 +74,7 @@ import app.pokihelp.core.designsystem.components.StepBar
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -93,6 +96,7 @@ import app.pokihelp.feature.calc.ExpandRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.feature.teams.page.ImproveSheet
+import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.gradeLines
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.ui.LocalAppContainer
@@ -111,6 +115,7 @@ internal const val GUIDED_SAVE = "Save team"
 internal const val GUIDED_OPEN = "Open team"
 internal const val GUIDED_ADD = "Add"
 internal const val GUIDED_ADDED = "Added"
+internal const val EDIT_SET = "Edit its set"
 
 /** The ruler's short labels, one per step, short enough for five on a phone at 1.3× text. */
 internal fun rulerLabel(step: GuidedStep): String = "${step.ordinal + 1} " + when (step) {
@@ -156,7 +161,7 @@ internal val GuidedHelp = HelpTopic(
 /** Route GUIDED: the guided build around [around] (a species or Mega form id), the one left unfinished, or a new one from step 1's list. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Composable
-fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: String? = null) {
+fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: String? = null, /** Where the slot editor of "Edit its set" can go. */ nav: TeamPageNav = TeamPageNav()) {
     val container = LocalAppContainer.current
     val vm: GuidedBuildViewModel = viewModel(
         key = "guided-$around",
@@ -165,7 +170,7 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
                 val now = container.repository.data
                 GuidedBuildViewModel(
                     now.filterNotNull().flatMapLatest { container.brainHub.brains(it) }, container.teams, initialAnchor = around?.takeIf { it in data.speciesById },
-                    nameOf = { id -> displayName(now.value ?: data, id) }, drafts = container.guidedDrafts,
+                    nameOf = { id -> displayName(now.value ?: data, id) }, drafts = container.guidedDrafts, saved = createSavedStateHandle(),
                 )
             }
         },
@@ -176,20 +181,27 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
     BackHandler(enabled = ui.step != GuidedStep.ANCHOR || ui.progress != null) { vm.back() }
     var improving by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf<String?>(null) } // what would lose the picks: START_OVER or CHANGE
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
+    val change: () -> Unit = { if (ui.filled > 1) leaving = CHANGE else vm.startOver() }
     val act = GuidedActions(
-        onAnchor = vm::setAnchor, onChange = { if (ui.filled > 1) leaving = CHANGE else vm.startOver() }, onRole = vm::setRole, onStep = vm::goTo, onAdd = vm::add, onTake = vm::remove, onRemove = vm::remove,
+        onAnchor = vm::setAnchor, onChange = change, onEditSet = { editing = true }, onRole = vm::setRole, onStep = vm::goTo, onAdd = vm::add, onTake = vm::remove, onRemove = vm::remove,
         onAuto = vm::autoRest, onNext = vm::next, onStop = vm::cancel, onAgain = { leaving = START_OVER }, onSave = { vm.save(onOpenTeam) }, onImprove = { improving = true }, onRetry = vm::retry,
     )
-    GuidedContent(ui, data, usage = { appUsage(data) }, act = act)
+    GuidedContent(ui, data, usage = { appUsage(data) }, act = act, blocked = blocked) { FewPicksNote(data) }
     leaving?.let { what ->
         ConfirmDialog(
             if (what == CHANGE) "Change the Pokémon?" else "Start over?", what, { leaving = null; vm.startOver() }, { leaving = null },
             text = if (ui.savedId != null) "The saved team stays in My teams." else "The Pokémon you picked so far are lost.",
         )
     }
+    val name = ui.anchorId?.let { builtAroundName(displayName(data, it)) } ?: STEP_BY_STEP
+    if (editing && ui.team[0].speciesId != null) {
+        val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
+        AnchorSetEditor(data, name, ui.team, brain, nav, vm::setsEdited, onChangePokemon = { editing = false; change() }, onDismiss = { editing = false })
+    }
     if (improving && ui.complete) {
         val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
-        val name = ui.anchorId?.let { builtAroundName(displayName(data, it)) } ?: STEP_BY_STEP
         (brain as? DefaultTeamBrain)?.let { b -> ImproveSheet(b, data, ui.team, name, { slots -> vm.improved(slots); improving = false; true }, { improving = false }) }
     }
 }
@@ -201,31 +213,32 @@ internal class GuidedActions(
     val onAnchor: (String) -> Unit = {}, val onChange: () -> Unit = {}, val onRole: (AnchorRole) -> Unit = {}, val onStep: (GuidedStep) -> Unit = {},
     val onAdd: (GuidedPick) -> Unit = {}, val onTake: (GuidedPick) -> Unit = {}, val onRemove: (Int) -> Unit = {}, val onAuto: () -> Unit = {}, val onNext: () -> Unit = {},
     val onStop: () -> Unit = {}, val onAgain: () -> Unit = {}, val onSave: () -> Unit = {}, val onImprove: () -> Unit = {}, val onRetry: () -> Unit = {},
+    val onEditSet: () -> Unit = {},
 )
 
 /** The page: the steps, the six places, the step's own content and the bar. Stateless, for the screen, previews and goldens. */
 @Composable
-internal fun GuidedContent(ui: GuidedUi, data: GameData, modifier: Modifier = Modifier, usage: @Composable () -> BestUsage? = { null }, act: GuidedActions = GuidedActions()) = Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+internal fun GuidedContent(ui: GuidedUi, data: GameData, modifier: Modifier = Modifier, usage: @Composable () -> BestUsage? = { null }, act: GuidedActions = GuidedActions(), blocked: Set<String> = emptySet(), picksNote: @Composable () -> Unit = {}) = Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = MaxContentWidth).fillMaxSize()) {
         val choosing = ui.step == GuidedStep.ANCHOR && ui.anchorId == null && !ui.loading
         val head: @Composable () -> Unit = {
             StepBar(
-                GuidedStep.entries.size, if (ui.complete) GuidedStep.entries.size else ui.step.ordinal, Modifier.drawnHeight(36.dp), GuidedStep.entries.map(::rulerLabel),
+                GuidedStep.entries.size, if (ui.complete) GuidedStep.entries.size else ui.step.ordinal, labels = GuidedStep.entries.map(::rulerLabel),
                 reached = ui.reached.ordinal, onStep = { act.onStep(GuidedStep.entries[it]) },
             )
             // The finished team is only looked at: a stray tap there must not take somebody out.
-            SixStrip(ui.team, data, Modifier.padding(top = Spacing.sm), onTap = { i: Int -> if (i > 0) act.onRemove(i) }.takeIf { !ui.complete && ui.progress == null }) { "Take $it out" }
+            SixStrip(ui.team, data, onTap = { i: Int -> if (i > 0) act.onRemove(i) }.takeIf { !ui.complete && ui.progress == null }) { "Take $it out" }
         }
-        if (choosing) SpeciesChoice(data, usage(), act.onAnchor, Modifier.weight(1f), side = screenPadding()) {
+        if (choosing) SpeciesChoice(data, usage(), act.onAnchor, Modifier.weight(1f), side = screenPadding(), blocked = blocked) {
             head()
-            Text("Build like a player", Modifier.padding(top = 12.dp, bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.pokiType.title)
+            Text("Build like a player", Modifier.padding(vertical = Spacing.sm).semantics { heading() }, style = MaterialTheme.pokiType.title)
         }
         else {
             val scroll = rememberScrollState()
             LaunchedEffect(ui.step, ui.complete) { scroll.scrollTo(0) }
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = screenPadding()).padding(bottom = 12.dp)) {
                 head()
-                Column(Modifier.padding(top = Spacing.sm)) { StepBody(ui, data, act) }
+                Column(Modifier.padding(top = 4.dp)) { StepBody(ui, data, act, picksNote) }
             }
         }
         BottomActionBar {
@@ -241,7 +254,7 @@ internal fun GuidedContent(ui: GuidedUi, data: GameData, modifier: Modifier = Mo
                 val gold = bar.size > 1 && i == bar.lastIndex
                 PixelButton(
                     b.label, action, Modifier.weight(if (gold) 1.3f else 1f), style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
-                    enabled = b.blocked == null, disabledReason = b.blocked, maxLines = 1, pad = if (gold) null else 8.dp,
+                    enabled = b.blocked == null, spokenText = listOfNotNull(b.label, b.blocked).joinToString(". "), maxLines = 1, pad = if (gold) null else 8.dp,
                 )
             }
         }
@@ -250,7 +263,7 @@ internal fun GuidedContent(ui: GuidedUi, data: GameData, modifier: Modifier = Mo
 
 /** What stands under the six places. */
 @Composable
-private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions) {
+private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions, picksNote: @Composable () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val progress = ui.progress
@@ -268,7 +281,8 @@ private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions) {
         PlayItAs(ui.role, ui.roleWarning, act.onRole, Modifier.padding(top = 12.dp))
         c.headline?.let { Text(it, Modifier.padding(vertical = Spacing.sm), style = t.body, color = soft) }
         PixelDivider()
-        FewPicksNote(data)
+        if (ui.team[0].speciesId != null) { EngineLinkRow(EDIT_SET, null, act.onEditSet); PixelDivider() }
+        picksNote()
         return
     }
     if (ui.loading && c == GuidedStepContent()) return SkeletonRows(count = 4)
@@ -286,7 +300,7 @@ private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions) {
         if (more) Column(Modifier.padding(bottom = Spacing.sm)) { ReasonList(c.lines) }
         PixelDivider()
     }
-    FewPicksNote(data)
+    picksNote()
     c.lanes.forEach { LaneSection(it, ui, data, act) }
 }
 
@@ -369,13 +383,17 @@ private fun PickRow(p: GuidedPick, data: GameData, megaTypes: Map<String, List<S
             Box(Modifier.drawnHeight(32.dp)) { AccentToggle(if (rest > 0) "+$rest more" else "Its set", more, if (rest > 0) "$rest more reasons for $name" else "The set of $name") { more = !more } }
         }
         if (added) AddedButton(name) { act.onTake(p) }
+        else if (isLargeText()) PixelIconButton(Glyphs.plus.icon, addSpoken(name, full), { act.onAdd(p) }, enabled = !full) // the words keep the room
         else PixelButton(
-            GUIDED_ADD, { act.onAdd(p) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = Glyphs.plus.icon, enabled = !full, disabledReason = "All six are chosen",
-            maxLines = 1, spokenText = "Add $name", tight = true,
+            GUIDED_ADD, { act.onAdd(p) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = Glyphs.plus.icon, enabled = !full,
+            maxLines = 1, spokenText = addSpoken(name, full), tight = true,
         )
     }
     PixelDivider()
 }
+
+/** What the Add button says; with six chosen the bar and the row of six already show why it is dimmed, so the reason is only spoken. */
+private fun addSpoken(name: String, full: Boolean) = if (full) "Add $name. All six are chosen" else "Add $name"
 
 /** The ink "✓ Added" in the place of Add; a tap takes [name] out again. */
 @Composable

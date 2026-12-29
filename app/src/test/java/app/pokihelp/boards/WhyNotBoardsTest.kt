@@ -1,6 +1,5 @@
 package app.pokihelp.boards
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,13 +10,13 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.domain.brain.WHY_ON_TEAM
 import app.pokihelp.core.domain.brain.WHY_SECOND_MEGA
 import app.pokihelp.core.domain.brain.WhyNot
 import app.pokihelp.core.domain.brain.whyNot
 import app.pokihelp.feature.teams.brainui.Load
-import app.pokihelp.feature.teams.brainui.MarkedLine
+import app.pokihelp.feature.teams.brainui.RuleLine
 import app.pokihelp.feature.teams.brainui.SpeciesChoice
 import app.pokihelp.feature.teams.brainui.WHY_NOT
 import app.pokihelp.feature.teams.brainui.WhyNotContent
@@ -45,7 +44,10 @@ class WhyNotBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("B11e-why-not-rules") fun rules() = board { Rules() }
 
-    @Composable private fun Rules() = Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf(WHY_SECOND_MEGA, "Too fast for your Trick Room", "Second Fake Out user", WHY_ON_TEAM).forEach { MarkedLine(it, StatusTone.WARN) }
+    @Composable private fun Rules() = Column(Modifier.padding(horizontal = Spacing.lg, vertical = 4.dp)) {
+        listOf(WHY_SECOND_MEGA, "Too fast for your Trick Room", "Second Fake Out user", WHY_ON_TEAM).forEachIndexed { i, rule ->
+            if (i > 0) PixelDivider()
+            RuleLine(rule, Modifier.padding(vertical = 8.dp))
+        }
     }
 }

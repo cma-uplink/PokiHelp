@@ -36,6 +36,9 @@ import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.data.ownedKey
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.filterRoster
@@ -66,6 +69,15 @@ internal fun filterChoices(rows: List<ChoiceRow>, query: String, types: Set<Stri
     return filterRoster(typed.map { it.species }, query).mapNotNull { byId[it.id] }
 }
 
+/** The mark of a Pokémon on the Don't suggest list in a list to choose from, the same words as in the team's picker. */
+internal const val ON_DONT_SUGGEST = "On your Don't suggest list"
+
+/** The Pokémon on the Don't suggest list that [brain] works with. */
+internal fun blockedPokemon(brain: TeamBrain?): Set<String> = (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty()
+
+/** A Mega is on the list with the Pokémon that holds its stone. */
+internal fun isBlocked(species: Species, blocked: Set<String>): Boolean = species.id in blocked || ownedKey(species) in blocked
+
 /** The usage the app itself ranks by, for the format in Settings. */
 @Composable
 internal fun appUsage(data: GameData): BestUsage? {
@@ -73,9 +85,9 @@ internal fun appUsage(data: GameData): BestUsage? {
     return rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })
 }
 
-/** Choose one Pokémon: search, a type filter and the usage ranking. [side] is the room beside it; [top] scrolls with the list. */
+/** Choose one Pokémon: search, a type filter and the usage ranking. [side] is the room beside it; [top] scrolls with the list. A Pokémon in [blocked] can be chosen, and its row says it is on the Don't suggest list. */
 @Composable
-internal fun SpeciesChoice(data: GameData, usage: BestUsage?, onPick: (String) -> Unit, modifier: Modifier = Modifier, side: Dp = 16.dp, top: (@Composable () -> Unit)? = null) {
+internal fun SpeciesChoice(data: GameData, usage: BestUsage?, onPick: (String) -> Unit, modifier: Modifier = Modifier, side: Dp = 16.dp, blocked: Set<String> = emptySet(), top: (@Composable () -> Unit)? = null) {
     var query by rememberSaveable { mutableStateOf("") }
     var typeNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var typing by rememberSaveable { mutableStateOf(false) }
@@ -98,9 +110,10 @@ internal fun SpeciesChoice(data: GameData, usage: BestUsage?, onPick: (String) -
             }
         }
         items(shown, key = { it.species.id }) { r ->
+            val note = ON_DONT_SUGGEST.takeIf { isBlocked(r.species, blocked) }
             RankedPokemonRow(
-                r.rank, r.name, r.species.types, r.species.spriteId, listOfNotNull(r.rank?.let { "Rank $it" }, r.name, r.share?.let { percentText(it) }).joinToString(", "),
-                { onPick(r.species.id) }, arrow = false, clickLabel = "Choose ${r.name}",
+                r.rank, r.name, r.species.types, r.species.spriteId, listOfNotNull(r.rank?.let { "Rank $it" }, r.name, r.share?.let { percentText(it) }, note).joinToString(", "),
+                { onPick(r.species.id) }, caption = note, arrow = false, clickLabel = "Choose ${r.name}",
                 value = r.share?.let { { Text(percentText(it), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) } },
             )
             PixelDivider()

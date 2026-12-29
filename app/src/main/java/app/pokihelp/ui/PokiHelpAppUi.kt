@@ -89,6 +89,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.pokihelp.AppContainer
@@ -97,6 +98,7 @@ import app.pokihelp.StartupLook
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.BlocksState
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Release
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.changelogText
@@ -523,7 +525,7 @@ fun PokiHelpAppUi(
     LaunchedEffect(container) {
         container.bestSixSearch.ended.collect { e ->
             val words = bestSixEndedText(e) { id -> named?.let { displayName(it, id) } ?: id }
-            if (snackbar.showSnackbar(words, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nav.navigate(Routes.bestSix(e.around)) { launchSingleTop = true }
+            if (snackbar.showSnackbar(words, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nav.openBestSix(e.around)
         }
     }
 
@@ -618,18 +620,19 @@ fun PokiHelpAppUi(
             onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
         )
     }
+    fun slotToCalc(entry: NavBackStackEntry, d: GameData, slot: TeamSlot) {
+        val side = calcAttackerFromSlot(d, slot)
+        if (side == null) {
+            val name = slot.speciesId?.let(d.speciesById::get)?.name ?: "this Pokémon"
+            scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
+        } else handoff(entry, Routes.CALC) { calcSets.trySend(side) }
+    }
     val teamPage: @Composable (NavBackStackEntry, GameData, String, TeamTab?, () -> Unit, (RemovedTeam) -> Boolean) -> Unit = { entry, d, id, openOn, onBack, onDeleted ->
         TeamEditorScreen(
             d, id, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
             nav = TeamPageNav(
                 onBack = onBack,
-                onOpenInCalc = { slot ->
-                    val side = calcAttackerFromSlot(d, slot)
-                    if (side == null) {
-                        val name = slot.speciesId?.let(d.speciesById::get)?.name ?: "this Pokémon"
-                        scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
-                    } else { handoff(entry, Routes.CALC) { calcSets.trySend(side) } }
-                },
+                onOpenInCalc = { slot -> slotToCalc(entry, d, slot) },
                 onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
                 onOpenCounters = { threat -> open(entry, Routes.counters(threat, id)) },
                 onOpenWeakness = { type -> open(entry, Routes.weakness(id, type)) },
@@ -948,7 +951,6 @@ fun PokiHelpAppUi(
                             // Team brain (spec 3.3/3.4): each route calls its hook screen; entry points stay hidden behind the flags.
                             val str = { name: String -> navArgument(name) { type = NavType.StringType } }
                             val optional = { name: String -> navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null } }
-                            fun NavBackStackEntry.arg(name: String) = arguments?.getString(name)
                             composable(Routes.COLLECTION) { entry -> Dissolving {
                                 data?.let {
                                     CollectionScreen(
@@ -972,7 +974,13 @@ fun PokiHelpAppUi(
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.GUIDED, arguments = listOf(optional("around"))) { entry -> Dissolving {
-                                data?.let { GuidedBuildScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, around = entry.arg("around")) } ?: LoadingSkeleton()
+                                data?.let { GuidedBuildScreen(
+                                        it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, around = entry.arg("around"),
+                                        nav = TeamPageNav(
+                                            onOpenInCalc = { slot -> slotToCalc(entry, it, slot) }, onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                            onOpenTool = { r -> open(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
+                                        ),
+                                    ) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.WEAKNESS, arguments = listOf(str("id"), str("type"))) { entry -> Dissolving {
                                 data?.let {
@@ -1367,3 +1375,12 @@ internal fun SubTopBar(title: String, help: HelpTopic?, actions: @Composable Row
     PokiHelpTheme(darkTheme = false) { Surface { PixelDialogSurface { BattleFormatBody(BattleFormat.DOUBLES, "M-D", "Since 1 Dec 2026", {}, {}, {}) } } }
 @Preview(showBackground = true, heightDp = 480) @Composable private fun NavRailLight() =
     PokiHelpTheme(darkTheme = false) { Surface { Row { PixelNavigationRail(navItems, 1, {}) } } }
+
+internal fun NavBackStackEntry.arg(name: String) = arguments?.getString(name)
+
+/** Best 6 around [around], from the message that it is ready: the page on top when that is the one, else a new one, so Back still finds the other. */
+internal fun NavController.openBestSix(around: String?) {
+    val top = currentBackStackEntry
+    val there = top?.destination?.route == Routes.BEST_SIX && top.arg("around") == around
+    navigate(Routes.bestSix(around)) { launchSingleTop = there }
+}

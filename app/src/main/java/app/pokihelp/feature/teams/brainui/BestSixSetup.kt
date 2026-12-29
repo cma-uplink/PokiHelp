@@ -115,8 +115,8 @@ private const val BEST_SIX_TEAM = 6
 
 /** Under the switch: nothing or too little is marked, so what the build does then, and the way to the list. */
 @Composable
-private fun OwnedNote(count: Int, onOpen: () -> Unit) = Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    MarkedLine(if (count == 0) NO_OWNED_TITLE else fewOwnedLine(count), StatusTone.WARN)
+private fun OwnedNote(count: Int, onOpen: () -> Unit) = Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    MarkedLine(if (count == 0) NO_OWNED_TITLE else fewOwnedLine(count), StatusTone.WARN, Modifier.weight(1f))
     PixelButton("Open My Pokémon", onOpen, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1)
 }
 

@@ -498,6 +498,26 @@ class BestSixViewModelTest {
         assertEquals((vm.state.value as BestSixState.Done).team.slots, saved.slots)
     }
 
+    @Test fun aSwapWhileTheTeamIsWrittenIsNotSaved() = runBlocking {
+        val go = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val real = MemoryPrefsStore()
+        val held = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by real {
+            override suspend fun updateData(transform: suspend (t: androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences) = run { go.await(); real.updateData(transform) }
+        }
+        val vm = session(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(held), newId = { "new" })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        var written: String? = null
+        vm.save { written = it }
+        vm.swapIn(2, picksFor(vm, 2).first { it.speciesId == "sneasler" })
+        withTimeout(5_000) { vm.swapped.first { 2 in it } }
+        go.complete(Unit)
+        withTimeout(5_000) { while (written == null) delay(5) }
+        assertEquals("the edited six is not the saved one", null, vm.savedId.value)
+        vm.undoSwap(vm.undo.value!!)
+        assertEquals("the one that was saved is", "new", vm.savedId.value)
+    }
+
     @Test fun aSwapCanBeTakenBack() = runBlocking {
         val vm = session(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
         vm.build()
