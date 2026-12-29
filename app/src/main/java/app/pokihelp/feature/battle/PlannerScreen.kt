@@ -79,6 +79,7 @@ import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusMark
@@ -213,10 +214,10 @@ private fun OnePane(
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.xs, bottom = Spacing.lg)) {
         Entry(data, state, actions, roster, onCleared)
+        var grid by rememberSaveable { mutableStateOf(false) } // stays open while another team's plan is made
         if (plan == null) return@Column
         PlanRows(data, plan, mine, foes)
         OtherOptions(data, plan, mine, foes)
-        var grid by rememberSaveable { mutableStateOf(false) }
         if (plan.board != null) {
             FoldRow(MATCHUP_GRID_TITLE, grid, { grid = !grid })
             if (grid) { Grid(data, plan, mine, foes, state.team?.id, wide = false); Spacer(Modifier.height(Spacing.lg)) }
@@ -266,9 +267,10 @@ private fun Entry(data: GameData, state: PlannerUiState, actions: PlannerActions
             Modifier.fillMaxWidth().padding(top = Spacing.xs).heightIn(min = 40.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusMark(StatusTone.WARN)
+            StatusMark(StatusTone.WARN, tight = true)
             Text(PASTE_NOTHING, style = MaterialTheme.pokiType.body)
         }
+        if (state.planning) SkeletonRows(Modifier.padding(top = Spacing.lg), count = 4)
         state.message?.let { m ->
             if (m == PICK_THEIRS) {
                 if (!noTeam) Text(m, Modifier.fillMaxWidth().padding(top = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -446,7 +448,7 @@ private fun ColumnScope.Notes(data: GameData, plan: BringPlan, mine: List<TeamSl
     if (plan.answers.isEmpty()) return
     var answers by rememberSaveable { mutableStateOf(false) }
     PixelDivider()
-    FoldRow("Answers to their team", answers, { answers = !answers }, strong = false)
+    FoldRow("Answers to their team", answers, { answers = !answers })
     if (answers) plan.answers.forEach { a ->
         val foe = foes(a.opponent) ?: return@forEach
         val tag = answerTag(data, a, mine)

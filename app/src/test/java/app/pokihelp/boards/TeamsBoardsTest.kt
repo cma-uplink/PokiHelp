@@ -49,11 +49,12 @@ import org.junit.Test
 internal fun TeamPageBoard(
     tab: TeamTab = TeamTab.SUMMARY, analysis: TeamAnalysis? = TeamFixtures.full, slots: List<app.pokihelp.core.data.TeamSlot> = TeamFixtures.rain, name: String = "Rain Balance",
     canUndo: Boolean = true, canRedo: Boolean = false, saveFailed: Boolean = false, bars: Boolean = true, pair: app.pokihelp.feature.teams.page.DamagePair = app.pokihelp.feature.teams.page.DamagePair(),
+    menu: app.pokihelp.feature.teams.page.TeamPageMenu = app.pokihelp.feature.teams.page.TeamPageMenu(),
 ) = CompositionLocalProvider(LocalLearnState provides TeamFixtures.games) {
     Column(Modifier.fillMaxSize()) {
         TeamPage(
             TeamFixtures.state(slots, name), object : TeamEditorActions {}, analysis, tab, {}, Modifier.weight(1f), data = TeamFixtures.data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed,
-            choices = FoeChoices(saved = listOf(TeamFixtures.team)), pair = pair,
+            choices = FoeChoices(saved = listOf(TeamFixtures.team)), pair = pair, menu = menu,
         )
         if (bars) BottomBar(BarTab.Teams)
     }

@@ -19,6 +19,10 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.matchupGrid
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.pro.prep.CalcCell
+import app.pokihelp.core.domain.pro.prep.MassCalc
+import app.pokihelp.core.domain.pro.prep.MassCalcs
+import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
@@ -31,8 +35,8 @@ data class SheetMember(
     val nature: String? = null, val sp: String? = null, val stats: Stats? = null,
 )
 
-/** A row of the speed order: [speed] is with the Choice Scarf when [scarf]. */
-data class SpeedTier(val name: String, val speed: Int, val mine: Boolean, val scarf: Boolean)
+/** A row of the speed order: [speed] is with the Choice Scarf when [scarf], [tailwind] the same with Tailwind on top. */
+data class SpeedTier(val name: String, val speed: Int, val tailwind: Int, val mine: Boolean, val scarf: Boolean)
 
 /** My best hit on a threat with the matchup's mark: "✓ Earthquake 53–64%". */
 data class BestHit(val tone: GridTone, val text: String)
@@ -40,11 +44,14 @@ data class BestHit(val tone: GridTone, val text: String)
 /** [names]: my Pokémon; one row per threat with one cell for each of them. */
 data class BestHits(val names: List<String>, val rows: List<Pair<String, List<BestHit>>>)
 
+/** [names]: my Pokémon; one row per threat with its best hit on each of them: "Flare Blitz 45–53% · 2HKO". */
+data class TheirHits(val names: List<String>, val rows: List<Pair<String, List<String>>>)
+
 /** One line of the game plan: "Lead", the two names, the reason. */
 data class PlanLine(val part: String, val names: String, val why: String)
 
 /** The cheat sheet. [source] is the usage line ("Smogon · Reg M-C · …"), null when no usage data is loaded. */
-data class CheatPage(val plan: List<PlanLine>, val hits: BestHits?, val tiers: List<SpeedTier>, val source: String?, val calcNote: String)
+data class CheatPage(val plan: List<PlanLine>, val hits: BestHits?, val tiers: List<SpeedTier>, val source: String?, val calcNote: String, val theirs: TheirHits? = null)
 
 /** Everything the PDF prints, as plain text. [player] "" leaves a line to write on. */
 data class SheetContent(
@@ -55,7 +62,7 @@ data class SheetContent(
 const val SCARF = "choicescarf"
 const val SCARF_MIN_SHARE = 0.15 - 1e-9 // shares are stored rounded: 15% must count
 const val SPEED_THREATS = 20
-const val HIT_THREATS = 6
+const val HIT_THREATS = 8
 
 /** [live]: the threats' sets are the ladder's most common choices, whose nature and SP are paired as a guess. */
 fun calcNote(live: Boolean = false): String =
@@ -89,7 +96,7 @@ fun speedTiers(team: Team, data: GameData, threats: List<ThreatSet>): List<Speed
     fun tier(slot: app.pokihelp.core.data.TeamSlot, mine: Boolean, scarf: Boolean): SpeedTier? {
         val species = battleSpecies(data, slot) ?: return null
         val spe = slotStats(data, slot, species)?.spe ?: return null
-        return SpeedTier(displayName(species), effectiveSpeed(spe, SpeedMods(scarf = scarf)), mine, scarf)
+        return SpeedTier(displayName(species), effectiveSpeed(spe, SpeedMods(scarf = scarf)), effectiveSpeed(spe, SpeedMods(scarf = scarf, tailwind = true)), mine, scarf)
     }
     val mine = team.slots.mapNotNull { tier(it, mine = true, scarf = it.item == SCARF) }
     val theirs = threats.take(SPEED_THREATS).flatMap { t ->
@@ -106,16 +113,30 @@ fun toneMark(tone: GridTone): String = when (tone) {
     GridTone.BAD, GridTone.WEAK -> "▲"
 }
 
-/** Each filled slot's best hit on the first [HIT_THREATS] threats, from the same duels as the Battle plan's matchup grid; null without any. */
+/** Each filled slot's best hit on the first [HIT_THREATS] threats, from the same duels as the Battle plan's matchup grid (under Trick Room when the plan is); null without any. */
 fun bestHits(brain: TeamBrain, team: Team, data: GameData, threats: List<ThreatSet>, checkCancel: () -> Unit = {}): BestHits? {
     val top = threats.take(HIT_THREATS)
     if (top.isEmpty()) return null
-    val grid = matchupGrid(brain.bringFour(team.slots, top.map { it.slot }, checkCancel).board) ?: return null
+    val plan = brain.bringFour(team.slots, top.map { it.slot }, checkCancel)
+    val grid = matchupGrid(plan.board, plan.trickRoom) ?: return null
     fun text(side: GridSide?) = side?.let { "${data.movesById[it.moveId]?.name ?: it.moveId} ${rollRange(it.minPercent, it.maxPercent)}" } ?: "No damage"
     return BestHits(
         grid.rows.map { battleSpecies(data, team.slots[it])?.let(::displayName).orEmpty() },
         grid.cols.mapIndexed { c, foe -> top[foe].label to grid.cells.map { BestHit(it[c].tone, text(it[c].mine)) } },
     )
+}
+
+/** The first [HIT_THREATS] threats' best hit on each filled slot with how it ends, from the [calc] of "Vs the meta"; null without any. */
+fun theirHits(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCalc, doubles: Boolean, checkCancel: () -> Unit = {}): TheirHits? {
+    val top = threats.take(HIT_THREATS)
+    if (top.isEmpty()) return null
+    fun text(cell: CalcCell?) =
+        cell?.let { "${data.movesById[it.moveId]?.name ?: it.moveId} ${rollRange(it.minPercent, it.maxPercent)} · ${it.badge}" + it.catch?.let { c -> " · $c" }.orEmpty() } ?: "No damage"
+    val mine = team.slots.mapNotNull { slot ->
+        battleSpecies(data, slot)?.let { displayName(it) to calc.run(data, slot, top, MassOptions(doubles, abilityIntimidate = true), checkCancel).associate { r -> r.threat to text(r.theirHit) } }
+    }
+    if (mine.isEmpty()) return null
+    return TheirHits(mine.map { it.first }, top.map { t -> t.label to mine.map { (_, hits) -> hits[t] ?: "No damage" } })
 }
 
 /** The Summary's game plan as lines: the two leads and the back pair with their whole reasons. Empty when there is no plan. */
@@ -127,11 +148,11 @@ fun planLines(plan: GamePlan?): List<PlanLine> {
 
 /**
  * The whole sheet; [usage] is [doubles]' usage (MetaRepository.bestUsage: live sets when usable, else the Smogon file). Null, or
- * no usage for the format, gives a cheat page with my speeds only. Without a [brain] the game plan and the best hits stay off.
+ * no usage for the format, gives a cheat page with my speeds only. Without a [brain] the game plan and my best hits stay off.
  */
 fun sheetContent(
     team: Team, data: GameData, doubles: Boolean, usage: BestUsage?, brain: TeamBrain?,
-    full: Boolean, cheat: Boolean, player: String, date: String, checkCancel: () -> Unit = {},
+    full: Boolean, cheat: Boolean, player: String, date: String, checkCancel: () -> Unit = {}, calc: MassCalc = MassCalcs.create(),
 ): SheetContent {
     val format = usage?.format
     val cheatPage = if (!cheat) null else {
@@ -142,6 +163,7 @@ fun sheetContent(
             tiers = speedTiers(team, data, threats),
             source = usage?.let(::printedSourceText),
             calcNote = calcNote(usage?.live == true),
+            theirs = theirHits(team, data, threats, calc, doubles, checkCancel),
         )
     }
     return SheetContent(

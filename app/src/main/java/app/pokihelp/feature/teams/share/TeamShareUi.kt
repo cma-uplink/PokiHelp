@@ -10,7 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,6 +75,7 @@ import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.qr.QrCode
 import app.pokihelp.feature.teams.NoteRow
@@ -193,7 +193,7 @@ internal fun CardShareSheet(
             // Made smaller smoothly, so text stays readable; the shared file itself is pixel-exact.
             bmp != null -> Image(
                 bmp.asImageBitmap(), description,
-                frame.border(1.dp, MaterialTheme.colorScheme.outlineVariant).clickable(onClickLabel = "Show it large", role = Role.Button) { large = true },
+                frame.border(1.dp, MaterialTheme.colorScheme.outlineVariant).pixelClickable(onClickLabel = "Show it large", role = Role.Button) { large = true },
                 contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
             )
             else -> SkeletonBlock(frame)
@@ -227,7 +227,7 @@ private const val SHARE_PICTURE = "Share picture"
 @Composable
 internal fun LargePicture(bitmap: Bitmap, description: String, onClose: () -> Unit) {
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).clickable(onClickLabel = "Close", role = Role.Button, onClick = onClose)) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pixelClickable(onClickLabel = "Close", role = Role.Button, onClick = onClose)) {
             Image(
                 bitmap.asImageBitmap(), description, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
                 contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
@@ -247,14 +247,14 @@ const val QR_HINT = "Scan it with ${AppIdentity.APP_NAME}"
 internal fun QrSheet(team: Team, data: GameData, onCopyCode: (String) -> Unit, onDismiss: () -> Unit) {
     val code = remember(team, data) { encodeTeamCode(team, data) }
     val qr = remember(code) { runCatching { QrCode.encode(code) }.getOrNull() }
-    PixelBottomSheet(onDismiss, title = teamTitle(team)) {
+    PixelBottomSheet(onDismiss, title = shortTitle(teamTitle(team))) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             if (qr == null) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    StatusMark(StatusTone.WARN)
+                    StatusMark(StatusTone.WARN, tight = true)
                     Text(QR_TOO_BIG, style = MaterialTheme.pokiType.cardTitle)
                 }
                 PixelButton("Copy team code", { onCopyCode(code) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
@@ -352,3 +352,7 @@ fun startTeamScan(activity: Activity, incoming: MutableStateFlow<String?>, onMes
         onMessage(SCANNER_UNAVAILABLE) // never crash on a phone with odd or missing Play services
     }
 }
+
+/** An imported name can be thousands of letters long; it must not push the sheet's button off the screen. */
+private fun shortTitle(name: String): String = if (name.length <= TITLE_MAX) name else name.take(TITLE_MAX - 1).trimEnd() + "…"
+private const val TITLE_MAX = 60

@@ -62,7 +62,7 @@ class BoardBoardsTest(look: String) : BoardTest(look) {
 
     @Test @Board("V5-board", extra = "order") fun turnOrder() {
         show { Board(mons, rain) }
-        compose.onNodeWithText("Turn order").performScrollTo().performClick()
+        compose.onNodeWithText("Turn order", useUnmergedTree = true).performScrollTo().performClick()
         compose.waitForIdle()
         save()
     }

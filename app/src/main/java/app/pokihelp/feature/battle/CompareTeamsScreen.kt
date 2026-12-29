@@ -3,6 +3,7 @@ package app.pokihelp.feature.battle
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +73,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
 /** The label column; two team columns share the rest. */
-private val LABEL_COLUMN = 122.dp
+private const val LABEL_SHARE = 122f
+private const val VALUE_SHARE = 95f
 
 internal val COMPARE_TEAMS_HELP = HelpTopic(
     "Compare teams",
@@ -133,7 +136,7 @@ fun CompareTeamsContent(
         val nameA = teamLabel(a.team.name)
         val nameB = teamLabel(b.team.name)
         Group(RowGroup.GRADE, { opened = it }) {
-            Columns({ SectionLabel(RowGroup.GRADE.label) }, { Six(data, a.team) }, { Six(data, b.team) }, Modifier.padding(top = Spacing.md, bottom = Spacing.sm), Alignment.Bottom)
+            Columns({ SectionLabel(RowGroup.GRADE.label, Modifier.offset(y = Spacing.sm)) }, { Six(data, a.team) }, { Six(data, b.team) }, Modifier.padding(top = Spacing.md, bottom = Spacing.sm), Alignment.Bottom)
             gradeRows(a, b).forEach { RowView(it, nameA, nameB) }
         }
         Section(RowGroup.GAPS, { opened = it }) {
@@ -172,23 +175,24 @@ private fun Section(group: RowGroup, onOpen: (RowGroup) -> Unit, rows: @Composab
 @Composable
 private fun Columns(label: @Composable () -> Unit, a: @Composable () -> Unit, b: @Composable () -> Unit, modifier: Modifier = Modifier, align: Alignment.Vertical = Alignment.CenterVertically) =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = align) {
-        Box(Modifier.width(LABEL_COLUMN)) { label() }
-        Box(Modifier.weight(1f)) { a() }
-        Box(Modifier.weight(1f)) { b() }
+        Box(Modifier.weight(LABEL_SHARE)) { label() }
+        Box(Modifier.weight(VALUE_SHARE)) { a() }
+        Box(Modifier.weight(VALUE_SHARE)) { b() }
     }
 
 /** The team's six in two rows of three; silent, the choice above names the team. */
 @Composable
-private fun Six(data: GameData, team: Team) = Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-    team.slots.filter { it.speciesId != null }.chunked(3).forEach { row ->
+private fun Six(data: GameData, team: Team) = BoxWithConstraints {
+    val side = minOf(28.dp, (maxWidth - Spacing.xs * 2) / 3) // a narrow phone: three smaller ones, not two and a sliver
+    Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { team.slots.filter { it.speciesId != null }.chunked(3).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             row.forEach { s ->
                 val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), 28.dp, shiny = s.shiny, contentDescription = displayName(sp), peekable = false, tapRetries = false)
+                SpriteSlot(sp.spriteId, sp.types.first(), side, shiny = s.shiny, contentDescription = displayName(sp), peekable = false, tapRetries = false)
             }
         }
     }
-}
+} }
 
 /** The label, then the two values; the side ahead is in ink, bold, with a check. Spoken as one line ([compareSpoken]). */
 @Composable

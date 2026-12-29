@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.sp
 /** A 48 dp switch row. [oneLineTitle]: the title stays on one line, shrinking to the caption size, then "…" (else it wraps). */
 @Composable
 internal fun SwitchRow(
-    title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, oneLineTitle: Boolean = false, onChange: (Boolean) -> Unit,
+    title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, oneLineTitle: Boolean = false, strong: Boolean = false, onChange: (Boolean) -> Unit,
 ) {
     val fire = rememberFeedback()
     Column(
@@ -82,7 +82,7 @@ internal fun SwitchRow(
                 title, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
             )
-            else Text(title, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+            else Text(title, Modifier.weight(1f), style = if (strong) MaterialTheme.pokiType.cardTitle else MaterialTheme.pokiType.body)
             PixelSwitch(checked, null)
         }
         if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

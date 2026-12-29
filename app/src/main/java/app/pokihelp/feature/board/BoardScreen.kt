@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -269,8 +271,9 @@ internal fun BoardContent(
         }
         val close = { sheet = null }
         when (sheet) {
-            BoardSheet.MON -> if (!beside) {
-                if (at !in mons) sheet = null
+            // Beside the board the Pokémon is in its pane: nothing is left open to pop up when the window turns narrow.
+            BoardSheet.MON -> {
+                if (beside || at !in mons) sheet = null
                 else PixelBottomSheet(close, title = nameAt(data, mons, at)) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
                         MonEditor(data, mons, field, at, { onEdit(at, it) }, { sheet = BoardSheet.SET }, { sheet = BoardSheet.PICK }) { sheet = null; onPut(at, null) }
@@ -280,7 +283,7 @@ internal fun BoardContent(
             BoardSheet.MOVE -> {
                 val move = moveId?.let(data.movesById::get)
                 if (move == null || at !in mons) sheet = null
-                else MoveSheet(data, mons, at, move, numbers?.hits(at, move.id), remember(data, mons, field, at, move) { runCatching { boardCalcInputs(data, mons, field, at, move.id) }.getOrNull() }, { sheet = null; onOpenCalc(it) }, close)
+                else MoveSheet(data, mons, field, at, move, numbers?.hits(at, move.id), remember(data, mons, field, at, move) { runCatching { boardCalcInputs(data, mons, field, at, move.id) }.getOrNull() }, { sheet = null; onOpenCalc(it) }, close)
             }
             BoardSheet.SET -> mons[at]?.let { mon -> SetPage(data, mon, usage, { change -> onEdit(at, change) }, close) } ?: close()
             BoardSheet.PICK -> PickSheet(data, mons, teams, usage, at, onPut, close)
@@ -321,7 +324,7 @@ private fun PickSheet(data: GameData, mons: Map<Spot, BoardMon>, teams: List<Tea
 private fun SideCards(
     data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, numbers: BoardNumbers?, mine: Boolean, wide: Boolean, chosen: Pair<Spot, String?>?, onOpen: (Spot) -> Unit, onMove: (Spot, String) -> Unit,
 ) {
-    SectionLabel(sideName(mine), if (mine && !wide) Modifier.padding(top = Spacing.xs) else Modifier)
+    SectionLabel(sideName(mine), if (mine && !wide) Modifier.padding(top = if (mons.isEmpty()) Spacing.md else Spacing.xs) else Modifier)
     val spots = Spot.entries.filter { it.mine == mine }
     val card: @Composable (Spot) -> Unit = { spot ->
         val mon = mons[spot]
@@ -329,7 +332,8 @@ private fun SideCards(
         else MonCard(data, mons, field, numbers, spot, mon, chosen?.takeIf { it.first == spot }?.second, { onOpen(spot) }) { onMove(spot, it) }
     }
     if (wide) Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) { spots.forEach { Column(Modifier.weight(1f)) { card(it) } } }
-    else spots.forEach { card(it); PixelDivider() }
+    // The turn order's own band closes the foes' side.
+    else spots.forEach { card(it); if (mine || it != spots.last() || mons.size < 2) PixelDivider() }
 }
 
 @Composable
@@ -401,7 +405,7 @@ private fun MonCard(
                     customActions = moves.map { m -> CustomAccessibilityAction("${m.name}: damage") { latest(m.id); true } }
                 },
         ) {
-            moves.forEach { m -> MoveRow(m, spot.foes.map { f -> numbers?.hits(spot, m.id)?.firstOrNull { it.target == f } }, column, m.id == chosen) }
+            moves.forEach { m -> MoveRow(remember(data, mons, field, spot, m) { boardMove(data, mons, field, spot, m) }, spot.foes.map { f -> numbers?.hits(spot, m.id)?.firstOrNull { it.target == f } }, column, m.id == chosen) }
         }
     }
 }
@@ -418,7 +422,12 @@ private fun MoveRow(move: Move, hits: List<BoardHit?>, column: Dp, chosen: Boole
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         TypeIcon(move.type, nameOnLongPress = false)
-        Text(move.name, Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val body = MaterialTheme.pokiType.body
+        Text(
+            move.name, Modifier.weight(1f), style = body, fontWeight = FontWeight.Medium, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            // Large text on a small phone: the name gets smaller before it is cut.
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = body.fontSize, stepSize = 0.5.sp),
+        )
         hits.forEach { h ->
             Row(Modifier.width(column), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (h == null) Text("–", style = number, color = soft)
@@ -502,13 +511,14 @@ private fun OrderRow(data: GameData, mons: Map<Spot, BoardMon>, n: Int, e: Order
 
 /** A move into each target it can hit: the range, its bar, how it ends, and "Ally" on your own partner; then the way to the Calc. */
 @Composable
-private fun MoveSheet(data: GameData, mons: Map<Spot, BoardMon>, spot: Spot, move: Move, hits: List<BoardHit>?, calc: CalcInputs?, onOpenCalc: (CalcInputs) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = move.name) {
+private fun MoveSheet(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot, move: Move, hits: List<BoardHit>?, calc: CalcInputs?, onOpenCalc: (CalcInputs) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = move.name) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
         val t = MaterialTheme.pokiType
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         Row(Modifier.heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            TypeIcon(move.type)
-            Text(moveLine(data, mons, spot, move, hits.orEmpty()), style = t.caption, color = soft)
+            val used = remember(data, mons, field, spot, move) { boardMove(data, mons, field, spot, move) }
+            TypeIcon(used.type)
+            Text(moveLine(data, mons, spot, used, hits.orEmpty()), style = t.caption, color = soft)
         }
         when {
             move.category == "Status" -> Text("${move.name} does no damage.", Modifier.padding(top = Spacing.sm), style = t.body, color = soft)
@@ -521,7 +531,7 @@ private fun MoveSheet(data: GameData, mons: Map<Spot, BoardMon>, spot: Spot, mov
         }
         if (calc != null) {
             PixelButton("Open in Calc", { onOpenCalc(calc) }, Modifier.fillMaxWidth().padding(top = Spacing.md), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
-            if (losesStages(mons, spot)) Text("The Calc leaves out the target's Def and SpD stages", Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
+            if (losesStages(data, mons, field, spot, move)) Text("The Calc leaves out the target's stat stages", Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
         }
     }
 }
@@ -536,9 +546,10 @@ private fun HitRow(data: GameData, mons: Map<Spot, BoardMon>, from: Spot, h: Boa
         SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, shiny = side.shiny, contentDescription = null, tapRetries = false)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(displayName(species), Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (h.target == from.ally) MiniTag("Ally", dense = true)
-                Spacer(Modifier.weight(0.01f))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text(displayName(species), Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (h.target == from.ally) MiniTag("Ally", dense = true)
+                }
                 Text(hitRange(h), style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
             RollBar((h.damage.minPercent / 100).toFloat(), (h.damage.maxPercent / 100).toFloat(), MaterialTheme.scales.ko.getValue(band).band)
@@ -570,7 +581,7 @@ private fun MonEditor(data: GameData, mons: Map<Spot, BoardMon>, field: BoardFie
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Text("HP", Modifier.widthIn(min = 28.dp).clearAndSetSemantics {}, style = t.body, color = soft)
         PixelSlider(mon.side.hpPercent, setHp, 100, "HP", "${mon.side.hpPercent}%", Modifier.weight(1f))
-        NumberBox(mon.side.hpPercent, 100, setHp, "HP in percent, ${mon.side.hpPercent}. Type a number", hint = "%")
+        NumberBox(mon.side.hpPercent, 100, setHp, "HP in percent, ${mon.side.hpPercent}. Type a number", hint = "%", unit = "%")
     }
     SelectRow("Status", mon.side.status.label.takeIf { mon.side.status != Status.NONE } ?: "None", { status = true }, Modifier.padding(bottom = Spacing.xs))
     SectionLabel("Stat stages", Modifier.padding(top = Spacing.sm))
@@ -668,7 +679,8 @@ private fun FieldFold(field: BoardField, onField: (BoardField) -> Unit, startOpe
             option("Critical hit", field.crit, FieldIcons.crit) { onField(field.copy(crit = !field.crit)) },
             option("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) },
         ),
-        labelWidth = w, onClear = { onField(field.copy(trickRoom = false, crit = false, autoIntimidate = false)) },
+        // As Field's own "Clear": the Intimidate switch stays.
+        labelWidth = w, onClear = { onField(field.copy(trickRoom = false, crit = false)) }.takeIf { field.trickRoom || field.crit },
     )
 }
 

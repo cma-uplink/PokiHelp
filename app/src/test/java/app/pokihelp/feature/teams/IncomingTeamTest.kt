@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.FlakyStore
+import app.pokihelp.SlowStore
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsStore
@@ -137,6 +138,24 @@ class IncomingTeamTest {
         val saved = store.teams.first().teams
         assertEquals(listOf(id, "x"), saved.map { it.id }) // on top, existing team kept
         assertEquals(IncomingState.Idle, vm.state.value)
+    }
+
+    /** Teams' "Paste" hands the clipboard over as it is: with nothing in it, the sheet says so instead of nothing happening. */
+    @Test fun anEmptyClipboardIsNotATeam() = runBlocking<Unit> {
+        assertEquals(IncomingState.Problem(NOT_A_TEAM_TITLE, NOT_A_TEAM), vm(MutableStateFlow("")).settled())
+    }
+
+    /** A quick second tap on Import while the first is saving saves one team. */
+    @Test fun aSecondTapOnImportSavesOneTeam() = runBlocking<Unit> {
+        val slow = SlowStore()
+        val store = TeamsStore(slow)
+        val vm = vm(MutableStateFlow(team), store)
+        vm.settled()
+        val opened = CompletableDeferred<String>()
+        vm.import { opened.complete(it) }
+        vm.import { error("a second save opened a team") }
+        slow.gate.complete(Unit)
+        assertEquals(withTimeout(5_000) { opened.await() }, store.teams.first().teams.single().id)
     }
 
     @Test fun pasteLinkIsFetchedFromRawUrl() = runBlocking<Unit> {

@@ -90,9 +90,9 @@ class TopTeamsTest {
         fun code(name: String) = File("src/main/java/app/pokihelp/feature/battle/$name").readText()
         for (piece in listOf("topIntro(", "onPlan(", "metaCheckHelp(", "MatchupSheet(", "sureAnswerLine(")) assertTrue("MetaCheckScreen lost $piece", piece in code("MetaCheckScreen.kt"))
         for (piece in listOf("Paste", "theirTeamFromText(", "state.notes")) assertTrue("PlannerScreen lost $piece", piece in code("PlannerScreen.kt"))
-        for (piece in listOf("gradeRows(", "gapRows(", "threatRows(", "speedRows(", "GradeTile(")) assertTrue("CompareTeamsScreen lost $piece", piece in code("CompareTeamsScreen.kt"))
+        for (piece in listOf("gradeRows(", "gapRows(", "threatRows(", "speedRows(")) assertTrue("CompareTeamsScreen lost $piece", piece in code("CompareTeamsScreen.kt"))
     }
 
     @Test fun theIntroSaysHowManyAndWhichFour() =
-        assertEquals("How your team does against the top 20 tournament teams from Limitless, worst first. Each card says which 4 to bring.", topIntro(20, 4))
+        assertEquals("How your team does against the top 20 tournament teams from Limitless, worst first. Each row says which 4 to bring.", topIntro(20, 4))
 }

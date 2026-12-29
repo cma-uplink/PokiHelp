@@ -172,7 +172,7 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
 /** The ways to share a team: copy (text or team code), text, picture, QR. */
 internal fun shareActions(onCopy: () -> Unit, onCopyCode: () -> Unit, onShareText: () -> Unit, onShareImage: () -> Unit, onShowQr: () -> Unit): List<SheetAction> = listOf(
     SheetAction("Copy Showdown text", PixelIcons.copy, onClick = onCopy),
-    SheetAction("Copy team code", PixelIcons.copy, onClick = onCopyCode),
+    SheetAction("Copy team code", ShareIcons.code, onClick = onCopyCode),
     SheetAction("Share as text", PixelIcons.externalLink, onClick = onShareText),
     SheetAction("Share as image", ShareIcons.image, onClick = onShareImage),
     SheetAction("Show QR code", ShareIcons.qr, onClick = onShowQr),

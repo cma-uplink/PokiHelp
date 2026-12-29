@@ -151,7 +151,7 @@ class BoardScreenTest {
         assertFalse("Wardeko" in screen)
         assertTrue("SpeedLineChart(" in screen) // the Speed line's look for the order
         // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption.
-        assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in screen && "boardSaver" in screen)
+        assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in all && "boardSaver" in screen)
         // Clear offers Undo through the screen's own message bar, as Battle plan's Clear does.
         assertTrue("\"Board cleared\"" in screen && "actionLabel = \"Undo\"" in screen && "PixelSnackbarHost(" in screen && "vm.undoClear(" in screen)
     }

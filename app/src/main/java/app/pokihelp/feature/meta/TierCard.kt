@@ -61,10 +61,10 @@ data class TierCardLayout(val rows: List<CardRect>, val sprites: List<CardRect>,
 
 /**
  * The tier list (V7b): the grade tile, then the sprites, up to seven to a line. A list too long for the page at that size gets sprites of
- * 24 dp, ten to a line.
+ * 24 dp, ten to a line, then less room between the tiers, and one that is still too long shows fewer of each tier, with "+N more" for the rest.
  */
 fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
-    fun draw(side: Int): Pair<TierCardLayout, Boolean> {
+    fun draw(side: Int, cap: Int, gap: Int): Pair<TierCardLayout, Boolean> {
         val pen = CardPen(input.dark, measure)
         val u = CardSpec.U
         val notes = listOfNotNull(input.source.takeIf { it.isNotBlank() })
@@ -75,7 +75,8 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
         val rows = mutableListOf<CardRect>()
         val sprites = mutableListOf<CardRect>()
         var member = 0
-        for (t in input.tiers) {
+        for (whole in input.tiers) {
+            val t = TierCardTier(whole.name, whole.members.take(cap), whole.more + (whole.members.size - cap).coerceAtLeast(0))
             val moreW = if (t.more > 0) pen.w(moreText(t.more), CardText.Cap) else 0
             val last = (t.members.size - 1) / perLine
             // "+N more" stands after the last sprite, or under them when that line is full.
@@ -83,16 +84,17 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
             val moreBelow = t.more > 0 && lastX + moreW > pen.right
             val grid = (last + 1) * step - 4 * u + if (moreBelow) CardText.Cap.lineHeight else 0
             val h = maxOf(CardPen.GRADE, grid)
-            val top = y + 6 * u
+            val top = y + gap * u
             pen.grade(t.name, tierTone(t.name), pen.left, top + (h - CardPen.GRADE) / 2)
             val gridTop = top + (h - grid) / 2
             t.members.forEachIndexed { i, m ->
                 val r = CardRect(x + i % perLine * step, gridTop + i / perLine * step, side, side)
-                pen.sprite(r, member++, m.type)
+                pen.sprite(r, member + i, m.type)
                 sprites += r
             }
+            member += whole.members.size
             if (t.more > 0) pen.text(moreText(t.more), if (moreBelow) x else lastX, if (moreBelow) gridTop + (last + 1) * step - 4 * u else gridTop + last * step + (side - CardText.Cap.lineHeight) / 2, CardText.Cap, pen.pal.muted)
-            y = top + h + 6 * u
+            y = top + h + gap * u
             pen.rule(y)
             y += CardSpec.LINE
             rows += CardRect(pen.left, top, pen.right - pen.left, h)
@@ -100,8 +102,9 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
         pen.footer(notes)
         return TierCardLayout(rows, sprites, pen.ops.toList()) to (y <= CardSpec.HEIGHT - CardSpec.EDGE - pen.footerHeight(notes))
     }
-    val (big, fits) = draw(32 * CardSpec.U)
-    return if (fits) big else draw(24 * CardSpec.U).first
+    val tries = sequenceOf(Triple(32, Int.MAX_VALUE, 6), Triple(24, Int.MAX_VALUE, 6)) + (listOf(Int.MAX_VALUE) + (30 downTo 5 step 5)).map { Triple(24, it, 3) }
+    val drawn = tries.map { (side, cap, gap) -> draw(side * CardSpec.U, cap, gap) }
+    return (drawn.firstOrNull { it.second } ?: drawn.last()).first
 }
 
 /** The tiers picture as a bitmap; see [renderCard]. */

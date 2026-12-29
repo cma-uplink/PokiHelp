@@ -25,8 +25,9 @@ class SheetLayoutTest {
     private val cheat = CheatPage(
         plan = listOf("Lead", "Or lead", "Back").map { PlanLine(it, "Necrozma-Dusk-Mane + Farigiraf", "Fake Out + Trick Room on turn 1; Kingambit beats 12 of the top 20 under it · best lead vs 9 of 27 top teams") },
         hits = BestHits(List(6) { "Necrozma-Dusk-Mane $it" }, List(6) { t -> "Kommo-o-Totem-Long $t" to List(6) { BestHit(GridTone.entries[(t + it) % 5], "Extremely Long Move Name 45–54%") } }),
-        tiers = List(28) { SpeedTier(if (it % 3 == 0) "Mega Charizard Y Extra Long $it" else "Garchomp $it", 200 - it, mine = it < 6, scarf = it % 4 == 0) },
+        tiers = List(28) { SpeedTier(if (it % 3 == 0) "Mega Charizard Y Extra Long $it" else "Garchomp $it", 200 - it, 400 - 2 * it, mine = it < 6, scarf = it % 4 == 0) },
         source = "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles", calcNote = "Hits use each threat's most used set and spread, at level 50.",
+        theirs = TheirHits(List(6) { "Necrozma-Dusk-Mane $it" }, List(8) { t -> "Kommo-o-Totem-Long $t" to List(6) { "Extremely Long Move Name 45–54% · 43.8% 2HKO · charges first" } }),
     )
 
     private fun content(full: Boolean, withCheat: Boolean = true, player: String = "") = SheetContent(
@@ -86,8 +87,20 @@ class SheetLayoutTest {
         if (pages.size > 2) assertTrue(pages[2].has("Cheat sheet, continued"))
     }
 
+    @Test fun theirHitsAndTheTailwindSpeedsAreAllThere() {
+        val pages = sheetPages(content(full = false), measure)
+        val lines = pages.drop(1).flatMap { it.lines }
+        assertTrue(lines.any { it.text == "Their best hit on yours" })
+        for (t in 0 until 8) assertTrue(lines.any { it.text.startsWith("Kommo-o-Totem-Long $t") })
+        assertEquals(48, lines.count { it.style == SheetText.Cell && it.text.endsWith("first") })
+        for (t in cheat.tiers) assertTrue(lines.any { it.text == "${t.tailwind}" })
+        // Without usage there are no foes: no page for them.
+        val without = sheetPages(content(full = false).copy(cheat = cheat.copy(theirs = null)), measure)
+        assertTrue(without.size < pages.size && without.none { it.has("Their best hit on yours") })
+    }
+
     @Test fun aLongCheatSheetFlowsOntoAThirdPage() {
-        val long = cheat.copy(tiers = List(240) { SpeedTier("Mon $it", 300 - it, mine = it < 6, scarf = false) })
+        val long = cheat.copy(tiers = List(240) { SpeedTier("Mon $it", 300 - it, 600 - 2 * it, mine = it < 6, scarf = false) })
         val pages = sheetPages(content(full = false).copy(cheat = long), measure)
         assertTrue(pages.size >= 3)
         pages.forEach(::assertInside)
@@ -107,7 +120,7 @@ class SheetLayoutTest {
     private val short = SheetContent(
         "Sun", "Reg M-D", "Doubles", "15 Dec 2026", "Player One", full = true,
         members = listOf(SheetMember("Garchomp", "Choice Scarf", "Rough Skin", listOf("Earthquake", "Dragon Claw", "Protect", "Rock Slide"), "Jolly", "32 Atk 32 Spe", Stats(183, 182, 115, 90, 105, 169))),
-        cheat = CheatPage(emptyList(), BestHits(listOf("Garchomp"), List(6) { "Threat $it" to listOf(BestHit(GridTone.GOOD, "Earthquake 45–54%")) }), List(10) { SpeedTier("Mon $it", 100 - it, it == 0, false) }, null, "Note."),
+        cheat = CheatPage(emptyList(), BestHits(listOf("Garchomp"), List(6) { "Threat $it" to listOf(BestHit(GridTone.GOOD, "Earthquake 45–54%")) }), List(10) { SpeedTier("Mon $it", 100 - it, 200 - 2 * it, it == 0, false) }, null, "Note."),
     )
 
     @Test fun shortTeamKeepsEveryMoveAndTheCheatPageEveryRow() {

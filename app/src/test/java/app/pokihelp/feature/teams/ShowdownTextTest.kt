@@ -82,6 +82,13 @@ class ShowdownTextTest {
         assertEquals(1, r.notes.size)
     }
 
+    @Test fun aChangedLevelAndEvsSaySoInShort() {
+        val r = parseShowdownTeam("Garchomp @ Life Orb\nAbility: Rough Skin\nLevel: 100\nEVs: 252 Atk / 4 SpD / 252 Spe\nJolly Nature\n- Earthquake", data)
+        assertEquals(setOf("Garchomp: level 100 changed to 50", "Garchomp: 508 EVs changed to 65 SP"), r.notes.toSet())
+        assertTrue(parseShowdownTeam("Garchomp @ Life Orb\nAbility: Rough Skin\nLevel: 50\n- Earthquake", data).notes.isEmpty())
+        assertTrue(parseShowdownTeam("Garchomp @ Life Orb\nAbility: Rough Skin\nLevel: lots\n- Earthquake", data).notes.isEmpty())
+    }
+
     @Test fun megaImportsAsBaseFormHoldingItsStone() {
         val r = parseShowdownTeam("Garchomp-Mega\nAbility: Rough Skin\n- Earthquake", data)
         assertEquals("garchomp", r.slots[0].speciesId)

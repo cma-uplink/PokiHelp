@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +51,8 @@ data class PlannerUiState(
     val foeName: String? = null,
     /** Battle notes for the plan's bring against their team (priority blockers, Trick Room, weather, Intimidate); wave 2. */
     val notes: List<Reason> = emptyList(),
+    /** Another team was just chosen: its plan is still being made. */
+    val planning: Boolean = false,
 ) {
     /** The sample team the opponents match exactly, for the chip's selected state. */
     val loadedSample: Int get() = metaTeams.indexOfFirst { sixSlots(it.slots) == opponents }
@@ -109,19 +111,25 @@ class PlannerViewModel(
         viewModelScope.launch { opponents.drop(1).collect { saved[THEIRS] = SLOTS.encodeToString(it) } }
     }
 
+    private var shownTeam: String? = null
+
     val state: StateFlow<PlannerUiState?> = combine(chosen, opponents, teams, brains, foe) { id, opp, ts, brain, f -> Inputs(id, opp, ts, brain, f) }
-        .mapLatest { (id, opp, ts, brain, f) ->
+        .transformLatest { (id, opp, ts, brain, f) ->
             val data = brain.context.data
             val team = ts.firstOrNull { it.id == id } ?: ts.firstOrNull()
             val doubles = brain.context.doubles
             val foeName = f?.takeIf { sixSlots(it.slots) == opp }?.name
             val base = PlannerUiState(ts, team, opp, brain.context.metaTeams, doubles, null, null, foeName = foeName)
-            when {
+            // Another team shows at once, without the plan of the one before.
+            val before = shownTeam
+            shownTeam = team?.id
+            emit(when {
                 team == null -> base
                 filledCount(team.slots) < pickCount(doubles) -> base.copy(message = tooFewMessage(doubles))
                 opp.none { it.speciesId != null } -> base.copy(message = PICK_THEIRS)
                 else -> {
                     val index = opp.indices.filter { opp[it].speciesId != null }
+                    if (before != null && before != team.id) emit(base.copy(planning = true))
                     try {
                         val (plan, notes) = withContext(work) {
                             val mine = sixSlots(team.slots)
@@ -136,7 +144,7 @@ class PlannerViewModel(
                         base.copy(message = UNAVAILABLE) // spec 8.6
                     }
                 }
-            }
+            })
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

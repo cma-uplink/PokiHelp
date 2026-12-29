@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +59,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusMark
@@ -128,7 +129,8 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         item(key = "head") {
             Column {
                 TeamPickerRow(state.teams, state.team?.id, onTeam)
-                if (state.message != null) ReasonLine(Reason("meta:message", state.message), Modifier.padding(top = Spacing.lg))
+                if (state.checking) SkeletonRows(Modifier.padding(top = Spacing.lg), count = 4)
+                else if (state.message != null) ReasonLine(Reason("meta:message", state.message), Modifier.padding(top = Spacing.lg))
                 else {
                     Column(Modifier.padding(top = Spacing.xs).heightIn(min = 48.dp).semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.Center) {
                         Text(state.summary, style = MaterialTheme.pokiType.title)
@@ -141,7 +143,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show all") { answers = true }.semantics(mergeDescendants = true) {},
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            StatusMark(if (a.only == null) StatusTone.BAD else StatusTone.WARN)
+                            StatusMark(if (a.only == null) StatusTone.BAD else StatusTone.WARN, tight = true)
                             Text(sureAnswerLine(a), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                             PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -156,7 +158,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
                 repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-        if (state.message == null) item(key = "credit") {
+        if (state.message == null && !state.checking) item(key = "credit") {
             Box(Modifier.padding(top = Spacing.md)) {
                 if (sample) SampleTag()
                 else state.credit?.let { DataSourceLine(fileWords(it.label, it.generatedAt).text, null, null, url = it.url, label = it.label) }
@@ -200,12 +202,12 @@ private fun MatchupRow(data: GameData, m: MetaMatchup, mine: List<TeamSlot>, mod
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(event, Modifier.weight(1f, fill = false).realName(event), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(event, Modifier.weight(1f, fill = false).realName(event), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (place != null) Text(place, style = MaterialTheme.pokiType.caption, color = soft, maxLines = 1)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { m.team.slots.forEach { Mon(data, it, Sprites.inline) } }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Text("Bring", Modifier.width(32.dp), style = MaterialTheme.pokiType.caption, color = soft, softWrap = false)
+                Text("Bring", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.caption, color = soft, softWrap = false)
                 m.plan.bring.map(mine::get).forEach { Mon(data, it, 24.dp) }
             }
         }

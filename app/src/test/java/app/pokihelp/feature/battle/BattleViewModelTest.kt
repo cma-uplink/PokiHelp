@@ -15,7 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -180,6 +183,28 @@ class BattleViewModelTest {
         vm.onOpponent(0, "pelipper")
         vm.onRestoreOpponents(before)
         assertEquals(listOf("pelipper", "kingambit"), vm.until { it.opponentIndex.size == 2 }.opponents.mapNotNull { it.speciesId })
+    }
+
+    /** A chosen team shows at once and says that it is being checked; the results of the team before never stand under its name. */
+    @Test fun anotherTeamShowsAtOnceWithoutTheOldResults() = runTest {
+        val later = StandardTestDispatcher(testScheduler)
+        val other = full.copy(id = "c", name = "Other")
+        val three = MutableStateFlow(listOf(full, other))
+        val planner = PlannerViewModel(MutableStateFlow(data), three, MutableStateFlow(brain()), "a", 1, work = later)
+        val meta = MetaCheckViewModel(three, MutableStateFlow(brain()), "a", work = later)
+        val plans = mutableListOf<PlannerUiState>()
+        val checks = mutableListOf<MetaCheckUiState>()
+        val jobs = listOf(backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { planner.state.collect { if (it != null) plans += it } }, backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { meta.state.collect { if (it != null) checks += it } })
+        runCurrent()
+        assertTrue(plans.last().plan != null && !plans.last().planning && checks.last().matchups.isNotEmpty())
+        plans.clear(); checks.clear()
+        planner.onTeam("c"); meta.onTeam("c")
+        runCurrent()
+        assertEquals(listOf("c"), plans.map { it.team!!.id }.distinct())
+        assertTrue(plans.first().let { it.planning && it.plan == null } && plans.last().let { !it.planning && it.plan != null })
+        assertEquals(listOf("c"), checks.map { it.team!!.id }.distinct())
+        assertTrue(checks.first().let { it.checking && it.matchups.isEmpty() } && checks.last().let { !it.checking && it.matchups.isNotEmpty() })
+        jobs.forEach { it.cancel() }
     }
 
     @Test fun metaCheckKeepsTheChosenTeamOverAnUpdateAndProcessDeath() = runTest {

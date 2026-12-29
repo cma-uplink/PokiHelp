@@ -48,6 +48,20 @@ class TierCardTest {
         }
     }
 
+    /** Every tier far too long for the page: each shows fewer and says how many more there are, and nothing runs into the foot. */
+    @Test fun aListThatNeverFitsSaysHowManyMore() {
+        val tiers = listOf("S", "A", "B", "C", "D").map { TierCardTier(it, List(60) { TierCardMember("garchomp", "Dragon") }) }
+        val input = TierCardInput("Doubles", tiers, "$BATTLE_DATA_CREDIT · championsbattledata.com", dark = false)
+        val l = tierCardLayout(input, measure)
+        assertPageHolds(l, measure)
+        assertTrue(l.rows.last().bottom < l.lines.first { it.text == CardSpec.FOOTER }.y)
+        val each = l.sprites.size / 5
+        assertTrue(each in 5 until 60)
+        assertEquals(5, l.lines.count { it.text == moreText(60 - each) })
+        // Each picture still belongs to its own tier's Pokémon.
+        assertEquals((0 until 5).flatMap { t -> List(each) { t * 60 + it } }, l.ops.filterIsInstance<CardOp.Sprite>().map { it.member })
+    }
+
     @Test fun tierDIsCappedWithAMoreLine() {
         val input = tierCardInput(tiers(70), "Doubles", "", dark = true)
         val d = input.tiers.last()

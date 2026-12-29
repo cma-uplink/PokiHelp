@@ -120,7 +120,8 @@ fun threatRows(a: CompareSide, b: CompareSide): List<CompareRow> = listOf(
 
 /** Plan, speed-control count (more is ahead), fastest (the higher Speed is ahead) and slowest (a fact, no side ahead). */
 fun speedRows(a: CompareSide, b: CompareSide): List<CompareRow> {
-    fun mon(m: SpeedMon?) = m?.let { "${it.name} ${it.speed}" } ?: "None"
+    // A hyphen that does not break: "Basculegion-M" stays in one piece, the Speed goes to the next line.
+    fun mon(m: SpeedMon?) = m?.let { "${it.name.replace('-', '\u2011')} ${it.speed}" } ?: "None"
     return listOf(
         CompareRow("Speed plan", a.speed.plan, b.speed.plan),
         CompareRow("Speed control", a.speed.control.size.toString(), b.speed.control.size.toString(), ahead(a.speed.control.size.toDouble(), b.speed.control.size.toDouble(), 1.0)),

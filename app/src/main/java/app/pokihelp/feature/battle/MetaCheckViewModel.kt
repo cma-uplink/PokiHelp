@@ -38,6 +38,8 @@ data class MetaCheckUiState(
     val sure: List<SureAnswer> = emptyList(),
     /** Where the tournament teams come from and when, with its link; null for the sample teams. */
     val credit: MetaCredit? = null,
+    /** The team was just chosen: its check is still running and nothing below is about it yet. */
+    val checking: Boolean = false,
 )
 
 data class MetaCredit(val label: String, val generatedAt: String, val url: String)
@@ -108,6 +110,10 @@ class MetaCheckViewModel(
             }
         }
 
-    val state: StateFlow<MetaCheckUiState?> = combine(checked, teams) { s, ts -> s.copy(teams = ts) }
+    // Another team chosen shows at once, without the results of the one before.
+    val state: StateFlow<MetaCheckUiState?> = combine(checked, teams, chosen) { s, ts, id ->
+        val want = ts.firstOrNull { it.id == id }
+        if (want != null && s.team?.id != id) MetaCheckUiState(want, null, emptyList(), "", teams = ts, checking = true) else s.copy(teams = ts)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

@@ -39,7 +39,7 @@ fun monTags(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: 
 
 /** "Choice Scarf · Jolly · 32 Atk 32 Spe": the set in one line. */
 fun boardSetLine(data: GameData, mon: BoardMon): String = listOfNotNull(
-    mon.side.item?.let { data.itemsById[it]?.name }, mon.side.nature.label,
+    mon.side.item?.let { data.itemsById[it]?.name }, mon.side.nature.displayName,
     Stat.entries.filter { mon.side.sp[it] > 0 }.joinToString(" ") { "${mon.side.sp[it]} ${it.short}" }.ifEmpty { null },
 ).joinToString(" · ")
 

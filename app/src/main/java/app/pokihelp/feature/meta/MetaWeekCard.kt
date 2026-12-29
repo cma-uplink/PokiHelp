@@ -8,8 +8,8 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.deltaNumber
+import app.pokihelp.core.designsystem.percentText
 import app.pokihelp.feature.pro.monthText
-import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.teams.share.CardMeasure
 import app.pokihelp.feature.teams.share.CardOp
 import app.pokihelp.feature.teams.share.CardPage
@@ -97,10 +97,12 @@ fun metaWeekLayout(week: MetaWeek, dark: Boolean, measure: CardMeasure): WeekLay
     var y = pen.header(week.title, week.sub) + 8 * u
     val top = week.entries.mapNotNull { it.share }.maxOrNull() ?: 0.0
     val rows = mutableListOf<CardRect>()
-    val h = 29 * u
+    // Two lines of source leave less room: the rows give up a little so that the last one ends over the foot.
+    val room = CardSpec.HEIGHT - CardSpec.EDGE - pen.footerHeight(week.source) - y - 4 * u
+    val h = minOf(29 * u, room / maxOf(week.entries.size, 1) - CardSpec.LINE)
     week.entries.forEachIndexed { i, e ->
         fun mid(style: CardText) = y + (h - style.lineHeight) / 2
-        pen.line("${e.rank}", pen.left + 16 * u, mid(CardText.Number), 18 * u, CardText.Number, pen.pal.text, end = true)
+        pen.line("${e.rank}", pen.left + 16 * u, mid(CardText.Number), 16 * u, CardText.Number, pen.pal.text, end = true)
         val sprite = CardRect(pen.left + 24 * u, y + (h - 24 * u) / 2, 24 * u, 24 * u)
         pen.sprite(sprite, i, e.type)
         val tint: Color = when (e.kind) { Mover.RISING -> pen.pal.up; Mover.FALLING -> pen.pal.down; else -> pen.pal.text }
@@ -118,7 +120,7 @@ fun metaWeekLayout(week: MetaWeek, dark: Boolean, measure: CardMeasure): WeekLay
         pen.line(e.name, sprite.right + 8 * u, mid(CardText.Row), end - sprite.right - 8 * u, CardText.Row, pen.pal.text)
         rows += CardRect(pen.left, y, pen.right - pen.left, h)
         pen.rule(y + h)
-        y += 30 * u
+        y += minOf(30 * u, h + CardSpec.LINE)
     }
     pen.footer(week.source)
     return WeekLayout(rows, pen.ops.toList())

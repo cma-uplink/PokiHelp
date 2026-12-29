@@ -122,7 +122,8 @@ data class SureAnswer(val foe: TeamSlot, val name: String, val teams: Int, val o
 
 /**
  * The foes of [matchups] that at most one of your six beats on every team they are on, no answer first, then the one on the most teams.
- * Read from the plans' own duels ([DuelBoard]), all six of yours counted, not only the four of one plan.
+ * Read from the plans' own duels ([DuelBoard]), all six of yours counted, not only the four of one plan; a plan
+ * under Trick Room is read under it.
  */
 fun sureAnswers(data: GameData, matchups: List<MetaMatchup>): List<SureAnswer> {
     class Seen(val foe: TeamSlot, var teams: Int = 0, val winners: MutableSet<Int> = mutableSetOf(), var most: Int = 0)
@@ -131,7 +132,7 @@ fun sureAnswers(data: GameData, matchups: List<MetaMatchup>): List<SureAnswer> {
         val board = m.plan.board ?: return@forEach
         board.opp.forEachIndexed { j, o ->
             val slot = m.team.slots.getOrNull(o)?.takeIf { it.speciesId != null } ?: return@forEachIndexed
-            val winners = board.mine.filterIndexed { r, _ -> board.cells[r][j].matchup == Matchup.WINS }
+            val winners = board.mine.filterIndexed { r, _ -> board.cells[r][j].let { if (m.plan.trickRoom) it.trMatchup else it.matchup } == Matchup.WINS }
             val s = seen.getOrPut(nameOf(data, slot)) { Seen(slot) }
             s.teams++
             s.winners += winners

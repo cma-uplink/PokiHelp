@@ -175,6 +175,7 @@ internal class CardPen(val dark: Boolean, val measure: CardMeasure) {
         val foot = footText(notes, qrSide)
         val x = if (qr == null) left else qr.right + 12 * s.U
         var y = bottom - foot.height
+        // 16 dp, not the design's 20: at one px a cell the icon's pixels stay whole.
         ops += CardOp.Pixels(CardRect(x, y + (ORB - DataOrbIcon.SIZE) / 2, DataOrbIcon.SIZE, DataOrbIcon.SIZE), DataOrbIcon.SIZE, DataOrbIcon.SIZE, DataOrbIcon.ball)
         text(s.FOOTER, x + DataOrbIcon.SIZE + 6 * s.U, y + (ORB - CardText.Label.lineHeight) / 2, CardText.Label, pal.text)
         y += ORB + 9

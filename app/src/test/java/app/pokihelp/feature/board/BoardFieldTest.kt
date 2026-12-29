@@ -75,9 +75,29 @@ class BoardFieldTest {
     }
 
     @Test fun theBoardSaysWhenTheCalcLeavesStagesBehind() {
-        assertFalse(losesStages(duel, Spot.YOU_1))
-        assertTrue(losesStages(edit(Spot.FOE_1) { it.withStage(Stat.DEF, 1) }, Spot.YOU_1))
-        assertFalse(losesStages(edit(Spot.FOE_1) { it.withStage(Stat.SPE, 1) }, Spot.YOU_1))
+        fun loses(mons: Map<Spot, BoardMon>, move: String, from: Spot = Spot.YOU_1) = losesStages(data, mons, BoardField(), from, data.movesById.getValue(move))
+        assertFalse(loses(duel, "dragonclaw"))
+        val guarded = edit(Spot.FOE_1) { it.withStage(Stat.DEF, 1) }
+        assertTrue(loses(guarded, "dragonclaw"))
+        assertFalse("a special move doesn't meet Defense", loses(guarded, "dracometeor"))
+        assertTrue(loses(edit(Spot.FOE_1) { it.withStage(Stat.SPD, 1) }, "dracometeor"))
+        assertFalse(loses(edit(Spot.FOE_1) { it.withStage(Stat.SPE, 1) }, "dragonclaw"))
+        // Foul Play hits with the target's Attack.
+        val strong = edit(Spot.YOU_1) { it.withStage(Stat.ATK, 2) }
+        assertTrue(loses(strong, "foulplay", Spot.FOE_1))
+        assertFalse(loses(strong, "ironhead", Spot.FOE_1))
+    }
+
+    @Test fun weatherBallShowsTheTypeItHas() {
+        val ball = data.movesById.getValue("weatherball")
+        val mons = mapOf(Spot.YOU_1 to mon("pelipper", "drizzle", listOf("weatherball")), Spot.FOE_1 to gambit)
+        val wet = boardMove(data, mons, BoardField(weather = Weather.RAIN), Spot.YOU_1, ball)
+        assertEquals("Water" to ball.power * 2, wet.type to wet.power)
+        assertEquals(ball, boardMove(data, mons, BoardField(), Spot.YOU_1, ball))
+        // Cloud Nine on the board: no weather, a Normal move.
+        assertEquals(ball, boardMove(data, mons + (Spot.FOE_2 to mon("altaria", "cloudnine", listOf("dragonclaw"))), BoardField(weather = Weather.RAIN), Spot.YOU_1, ball))
+        val quake = data.movesById.getValue("earthquake")
+        assertEquals(quake, boardMove(data, duel, BoardField(weather = Weather.RAIN), Spot.YOU_1, quake))
     }
 
     @Test fun aChangedSetKeepsWhatHappenedInTheGame() {

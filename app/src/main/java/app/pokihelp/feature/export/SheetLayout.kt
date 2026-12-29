@@ -86,7 +86,7 @@ private fun PageBuilder.header(title: String, aside: String): Float {
     return s.M + SheetText.Title.lineHeight
 }
 
-private const val LEGAL_GAP = 24f
+private const val LEGAL_GAP = 8f
 
 /** Who made it and the page number at the start, the legal line at the end, under a rule; returns the y of the rule. */
 private fun PageBuilder.footer(page: Int, pages: Int): Float {
@@ -103,7 +103,7 @@ private fun PageBuilder.footer(page: Int, pages: Int): Float {
 /** The same place on every page: measured with the widest page number this sheet prints. */
 private fun PageBuilder.footerTop(): Float {
     val s = SheetSpec
-    val room = s.INNER - measure("${s.FOOTER} · Page 99 of 99", SheetText.Footer) - LEGAL_GAP
+    val room = s.INNER - measure("${s.FOOTER} · Page 9 of 9", SheetText.Footer) - LEGAL_GAP
     return s.H - s.M - wrapped(shortDisclaimer(AppIdentity.APP_NAME), room, SheetText.Footer).size * SheetText.Footer.lineHeight - 9f
 }
 
@@ -144,7 +144,7 @@ fun teamPageLayout(c: SheetContent, measure: SheetMeasure, pages: Int = 1): Shee
         )
         fun height(l: Triple<List<String>, List<Pair<String, List<String>>>, List<List<String>>>): Float =
             2 * s.PAD + l.first.size * SheetText.Name.lineHeight + 11f + l.second.sumOf { it.second.size * 20.0 + 2.0 }.toFloat() +
-                (if (m.stats != null) STATS_H + 12f else 2f) + l.third.sumOf { it.size * 21.0 }.toFloat()
+                (if (m.stats != null) STATS_H + 16f else 2f) + l.third.sumOf { it.size * 21.0 }.toFloat()
         val (name, values, moveLines) = lay(2).takeIf { height(it) <= rowH } ?: lay(1)
 
         var ly = emit(name, x, by + s.PAD, SheetText.Name)
@@ -156,14 +156,14 @@ fun teamPageLayout(c: SheetContent, measure: SheetMeasure, pages: Int = 1): Shee
             ly = emit(value, x + s.KEY_W, ly, SheetText.Value) + 2f
         }
         m.stats?.let { st ->
-            ly += 4f
+            ly += 7f
             rects += SheetRect(x, ly, w, STATS_H, RectKind.CELL)
             Stat.entries.forEachIndexed { n, stat ->
                 fun centred(t: String, y: Float, style: SheetText) { lines += SheetLine(t, x + (n + 0.5f) * w / 6 - measure(t, style) / 2, y, style) }
                 centred(stat.short, ly + 4f, SheetText.StatName)
                 centred("${st[stat]}", ly + 19f, SheetText.StatValue)
             }
-            ly += STATS_H + 8f
+            ly += STATS_H + 9f
         }
         for (t in moveLines) ly = emit(t, x, ly, SheetText.Move)
     }
@@ -178,13 +178,15 @@ private fun sheetRegulation(reg: String) = if (reg.startsWith("Reg ")) "Regulati
 private class Cell(val text: String, val semi: Boolean = false)
 
 private const val TIER_COLS = 4
+/** The room of one of the two speeds in the speed order. */
+private const val TIER_NUMBER = 28f
 /** My Pokémon beside each other in one table of best hits. */
 private const val HIT_COLS = 3
 private const val NOTES_MIN = 40f
 
 /**
- * The cheat sheet: game plan, best hits, speed order and room for notes, from the top down. What doesn't fit goes on on another page, so no
- * row is ever dropped. [firstPage] and [pages] number the footers.
+ * The cheat sheet: game plan, my best hits, speed order and room for notes, then their best hits on a page of their own. What doesn't fit
+ * goes on on another page, so no row is ever dropped. [firstPage] and [pages] number the footers.
  */
 fun cheatPagesLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure, firstPage: Int = 2, pages: Int? = null): List<SheetPage> {
     val s = SheetSpec
@@ -264,7 +266,7 @@ fun cheatPagesLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure, f
         for (row in cheat.tiers.chunked(TIER_COLS)) {
             val names = row.map { t ->
                 val style = if (t.mine) SheetText.TierSemi else SheetText.Tier
-                built[0].wrapped(if (t.scarf) "${t.name} (Scarf)" else t.name, w - measure("0000", style) - 4f, style)
+                built[0].wrapped(if (t.scarf) "${t.name} (Scarf)" else t.name, w - 2 * TIER_NUMBER - 4f, style)
             }
             val h = names.maxOf { it.size } * SheetText.Tier.lineHeight + 1f
             val p = room(h)
@@ -272,19 +274,37 @@ fun cheatPagesLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure, f
                 val style = if (t.mine) SheetText.TierSemi else SheetText.Tier
                 val x = s.M + i * (w + 16f)
                 p.emit(names[i], x, y, style)
-                p.right("${t.speed}", x + w, y, style, w)
+                p.right("${t.speed}", x + w - TIER_NUMBER, y, style, w)
+                p.right("${t.tailwind}", x + w, y, SheetText.Tier, w)
                 p.rects += SheetRect(x, y + h - 1f, w, 1f, RectKind.HAIR)
             }
             y += h
         }
-        note("Yours are bold. Choice Scarf is counted where it says so; Tailwind doubles a Speed.", 4f)
+        note("Yours are bold. The second number is the Speed with Tailwind. Choice Scarf is counted where it says so.", 4f)
     }
     note(cheat.source?.let { "Sets and speeds: $it" } ?: "No meta data loaded: speeds show your team only.", 0f)
 
-    // The rest of the last page is for the pen.
-    if (bottom - y >= 42f + NOTES_MIN) {
+    // The rest of the page is for the pen.
+    fun notes(): Boolean {
+        if (bottom - y < 42f + NOTES_MIN) return false
         heading("Notes", NOTES_MIN)
         built.last().rects += SheetRect(s.M, y, s.INNER, bottom - y, RectKind.FRAME)
+        return true
+    }
+    val noted = notes()
+    cheat.theirs?.let { theirs ->
+        newPage()
+        heading("Their best hit on yours", 48f)
+        theirs.names.indices.chunked(HIT_COLS).forEachIndexed { n, cols ->
+            if (n > 0) y += 8f
+            table(
+                listOf(Cell("", semi = true)) + cols.map { Cell(theirs.names[it], semi = true) },
+                theirs.rows.map { (threat, cells) -> listOf(Cell(threat, semi = true)) + cols.map { Cell(cells[it]) } },
+                listOf(0.22f * s.INNER) + cols.map { 0.26f * s.INNER },
+            )
+        }
+        note(cheat.calcNote, 4f)
+        if (!noted) notes()
     }
 
     val total = pages ?: (firstPage - 1 + built.size)

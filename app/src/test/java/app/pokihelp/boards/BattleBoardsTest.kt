@@ -1,6 +1,7 @@
 package app.pokihelp.boards
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,7 +24,12 @@ class BattleBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("V1-battle-plan") fun plan() = board { TeamsPage("Battle plan") { Plan(f.plan) } }
     @Test @Board("V1-battle-plan-font-1.3") fun planLargeText() = board { TeamsPage("Battle plan") { Plan(f.plan) } }
     @Test @Board("V1-battle-plan", extra = "320", width = 320, font = 1.3f) fun planNarrow() = board { TeamsPage("Battle plan") { Plan(f.plan) } }
-    @Test @Board("V1-battle-plan-tablet") fun planTablet() = board { TeamsPage("Battle plan", rail = true) { Plan(f.plan) } }
+    @Test @Board("V1-battle-plan-tablet") fun planTablet() {
+        show { TeamsPage("Battle plan", rail = true) { Plan(f.plan) } }
+        compose.onNodeWithContentDescription("Garchomp vs Mega Charizard Y", substring = true).performClick()
+        compose.mainClock.advanceTimeBy(2_000)
+        save()
+    }
     @Test @Board("V1a-battle-plan-no-foe") fun noFoe() = board { TeamsPage("Battle plan") { Plan(f.noFoe) } }
 
     @Test @Board("V1b-battle-plan-clipboard") fun noTeamInClipboard() {
@@ -39,6 +45,7 @@ class BattleBoardsTest(look: String) : BoardTest(look) {
         compose.onNodeWithText("Matchup grid").performScrollTo().performClick()
         compose.waitForIdle()
         if (trickRoom) compose.onNodeWithText("Trick Room").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Garchomp vs Mega Charizard Y", substring = true).performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(2_000)
         save()
     }

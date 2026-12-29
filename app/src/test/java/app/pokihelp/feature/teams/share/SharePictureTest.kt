@@ -6,7 +6,6 @@ import android.graphics.Color
 import app.pokihelp.boards.TeamFixtures
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.components.StatusTone.GOOD
-import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.qr.QrCode
 import app.pokihelp.installFakeSprites
 import java.io.File

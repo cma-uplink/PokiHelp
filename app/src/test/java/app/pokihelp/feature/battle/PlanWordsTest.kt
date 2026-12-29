@@ -66,7 +66,7 @@ class PlanWordsTest {
 
     @Test fun aSquareSaysBothHitsAndWhoIsFirst() {
         val cell = GridCell(GridTone.GOOD, Order.FIRST, GridSide("earthquake", 85.2, 101.4), GridSide("woodhammer", 40.0, 47.5), 253, 152)
-        assertEquals("Earthquake 85–101%, its Wood Hammer 40–48%", squareHits(data, cell))
+        assertEquals("Earthquake 85–101%, its Wood Hammer 40–47%", squareHits(data, cell))
         assertEquals("No damaging move, it has no damaging move", squareHits(data, cell.copy(mine = null, theirs = null)))
         assertEquals("A first · 253 vs 152", squareOrder("A", "B", cell, trickRoom = false))
         assertEquals("B first · priority", squareOrder("A", "B", cell.copy(order = Order.LAST), trickRoom = false))
@@ -83,8 +83,21 @@ class PlanWordsTest {
         assertTrue(changedSquares(grid, grid).isEmpty())
     }
 
+    @Test fun underTrickRoomASureAnswerIsOneThatWinsThere() {
+        val tr = plan.copy(trickRoom = true)
+        val m = MetaMatchup(0, MetaTeam("1st · Cup 1", f.sunSlots), MatchVerdict.EVEN, 0.5, emptyList(), tr)
+        val board = plan.board!!
+        fun winners(c: Int, trick: Boolean) = board.mine.indices.filter { r -> board.cells[r][c].let { if (trick) it.trMatchup else it.matchup } == Matchup.WINS }.map { board.mine[it] }
+        val sure = sureAnswers(data, listOf(m))
+        for (c in board.opp.indices) {
+            val a = sure.firstOrNull { it.name == foe(board.opp[c]) }
+            if (winners(c, true).size >= 2) assertNull(a) else assertEquals(winners(c, true).singleOrNull(), a!!.only)
+        }
+        assertTrue("Trick Room changes a winner here", board.opp.indices.any { winners(it, true) != winners(it, false) })
+    }
+
     @Test fun sureAnswersAreReadFromAllSixAndEveryTeam() {
-        val m = MetaMatchup(0, MetaTeam("1st · Cup 1", f.sunSlots), MatchVerdict.EVEN, 0.5, emptyList(), plan)
+        val m = MetaMatchup(0, MetaTeam("1st · Cup 1", f.sunSlots), MatchVerdict.EVEN, 0.5, emptyList(), plan.copy(trickRoom = false))
         val board = plan.board!!
         val sure = sureAnswers(data, listOf(m, m.copy(index = 1)))
         for (c in board.opp.indices) {

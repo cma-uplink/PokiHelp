@@ -16,6 +16,14 @@ object ShareIcons {
         }))
     }
 
+    /** Two squares, one over the other, in the text colour: the team code, beside the coloured copy icon of the Showdown text. */
+    val code: ImageVector by lazy {
+        PixelArt.icon("code", PixelIcons.bold(shape(12, 12) { x, y ->
+            val front = x in 0..7 && y in 4..11
+            (front && (x == 0 || x == 7 || y == 4 || y == 11)) || (!front && x in 4..11 && y in 0..7 && (x == 4 || x == 11 || y == 0 || y == 7))
+        }))
+    }
+
     /** A framed picture: a mountain and a sun. */
     val image: ImageVector by lazy {
         PixelArt.icon("image", PixelIcons.bold(shape(13, 11) { x, y ->

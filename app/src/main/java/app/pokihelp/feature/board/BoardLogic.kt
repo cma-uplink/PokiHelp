@@ -14,6 +14,8 @@ import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.resolveMove
+import app.pokihelp.core.domain.damage.defenseStat
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.fieldSetterOrder
 import app.pokihelp.core.domain.damage.weatherCancelled
@@ -251,8 +253,21 @@ fun boardCalcInputs(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField
     )
 }
 
-/** True when a foe of [attacker] has a Defense or Sp. Def stage, which the Calc page can't take. */
-fun losesStages(mons: Map<Spot, BoardMon>, attacker: Spot): Boolean = attacker.foes.any { t -> mons[t]?.let { it.defStage != 0 || it.spdStage != 0 } == true }
+/** True when [move] goes to the Calc without a stage of a target that counts here: the Defense or Sp. Def it hits, or the Attack Foul Play uses. */
+fun losesStages(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, attacker: Spot, move: Move): Boolean {
+    if (attacker !in mons) return false
+    val targets = boardTargets(mons, attacker, move)
+    // As in [boardCalcInputs]: all targets of a spread move, else the first foe.
+    val sent = if (move.target in SPREAD_TARGETS && targets.size >= 2) targets else targets.take(1)
+    return sent.any { t -> hitInputs(data, mons, field, attacker, move, t, false).second.keys.any { it == defenseStat(move) || it == Stat.ATK } }
+}
+
+/** [move] with the type and power it has from [spot] on this board: Weather Ball in the rain is a Water move with 100 power. For showing only. */
+fun boardMove(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot, move: Move): Move = runCatching {
+    val user = defenderBattler(data, mons.getValue(spot).side)
+    val used = resolveMove(move, user, user, Field(weather = weatherOn(data, mons, field), terrain = field.terrain))
+    if (used.type == move.type) move else move.copy(type = used.type, power = used.power)
+}.getOrDefault(move)
 
 /** Everything the board shows that takes counting: who moves when, and each move of each Pokémon on each target; null where a stale id stops it. */
 class BoardNumbers(val order: List<OrderEntry>?, private val hits: Map<Pair<Spot, String>, List<BoardHit>>) {

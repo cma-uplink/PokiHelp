@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -104,8 +105,8 @@ internal fun IncomingSheet(
 @Composable
 private fun LoadingTeam() {
     Column(Modifier.clearAndSetSemantics {}) {
-        SkeletonBlock(Modifier.padding(bottom = Spacing.md).size(120.dp, 14.dp))
-        SlotLine { repeat(TEAM_SIZE) { SkeletonBlock(Modifier.size(Sprites.party)) } }
+        SkeletonBlock(Modifier.padding(bottom = Spacing.md).size(120.dp, 14.dp), wait = false)
+        SlotLine { repeat(TEAM_SIZE) { SkeletonBlock(Modifier.size(Sprites.party), wait = false) } }
     }
     Row(Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         LoadingDots()
@@ -125,7 +126,7 @@ private fun ImportProblem(s: IncomingState.Problem, onRetry: () -> Unit, onPaste
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val again = s.retry != null
     Row(Modifier.fillMaxWidth().heightIn(min = if (again) 48.dp else 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        StatusMark(if (again) StatusTone.WARN else StatusTone.BAD)
+        if (again) StatusMark(StatusTone.WARN, tight = true) else StatusMark(StatusTone.BAD, size = 26.dp, tight = true)
         Text(s.title, Modifier.weight(1f), style = t.cardTitle)
         if (again) PixelButton("Try again", onRetry, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
     }
@@ -157,7 +158,7 @@ private fun ImportPreview(s: IncomingState.Preview, action: String, onAction: ()
         SectionLabel("Imported with notes", Modifier.padding(top = Spacing.md))
         s.result.notes.forEach { note ->
             Row(Modifier.fillMaxWidth().heightIn(min = 20.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatusMark(StatusTone.WARN, Modifier.padding(top = 1.dp))
+                Box(Modifier.width(12.dp).padding(top = 1.dp)) { StatusMark(StatusTone.WARN, tight = true) }
                 Text(note, Modifier.weight(1f), style = t.body)
             }
         }

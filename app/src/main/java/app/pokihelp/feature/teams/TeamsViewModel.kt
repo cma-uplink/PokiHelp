@@ -10,10 +10,8 @@ import app.pokihelp.core.data.TeamsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -85,9 +83,6 @@ fun teamCardLines(format: String?, regulation: String?, editedAt: Long?, now: Lo
 /** What the list shows of a team's score: the [grade] tile and the one word on its worst open point. */
 data class TeamGlance(val grade: GradeView, val warning: ListWarning? = null)
 
-/** An import that changed or dropped something: the saved team and what to tell the user. */
-data class ImportedTeam(val id: String, val notes: List<String>)
-
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
@@ -125,13 +120,7 @@ class TeamsViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
 
-    // Kept here, not in the screen, so the notes sheet survives rotation.
-    private val _imported = MutableStateFlow<ImportedTeam?>(null)
-    val imported: StateFlow<ImportedTeam?> = _imported.asStateFlow()
-    fun dismissImported() { _imported.value = null }
-
     private var creating = false
-    private var importing = false
 
     private fun newId() = UUID.randomUUID().toString()
 
@@ -181,19 +170,6 @@ class TeamsViewModel(
 
     /** [onFailed] lets the screen offer Undo again: the deleted team stays in memory until a restore succeeds. */
     fun restore(removed: RemovedTeam, onFailed: () -> Unit) = write(onFailed = onFailed) { restoredTo(it, removed) }
-
-    /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
-    fun import(text: String, onOpen: (String) -> Unit): ImportResult? {
-        val result = readPastedTeam(text, data) ?: return null // Showdown text or a team code
-        // A quick second tap while the first paste is saving would save the team twice; it still gets the result, so no "copy a team" message.
-        if (importing) return result
-        importing = true
-        val id = newId()
-        write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }, always = { importing = false }) { list ->
-            listOf(teamFromImport(result, id, list.map(Team::name))) + list
-        }
-        return result
-    }
 
     /** Moves a team into [folder] (cleaned; blank is no folder). [onMoved] gets where it came from and where it is now, for Undo. */
     fun moveToFolder(id: String, folder: String, onMoved: (from: String?, to: String?) -> Unit = { _, _ -> }) {

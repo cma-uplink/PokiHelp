@@ -60,7 +60,8 @@ class PixelFontTest {
     @Test fun shareCardUsesThePixelFont() {
         listOf("src/main/java/app/pokihelp/feature/teams/share/ShareCardRenderer.kt", "src/main/java/app/pokihelp/feature/export/SheetRenderer.kt").forEach {
             val text = File(it).readText()
-            assertTrue("$it uses R.font.app_pixel", "R.font.app_pixel" in text)
+            // The team sheet is printed in the phone's own font; only the pictures have a pixel letter.
+            if ("ShareCardRenderer" in it) assertTrue("$it uses R.font.app_pixel", "R.font.app_pixel" in text)
             assertTrue("$it still names departure_mono", "departure_mono" !in text)
         }
     }

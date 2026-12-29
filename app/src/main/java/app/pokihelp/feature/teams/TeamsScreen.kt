@@ -162,7 +162,6 @@ fun TeamsScreen(
     // "edited 2 h ago" moves on by itself: the clock is read again each minute while the list shows.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
-    val imported by vm.imported.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
@@ -201,12 +200,8 @@ fun TeamsScreen(
         },
         unreadable = s.unreadable,
         onNew = { vm.create(onOpenTeam) },
-        onImport = {
-            scope.launch {
-                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, or a team code, then tap Paste", ResultKind.Failure)
-            }
-        },
-        // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
+        // Paste and a scan land in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost), which also says when it is no team.
+        onImport = { scope.launch { container.incoming.value = clipboardText(clipboard, context) } },
         onScan = { activity?.let { startTeamScan(it, container.incoming) { m -> scope.launch { snackbar.showSnackbar(m) } } } },
         onOpen = onOpenTeam,
         onRename = { renaming = it },
@@ -272,17 +267,16 @@ fun TeamsScreen(
                     }
                 },
                 onShareText = { shareShowdownText(context, team, data, say) }, onShareImage = onShareImage, onShowQr = onShowQr,
-            )) { shareMenu = false }
+            ), lines = true) { shareMenu = false }
         }
     }
-    imported?.let { i -> ImportNotesSheet(i.notes, { vm.dismissImported(); onOpenTeam(i.id) }, vm::dismissImported) }
 }
 
-/** Copies [text] as plain text; shared by the editor's export. */
 /** The copied text, "" when there is none. */
 internal suspend fun clipboardText(clipboard: androidx.compose.ui.platform.Clipboard, context: android.content.Context): String =
     clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
 
+/** Copies [text] as plain text; shared by the editor's export. */
 internal suspend fun copyText(clipboard: androidx.compose.ui.platform.Clipboard, label: String, text: String) =
     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text)))
 

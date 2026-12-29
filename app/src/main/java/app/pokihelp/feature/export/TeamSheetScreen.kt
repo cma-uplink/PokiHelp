@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -69,6 +67,7 @@ import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTextField
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -76,6 +75,7 @@ import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -149,7 +149,7 @@ internal val TEAM_SHEET_HELP = HelpTopic(
     listOf(
         "Open sheet: species, item, ability and moves, what a foe may see. Full sheet adds nature, SP and stats.",
         "The name is printed on the sheet only. It stays on the phone and isn't saved with the team.",
-        "The cheat sheet has your game plan, your best hits and the speed order against the most used Pokémon, and room for notes.",
+        "The cheat sheet has your game plan, your best hits, theirs on you and the speed order against the most used Pokémon, and room for notes.",
         "The marks: ✓ you win, = even, ▲ they win.",
         "Image makes a picture of page 1.",
     ),
@@ -302,15 +302,15 @@ internal fun TeamSheetContent(v: SheetView, onFull: (Boolean) -> Unit, onCheat: 
     ) {
         SegmentedControl(listOf("Open sheet", "Full sheet"), if (v.full) 1 else 0, { onFull(it == 1) })
         PixelTextField(v.player, onPlayer, "Name on the sheet", modifier = Modifier.padding(top = Spacing.sm))
-        SwitchRow("Add cheat sheet page", null, v.cheat, onChange = onCheat)
+        SwitchRow("Add cheat sheet page", null, v.cheat, strong = true, onChange = onCheat)
         if (v.cheat) {
             if (v.sample) SampleTag(label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
             if (!v.hasThreats) HonestyNote("No meta data yet, so the speed order lists your team only.")
         }
-        HorizontalDivider(thickness = 1.dp, color = c.outlineVariant)
+        PixelDivider()
         if (v.failed) NoteRow("Couldn't make the sheet. Go back and try again.")
         else Column(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            val slots = v.pictures.size.takeIf { it > 0 } ?: if (v.cheat) 2 else 1
+            val slots = v.pictures.size.takeIf { it > 0 } ?: if (!v.cheat) 1 else if (v.hasThreats) 3 else 2
             for (row in (0 until slots).chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally)) {
                 for (i in row) {
                     val page = Modifier.weight(1f, fill = false).widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth().aspectRatio(SheetSpec.W / SheetSpec.H)
@@ -319,8 +319,8 @@ internal fun TeamSheetContent(v: SheetView, onFull: (Boolean) -> Unit, onCheat: 
                     // The paper stays white in dark too: it shows what comes out of the printer.
                     else Image(
                         picture.asImageBitmap(), if (i == 0) "Page 1, the team sheet for ${v.title}: ${v.names}" else "Page ${i + 1}, the cheat sheet",
-                        page.background(Color.White).border(1.dp, c.outline).clickable(onClickLabel = "Show large", role = Role.Button) { large = i },
-                        contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+                        page.background(Color.White).border(1.dp, c.outline).pixelClickable(onClickLabel = "Show large", role = Role.Button) { large = i },
+                        contentScale = ContentScale.Fit, filterQuality = FilterQuality.High,
                     )
                 }
                 if (row.size == 1 && slots > 1) Spacer(Modifier.weight(1f, fill = false).widthIn(max = PAGE_MAX_WIDTH).fillMaxWidth())

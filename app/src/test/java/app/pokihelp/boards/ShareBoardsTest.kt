@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -19,11 +20,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.MoreAction
-import app.pokihelp.core.domain.brain.BestTeam
-import app.pokihelp.core.domain.brain.BuildSource
-import app.pokihelp.core.domain.brain.Candidate
-import app.pokihelp.core.domain.brain.MemberPick
-import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.feature.export.SheetBar
 import app.pokihelp.feature.export.SheetFonts
 import app.pokihelp.feature.export.SheetPage
@@ -54,11 +51,14 @@ import app.pokihelp.feature.teams.brainui.aroundCardContent
 import app.pokihelp.feature.teams.brainui.aroundThreats
 import app.pokihelp.feature.teams.brainui.renderAroundCard
 import app.pokihelp.feature.teams.parseShowdownTeam
+import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.share.CardShareSheet
+import app.pokihelp.feature.teams.share.QR_TOO_BIG
 import app.pokihelp.feature.teams.share.QrSheet
 import app.pokihelp.feature.teams.share.cardGrade
 import app.pokihelp.feature.teams.share.cardSubLine
 import app.pokihelp.feature.teams.share.renderTeamCard
+import app.pokihelp.feature.teams.shareActions
 import app.pokihelp.ui.BarTab
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -75,10 +75,11 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     private suspend fun teamCard(dark: Boolean) = renderTeamCard(app, f.team, f.data, dark, sub, cardGrade(f.brain.score(f.rain)))
 
     @Test @Board("V6-share-sheet") fun shareMenu() {
-        show { TeamPageBoard() }
-        compose.onNode(hasContentDescription("More") and hasClickAction()).performClick()
+        show { TeamPageBoard(menu = TeamPageMenu(shareActions = shareActions({}, {}, {}, {}, {}))) }
+        compose.onNode(hasContentDescription("Team menu") and hasClickAction()).performClick()
         compose.waitForIdle()
         compose.onNode(hasText("Share") and hasClickAction()).performClick()
+        compose.onNode(hasText("Show QR code")).assertIsDisplayed()
         save()
     }
 
@@ -96,20 +97,21 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("V7c-share-picture-meta") fun week() = picture(runBlocking { renderMetaWeekCard(app, metaWeekOf(meta)!!, dark) })
 
     @Test @Board("V7d-share-picture-build-around") fun around() {
-        val slots = listOf(1, 0, 4, 2, 3, 5).map { f.rain[it] }
-        val why = listOf("", "Sets the rain for Electro Shot", "Fast in the rain", "Resists Ground and has Fake Out", "Hits Fire and Steel types", "Lowers Attack for the whole team")
-        val best = BestTeam(slots, f.brain.score(slots), slots.mapIndexed { i, s -> MemberPick(i, Candidate(s, true, BuildSource.OWNED_BUILD), listOf(Reason("m$i", why[i]))) }, 0, false, 1)
-        val card = aroundCardContent(best, f.data, "Archaludon", aroundThreats(f.brain, slots[0]), sub)!!
+        val card = aroundCardContent(archaludon, f.data, "Archaludon", aroundThreats(f.brain, archaludon.slots[0]), sub)!!
         picture(runBlocking { renderAroundCard(app, card, dark) })
     }
 
     @Test @Board("V8-qr-sheet") fun qr() = board { TeamPageBoard(bars = false); QrSheet(f.team, f.data, {}) {} }
 
     /** A code only outgrows a QR code with far more text in it than a real team has. */
-    @Test @Board("V8a-qr-too-big") fun tooBig() {
-        val long = java.util.Random(1).let { r -> buildString { repeat(6_000) { append((33 + r.nextInt(90)).toChar()) } } }
-        board { TeamPageBoard(bars = false); QrSheet(f.team.copy(name = "Rain Balance ${long.replace(' ', 'x')}"), f.data, {}) {} }
+    private fun long() = java.util.Random(1).let { r -> buildString { repeat(6_000) { append((33 + r.nextInt(90)).toChar()) } } }
+    private fun hugeQr() = board {
+        TeamPageBoard(bars = false)
+        QrSheet(f.team.copy(name = "Rain Balance ${long()}"), f.data, {}) {}
     }
+    @Test @Board("V8a-qr-too-big") fun tooBig() { hugeQr(); assertTooBig() }
+    @Test @Board("V8a-qr-too-big", extra = "320", width = 320, font = 1.3f) fun narrowTooBig() { hugeQr(); assertTooBig() }
+    private fun assertTooBig() = listOf(QR_TOO_BIG, "Copy team code").forEach { compose.onNode(hasText(it)).assertIsDisplayed() }
 
     @Composable private fun Import(state: IncomingState) = TabPage(BarTab.Teams, bars = false, more = MoreAction("More") {}) {
         Box(Modifier.fillMaxSize()) {
@@ -158,11 +160,16 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("V9a-import-loading") fun reading() {
         show { Import(IncomingState.Loading) }
-        compose.mainClock.advanceTimeBy(400)
+        compose.mainClock.advanceTimeBy(1_500)
         save()
     }
     @Test @Board("V9b-import-not-a-team") fun notATeam() = board { Import(IncomingState.Problem(NOT_A_TEAM_TITLE, NOT_A_TEAM)) }
     @Test @Board("V9c-import-no-connection") fun offline() = board { Import(IncomingState.Problem(NO_CONNECTION_TITLE, NO_CONNECTION, "https://pokepast.es/0123456789abcdef")) }
+
+    private companion object {
+        /** The app's own search, once for light and dark. */
+        val archaludon by lazy { TeamFixtures.brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "archaludon", budgetMs = 20_000)) }
+    }
 
     private val fonts = SheetFonts()
     private val pages: List<SheetPage> by lazy {
@@ -183,4 +190,5 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("V10-team-sheet", extra = "320", width = 320, font = 1.3f) fun narrowSheet() { val p = pages.map { renderSheetBitmap(it, fonts) }; board { Sheet(p) } }
     @Test @Board("V10a-team-sheet-pages") fun page1() = picture(renderSheetBitmap(pages[0], fonts))
     @Test @Board("V10a-team-sheet-pages", extra = "page2") fun page2() = picture(renderSheetBitmap(pages[1], fonts))
+    @Test @Board("V10a-team-sheet-pages", extra = "page3") fun page3() = picture(renderSheetBitmap(pages[2], fonts))
 }

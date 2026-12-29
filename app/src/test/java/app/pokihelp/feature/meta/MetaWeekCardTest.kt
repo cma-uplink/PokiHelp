@@ -10,6 +10,8 @@ import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.share.CardMeasure
 import app.pokihelp.feature.teams.share.CardOp
+import app.pokihelp.feature.teams.share.CardPen
+import app.pokihelp.feature.teams.share.CardSpec
 import app.pokihelp.feature.teams.share.assertPageHolds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,7 +106,25 @@ class MetaWeekCardTest {
             assertEquals(WEEK_ROWS, l.ops.filterIsInstance<CardOp.Sprite>().size)
             assertPageHolds(l, adv)
             for (i in l.rows.indices) for (j in i + 1 until l.rows.size) assertFalse(l.rows[i].overlaps(l.rows[j]))
-            assertTrue(week.source.all { s -> l.lines.any { it.text == s } })
+            // A source line may wrap in a wide font, but no word of it is cut.
+            val text = l.lines.joinToString(" ") { it.text }
+            assertTrue(text, week.source.all { it in text })
+        }
+    }
+
+    @Test fun aShareIsWrittenAsItIsInTheList() {
+        val first = list(false).first().let { r -> r.copy(mon = r.mon.copy(usage = 0.414)) }
+        val l = metaWeekLayout(smogonMetaWeek(sections(live = false), listOf(first) + list(false).drop(1), "Smogon", format, doubles = true)!!, dark = false, adv)
+        assertTrue(l.lines.map { it.text }.toString(), l.lines.any { it.text == "41.4%" })
+    }
+
+    /** Two source lines make a taller foot: the tenth row still ends above its line. */
+    @Test fun theLastRowEndsAboveTheFoot() {
+        for (week in listOf(live(), smogonMetaWeek(sections(live = false), list(false), "Smogon", format, doubles = true)!!)) {
+            assertEquals(2, week.source.size)
+            val l = metaWeekLayout(week, dark = false, adv)
+            val foot = CardSpec.HEIGHT - CardSpec.EDGE - CardPen(false, adv).footerHeight(week.source)
+            assertTrue("${l.rows.last().bottom} over $foot", l.rows.last().bottom < foot)
         }
     }
 
