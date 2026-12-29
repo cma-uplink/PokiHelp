@@ -1,54 +1,60 @@
 package app.pokihelp
 
-import android.util.Log
-import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
+import android.util.Log
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.BlocksStore
-import app.pokihelp.core.data.blocksDataStore
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.NoTeamHistory
+import app.pokihelp.core.data.OkHttpFetcher
+import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
-import app.pokihelp.core.data.TeamHistoryRecorder
+import app.pokihelp.core.data.TeamSaver
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.alertsDataStore
+import app.pokihelp.core.data.blocksDataStore
 import app.pokihelp.core.data.collectionDataStore
 import app.pokihelp.core.data.meta.BattleDataSource
-import app.pokihelp.core.data.meta.RankSnapshots
 import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.RankSnapshots
 import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
-import app.pokihelp.core.domain.brain.BrainHub
-import app.pokihelp.core.domain.brain.UsageInputs
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.OkHttpFetcher
-import app.pokihelp.feature.tracker.TrackerStore
-import app.pokihelp.feature.tracker.trackerDataStore
-import app.pokihelp.core.data.Preferences
-import app.pokihelp.core.data.TeamSaver
-import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.data.settingsDataStore
-import app.pokihelp.core.data.alertsDataStore
 import app.pokihelp.core.data.sprites.AndroidNetworkCheck
 import app.pokihelp.core.data.sprites.OkHttpSpriteFetcher
 import app.pokihelp.core.data.sprites.SpriteDownloader
 import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
+import app.pokihelp.core.data.update.AndroidApkPlatform
+import app.pokihelp.core.data.update.ApkUpdater
 import app.pokihelp.core.data.update.AppUpdateChecker
+import app.pokihelp.core.data.update.DownloadNotice
+import app.pokihelp.core.data.update.UpdateController
+import app.pokihelp.core.data.update.updateTestBase
+import app.pokihelp.core.domain.brain.BrainHub
+import app.pokihelp.core.domain.brain.UsageInputs
+import app.pokihelp.core.notify.Notifier
 import app.pokihelp.core.notify.NotifyJobs
 import app.pokihelp.core.notify.NotifyKind
 import app.pokihelp.core.notify.NotifyStateStore
-import app.pokihelp.core.notify.Notifier
 import app.pokihelp.core.notify.without
-import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.feature.drills.DrillScoreStore
 import app.pokihelp.feature.drills.drillsDataStore
 import app.pokihelp.feature.ranked.SeasonStore
 import app.pokihelp.feature.ranked.seasonsDataStore
 import app.pokihelp.feature.teams.BackupStores
+import app.pokihelp.feature.tracker.TrackerStore
+import app.pokihelp.feature.tracker.trackerDataStore
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,13 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import app.pokihelp.core.data.update.AndroidApkPlatform
-import app.pokihelp.core.data.update.ApkUpdater
-import app.pokihelp.core.data.update.updateTestBase
 import okhttp3.OkHttpClient
-import java.io.File
-import java.util.concurrent.TimeUnit
-import kotlin.time.Duration.Companion.seconds
 
 /** The longest start-up housekeeping (alarms, the alert job) waits for the first frame before it runs anyway. */
 const val HOUSEKEEPING_WAIT_MS = 5_000L
@@ -238,4 +238,7 @@ class AppContainer(context: Context) {
             platform = AndroidApkPlatform(context), scope = appScope,
         )
     }
+
+    /** The download's notification while the update pop-up is hidden. */
+    val downloadNotice by lazy { DownloadNotice(context, apkUpdater, appScope) }
 }

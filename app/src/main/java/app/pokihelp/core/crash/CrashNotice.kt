@@ -1,9 +1,12 @@
 package app.pokihelp.core.crash
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -34,12 +38,6 @@ import kotlinx.coroutines.withContext
 
 /** The pop-up's title. */
 val CRASH_NOTICE_TITLE get() = "${AppIdentity.APP_NAME} closed unexpectedly"
-
-/** What the pop-up says was kept, and that nothing went out. */
-const val CRASH_NOTICE_BODY = "A crash log was saved on this phone: the time, app and Android versions, phone model and where the app stopped. Nothing was sent."
-
-/** What Report bug does. */
-const val CRASH_NOTICE_REPORT = "Report bug opens a GitHub issue with the log filled in. You read it and send it yourself. Needs a GitHub account."
 
 /** Where the after-crash pop-up stands on this launch: the update dialog waits until it is [DONE]. */
 enum class CrashNoticeState {
@@ -90,17 +88,14 @@ fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> 
 /** The pop-up's content, without the window (previews and screenshot tests draw it inline). */
 @Composable
 fun CrashNoticeBody(onReport: () -> Unit, onLater: () -> Unit) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        BittoImage(BittoPose.Error, 48.dp)
+        BittoImage(BittoPose.Error, Dense.emptyArt)
         // A sentence: it wraps at word breaks at 360 dp and 1.3×.
-        Text(CRASH_NOTICE_TITLE, Modifier.weight(1f).semantics { heading() }, style = t.title)
+        Text(CRASH_NOTICE_TITLE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     }
-    Text(CRASH_NOTICE_BODY, style = t.body)
-    Text(CRASH_NOTICE_REPORT, style = t.body, color = muted)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelButton("Report bug", onReport, Modifier.fillMaxWidth(), spokenText = "Report bug on GitHub")
-        PixelButton("Not now", onLater, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val m = Modifier.weight(1f).fillMaxHeight()
+        PixelButton("Not now", onLater, m, style = PixelButtonStyle.Secondary)
+        PixelButton("Report bug", onReport, m, spokenText = "Report bug on GitHub")
     }
 }

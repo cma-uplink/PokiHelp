@@ -1,8 +1,9 @@
 package app.pokihelp.core.data.update
 
+import app.pokihelp.core.data.NoteGroup
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.File
 
 class AppReleaseTest {
     private val base = "https://github.com/cma-uplink/PokiHelp/releases/download/v0.18.0/"
@@ -87,5 +88,12 @@ class AppReleaseTest {
         assertTrue(cut[0].length <= 50 && cut[0].endsWith("…"))
         assertEquals(emptyList<String>(), whatsNew(""))
         assertEquals(emptyList<String>(), whatsNew("   \n## Only a heading\n"))
+    }
+
+    @Test fun theUpdatePopUpShowsTheFirstNotesUnderTheirHeadings() {
+        val r = AppRelease("0.51.0", 5100, "## New\n- **Learn** from my games. More words.\n- Don’t suggest list\n\n## Fixed\n- One\n- Two", "https://x")
+        assertEquals(listOf(NoteGroup("New", listOf("Learn from my games.", "Don’t suggest list")), NoteGroup("Fixed", listOf("One"))), updateNotes(r))
+        assertEquals(listOf(NoteGroup(null, listOf("Just a line."))), updateNotes(r.copy(notes = "Just a line. Then another.")))
+        assertEquals(emptyList<NoteGroup>(), updateNotes(r.copy(notes = "")))
     }
 }

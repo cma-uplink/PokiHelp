@@ -18,7 +18,7 @@ class UpdateDialogPlacedTest {
     @Test fun hostedOnceAboveTheAppNeverOverFirstRunAndOnlyWithData() {
         assertEquals(1, Regex("""UpdateDialogHost\(""").findAll(app).count())
         // Wave 3: and only once the crash pop-up is out of the way (it comes first on the same launch).
-        assertTrue("if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))" in app)
+        assertTrue("if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, container.downloadNotice, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))" in app)
         // The Home card and Settings open the same dialog; Settings' "Check app" opens it when an update is found.
         assertEquals(2, Regex("""onOpenUpdate = updateRequests::show""").findAll(app).count())
         assertTrue("onAppCheckAsked = { updateRequests.checkAsked = true }" in app)
@@ -60,14 +60,18 @@ class UpdateDialogPlacedTest {
         assertFalse("= {}" in actions)
     }
 
-    @Test fun buttonRowsShareOneFaceAndMovingNumbersDoNotReshrink() {
-        assertTrue("LabelGroup(listOf(first, second) + secondShorter)" in dialog)
-        assertTrue("forLabel(label, groupPixel)" in read("core/designsystem/components/PixelButton.kt"))
+    @Test fun movingNumbersDoNotJitterAndOnlyTheProgressReadsThem() {
         val progress = dialog.substringAfter("private fun DownloadProgress(").substringBefore("\n}\n")
         assertFalse("OneLineText" in progress)
-        assertTrue("SampleFitText(d.percentText, PERCENT_SAMPLE" in progress && "PROGRESS_SAMPLE" in progress)
+        assertTrue("numberHero" in progress && "\"tnum\"" in progress)
         // The host never reads the progress itself; only the dialog's progress part does.
         assertFalse("val run by" in host)
+    }
+
+    /** H7b: hidden, the download shows as a notification until the pop-up opens again. */
+    @Test fun aHiddenDownloadShowsAsANotification() {
+        assertTrue("notice.follow(r)" in host.substringAfter("onHide = {").substringBefore("},"))
+        assertTrue("LaunchedEffect(notice) { notice.stop() }" in host)
     }
 
     @Test fun theShownReleaseSurvivesRotation() {

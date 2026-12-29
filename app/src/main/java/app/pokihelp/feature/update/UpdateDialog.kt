@@ -2,12 +2,16 @@ package app.pokihelp.feature.update
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -19,34 +23,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.update.AppRelease
-import app.pokihelp.core.data.update.whatsNew
+import app.pokihelp.core.data.update.updateNotes
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.BittoImage
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDialog
 import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.home.NoteHeading
+import app.pokihelp.feature.home.NoteLine
 
 /** Everything the update dialog can do; [UpdateDialogHost] wires each to the updater and the saved answers. */
 class UpdateDialogActions(
@@ -62,202 +61,115 @@ class UpdateDialogActions(
 )
 
 /**
- * The pixel update dialog (spec 3): the mascot, "Wardeko <v> is here", the release's first lines, then the area for [state].
- * Back or a tap outside is [UpdateDialogActions.onLater] before a download starts and [UpdateDialogActions.onHide] after.
+ * The update pop-up: one title that says where the update stands, one line under it, and its buttons. The offer also shows the first
+ * notes. Back or a tap outside is [UpdateDialogActions.onLater] before a download starts and [UpdateDialogActions.onHide] after.
  * [state] is read lazily: while a download runs only the progress part reads it, so the rest of the dialog stays still.
  */
 @Composable
 fun UpdateDialog(release: AppRelease, state: () -> UpdateDialogState, actions: UpdateDialogActions) {
     val settled by remember(state) { derivedStateOf { settledState(state()) } }
-    PixelDialog(onDismissRequest = { if (settled?.let(::closeRecordsLater) == true) actions.onLater() else actions.onHide() }) {
-        UpdateDialogBody(release, settled, state, actions)
-    }
+    PixelDialog(onDismissRequest = { closeUpdate(settled, actions) }) { UpdateDialogBody(release, settled, state, actions) }
 }
+
+/** Closing without an answer: Later before a download starts, else only hidden. */
+private fun closeUpdate(settled: UpdateDialogState?, actions: UpdateDialogActions) = if (settled?.let(::closeRecordsLater) == true) actions.onLater() else actions.onHide()
 
 /** [settled] is null while downloading (see [settledState]); [state] gives the live numbers then. */
 @Composable
-internal fun UpdateDialogBody(release: AppRelease, settled: UpdateDialogState?, state: () -> UpdateDialogState, actions: UpdateDialogActions) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val notes = remember(release.notes) { whatsNew(release.notes) }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        // While Jushi walks the bar (downloading, then arrived) he is not also drawn up here: one mascot at a time.
-        poseFor(settled)?.let { BittoImage(it, 48.dp) }
-        Column(Modifier.weight(1f)) {
-            OneLineText("Update available", style = t.eyebrow, color = muted)
-            // A sentence: it wraps at word breaks rather than shrinking to an ellipsis at 360 dp and 1.3×.
-            Text("${AppIdentity.APP_NAME} ${release.versionName} is here", Modifier.semantics { heading() }, style = t.title)
-        }
+internal fun ColumnScope.UpdateDialogBody(release: AppRelease, settled: UpdateDialogState?, state: () -> UpdateDialogState, actions: UpdateDialogActions) {
+    val title = updateTitle(release.versionName, settled)
+    val gold = settled?.let(::goldAction)
+    if (settled is UpdateDialogState.Failed) DialogTitle(title) { closeUpdate(settled, actions) }
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        if (settled == UpdateDialogState.NeedsPermission) SoftLine(ALLOW_UPDATES_LINE) else if (settled == UpdateDialogState.Ready) SoftLine("Your teams stay.")
     }
-    if (notes.isNotEmpty()) {
-        OneLineText("What's new", style = t.body.copy(fontWeight = FontWeight.SemiBold))
-        // Sentences: they wrap at word breaks, never mid-word.
-        notes.forEach { line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("•", style = t.body, color = muted)
-                Text(line, Modifier.weight(1f), style = t.body)
+    when (settled) {
+        null -> {
+            DownloadProgress(state)
+            TwoButtons { m ->
+                PixelButton("Hide", actions.onHide, m, style = PixelButtonStyle.Secondary, spokenText = "Hide, keep downloading")
+                PixelButton("Cancel", actions.onCancel, m, style = PixelButtonStyle.Secondary, spokenText = "Cancel the download")
             }
         }
+        UpdateDialogState.Offer -> {
+            FirstNotes(release)
+            SoftLine(sizeLine(release))
+            PixelButton(gold!!, actions.onUpdateNow, Modifier.fillMaxWidth().padding(top = 8.dp))
+            TwoButtons(0.dp) { m ->
+                PixelButton("Later", actions.onLater, m, style = PixelButtonStyle.Secondary, spokenText = "Later, ask again in 3 days")
+                PixelButton("Skip this version", actions.onSkip, m, style = PixelButtonStyle.Secondary)
+            }
+        }
+        // Only reached through [settledState], which never lets a download through.
+        is UpdateDialogState.Downloading -> Unit
+        UpdateDialogState.NeedsPermission -> TwoButtons { m ->
+            PixelButton("Later", actions.onHide, m, style = PixelButtonStyle.Secondary)
+            PixelButton(gold!!, actions.onAllow, m, spokenText = "Allow updates in Android settings")
+        }
+        UpdateDialogState.Ready -> TwoButtons { m ->
+            PixelButton("Later", actions.onHide, m, style = PixelButtonStyle.Secondary)
+            PixelButton(gold!!, actions.onInstall, m)
+        }
+        UpdateDialogState.Installing -> {
+            PixelProgressBar(null, Modifier.padding(top = 4.dp))
+            SoftLine(INSTALLING_LINE, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        is UpdateDialogState.Failed -> {
+            Column {
+                Text(settled.reason, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.pokiType.body)
+                SoftLine("Your version still works")
+            }
+            if (settled.canRetry) TwoButtons(4.dp) { m ->
+                PixelButton(RELEASE_PAGE, actions.onOpenPage, m, style = PixelButtonStyle.Secondary, icon = Glyphs.external.icon, spokenText = "Open the release page")
+                PixelButton(gold!!, actions.onRetry, m)
+            } else PixelButton(gold!!, actions.onOpenPage, Modifier.fillMaxWidth().padding(top = 4.dp), icon = Glyphs.external.icon, spokenText = "Open the release page")
+        }
     }
-    StateArea(release, settled, state, actions)
 }
 
 @Composable
-private fun StateArea(release: AppRelease, settled: UpdateDialogState?, state: () -> UpdateDialogState, actions: UpdateDialogActions) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val wide = Modifier.fillMaxWidth()
-    val gold = settled?.let(::goldAction)
-    Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        when (settled) {
-            null -> {
-                DownloadProgress(state)
-                Text("It keeps downloading if you close this.", style = t.caption, color = muted)
-                ButtonPair("Cancel", "Cancel the download", actions.onCancel, "Hide", "Hide, keep downloading", actions.onHide)
-            }
-            UpdateDialogState.Offer -> {
-                Text(sizeLine(release), style = t.body, color = muted)
-                PixelButton(gold!!, actions.onUpdateNow, wide)
-                LaterAndSkip(actions)
-            }
-            // Only reached through [settledState], which never lets a download through.
-            is UpdateDialogState.Downloading -> Unit
-            UpdateDialogState.NeedsPermission -> {
-                Text(ALLOW_UPDATES_LINE, style = t.body)
-                PixelButton(gold!!, actions.onAllow, wide, spokenText = "Allow updates in Android settings")
-                PixelButton("Later", actions.onHide, wide, style = PixelButtonStyle.Secondary)
-            }
-            UpdateDialogState.Ready -> {
-                ArrivedProgress()
-                Text("Downloaded and checked. Your teams stay.", style = t.body)
-                PixelButton(gold!!, actions.onInstall, wide)
-                PixelButton("Later", actions.onHide, wide, style = PixelButtonStyle.Secondary)
-            }
-            UpdateDialogState.Installing -> {
-                PixelProgressBar(null)
-                Text(INSTALLING_LINE, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = t.body)
-            }
-            is UpdateDialogState.Failed -> {
-                Text(settled.reason, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = t.body)
-                if (settled.canRetry) {
-                    PixelButton(gold!!, actions.onRetry, wide)
-                    PixelButton(RELEASE_PAGE, actions.onOpenPage, wide, style = PixelButtonStyle.Secondary, spokenText = "Open the release page")
-                } else {
-                    PixelButton(gold!!, actions.onOpenPage, wide, spokenText = "Open the release page")
-                }
-                LaterAndSkip(actions)
-            }
+private fun SoftLine(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** At most three notes of the new version, each under its heading. */
+@Composable
+private fun FirstNotes(release: AppRelease) {
+    val groups = remember(release) { updateNotes(release) }
+    if (groups.isEmpty()) return
+    Column(Modifier.padding(vertical = 4.dp)) {
+        groups.forEachIndexed { i, g ->
+            val top = Modifier.padding(top = if (i > 0) 8.dp else 0.dp)
+            if (g.title == null) Spacer(top) else NoteHeading(g.title, top)
+            g.lines.forEach { NoteLine(it) }
         }
     }
 }
 
-/**
- * Jushi walking over the bar, the bar, "67%" and "12.4 of 18.5 MB · 8s left". The only part that reads the moving numbers, so a
- * tick redraws just this. Both texts are sized once from a fixed widest sample, with tabular digits, so they neither re-shrink nor
- * jitter per tick; the walker's track has a fixed height, so the rows never jump.
- */
+/** Two buttons of one width and one height side by side, [top] more than the pop-up's gap above them. */
+@Composable
+private fun TwoButtons(top: Dp = 8.dp, buttons: @Composable RowScope.(Modifier) -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(top = top).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
+
+/** "63%" large beside "2.9 of 4.6 MB", over the bar. The only part that reads the moving numbers, so a tick redraws just this; its digits are tabular, so nothing jitters. */
 @Composable
 private fun DownloadProgress(state: () -> UpdateDialogState) {
     val d = state() as? UpdateDialogState.Downloading ?: return
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        WalkerTrack { DownloadWalker(d.percent, d.line, it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelProgressBar(d.percent?.let { it / 100f }, Modifier.weight(1f))
-            // Fixed room for "100%", so the bar doesn't jump as the number grows.
-            Box(Modifier.width(PERCENT_ROOM), contentAlignment = Alignment.CenterEnd) {
-                if (d.percent != null) SampleFitText(d.percentText, PERCENT_SAMPLE, t.numberMid)
-            }
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Not a live region: it changes five times a second. The bar carries the value for TalkBack.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (d.percent != null) Text(d.percentText, Modifier.weight(1f).alignByBaseline(), style = t.numberHero, maxLines = 1)
+            Text(d.line, Modifier.alignByBaseline(), style = t.caption.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-    // Not a live region: it changes five times a second. The bar carries the value for TalkBack.
-    SampleFitText(if (d.percent == null) "${d.percentText} ${d.line}" else d.line, PROGRESS_SAMPLE, t.body, color = muted)
-}
-
-/** Ready: the full bar with Jushi at its end, raising his arm. */
-@Composable
-private fun ArrivedProgress() = Column {
-    WalkerTrack { ArrivedWalker(it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        PixelProgressBar(1f, Modifier.weight(1f))
-        Box(Modifier.width(PERCENT_ROOM), contentAlignment = Alignment.CenterEnd) {
-            SampleFitText(PERCENT_SAMPLE, PERCENT_SAMPLE, MaterialTheme.pokiType.numberMid)
-        }
+        PixelProgressBar(d.percent?.let { it / 100f })
     }
 }
-
-/** The walker's track over the bar: as wide as the bar, so 0% and 100% are its two ends. */
-@Composable
-private fun WalkerTrack(walker: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    walker(Modifier.weight(1f))
-    Spacer(Modifier.width(PERCENT_ROOM))
-}
-
-/** Room beside the bar for "100%". */
-private val PERCENT_ROOM = 64.dp
-
-/** The widest the percentage gets. */
-internal const val PERCENT_SAMPLE = "100%"
-
-/** The widest progress line: the longest time-left form with the largest sizes. */
-internal const val PROGRESS_SAMPLE = "888.8 of 888.8 MB · 88m 88s left"
-
-/**
- * One line for text that changes often: the size is fitted once to [sample] (keyed on the style and width, not the text),
- * down to 80%, then an ellipsis. Digits are tabular, so the width holds still as they change.
- */
-@Composable
-private fun SampleFitText(text: String, sample: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) =
-    BoxWithConstraints(modifier) {
-        val measurer = rememberTextMeasurer()
-        val room = constraints.maxWidth
-        val fitted = remember(sample, style, room, measurer) {
-            val base = style.copy(fontFeatureSettings = "tnum")
-            var scale = 1f
-            while (scale > 0.8f && measurer.measure(sample, base.copy(fontSize = base.fontSize * scale), softWrap = false, maxLines = 1).size.width > room) {
-                scale = (scale - 0.05f).coerceAtLeast(0.8f)
-            }
-            base.copy(fontSize = base.fontSize * scale)
-        }
-        Text(text, color = color, style = fitted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-    }
-
-/** Two secondary buttons side by side in one face (Inter when either label needs it). */
-@Composable
-private fun ButtonPair(
-    first: String, firstSpoken: String, onFirst: () -> Unit,
-    second: String, secondSpoken: String, onSecond: () -> Unit,
-    secondShorter: List<String> = emptyList(),
-) = LabelGroup(listOf(first, second) + secondShorter) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelButton(first, onFirst, Modifier.weight(1f), style = PixelButtonStyle.Secondary, spokenText = firstSpoken)
-        PixelButton(second, onSecond, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = secondShorter, spokenText = secondSpoken)
-    }
-}
-
-/** "Skip this version" becomes "Skip" when half the row is too narrow (360 dp at 1.3×); the row keeps one face either way. */
-@Composable
-private fun LaterAndSkip(actions: UpdateDialogActions) = ButtonPair(
-    "Later", "Later, ask again in 3 days", actions.onLater,
-    "Skip this version", "Skip this version", actions.onSkip, secondShorter = listOf("Skip"),
-)
 
 /** the line under the update button, for example 18.5 MB then a restart. The size is left out when the release doesn't state it. */
 internal fun sizeLine(release: AppRelease): String {
     if (release.apkSize <= 0) return "Downloads here, then restarts ${AppIdentity.APP_NAME}. Your teams stay."
     val tenths = (release.apkSize + 50_000) / 100_000
     return "${tenths / 10}.${tenths % 10} MB download, then ${AppIdentity.APP_NAME} restarts. Your teams stay."
-}
-
-/** Null (a download is running) shows the searching pose. */
-internal fun poseFor(settled: UpdateDialogState?): BittoPose? = when (settled) {
-    null, is UpdateDialogState.Downloading -> null // the walker below is the mascot
-    UpdateDialogState.Offer -> BittoPose.Wave
-    UpdateDialogState.NeedsPermission -> BittoPose.Thinking
-    UpdateDialogState.Ready -> null // the walker below raises his arm
-    UpdateDialogState.Installing -> BittoPose.Determined
-    is UpdateDialogState.Failed -> BittoPose.Worried
 }
 
 // Previews: every state, in light, dark and 360 dp at 1.3× text.
