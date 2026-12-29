@@ -452,7 +452,7 @@ New logic
 
 Not checked
 - On a phone or emulator, and with TalkBack itself.
-- At 320 dp wide and in landscape: the boards are drawn at their own sizes only.
+- At 320 dp wide and sideways only the list, Summary, Defense, Threats, Speed and Damage are drawn; the grade's "vs Top 20" button then stands under the grade.
 - "A tournament team" in the Check against sheet with real teams: its picture uses a sample team.
 
 ## 6. Slot editor and pickers (38)
