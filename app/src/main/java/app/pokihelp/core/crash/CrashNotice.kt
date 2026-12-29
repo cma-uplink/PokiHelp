@@ -56,13 +56,13 @@ fun updateDialogMayOpen(crash: CrashNoticeState): Boolean = crash == CrashNotice
 fun crashReportUrl(log: String): String = crashIssueUrl(ISSUES_URL, log)
 
 /**
- * After a crash, once on the next launch: "<app> closed unexpectedly" with Report bug (the GitHub issue flow, the log filled
- * in) and Not now. Shows once per crash log: it counts as seen as soon as it opens, so a second crash at start can't loop it.
+ * After a crash, once on the next launch: "<app> closed unexpectedly" with Report bug ([onReport]: the Last crash page, where the
+ * log can be read before it is sent) and Not now. Shows once per crash log: it counts as seen as soon as it opens, so a second crash at start can't loop it.
  * Reads one small file off the main thread; nothing in previews and screenshot tests. [onState] follows the pop-up, so the
  * caller can hold the update dialog back while it is checked or open ([updateDialogMayOpen]).
  */
 @Composable
-fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> Unit = {}) {
+fun CrashNoticeHost(onReport: () -> Unit, onState: (CrashNoticeState) -> Unit = {}) {
     if (LocalInspectionMode.current) { LaunchedEffect(Unit) { onState(CrashNoticeState.DONE) }; return }
     val context = LocalContext.current
     val store = remember(context) { CrashLogStore(crashDir(context.applicationContext)) }
@@ -81,7 +81,7 @@ fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> 
     LaunchedEffect(l.name) { onState(CrashNoticeState.SHOWING) }
     fun close() { log = null; shown = null; onState(CrashNoticeState.DONE) }
     PixelDialog(onDismissRequest = ::close) {
-        CrashNoticeBody(onReport = { openIssue(crashReportUrl(l.text)); close() }, onLater = ::close)
+        CrashNoticeBody(onReport = { close(); onReport() }, onLater = ::close)
     }
 }
 
@@ -96,6 +96,6 @@ fun CrashNoticeBody(onReport: () -> Unit, onLater: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val m = Modifier.weight(1f).fillMaxHeight()
         PixelButton("Not now", onLater, m, style = PixelButtonStyle.Secondary)
-        PixelButton("Report bug", onReport, m, spokenText = "Report bug on GitHub")
+        PixelButton("Report bug", onReport, m)
     }
 }

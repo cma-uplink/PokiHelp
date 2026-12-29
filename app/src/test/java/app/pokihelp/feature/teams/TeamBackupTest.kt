@@ -6,11 +6,11 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.collection.OwnedAdded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import app.pokihelp.feature.backup.backupMessage
 
 class TeamBackupTest {
     private val rain = Team(
@@ -108,12 +108,6 @@ class TeamBackupTest {
         assertEquals("Rain v2", m.teams[1].name)
     }
 
-    @Test fun restoreMessages() {
-        assertEquals("Restored 2 teams. 1 was added as a copy. 3 were already here. 1 couldn't be read.", restoreMessage(MergeResult(emptyList(), 1, 1, 3), 1))
-        assertEquals("Nothing new to restore. 1 was already here.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0))
-        assertEquals("Restored 1 team.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0))
-    }
-
     @Test fun ownedRoundTripAndOlderBackupsHaveNone() {
         val b = OwnedBuild("b1", "Rain set", rain.slots[0])
         val owned = listOf(OwnedEntry("pelipper", listOf(b), 4), OwnedEntry("incineroar"))
@@ -138,20 +132,6 @@ class TeamBackupTest {
         assertEquals(listOf("1"), o.builds.map { it.id })
         assertEquals(30, o.builds[0].label.length)
         assertEquals(listOf("earthquake", null, null, null), o.builds[0].slot.moves)
-    }
-
-    @Test fun restoreMessageSaysWhatMyPokemonGained() {
-        assertEquals("Restored 1 team. Added 5 Pokémon and 2 builds to My Pokémon.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0, OwnedAdded(emptyList(), 5, 2)))
-        assertEquals("No new teams. 1 was already here. Added 1 build to My Pokémon.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0, OwnedAdded(emptyList(), 0, 1)))
-        assertEquals("Nothing new to restore. 1 was already here.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0, OwnedAdded(emptyList(), 0, 0)))
-        assertEquals("Restored 1 team. My Pokémon couldn't be restored.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0, null, ownedFailed = true))
-        assertEquals("No new teams. My Pokémon couldn't be restored.", restoreMessage(MergeResult(emptyList(), 0, 0, 0), 0, null, ownedFailed = true))
-    }
-
-    @Test fun restoreMessageSaysWhatElseCameBack() {
-        val none = MergeResult(emptyList(), 0, 0, 0)
-        assertEquals("Restored 1 team. Added 3 matches, 1 season and 2 favorites.", restoreMessage(none.copy(added = 1), 0, extras = ExtrasRestored(listOf("3 matches", "1 season", "2 favorites"))))
-        assertEquals("No new teams. No room for 4 more. Couldn't restore seasons.", restoreMessage(none, 0, extras = ExtrasRestored(failed = listOf("seasons"), noRoom = 4)))
     }
 
     @Test fun badExtrasAreLeftOutAloneAndOldBackupsHaveNone() {

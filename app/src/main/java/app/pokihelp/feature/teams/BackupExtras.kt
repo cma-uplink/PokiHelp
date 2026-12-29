@@ -142,11 +142,14 @@ internal fun hasTooMuch(root: JsonObject): Boolean {
         (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX } }
 }
 
+/** One part a restore added to: "matches" and how many; no [count] for a part that has none (settings). */
+data class PartAdded(val many: String, val count: Int? = null)
+
 /**
- * What a restore did with the extras, in words: [added] ("3 matches"), [failed] ("matches"), [noRoom] (entries past a list's
+ * What a restore did with the extras: [added], [failed] ("matches"), [noRoom] (entries past a list's
  * limit) and [noTeam] (versions of teams that aren't on this phone).
  */
-data class ExtrasRestored(val added: List<String> = emptyList(), val failed: List<String> = emptyList(), val noRoom: Int = 0, val noTeam: Int = 0)
+data class ExtrasRestored(val added: List<PartAdded> = emptyList(), val failed: List<String> = emptyList(), val noRoom: Int = 0, val noTeam: Int = 0)
 
 /** The stores behind [BackupExtras]. Restoring only adds: nothing on the phone is removed or changed. */
 class BackupStores(
@@ -190,10 +193,10 @@ class BackupStores(
             history = backup.history.entries.groupBy({ moved[it.key] ?: it.key }, { it.value }).mapValues { it.value.flatten() },
             blocks = backup.blocks.map { b -> b.teamId?.let(moved::get)?.let { b.copy(teamId = it) } ?: b },
         )
-        val added = mutableListOf<String>()
+        val added = mutableListOf<PartAdded>()
         val failed = mutableListOf<String>()
         var noRoom = 0
-        fun said(ok: Boolean, n: Int, one: String, many: String) { if (!ok) failed += many else if (n > 0) added += if (n == 1) "1 $one" else "$n $many" }
+        fun said(ok: Boolean, n: Int, many: String) { if (!ok) failed += many else if (n > 0) added += PartAdded(many, n) }
         if (e.matches.isNotEmpty()) {
             val unreadable = matches.state.first().unreadable
             var n = 0
@@ -207,7 +210,7 @@ class BackupStores(
                 noRoom += new.size - fit.size
                 now + fit
             }
-            said(ok, n, "match", "matches")
+            said(ok, n, "matches")
         }
         if (e.seasons.isNotEmpty()) {
             var n = 0
@@ -216,7 +219,7 @@ class BackupStores(
                 n = new.size
                 now + new
             }
-            said(ok, n, "season", "seasons")
+            said(ok, n, "seasons")
         }
         if (e.savedCalcs.isNotEmpty()) {
             var n = 0
@@ -236,27 +239,27 @@ class BackupStores(
             } catch (x: IOException) {
                 false
             }
-            said(wrote && read, n, "saved calc", "saved calcs")
+            said(wrote && read, n, "saved calcs")
         }
         if (e.favorites.isNotEmpty() || e.settings.isNotEmpty() || e.shinySpecies.isNotEmpty()) {
             val n = preferences.restore(e.favorites, e.settings, e.shinySpecies)
-            said(n != null, n?.favorites ?: 0, "favorite", if (n == null) "favorites and settings" else "favorites")
-            if (n != null && n.shiny > 0) added += if (n.shiny == 1) "1 shiny mark" else "${n.shiny} shiny marks"
-            if (n != null && n.settings > 0) added += "settings"
+            said(n != null, n?.favorites ?: 0, if (n == null) "favorites and settings" else "favorites")
+            if (n != null && n.shiny > 0) added += PartAdded("shiny marks", n.shiny)
+            if (n != null && n.settings > 0) added += PartAdded("settings")
         }
-        if (e.drills.isNotEmpty()) drills.restore(e.drills).let { n -> if (n == null) failed += "drill scores" else if (n > 0) added += "drill scores" }
+        if (e.drills.isNotEmpty()) drills.restore(e.drills).let { n -> if (n == null) failed += "drill scores" else if (n > 0) added += PartAdded("drill scores") }
         // A block of a team that isn't here would never hold; a wider block on the phone already covers a narrower one.
         val blocked = e.blocks.filter { it.teamId == null || teamIds != null && it.teamId in teamIds }
         if (blocked.isNotEmpty() && blocks != null) {
             var n = 0
             val ok = blocks.update { now -> blocked.fold(now, ::withBlock).also { next -> n = next.count { it !in now } } }
-            said(ok, n, "Don't suggest entry", "Don't suggest entries")
+            said(ok, n, "Don't suggest entries")
         }
         val known = e.history.filterKeys { teamIds != null && it in teamIds }
         if (teamIds == null && e.history.isNotEmpty()) failed += "team versions"
         if (known.isNotEmpty()) {
             val v = history.merge(known)
-            said(v != null, v?.added ?: 0, "team version", "team versions")
+            said(v != null, v?.added ?: 0, "team versions")
             noRoom += v?.noRoom ?: 0
         }
         val noTeam = if (teamIds == null) 0 else e.history.values.sumOf { it.size } - known.values.sumOf { it.size }

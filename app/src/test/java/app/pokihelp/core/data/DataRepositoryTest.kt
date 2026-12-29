@@ -46,6 +46,37 @@ class DataRepositoryTest {
         assertEquals(200L, repo().load().dataVersion)   // survives restart
     }
 
+    /** Settings: Check data says there is newer data, Load puts it in use. */
+    @Test fun aFoundUpdateWaitsForLoad() = runTest {
+        val r = repo(); r.load()
+        served = json(200)
+        assertEquals(UpdateResult.UP_TO_DATE, r.findUpdate())
+        assertEquals(200L, r.found.value)
+        assertEquals("nothing changes before Load", 100L, r.data.value!!.dataVersion)
+        assertEquals(100L, repo().load().dataVersion)
+        assertEquals(UpdateResult.UPDATED, r.loadFound())
+        assertEquals(200L, r.data.value!!.dataVersion)
+        assertEquals(null, r.found.value)
+        assertEquals(200L, repo().load().dataVersion)
+    }
+
+    @Test fun nothingFoundLeavesNothingToLoad() = runTest {
+        val r = repo(); r.load()
+        served = json(100)
+        assertEquals(UpdateResult.UP_TO_DATE, r.findUpdate())
+        assertEquals(null, r.found.value)
+        assertEquals(UpdateResult.UP_TO_DATE, r.loadFound())
+        served = null
+        assertEquals(UpdateResult.FAILED, r.findUpdate())
+    }
+
+    @Test fun theAutomaticCheckStillLoadsAtOnce() = runTest {
+        val r = repo(); r.load()
+        served = json(200); r.findUpdate()
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate(force = true))
+        assertEquals(null, r.found.value)
+    }
+
     @Test fun olderOrSameVersionIsIgnored() = runTest {
         val r = repo(); r.load()
         served = json(100)
