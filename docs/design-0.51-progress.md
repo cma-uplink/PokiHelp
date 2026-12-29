@@ -646,34 +646,68 @@ Shared parts: `EngineParts.kt` is new and shared with part two. In `PixelButton`
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| V1 | V1-battle-plan | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | Likely leads computed in PairPlay but not in BringPlan, without a reason text. Reasons for lead, back and leave home exist. Answers card not drawn. | no |
-| V1 | V1-battle-plan-font-1.3 | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | As V1. | no |
-| V1 | V1-battle-plan-tablet | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | As V1, plus new two-pane layout with grid and notes open. | no |
-| V1a | V1a-battle-plan-no-foe | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | change | State exists as "Choose at least one of their Pokémon"; text differs, "Your team" reading stays. | no |
-| V1b | V1b-battle-plan-clipboard | feature/battle/PlannerScreen.kt, feature/battle/TheirPaste.kt | change | App uses a snackbar; design an inline line. | no |
-| V2 | V2-matchup-grid | feature/battle/MatchupGridCard.kt, core/domain/brain/MatchupGrid.kt | needs logic | App: five tones from highest rolls; design: win, even, lose from lowest and highest rolls. Speeds not in GridCell; own page new. | no |
-| V2a | V2a-matchup-grid-trick-room | feature/battle/MatchupGridCard.kt, core/domain/brain/MatchupGrid.kt | needs logic | As V2; Trick Room switch exists, blinking changed squares new. | no |
-| V3 | V3-meta-check | feature/battle/MetaCheckScreen.kt, feature/battle/TopTeams.kt | needs logic | Team-wide "Only one sure answer" line missing (exists per matchup). Top 20 matches. App reasons, leads and stay-home not drawn. | no |
-| V4 | V4-compare-teams | feature/battle/CompareTeamsScreen.kt, feature/battle/CompareTeamsLogic.kt | change | Same rows; tap for meaning new; app's sprites, grade boxes and names under answers not drawn. | no |
-| V5 | V5-board | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | change | New order, damage for all moves at once, one-line turn order. App's speed chart, ties, priority and Intimidate switch not drawn. | no |
-| V5 | V5-board-tablet | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | needs logic | Field panel needs Helping Hand, Friend Guard, auras and critical hit: BoardField lacks them. | no |
-| V5a | V5a-board-pokemon | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | needs logic | Defense, Sp. Atk and Sp. Def stages and "Edit set" missing; HP is a stepper; statuses exist. | no |
-| V5b | V5b-board-move | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | new | Hit data exists, shown inline under the card today; sheet and "Open in Calc" new. | no |
-| V5c | V5c-board-empty | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt, feature/board/BoardViewModel.kt | change | App fills first team and most used foes itself, so empty is rare; "Use a team" button new. | no |
-| V6 | V6-share-sheet | feature/teams/TeamDataUi.kt, feature/teams/share/TeamShareUi.kt | change | Same five actions exist in the team menu; own sheet order and "Copied" message to match. | no |
-| V7 | V7-share-picture-team | feature/teams/share/ShareCardLayout.kt, feature/teams/share/ShareCardRenderer.kt | change | Grade, score and legal line are not on the card today; fixed 1080 × 1350 replaces a height that follows content. | no |
-| V7a | V7a-share-picture-preview | feature/teams/share/TeamShareUi.kt | restyle | Preview sheet exists with Share and Close. | no |
-| V7b | V7b-share-picture-tiers | feature/meta/TierCard.kt | change | Legal line new; app limits D to 14 "+N more". Title is fixed for usage tiers, no user name for the list. | no |
-| V7c | V7c-share-picture-meta | feature/meta/MetaWeekCard.kt | needs logic | Live data has no usage share or point change. App draws 5 rising, 5 falling, 3 new by places; design top ten list. | no |
-| V7d | V7d-share-picture-build-around | feature/teams/brainui/AroundCard.kt | change | App: strengths, five partners, grade. Design: anchor set, three partners, three threats (GuidedBuild.weakSpots). Legal line new. | no |
-| V8 | V8-qr-sheet | feature/teams/share/TeamShareUi.kt, core/qr/QrCode.kt | change | Level M and quiet edge match; full brightness is new (app only shows a tip). | no |
-| V8a | V8a-qr-too-big | feature/teams/share/TeamShareUi.kt | change | App says copy as Showdown text; design offers "Copy team code". | no |
-| V9 | V9-import-sheet | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt, feature/teams/TeamsViewModel.kt | change | Preview exists for shares and QR, but Paste imports at once. Rename new; "level changed to 50" note missing in parser. | no |
-| V9a | V9a-import-loading | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt | change | Only links show loading, with Cancel; 200 ms delay new. | no |
-| V9b | V9b-import-not-a-team | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt, feature/teams/TeamsScreen.kt | change | Text exists; Paste shows only a snackbar. "Paste again" new. App also names unknown Pokémon and too-long text. | no |
-| V9c | V9c-import-no-connection | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt | change | "Couldn't get the paste" with Try again exists; app also has "Paste not found". | no |
-| V10 | V10-team-sheet | feature/export/TeamSheetScreen.kt, feature/export/SheetLayout.kt, feature/export/CheatSheet.kt | change | Both pages in preview, stat line, legal line, notes lines, game plan, win marks and all-six hit table are new; data exists. | no |
-| V10a | V10a-team-sheet-pages | feature/export/TeamSheetScreen.kt, feature/export/SheetLayout.kt, feature/export/CheatSheet.kt | change | App has speed tiers (20 foes, Tailwind) and key calcs both ways (8 foes), continuing pages; design one hit table, one page. | no |
+| V1 | V1-battle-plan | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | The likely lead and its reason come from the pair judge. "Other options" and "Answers to their team" stay, closed. Every row opens its whole reasons. | yes |
+| V1 | V1-battle-plan-font-1.3 | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | As V1. | yes |
+| V1 | V1-battle-plan-tablet | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | needs logic | As V1; the left pane is 480 dp at most and keeps "Other options". | yes |
+| V1a | V1a-battle-plan-no-foe | feature/battle/PlannerScreen.kt, core/domain/brain/BattlePlanner.kt | change | Data only. | yes |
+| V1b | V1b-battle-plan-clipboard | feature/battle/PlannerScreen.kt, feature/battle/TheirPaste.kt | change | Data only. | yes |
+| V2 | V2-matchup-grid | feature/battle/MatchupGridCard.kt, core/domain/brain/MatchupGrid.kt | needs logic | Opens in place in Battle plan. Five tones: a doubled mark is a clear win or loss. Squares are under 44 dp at 320 dp. | yes |
+| V2a | V2a-matchup-grid-trick-room | feature/battle/MatchupGridCard.kt, core/domain/brain/MatchupGrid.kt | needs logic | As V2. The changed squares blink once, not with Reduce motion. | yes |
+| V3 | V3-meta-check | feature/battle/MetaCheckScreen.kt, feature/battle/TopTeams.kt | needs logic | A tap on a team opens who leads, who stays home and all reasons; a tap on the answer line lists all such foes. | yes |
+| V4 | V4-compare-teams | feature/battle/CompareTeamsScreen.kt, feature/battle/CompareTeamsLogic.kt | change | Rows are 26 dp and explained as a group on a tap; hyphens in names don't break. | yes |
+| V5 | V5-board | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | change | Rows of a card are one target. The chosen moves, ties and the speed chart are under "Turn order". | yes |
+| V5 | V5-board-tablet | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | needs logic | The field's groups are "Your side", "Foes' side" and "On the field", because both sides attack here. | yes |
+| V5a | V5a-board-pokemon | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | needs logic | Shows where the set comes from. | yes |
+| V5b | V5b-board-move | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt | new | Says when the Calc can't take a stage of the target. | yes |
+| V5c | V5c-board-empty | feature/board/BoardScreen.kt, feature/board/BoardLogic.kt, feature/board/BoardViewModel.kt | change | Shown after "Clear": the app still fills the board on the first visit. | yes |
+| V6 | V6-share-sheet | feature/teams/TeamDataUi.kt, feature/teams/share/TeamShareUi.kt | change | The picture, QR and copy icons are the app's own. | yes |
+| V7 | V7-share-picture-team | feature/teams/share/ShareCardLayout.kt, feature/teams/share/ShareCardRenderer.kt | change | The orb is 16 dp, not 20, so its pixels stay whole. The code is larger than the sample one: a team needs more modules. | yes |
+| V7a | V7a-share-picture-preview | feature/teams/share/TeamShareUi.kt | restyle | Data only. | yes |
+| V7b | V7b-share-picture-tiers | feature/meta/TierCard.kt | change | Source and date beside the format; no regulation on live ranks, which have none. A long list gets sprites of 24 dp, then smaller gaps, and "+N more". | yes |
+| V7c | V7c-share-picture-meta | feature/meta/MetaWeekCard.kt | needs logic | Live data shows ranks and places, no percent. Two source lines make the rows a little lower. | yes |
+| V7d | V7d-share-picture-build-around | feature/teams/brainui/AroundCard.kt | change | The grade stands at the end, and "also ..." names the two other partners. | yes |
+| V8 | V8-qr-sheet | feature/teams/share/TeamShareUi.kt, core/qr/QrCode.kt | change | The code is as large as the sheet allows. | yes |
+| V8a | V8a-qr-too-big | feature/teams/share/TeamShareUi.kt | change | A name over 60 letters is cut in the title. | yes |
+| V9 | V9-import-sheet | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt, feature/teams/TeamsViewModel.kt | change | The name row is 48 dp high. Paste, scan, share and links all come here. | yes |
+| V9a | V9a-import-loading | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt | change | Only a link loads, so only a link shows it. | yes |
+| V9b | V9b-import-not-a-team | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt, feature/teams/TeamsScreen.kt | change | Also names Pokémon that are not in the game, and says when a text is too long. | yes |
+| V9c | V9c-import-no-connection | feature/teams/IncomingTeamSheet.kt, feature/teams/IncomingTeam.kt | change | "Paste not found" stays, without "Try again". | yes |
+| V10 | V10-team-sheet | feature/export/TeamSheetScreen.kt, feature/export/SheetLayout.kt, feature/export/CheatSheet.kt | change | Three pages, not two: their best hits have a page. The pinned bar keeps the app's line above it. | yes |
+| V10a | V10a-team-sheet-pages | feature/export/TeamSheetScreen.kt, feature/export/SheetLayout.kt, feature/export/CheatSheet.kt | change | Adds page numbers, the source line, a second Speed with Tailwind, eight foes, not six, and a third page with their best hits. "Notes" stands on the last page when page 2 is full. | yes |
+
+### Batch 8: differences and notes
+
+Compared: 28 of 28, light and dark, on pictures made by the tests.
+
+General
+- Bring 4, leads, matchups and verdicts are the planner's and the pair judge's own; no win percentage is shown.
+- Rows that can be tapped are 48 dp where a board has 44 dp. The rows of Compare teams (26 dp) and of a card on the Board (24 dp) share one target.
+- At 320 dp the squares of the matchup grid are smaller than 44 dp, because six of them stand on one line.
+- A move name on the Board gets smaller before it is cut.
+
+Kept, on no board
+- Battle plan: "Other options", "Answers to their team", all reasons behind a tap.
+- Board: the source of a set, "Intimidate on entry", the chosen moves, ties and the speed chart under "Turn order", the first fill, the "?".
+- Import: the other messages (paste not found, too long, Pokémon not in the game), the notes on what changed.
+- Team sheet: a tap shows a page large; each foe's best hit on yours with the KO; the Speeds with Tailwind; eight foes.
+
+Gone
+- Team picture: item icons, type chips, nature arrows, the date. Meta picture: rising, falling and new as lists, now the first ten. Build around picture: the strengths. Tier picture: its own letter colours. Sheet: the sprites. QR: the tip on brightness, now the screen is made bright.
+- Teams: "Paste" no longer saves at once; it opens the preview, with its notes, first.
+
+New logic, tested
+- Battle plan: their likely lead with a reason (pair judge), both Speeds in a square, "Only one sure answer" across all teams (read under Trick Room when the plan is).
+- Battle plan and Meta check: another team shows at once with a loading sign, never with the results of the one before.
+- Board: all stages, Aurora Veil, Helping Hand, Friend Guard, auras and critical hits, all through the Calc's engine. The saved board moved to version 3, with a tested migration. Weather Ball shows its type and power in the weather.
+- Import: a note when a level or EVs were changed.
+- Pictures are 1080 x 1350. A test reads the QR code's modules back out of the drawn picture.
+
+Not taken over
+- "Open in Calc" leaves the target's stages behind, because the Calc has none for the defender. The sheet says so when it matters.
+- "Image" on the team sheet is page 1 only.
+
+Not checked
+- A real phone, a camera on the QR code, a printed page, TalkBack by ear.
 
 ## 9. Meta (25)
 

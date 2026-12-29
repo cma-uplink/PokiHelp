@@ -91,13 +91,13 @@ internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route
 
 /**
  * Whether [route] takes the window's whole width instead of [app.pokihelp.core.designsystem.MaxContentWidth]: the list tabs, Home, a team, Calc with Vs the meta, the match log, the
- * tracker, Settings, Stat tiers and All tools where a page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
+ * tracker, Settings, Stat tiers, All tools, the battle plan and the board where a page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
  */
 internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: Dp): Boolean = when {
     route == Routes.POKEMON -> true
     route == Routes.COLLECTION -> widthClass == WidthClass.Expanded
     route == Routes.COMPARE -> widthClass != WidthClass.Compact // its numbers and its damage stand side by side
-    else -> (opensBeside(route) || route == Routes.HOME || route == Routes.TEAM || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER || route == Routes.SPEED || route == Routes.PRO || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
+    else -> (opensBeside(route) || route == Routes.HOME || route == Routes.TEAM || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER || route == Routes.SPEED || route == Routes.PRO || route == Routes.PLANNER || route == Routes.BOARD || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
 }
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */

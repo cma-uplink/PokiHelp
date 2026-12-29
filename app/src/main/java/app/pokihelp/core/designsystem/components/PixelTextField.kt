@@ -41,9 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -108,7 +108,7 @@ fun PixelTextField(
 /**
  * The 56x40 number box in its 48dp target (A9-08): digits only, up to three, with the number keyboard. A tap selects what is in it, so
  * typing replaces it. [text] is what it shows; [onText] gets the digits typed (empty while the box is empty). [spoken] is its
- * TalkBack label. [hint] ("0 to 32") stands beside the box while it is being typed in (Z10b).
+ * TalkBack label. [hint] ("0 to 32") stands beside the box while it is being typed in (Z10b). [suffix] ("%") follows the number, except while the hint says it.
  */
 @Composable
 fun DigitsBox(
@@ -148,9 +148,9 @@ fun DigitsBox(
                         .semantics { contentDescription = spoken },
                     textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
                     singleLine = true, cursorBrush = SolidColor(c.onSurface),
-                    visualTransformation = if (suffix.isEmpty()) VisualTransformation.None else SuffixText(suffix),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focusManager.clearFocus() }),
+                    visualTransformation = if (suffix.isEmpty() || focused && hint != null) VisualTransformation.None else SuffixText(suffix),
                 )
             }
         }

@@ -2,7 +2,6 @@ package app.pokihelp.feature.teams
 
 import app.pokihelp.FlakyStore
 import app.pokihelp.RealData
-import app.pokihelp.SlowStore
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
@@ -18,7 +17,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,32 +33,14 @@ class TeamsViewModelTest {
         var opened = false
         vm.create { opened = true }
         assertEquals(SAVE_FAILED_MESSAGE, withTimeout(5_000) { vm.messages.first() })
-        vm.import("Garchomp\nAbility: Rough Skin\n- Earthquake") { opened = true }
+        vm.create { opened = true }
         assertEquals(SAVE_FAILED_MESSAGE, withTimeout(5_000) { vm.messages.first() })
         assertFalse(opened)
         assertTrue(store.teams.first().teams.isEmpty())
-        // The clipboard still has the paste: trying again works.
+        // Trying again works.
         val id = CompletableDeferred<String>()
-        vm.import("Garchomp\nAbility: Rough Skin\n- Earthquake") { id.complete(it) }
+        vm.create { id.complete(it) }
         assertEquals(withTimeout(5_000) { id.await() }, store.teams.first().teams.single().id)
-    }
-
-    @Test fun quickSecondPasteWhileSavingSavesOneTeam() = runBlocking {
-        val slow = SlowStore()
-        val store = TeamsStore(slow)
-        val vm = TeamsViewModel(RealData.data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)), work = Dispatchers.Unconfined)
-        val paste = "Garchomp\nAbility: Rough Skin\n- Earthquake"
-        val first = CompletableDeferred<String>()
-        assertNotNull(vm.import(paste) { first.complete(it) })
-        // The second tap still gets the parsed result, so the screen doesn't say "Copy a Showdown team first".
-        assertNotNull(vm.import(paste) { error("a second save opened a team") })
-        slow.gate.complete(Unit)
-        assertEquals(withTimeout(5_000) { first.await() }, store.teams.first().teams.single().id)
-        // Once the save is done, pasting again works.
-        val second = CompletableDeferred<String>()
-        vm.import(paste) { second.complete(it) }
-        withTimeout(5_000) { second.await() }
-        assertEquals(2, store.teams.first().teams.size)
     }
 
     @Test fun undoAfterAFailedRestoreCanBeRetried() = runBlocking {

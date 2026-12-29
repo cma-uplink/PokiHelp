@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +44,6 @@ import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -276,21 +273,6 @@ internal fun NatureValue(nature: Nature, colour: Color) = Row(
 ) {
     SelectValue(nature.displayName, colour, Modifier.weight(1f, fill = false))
     NatureChange(nature, MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
-}
-
-/** After an import that changed or dropped something: what happened, then open the team. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss: () -> Unit) {
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Imported with notes", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(notes) { NoteRow(it) }
-            }
-            PixelButton("Open team", onOpen, Modifier.fillMaxWidth(), icon = PixelIcons.chevronRight)
-        }
-    }
 }
 
 /** Warn icon + sentence: every warning reads as an icon and words, never color alone. */

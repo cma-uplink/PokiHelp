@@ -17,12 +17,8 @@ import app.pokihelp.core.domain.drills.DrillMode
 import app.pokihelp.core.domain.drills.drillSet
 import app.pokihelp.core.domain.pro.StubBattleEngine
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
-import app.pokihelp.core.domain.pro.prep.MassCalcs
-import app.pokihelp.core.domain.pro.prep.StubMassCalc
 import app.pokihelp.feature.calc.CalcViewModel
-import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.buildState
-import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.newSpeciesSide
 import app.pokihelp.feature.dex.itemUsers
@@ -259,10 +255,10 @@ class LiveEverywhereTest {
         val top40 = ladder.take(40).toHashSet() // Drill.sprites holds species ids
         assertTrue(drills.isNotEmpty() && drills.all { d -> d.sprites.all { it in top40 } })
         val team = Team("t", "Mine", listOf(TeamSlot("garchomp", moves = listOf("earthquake", null, null, null))))
-        val sheet = sheetContent(team, data, true, r.bestUsage(true, data), MassCalcs.create(), full = false, cheat = true, player = "", date = "")
+        val sheet = sheetContent(team, data, true, r.bestUsage(true, data), null, full = false, cheat = true, player = "", date = "")
         assertEquals("$credit · https://championsbattledata.com/", sheet.cheat!!.source) // paper cannot link: the address is printed
-        assertEquals(calcNote(MassCalcs.create(), live = true), sheet.cheat.calcNote)
-        assertTrue("typical nature and SP" in calcNote(MassCalcs.create(), live = true) && "typical nature and SP" in calcNote(StubMassCalc, live = true))
+        assertEquals(calcNote(live = true), sheet.cheat.calcNote)
+        assertTrue("typical nature and SP" in calcNote(live = true) && "typical nature and SP" !in calcNote())
         assertTrue(sheet.cheat.tiers.any { !it.mine })
         assertEquals(credit, bestSourceText(best))
     }
@@ -443,7 +439,7 @@ class LiveEverywhereTest {
             val surfaces = mapOf<String, String?>(
                 "calc" to buildState(defaultInputs(data).let { it.copy(field = it.field.copy(doubles = true)) }, data, usage = BestUsagePair(best, best)).meta?.source,
                 "counter" to buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), best).sourceLabel,
-                "sheet" to sheetContent(Team("t", "Mine", listOf(TeamSlot("garchomp"))), data, true, best, MassCalcs.create(), false, true, "", "").cheat?.source,
+                "sheet" to sheetContent(Team("t", "Mine", listOf(TeamSlot("garchomp"))), data, true, best, null, false, true, "", "").cheat?.source,
                 "source line" to bestSourceText(best),
             )
             assertEquals("Smogon, Nov 2026", surfaces["calc"])

@@ -98,7 +98,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.BestSixOptions
-import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
@@ -106,12 +105,15 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.teams.share.CardShareSheet
 import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.feature.teams.share.cardDate
 import app.pokihelp.feature.teams.share.cardSubLine
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import app.pokihelp.core.domain.brain.TeamBrain
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). With an anchor ([around] from the route, or
@@ -260,7 +262,7 @@ fun BestSixScreen(
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
-    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format, role) { sharing = false }
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, engine, format, role) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -432,18 +434,24 @@ private fun KindRow(team: BestTeam, onKind: (BestKind) -> Unit) {
     }
 }
 
-/** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
+/** The Build around picture in its preview: the anchor's set, its partners with their first reason, and who threatens it. */
 @Composable
-private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, brain: TeamBrain?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val name = displayName(data, anchor)
-    val card = remember(team, data, name, profile, format, role) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate()), role) }
-    if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
-    val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
+    val sub = cardSubLine(format, data.regulation, null)
+    val spoken = remember(team, name) { "Build around $name: " + team.members.sortedBy { it.slotIndex }.mapNotNull { m -> team.slots.getOrNull(m.slotIndex)?.speciesId?.let { displayName(data, it) } }.joinToString(", ") }
     CardShareSheet(
-        "Share as image", spoken, card, { dark -> renderAroundCard(context, card, dark) }, card.title, "Share team picture", "around-card.png",
-        // No snackbar on this screen: a failed share shows as a note in the sheet.
-        onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
+        spoken, listOf(team, name, format, role, brain),
+        { dark ->
+            val card = withContext(Dispatchers.Default) {
+                aroundCardContent(team, data, name, brain?.let { b -> aroundThreats(b, team.slots[0]) { ensureActive() } }.orEmpty(), sub, role)
+            }
+            renderAroundCard(context, checkNotNull(card) { "unknown anchor" }, dark)
+        },
+        "Build around $name", "Share team picture", "around-card.png",
+        // No snackbar on this screen: a failed share shows as a note in the preview.
+        onMessage = null, onDismiss = onDismiss,
     )
 }
 

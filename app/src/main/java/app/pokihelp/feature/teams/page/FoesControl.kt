@@ -186,5 +186,5 @@ internal fun FoeImport(vm: IncomingTeamViewModel, data: GameData, onFoes: (Foes.
     IncomingSheet(state, "Check against this team?", "Check against it", {
         (state as? IncomingState.Preview)?.result?.let { onFoes(Foes.Team(it.name?.let(::teamLabel) ?: "Pasted team", it.slots)) }
         vm.dismiss()
-    }, vm::retry, vm::dismiss)
+    }, vm::retry, vm::dismiss, { vm.handle(it, latest) })
 }

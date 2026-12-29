@@ -14,7 +14,7 @@ class TeamCardShareTest {
         assertTrue(source.contains("SheetAction(\"Share picture\", Glyphs.picture.icon) { onSharePicture(id) }")) // the app's own team card, one tap
         assertFalse(source.contains("SheetAction(\"Export\""))
         assertTrue(source.contains("TeamEditorWithShare(team, data, say)"))
-        assertTrue(source.contains("ActionSheet(\"Share \${team.name.ifBlank { \"team\" }}\", shareActions("))
+        assertTrue(source.contains("ActionSheet(\"Share\", shareActions("))
     }
 
     @Test fun shareActionsKeepEveryWayToShare() {

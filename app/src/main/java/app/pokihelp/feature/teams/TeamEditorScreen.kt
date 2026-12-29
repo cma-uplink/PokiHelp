@@ -58,6 +58,7 @@ import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.coresOffered
 import app.pokihelp.feature.teams.page.mostUsed
+import app.pokihelp.feature.teams.share.COPIED
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.feature.teams.share.teamCodeToCopy
@@ -153,14 +154,14 @@ fun TeamEditorScreen(
                             onCopy = {
                                 scope.launch {
                                     copyText(clipboard, s.ui.team.name, formatShowdownTeam(s.ui.team, data))
-                                    onMessage("Team copied as Showdown text")
+                                    onMessage(COPIED)
                                 }
                             },
                             onCopyCode = {
                                 scope.launch {
                                     val code = teamCodeToCopy(s.ui.team, data) ?: return@launch onMessage("Add a Pokémon to share this team")
                                     copyText(clipboard, s.ui.team.name, code)
-                                    onMessage("Team code copied")
+                                    onMessage(COPIED)
                                 }
                             },
                             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) }, onShareImage = onShareImage, onShowQr = onShowQr,

@@ -1045,7 +1045,7 @@ fun PokiHelpAppUi(
                             composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) { message, undo ->
                                 scope.launch { if (snackbar.showResult(message, null, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo() }
                             } } ?: LoadingSkeleton() } }
-                            composable(Routes.BOARD) { Dissolving { data?.let { BoardScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.BOARD) { entry -> Dissolving { data?.let { BoardScreen(it, onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton() } }
                             composable(Routes.RULES) { entry -> Dissolving { data?.let { RulesScreen(it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let {

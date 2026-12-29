@@ -1,6 +1,7 @@
 package app.pokihelp.feature.board
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.feature.calc.FIELD_WIDE_ABILITIES
 import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.teams.legalSp
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -26,10 +28,11 @@ private data class SavedSpot(val spot: String, val mon: BoardMon)
 
 /**
  * Version 2 (0.32) saves the [touchedSpots] by name. [touched] is the sides (mine = true) with a touched spot: the only flag
- * version 1 had, still written so an older build reads the board as before.
+ * version 1 had, still written so an older build reads the board as before. Version 3 (0.51) has a stage for each stat; before it,
+ * the Attack stage stood for whichever stat a move attacked with, so an older save's stage is read for Sp. Atk too.
  */
 @Serializable
-private data class SavedBoard(val version: Int = 2, val mons: List<SavedSpot>, val field: BoardField, val touched: List<Boolean>, val touchedSpots: List<String> = emptyList())
+private data class SavedBoard(val version: Int = 3, val mons: List<SavedSpot>, val field: BoardField, val touched: List<Boolean>, val touchedSpots: List<String> = emptyList())
 
 // Own Json, as LastCalc: defaults are written so a later change of a default never changes what a saved board means.
 private val boardJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
@@ -55,14 +58,15 @@ fun encodeBoard(board: SavedBoardState): String = boardJson.encodeToString(
 fun decodeBoard(text: String?, data: GameData): SavedBoardState? {
     if (text.isNullOrBlank()) return null
     val root = runCatching { boardJson.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+    val oneAttackStage = ((root["version"] as? JsonPrimitive)?.intOrNull ?: 1) < 3
     val mons = LinkedHashMap<Spot, BoardMon>()
     val dropped = HashSet<Spot>()
     (root["mons"] as? JsonArray).orEmpty().forEach { e ->
         val saved = runCatching { boardJson.decodeFromJsonElement(SavedSpot.serializer(), e) }.getOrNull() ?: return@forEach
         val spot = Spot.entries.firstOrNull { it.name == saved.spot } ?: return@forEach
-        if (spot !in mons) knownMon(data, saved.mon)?.let { mons[spot] = it } ?: dropped.add(spot)
+        if (spot !in mons) knownMon(data, if (oneAttackStage) saved.mon.copy(spaStage = saved.mon.side.boost) else saved.mon)?.let { mons[spot] = it } ?: dropped.add(spot)
     }
-    val field = root["field"]?.let { runCatching { boardJson.decodeFromJsonElement(BoardField.serializer(), it) }.getOrNull() } ?: BoardField()
+    val field = (root["field"]?.let { runCatching { boardJson.decodeFromJsonElement(BoardField.serializer(), it) }.getOrNull() } ?: BoardField()).let(::knownField)
     val spots = root["touchedSpots"] as? JsonArray
     val touched = if (spots != null) {
         spots.mapNotNull { e -> (e as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { n -> Spot.entries.firstOrNull { it.name == n } } }.toSet()
@@ -73,8 +77,11 @@ fun decodeBoard(text: String?, data: GameData): SavedBoardState? {
     return SavedBoardState(mons, field, touched - dropped)
 }
 
+/** [field] with only the abilities the calc knows as field-wide ones. */
+private fun knownField(field: BoardField): BoardField = field.copy(fieldAbilities = field.fieldAbilities.filterTo(LinkedHashSet()) { id -> FIELD_WIDE_ABILITIES.any { it.first == id } })
+
 /** [mon] with what the current data still has, or null when its species is gone or it can't be built. */
-private fun knownMon(data: GameData, mon: BoardMon): BoardMon? {
+internal fun knownMon(data: GameData, mon: BoardMon): BoardMon? {
     val s = mon.side
     if (s.speciesId !in data.speciesById) return null
     val moves = mon.moves.filter { it in data.movesById }.distinct().take(4)
@@ -84,7 +91,8 @@ private fun knownMon(data: GameData, mon: BoardMon): BoardMon? {
         intimidate = false, intimidated = 0, snarled = 0, setMoves = s.setMoves.filter { it in data.movesById },
     )
     if (runCatching { defenderBattler(data, side) }.isFailure) return null
-    return mon.copy(side = side, moves = moves, speStage = mon.speStage.coerceIn(-6, 6), move = mon.move?.takeIf { it in moves })
+    return mon.copy(side = side, moves = moves, speStage = mon.speStage.coerceIn(-6, 6), defStage = mon.defStage.coerceIn(-6, 6),
+        spaStage = mon.spaStage.coerceIn(-6, 6), spdStage = mon.spdStage.coerceIn(-6, 6), move = mon.move?.takeIf { it in moves })
 }
 
 /**

@@ -5,12 +5,13 @@ import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.CheckItem
 import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.core.domain.brain.CheckStatus
+import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.memberFacts
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.roundToInt
 
 /** Wave 2, item 4: two teams side by side. */
 class CompareTeamsLogicTest {
@@ -72,6 +73,9 @@ class CompareTeamsLogicTest {
         val rows = speedRows(a, b)
         assertEquals(listOf("Speed plan", "Speed control", "Fastest", "Slowest"), rows.map { it.label })
         assertEquals("${facts.fastest!!.name} ${facts.fastest!!.speed}", rows[2].a)
+        // The faster fastest is ahead; the slowest is only a fact.
+        assertEquals(a.speed.fastest!!.speed.compareTo(b.speed.fastest!!.speed), when (rows[2].ahead) { Ahead.A -> 1; Ahead.B -> -1; Ahead.NONE -> 0 })
+        assertEquals(Ahead.NONE, rows[3].ahead)
     }
 
     @Test fun rowsSpeakAsOneLine() {
@@ -84,5 +88,10 @@ class CompareTeamsLogicTest {
         assertEquals("r", otherTeam(listOf(review), "r"))
         assertEquals(null, otherTeam(emptyList(), null))
         assertEquals(a.score.total.roundToInt().toString(), gradeText(a.score).substringAfter(" · "))
+    }
+
+    @Test fun everyPartAndGapSaysWhatItMeans() {
+        val texts = Part.entries.map { it.meaning } + CheckKind.entries.map { it.meaning }
+        assertTrue(texts.all { it.endsWith(".") && "%" !in it })
     }
 }

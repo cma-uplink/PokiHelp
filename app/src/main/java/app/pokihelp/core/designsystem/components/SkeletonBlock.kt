@@ -81,11 +81,12 @@ internal fun rememberSkeletonAlpha(): () -> Float {
     return { if (reduced) 1f else skeletonAlpha(clock?.frame?.intValue ?: own.intValue) }
 }
 
-/** Size it with [modifier]. A block in the bar-track colour that fades in two steps, after [SKELETON_WAIT_MS]; still under reduced motion. */
+/** Size it with [modifier]. A block in the bar-track colour that fades in two steps, after [SKELETON_WAIT_MS]; still under reduced
+ * motion. [wait] false: at once, where the caller has waited already. */
 @Composable
-fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) {
+fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4, wait: Boolean = true) {
     val inspection = LocalInspectionMode.current
-    var waited by remember { mutableStateOf(inspection) }
+    var waited by remember { mutableStateOf(inspection || !wait) }
     if (!waited) LaunchedEffect(Unit) { delay(SKELETON_WAIT_MS); waited = true }
     val alpha = rememberSkeletonAlpha()
     Box(modifier.graphicsLayer { this.alpha = if (waited) alpha() else 0f }.clip(shape).background(MaterialTheme.pokiColors.track))

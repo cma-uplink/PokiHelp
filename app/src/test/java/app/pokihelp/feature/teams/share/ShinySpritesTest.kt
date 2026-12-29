@@ -3,9 +3,6 @@ package app.pokihelp.feature.teams.share
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.sprites.SpriteSet
-import app.pokihelp.feature.export.sheetSpriteOrder
-import app.pokihelp.feature.export.sheetSpriteSets
 import app.pokihelp.feature.teams.teamListItems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,18 +35,8 @@ class ShinySpritesTest {
         assertEquals(shareSpriteUrls("staraptor", false), shareSpriteTries("staraptor-mega", false).takeLast(2))
     }
 
-    @Test fun sheetFallsBackToPlainSets() {
-        assertEquals(listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny, SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(true))
-        assertEquals(listOf(SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(false))
-    }
-
     @Test fun cardMembersCarryShiny() {
         val t = Team("a", "Rain", listOf(TeamSlot("garchomp", shiny = true), TeamSlot("golurk")))
         assertEquals(listOf(true, false), cardMembers(t, RealData.data).map { it.shiny })
-    }
-
-    @Test fun teamSheetReadsTheShinySets() {
-        assertEquals(listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny), sheetSpriteSets(true))
-        assertEquals(listOf(SpriteSet.Gen5, SpriteSet.Home), sheetSpriteSets(false))
     }
 }
