@@ -56,7 +56,6 @@ import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelIconsHd
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.TrackerIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
@@ -68,7 +67,6 @@ import app.pokihelp.core.designsystem.components.KoWord
 import app.pokihelp.core.designsystem.components.LogButton
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
@@ -232,13 +230,15 @@ private fun TopLine(st: TrackerState, side: Dp, onField: () -> Unit, onEnd: () -
         val on = read.field.entries.sortedBy { it.key != FieldKey.WEATHER }
         if (on.isEmpty()) Text("Field", style = MaterialTheme.pokiType.label)
         on.take(FIELD_ICONS).forEach { (k, e) ->
-            fieldIcon(k, e.value)?.let { FieldIcon(it) }
-            Text("${read.turnsLeft(k)}", style = MaterialTheme.pokiType.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                fieldIcon(k, e.value)?.let { FieldIcon(it, size = 24.dp, snug = true) }
+                Text("${read.turnsLeft(k)}", style = MaterialTheme.pokiType.label)
+            }
         }
         if (on.size > FIELD_ICONS) Text("+${on.size - FIELD_ICONS}", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PixelGlyph(Glyphs.chevronDown, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    PixelButton("End", onEnd, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "End the game")
+    PixelButton("End", onEnd, style = PixelButtonStyle.Secondary, spokenText = "End the game")
 }
 
 private const val FIELD_ICONS = 2
@@ -343,10 +343,10 @@ private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Bool
         ) {
             SpriteSlot(from?.spriteId, from?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
             Text(moveName(data, h.moveId), Modifier.weight(1f), style = t.body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            PixelGlyph(Glyphs.arrowRight)
+            PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             SpriteSlot(to?.spriteId, to?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
             Text(rangeText(h), Modifier.widthIn(min = 68.dp), style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-            KoWord(word, band, Modifier.widthIn(min = 60.dp))
+            KoWord(word, band, Modifier.widthIn(min = 60.dp), dense = true)
         }
         PixelDivider()
     }
@@ -357,7 +357,7 @@ private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Bool
 private fun IdeasSection(data: GameData, st: TrackerState, ideas: IdeasState, open: Boolean, onToggle: () -> Unit) {
     var how by rememberSaveable { mutableStateOf(false) }
     PartHead("Turn ideas", open, onToggle, if (open) ({ StatusBadge("Ideas", StatusTone.WARN) }) else null)
-    if (how) PixelBottomSheet({ how = false }, title = "How turn ideas work") { Text(ADVISOR_NOTE, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), style = MaterialTheme.pokiType.body) }
+    if (how) PixelBottomSheet({ how = false }, title = "How turn ideas work") { Text(ADVISOR_NOTE, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), style = MaterialTheme.pokiType.body) }
     if (!open) return
     // Ideas for an earlier log are hidden, never shown as advice for this turn.
     val now = (ideas as? IdeasState.Ready)?.takeIf { it.live.session == st.session }
@@ -449,13 +449,15 @@ private fun LogBar(canUndo: Boolean, side: Dp, calls: TrackerCalls, onSwitch: ()
 ) {
     PixelDivider(color = MaterialTheme.colorScheme.outline)
     Column(Modifier.padding(start = side, end = side, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            listOf(Triple("Move", TrackerIcons.move) { onOpen(BattleSheet.MOVE) }, Triple("Switch", PixelIconsHd.swap, onSwitch), Triple("Item", TrackerIcons.item) { onOpen(BattleSheet.ITEM) }),
-            listOf(Triple("Ability", TrackerIcons.ability) { onOpen(BattleSheet.ABILITY) }, Triple("Fainted", TrackerIcons.fainted) { onOpen(BattleSheet.FAINTED) }, Triple("More", PixelIcons.more) { onOpen(BattleSheet.MORE) }),
-        ).forEach { line ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                line.forEach { (label, icon, open) -> LogButton(label, open, Modifier.weight(1f)) { PixelImage(icon, 18.dp, null) } }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LogButton("Move", { onOpen(BattleSheet.MOVE) }, Modifier.weight(1f)) { LogMark { PixelGlyph(Glyphs.sword) } }
+            LogButton("Switch", onSwitch, Modifier.weight(1f)) { LogMark { PixelImage(TrackerIcons.switch, 16.dp, null) } }
+            LogButton("Item", { onOpen(BattleSheet.ITEM) }, Modifier.weight(1f)) { LogMark { PixelGlyph(Glyphs.gem) } }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LogButton("Ability", { onOpen(BattleSheet.ABILITY) }, Modifier.weight(1f)) { LogMark { PixelImage(TrackerIcons.ability, 16.dp, null) } }
+            LogButton("Fainted", { onOpen(BattleSheet.FAINTED) }, Modifier.weight(1f)) { LogMark { PixelGlyph(Glyphs.cross) } }
+            LogButton("More", { onOpen(BattleSheet.MORE) }, Modifier.weight(1f)) { LogMark { PixelGlyph(Glyphs.dots) } }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelButton("Undo", calls::undo, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = canUndo, spokenText = "Undo the last log")
@@ -464,19 +466,27 @@ private fun LogBar(canUndo: Boolean, side: Dp, calls: TrackerCalls, onSwitch: ()
     }
 }
 
+/** A log button's picture in the middle of its 18dp column. */
+@Composable
+private fun LogMark(picture: @Composable () -> Unit) = Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) { picture() }
+
 /** Both ways in full, against the HP that is left, who moves first, and the way into the calculator. */
 @Composable
 private fun PairSheet(data: GameData, live: LiveState, mine: Int, theirs: Int, onOpenCalc: (CalcInputs) -> Unit, onDismiss: () -> Unit) {
     val mu = live.matchups?.firstOrNull { it.mine == mine && it.theirs == theirs } ?: return
     val (me, foe) = pairForms(data, live, mu)
-    val n by produceState<PairNumbers?>(null, live.view, mine, theirs) { value = withContext(Dispatchers.Default) { try { pairNumbers(data, live.view, mine, theirs) } catch (e: Exception) { null } } }
+    val read by produceState<Result<PairNumbers?>?>(null, live.view, mine, theirs) { value = withContext(Dispatchers.Default) { runCatching { pairNumbers(data, live.view, mine, theirs) } } }
+    val n = read?.getOrNull()
     val myHp = live.view.mine[mine]?.let { (it.hp * 100.0 / it.maxHp).roundToInt() } ?: 100
     val foeHp = live.view.theirs[theirs]?.hpPercent?.roundToInt() ?: 100
     val names = (me?.let(::displayName) ?: "?") to (foe?.let(::displayName) ?: "?")
     PixelBottomSheet(onDismiss, title = "${names.first} and ${names.second}") {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            PairSide(data, me, foe, names.first, foeHp, n?.mine)
-            PairSide(data, foe, me, names.second, myHp, n?.theirs)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            if (read != null && n == null) Text("These numbers couldn't be worked out.", Modifier.padding(vertical = 12.dp), style = MaterialTheme.pokiType.body)
+            else {
+                PairSide(data, me, foe, names.first, foeHp, n?.mine)
+                PairSide(data, foe, me, names.second, myHp, n?.theirs)
+            }
             n?.let { FirstLine(data, names, mu, it) }
             Text("The likeliest set of the foe, one use of each move. Misses and healing are left out.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PixelButton("Open in Calc", { n?.let { onDismiss(); onOpenCalc(it.calc) } }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, enabled = n != null)
@@ -508,7 +518,7 @@ private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, 
             data.movesById[h.moveId]?.let { TypeIcon(it.type) }
             Text(moveName(data, h.moveId), Modifier.weight(1f), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(rangeText(h), style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            KoWord(word, band, Modifier.widthIn(min = 60.dp))
+            KoWord(word, band, Modifier.widthIn(min = 60.dp), dense = true)
         }
         if (open) Text(
             listOfNotNull(

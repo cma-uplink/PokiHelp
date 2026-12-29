@@ -61,7 +61,7 @@ internal fun PasteSheet(data: GameData, onUse: (PasteResult) -> Unit, start: Str
     val read by produceState<PasteResult?>(if (start != null) readTheirTeam(start, data) else null, text) { value = withContext(Dispatchers.Default) { readTheirTeam(text, data) } }
     val six = read?.preview.orEmpty()
     val found = six.count { it != null }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         PixelTextField(text, { text = it.take(PASTE_MAX) }, "Their team as text", "Showdown text, a team code, or six names", singleLine = false, minHeight = 168.dp, code = true)
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (text.isNotBlank()) {

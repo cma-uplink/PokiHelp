@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -289,7 +289,7 @@ fun MatchLogScreen(
 @Composable
 internal fun MatchLogPanes(list: @Composable () -> Unit, page: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
     Box(Modifier.width(LOG_PANE).fillMaxHeight()) { list() }
-    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    PixelVerticalDivider()
     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { CompositionLocalProvider(LocalPageBeside provides true) { page() } }
 }
 
@@ -347,7 +347,7 @@ fun MatchLogContent(
             }
             if (!none && shown.isEmpty() && !state.error) item(key = "empty") { EmptyState(BittoPose.NoResults, "No matches here", "Choose another team or format") }
             days.forEachIndexed { i, (day, played) ->
-                item(key = "day $day") { SectionLabel(dayHeading(day, today), Modifier.padding(top = if (i == 0) 4.dp else 12.dp)) }
+                item(key = "day $day") { SectionLabel(dayHeading(day, today), Modifier.padding(top = if (i == 0) 6.dp else 14.dp, bottom = 2.dp)) }
                 items(played, key = { it.id }) { m ->
                     DeletableRow({ onDelete(m) }, Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) {
                         MatchRow(data, m, changes[m.id], { onOpenMatch(m.id) }, { onDelete(m) }, if (m.id in fixable) ({ onFix(m) }) else null)
@@ -454,7 +454,7 @@ private fun MatchRow(data: GameData, m: MatchRecord, change: Int?, onClick: () -
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(AFTER_LOSS, Modifier.weight(1f), style = t.label, color = c.primary)
-        PixelGlyph(Glyphs.chevronRight)
+        PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
     }
     PixelDivider()
 }

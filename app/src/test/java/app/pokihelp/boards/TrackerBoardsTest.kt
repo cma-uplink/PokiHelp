@@ -1,5 +1,7 @@
 package app.pokihelp.boards
 
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Before
 import app.pokihelp.boards.TrackerSample.ideas
 import app.pokihelp.boards.TrackerSample.live
 import app.pokihelp.boards.TrackerSample.read
@@ -42,8 +44,12 @@ import org.junit.Test
 
 /** Batch 11, the battle tracker: K1 to K5c. The battle is a real log, replayed and read by the real engine. */
 class TrackerBoardsTest(look: String) : BoardTest(look) {
-    private fun tap(text: String, last: Boolean = false) { compose.onAllNodesWithText(text).let { if (last) it.onLast() else it.onFirst() }.performClick(); compose.waitForIdle() }
+    private fun tap(text: String, last: Boolean = false) { compose.onAllNodesWithText(text).let { if (last) it.onLast() else it.onFirst() }.performClick(); fade() }
+    /** Lets the mark of the tap fade before the picture. */
+    private fun fade() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_000); Thread.sleep(400); compose.waitForIdle() }
     private fun tapTile(name: String) { compose.onAllNodesWithContentDescription(name).onFirst().performClick(); compose.waitForIdle() }
+    /** As on a phone: a tapped control does not stay focused. */
+    @Before fun touch() = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
     /** Waits for numbers worked out off the main thread. */
     private fun settle() { repeat(12) { Thread.sleep(250); compose.waitForIdle() } }
 
@@ -76,7 +82,7 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("K4c-log-move-target") fun moveTarget() { show { Battle() }; tap("Move"); tap("Sneasler", last = true); tap("Close Combat", last = true); save() }
     @Test @Board("K4d-log-move-hp") fun moveHp() { show { Battle() }; tap("Move"); tap("Sneasler", last = true); tap("Close Combat", last = true); tap("Garchomp", last = true); settle(); save() }
     @Test @Board("K4e-log-item") fun item() { show { Battle() }; tap("Item"); save() }
-    @Test @Board("K4f-log-ability") fun ability() { show { Battle() }; tap("Ability"); save() }
+    @Test @Board("K4f-log-ability") fun ability() { show { Battle() }; tap("Ability"); compose.onAllNodesWithContentDescription("Kingambit").onLast().performClick(); save() }
     @Test @Board("K4g-log-switch") fun switch() { show { Battle() }; tap("Switch"); tap("Pelipper", last = true); save() }
     @Test @Board("K4h-log-fainted") fun fainted() { show { Battle() }; tap("Fainted"); save() }
     @Test @Board("K4i-log-field") fun field() { show { Battle() }; tap("More"); tap("Field", last = true); save() }
@@ -84,7 +90,7 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("K4k-log-pokemon") fun pokemon() { show { Battle() }; tap("Kingambit"); save() }
     @Test @Board("K4l-log-matchup") fun matchup() {
         show { Battle() }
-        compose.onAllNodes(hasContentDescription("Garchomp, Earthquake on Kingambit", substring = true)).onFirst().performClick()
+        compose.onAllNodes(hasContentDescription("Garchomp, Earthquake on Sneasler", substring = true)).onFirst().performClick()
         settle(); save()
     }
     @Test @Board("K4m-log-paste-team") fun paste() = board {

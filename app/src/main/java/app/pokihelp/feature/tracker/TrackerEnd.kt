@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.components.statusGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +72,7 @@ internal fun EndGameSheet(data: GameData, st: TrackerState, state: EndState, las
     fun save(dropOldest: Boolean) { picked?.let { onSave(it, note, rated.toIntOrNull(), dropOldest) } }
     val full = state == EndState.ConfirmDrop || (state as? EndState.Failed)?.message == FULL_TOO_OLD
     PixelBottomSheet(onDismiss, title = endTitle(s)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             if (full) {
                 SheetStatus(StatusTone.WARN, "The match log is full", "This game is not saved yet")
                 TwoButtons("Open match log", onMatchLog, "Try again", { save(false) })
@@ -101,7 +103,7 @@ private fun SheetStatus(tone: StatusTone, title: String, line: String, onClick: 
     Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open the match", onClick = onClick) else Modifier.semantics(mergeDescendants = true) {}),
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    StatusMark(tone)
+    statusGlyph(tone)?.let { PixelGlyph(it, tint = statusInk(tone), scale = 1.5f) }
     Column(Modifier.weight(1f)) {
         Text(title, style = MaterialTheme.pokiType.cardTitle)
         Text(line, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -122,7 +124,7 @@ private fun GameResults(s: TrackerSession) = Row(Modifier.padding(top = 8.dp).fi
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Game ${i + 1}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val r = s.games.getOrNull(i)?.result
-            if (r != null) StatusBadge(r.label, when (r) { MatchResult.WIN -> StatusTone.GOOD; MatchResult.LOSS -> StatusTone.BAD; MatchResult.TIE -> StatusTone.NEUTRAL })
+            if (r != null) StatusBadge(r.label, when (r) { MatchResult.WIN -> StatusTone.GOOD; MatchResult.LOSS -> StatusTone.BAD; MatchResult.TIE -> StatusTone.NEUTRAL }, Modifier.fillMaxWidth())
             else Text("Not played", Modifier.heightIn(min = 24.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -131,7 +133,7 @@ private fun GameResults(s: TrackerSession) = Row(Modifier.padding(top = 8.dp).fi
 /** K5a: the game is saved and the set goes on. */
 @Composable
 internal fun SetSheet(s: TrackerSession, onEndSet: () -> Unit, onNextGame: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = setTitle(s, ended = false)) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         SheetStatus(StatusTone.GOOD, "Saved", setLine(s))
         GameResults(s)
         TwoButtons("End set", onEndSet, "Next game", onNextGame)
@@ -141,7 +143,7 @@ internal fun SetSheet(s: TrackerSession, onEndSet: () -> Unit, onNextGame: () ->
 /** K5b: the set is over. */
 @Composable
 internal fun SetEndSheet(s: TrackerSession, onMatchLog: () -> Unit, onDone: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = setTitle(s, ended = true)) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         SheetStatus(StatusTone.GOOD, "Saved", setLine(s))
         GameResults(s)
         TwoButtons("Match log", onMatchLog, "Done", onDone)
@@ -151,7 +153,7 @@ internal fun SetEndSheet(s: TrackerSession, onMatchLog: () -> Unit, onDone: () -
 /** A single battle is saved: its line opens the match, "New battle" starts over. */
 @Composable
 internal fun SavedSheet(r: SavedResult, onOpenMatch: () -> Unit, onDone: () -> Unit, onNew: () -> Unit) = PixelBottomSheet(onNew, title = "Battle ended") {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         SheetStatus(StatusTone.GOOD, "Saved", listOfNotNull(r.result.label, r.battle.teamName.ifBlank { null }).joinToString(" · "), onOpenMatch)
         TwoButtons("Done", onDone, "New battle", onNew)
     }

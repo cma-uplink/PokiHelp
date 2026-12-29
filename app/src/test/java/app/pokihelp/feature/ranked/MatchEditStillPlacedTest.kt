@@ -12,7 +12,7 @@ class MatchEditStillPlacedTest {
     private val seasons = code("SeasonsScreen.kt")
 
     @Test fun addMatchKeepsEveryField() {
-        for (piece in listOf("Rating after", "OPP_NAME_MAX", "MATCH_NOTE_MAX", "Paste", "FULL_DROPS_OLDEST", "FULL_TOO_OLD", "DiscardDialog(", "bringLine(", "BottomActionBar("))
+        for (piece in listOf("\"Rating\"", "OPP_NAME_MAX", "MATCH_NOTE_MAX", "Paste", "FULL_DROPS_OLDEST", "FULL_TOO_OLD", "DiscardDialog(", "bringLine(", "BottomActionBar("))
             assertTrue("MatchEditScreen lost $piece", piece in edit)
         for (piece in listOf("Log rating", "Add goal", "reminder", "NOTIFICATIONS_OFF", "Other seasons", "Match log", "goalProgress("))
             assertTrue("SeasonsScreen lost $piece", piece in seasons)

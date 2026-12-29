@@ -102,7 +102,6 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("R1b-match-log-filtered") fun logFiltered() {
         show { PushedPage(nav = false) { Log(team = "rain") } }
-        compose.onNode(hasScrollAction()).performScrollToIndex(1)
         save()
     }
 
@@ -132,7 +131,7 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
             LaunchedEffect(Unit) { host.showSnackbar("Match deleted", "Undo", duration = SnackbarDuration.Indefinite) }
             PushedPage { Box(Modifier.fillMaxSize()) { Log(log - log[1]); PixelSnackbarHost(host, Modifier.align(Alignment.BottomCenter)) } }
         }
-        compose.onNode(hasScrollAction()).performScrollToIndex(2)
+        compose.onNode(hasScrollAction()).performScrollToIndex(4)
         save()
     }
 
@@ -167,9 +166,9 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
         save()
     }
     @Test @Board("R5b-goal-number") fun goalNumber() {
-        show { Seasons(listOf(season.copy(goals = emptyList()))) }
+        show { Seasons(listOf(season.copy(goals = season.goals.drop(1)))) }
         compose.onNodeWithText("Add goal").performClick()
-        compose.onAllNodesWithContentDescription("Rating", substring = true).onFirst().performClick()
+        compose.onNodeWithText("The points you reach").performClick()
         listOf("1", "7", "0", "0").forEach { compose.onNodeWithText(it).performClick() }
         save()
     }

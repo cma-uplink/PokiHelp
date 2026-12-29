@@ -49,10 +49,10 @@ internal object TrackerSample {
         val chomp = slotStats(data, TEAM.slots[3])!!.hp
         val peli = slotStats(data, TEAM.slots[0])!!.hp
         val start = setup.copy(
-            oppPreview = FOES, stage = TrackerStage.BATTLE, games = listOf(GameLog(myBrought = listOf(0, 1, 3, 4), myLeads = listOf(3, 4), oppLeads = listOf(0, 2), turns = listOf(
+            oppPreview = FOES, stage = TrackerStage.BATTLE, games = listOf(GameLog(myBrought = listOf(0, 1, 3, 4), myLeads = listOf(4, 3), oppLeads = listOf(0, 2), turns = listOf(
                 listOf(LoggedEvent.Mega(foe(0), "charizardmegay")),
                 listOf(LoggedEvent.Hp(foe(2), 0), LoggedEvent.SwitchIn(foe(3), 1)),
-                listOf(LoggedEvent.Hp(foe(0), 0), LoggedEvent.SwitchIn(foe(5), 0), LoggedEvent.SwitchIn(my(0), 1), LoggedEvent.Field(FieldKey.WEATHER.key, Weather.RAIN.name), LoggedEvent.Hp(my(0), peli * 71 / 100)),
+                listOf(LoggedEvent.Hp(foe(0), 0), LoggedEvent.SwitchIn(foe(5), 0), LoggedEvent.SwitchIn(my(0), 0), LoggedEvent.Field(FieldKey.WEATHER.key, Weather.RAIN.name), LoggedEvent.Hp(my(0), peli * 71 / 100)),
                 listOf(
                     LoggedEvent.Move(my(0), "tailwind"), LoggedEvent.Move(foe(5), "direclaw", listOf(my(3)), listOf(chomp * 70 / 100), calculated = true), LoggedEvent.SetStatus(my(3), Status.POISON),
                     LoggedEvent.Hp(foe(5), 64), LoggedEvent.Item(foe(5), "whiteherb", gone = true), LoggedEvent.Stage(foe(5), DEF, -1), LoggedEvent.Stage(foe(5), SPD, -1),

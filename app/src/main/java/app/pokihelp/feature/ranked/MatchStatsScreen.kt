@@ -1,5 +1,8 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.components.drawnHeight
+import app.pokihelp.core.designsystem.components.PixelProgressBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -154,7 +157,7 @@ fun MatchStatsContent(
                     Text("${overall.wins}-${overall.losses}", Modifier.weight(1f), style = t.numberMid)
                     overall.rate?.let { Text(percent1(it), style = t.numberMid, color = MaterialTheme.pokiColors.value) }
                 }
-                RollBar(overall.rate?.toFloat() ?: 0f, overall.rate?.toFloat() ?: 0f, MaterialTheme.pokiColors.value, Modifier.padding(vertical = 4.dp).fillMaxWidth())
+                PixelProgressBar(overall.rate?.toFloat() ?: 0f, Modifier.padding(vertical = 4.dp).fillMaxWidth())
                 Text(headerText(overall).let { h -> listOfNotNull(h.substringBefore(" · "), tiesText(overall)).joinToString(" · ") }, style = t.caption, color = c.onSurfaceVariant)
             }
             if (team == null) Part("By team") { teams.forEach { r -> StatLine(nameOf(r.key), r) } }
@@ -200,7 +203,7 @@ fun MatchStatsContent(
         else -> {
             val id = open
             PixelBottomSheet({ open = "" }, title = pokemon(id)) {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                     preview.firstOrNull { it.key == id }?.let { StatLine("Seen", it) }
                     brought[id]?.let { StatLine("Brought", it) }
                     PixelButton("Open page", { open = ""; onOpenPokemon(id) }, Modifier.padding(top = 12.dp).fillMaxWidth(), style = PixelButtonStyle.Secondary)
@@ -226,7 +229,7 @@ private fun StatLine(title: String, r: StatRow, data: GameData? = null, onClick:
     val note = listOfNotNull("Small sample".takeIf { r.smallSample }, tiesText(r.wl)).joinToString(" · ").ifEmpty { null }
     val spoken = listOfNotNull(title, rateText(r.wl), note).joinToString(", ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (onClick != null) 48.dp else 44.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+        (if (onClick != null && r.ids.size == 1 && note == null && !isLargeText()) Modifier.drawnHeight(43.dp) else Modifier).fillMaxWidth().heightIn(min = if (onClick != null) 48.dp else 43.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
             .clearAndSetSemantics { contentDescription = spoken; if (onClick != null) { role = Role.Button; onClick { onClick(); true } } }.padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -238,7 +241,7 @@ private fun StatLine(title: String, r: StatRow, data: GameData? = null, onClick:
             if (note != null) Text(note, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("${r.wl.wins}-${r.wl.losses}", Modifier.widthIn(min = 36.dp), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-        RollBar(r.wl.rate?.toFloat() ?: 0f, r.wl.rate?.toFloat() ?: 0f, value, Modifier.width(64.dp))
+        PixelProgressBar(r.wl.rate?.toFloat() ?: 0f, Modifier.width(64.dp))
         Text(r.wl.rate?.let(::percent0) ?: "–", Modifier.widthIn(min = 36.dp), style = t.numberDense, color = value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
     PixelDivider()
@@ -252,8 +255,8 @@ private fun SeenLine(data: GameData, r: StatRow, of: Int, onClick: () -> Unit) =
     val share = percent0(r.wl.games.toDouble() / maxOf(of, 1))
     val name = displayName(data, r.key)
     Row(
-        // 40dp as drawn; the tap reaches 48.
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = "$name, in ${r.wl.games} of $of battles, $share"; role = Role.Button; onClick { onClick(); true } },
+        // 40dp as drawn, with its line; the tap reaches 48.
+        (if (isLargeText()) Modifier else Modifier.drawnHeight(39.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = "$name, in ${r.wl.games} of $of battles, $share"; role = Role.Button; onClick { onClick(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 28.dp, contentDescription = null, peekable = false, tapRetries = false)

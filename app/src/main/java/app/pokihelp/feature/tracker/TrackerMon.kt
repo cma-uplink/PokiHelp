@@ -135,8 +135,8 @@ internal fun HpSliderRow(hp: Int, max: Int, percent: Boolean, who: String, onSli
         Text("HP", style = MaterialTheme.pokiType.body, color = soft)
         PixelSlider(hp, onSlide, max, "$who HP", if (percent) "$hp%" else "$hp of $max", Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            NumberBox(hp, max, onType, "$who HP, out of $max", onLeave = onLeave)
-            Text(if (percent) "%" else "/ $max", style = MaterialTheme.pokiType.numberDense, color = soft)
+            NumberBox(hp, max, onType, "$who HP, out of $max", onLeave = onLeave, suffix = if (percent) "%" else "")
+            if (!percent) Text("/ $max", style = MaterialTheme.pokiType.numberDense, color = soft)
         }
     }
 
@@ -221,7 +221,6 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     val word: (@Composable () -> Unit)? = if (maybe) { { Text("maybe", style = MaterialTheme.pokiType.caption, color = soft) } } else null
     if (opp.misfit) HonestyNote(MISFIT_TEXT)
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
-    if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     val items = shownShares(opp.itemShares, if (all) 8 else 2)
     val itemKnown = facts.itemKnown || gone
     SectionLabel("Item", trailing = word.takeIf { !itemKnown })
@@ -239,6 +238,7 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     val speed = if (now) opp.speedNow else opp.speedBase
     SectionLabel(if (now) "Speed now" else "Speed", Modifier.padding(top = 8.dp), trailing = word.takeIf { speed.min != speed.max })
     ShareRow(if (speed.min == speed.max) "${speed.min}" else "${speed.likely}, from ${speed.min} to ${speed.max}", speed.likelyP.toFloat(), pct(speed.likelyP))
+    if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     if (!all) TextLink("All guesses", { all = true }, atEnd = false)
 }
 
@@ -248,7 +248,7 @@ internal fun GuessSheet(data: GameData, st: TrackerState, index: Int, usage: Bes
     val id = st.session.oppPreview.getOrNull(index) ?: return
     val sp = previewSpecies(data, id, st.opp?.get(index), st.read.facts[index]) ?: return
     PixelBottomSheet(onDismiss, title = "Likely set") {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
                 Text(displayName(sp), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)

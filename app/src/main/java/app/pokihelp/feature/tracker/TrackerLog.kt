@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import androidx.compose.ui.platform.LocalDensity
 import app.pokihelp.feature.teams.abilityIds
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.foundation.layout.Arrangement
@@ -71,11 +72,9 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.SpriteTile
 import app.pokihelp.core.designsystem.components.StepButton
-import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Status
@@ -125,7 +124,7 @@ internal val RefSaver: Saver<Ref?, Any> = Saver(save = { r -> r?.let { listOf(it
 @Composable
 internal fun LogSheetFrame(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null, onDelete: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
     PixelBottomSheet(onDismiss, title = title, onTitleBack = onBack, titleAction = onDelete?.let { delete -> { DeleteEntry(delete) } }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), content = content)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), content = content)
     }
 
 @Composable
@@ -168,7 +167,7 @@ private fun StepHead(data: GameData, st: TrackerState, r: Ref, note: String? = n
     Text(shownSpecies(data, st, r)?.let(::displayName) ?: "?", Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
     note?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     moveId?.let { id ->
-        Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             data.movesById[id]?.let { TypeIcon(it.type) }
             Text(moveName(data, id), style = MaterialTheme.pokiType.body)
         }
@@ -296,7 +295,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     }
 }
 
-private const val LIKELY_MOVES = 6
+private const val LIKELY_MOVES = 4
 
 /** One slider per target, starting at the calculated HP, then Crit and Missed. */
 @Composable
@@ -315,8 +314,8 @@ private fun HitStep(data: GameData, st: TrackerState, h: HitEntry, onHit: (HitEn
         }
     }
     Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelFilterChip("Crit", h.crit, { onHit(h.copy(crit = !h.crit)) }, Modifier.weight(1f))
-        PixelFilterChip("Missed", h.missed, { onHit(h.copy(missed = !h.missed)) }, Modifier.weight(1f))
+        PixelFilterChip("Crit", h.crit, { onHit(h.copy(crit = !h.crit)) }, Modifier.weight(1f), tile = 48.dp)
+        PixelFilterChip("Missed", h.missed, { onHit(h.copy(missed = !h.missed)) }, Modifier.weight(1f), tile = 48.dp)
     }
     PixelButton("Save", onSave, Modifier.padding(top = 12.dp).fillMaxWidth(), spokenText = "Save the move")
 }
@@ -451,16 +450,16 @@ private fun effectLabel(k: FieldKey, value: String) = if (k == FieldKey.WEATHER 
  */
 @Composable
 internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Field", onDismiss) {
-    val w = filterLabelWidth(FIELD_SHEET_ROWS)
+    val w = with(LocalDensity.current) { (FIELD_LABEL * fontScale) + 8.dp }
     @Composable
     fun group(title: String, keys: List<FieldKey>, short: (FieldKey) -> String = { it.label }) = LabelGroup(keys.map(short)) {
         CompactFilterRow(
             title,
             keys.map { k ->
                 val on = k in read.field
-                FilterOption(short(k), on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k, ON)?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = k.label.takeIf { it != short(k) })
+                FilterOption(short(k), on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k, ON)?.let { { FieldIcon(it, size = 24.dp, snug = true) } }, spoken = k.label.takeIf { it != short(k) })
             },
-            labelWidth = w,
+            labelWidth = w, chipPad = 8.dp,
         )
     }
     @Composable
@@ -468,8 +467,8 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
         val now = read.field[k]?.value
         CompactFilterRow(
             title,
-            values.map { v -> FilterOption(fieldName(k, v), now == v, { log(LoggedEvent.Field(k.key, v.takeIf { now != v })) }, leading = fieldIcon(k, v)?.let { { FieldIcon(it, size = SmallChipIcon) } }) },
-            labelWidth = w, single = true,
+            values.map { v -> FilterOption(fieldName(k, v), now == v, { log(LoggedEvent.Field(k.key, v.takeIf { now != v })) }, leading = fieldIcon(k, v)?.let { { FieldIcon(it, size = 24.dp, snug = true) } }) },
+            labelWidth = w, single = true, chipPad = 8.dp,
         )
     }
     val side: (FieldKey) -> String = { it.label.substringBefore(" (") }
@@ -485,17 +484,20 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
             val label = effectLabel(k, e.value)
             fun set(n: Int) = log(LoggedEvent.Field(k.key, e.value, left = n))
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                fieldIcon(k, e.value)?.let { FieldIcon(it) }
+                fieldIcon(k, e.value)?.let { FieldIcon(it, size = 24.dp, snug = true) }
                 Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-                StepButton(false, "$label, one turn less", { set(left - 1) }, enabled = left > 1)
+                StepButton(false, "$label, one turn less", { set(left - 1) }, enabled = left > 1, width = 48.dp)
                 Text("$left", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberMid, textAlign = TextAlign.Center)
-                StepButton(true, "$label, one turn more", { set(left + 1) }, enabled = left < FIELD_TURNS_MAX)
+                StepButton(true, "$label, one turn more", { set(left + 1) }, enabled = left < FIELD_TURNS_MAX, width = 48.dp)
             }
         }
         Text("Counted from the turn it was set. Items that add turns are not counted: set them here.", Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     PixelButton("Done", onDismiss, Modifier.padding(top = 12.dp).fillMaxWidth())
 }
+
+/** The room of a row's label; a longer one takes two lines. */
+private val FIELD_LABEL = 52.dp
 
 /** The Field sheet's row labels, in order. */
 internal val FIELD_SHEET_ROWS = listOf("Speed", "Weather", "Terrain", "Your screens", "Their screens")
@@ -522,7 +524,7 @@ internal fun MegaSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
 internal fun MoreSheet(onPick: (BattleSheet) -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) = ActionSheet("More", listOf(
     SheetAction("Stat stages", IconMeaning.StatTiers) { onPick(BattleSheet.STAGES) },
     SheetAction("Status", Glyphs.problem.icon) { onPick(BattleSheet.STATUS) },
-    SheetAction("Field", FieldIcons.sun) { onPick(BattleSheet.FIELD) },
+    SheetAction("Field", FieldIcons.sun) { onPick(BattleSheet.FIELD) }.withPicture { FieldIcon(FieldIcons.sun, size = 24.dp, snug = true) },
     SheetAction("Mega Evolution", IconMeaning.Shiny) { onPick(BattleSheet.MEGA) },
     SheetAction("Log", Glyphs.note.icon) { onPick(BattleSheet.LOG) },
     SheetAction("Paste their team", PixelIcons.copy) { onPick(BattleSheet.PASTE) },
@@ -539,7 +541,7 @@ internal fun EntryRow(data: GameData, st: TrackerState, e: LogEntry, height: Dp,
     ) {
         Text("Turn ${e.turn + 1}", Modifier.widthIn(min = 44.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (r != null) RefSprite(data, st, r, 24.dp)
-        else (e.event as? LoggedEvent.Field)?.let { f -> FieldKey.of(f.key)?.let { fieldIcon(it, f.value ?: ON) } }?.let { FieldIcon(it) } ?: Spacer(Modifier.size(24.dp))
+        else (e.event as? LoggedEvent.Field)?.let { f -> FieldKey.of(f.key)?.let { fieldIcon(it, f.value ?: ON) } }?.let { FieldIcon(it, size = 24.dp, snug = true) } ?: Spacer(Modifier.size(24.dp))
         Text(entryText(data, st.session, e.event), Modifier.weight(1f).semantics { r?.let { contentDescription = "${refName(data, st.session, it)}: ${entryText(data, st.session, e.event)}" } }, style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     PixelDivider()
@@ -553,8 +555,8 @@ internal fun LogListSheet(data: GameData, st: TrackerState, calls: TrackerCalls,
     val chosen = open?.let { (t, i) -> entries.firstOrNull { it.turn == t && it.index == i } }
     if (chosen != null) { ChangeEntrySheet(data, st, chosen, { calls.change(chosen.turn, chosen.index, it) }, calls::addFoe) { open = null }; return }
     PixelBottomSheet(onDismiss, title = "Log") {
-        if (entries.isEmpty()) Text("Nothing is logged yet.", Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), style = MaterialTheme.pokiType.body)
-        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        if (entries.isEmpty()) Text("Nothing is logged yet.", Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), style = MaterialTheme.pokiType.body)
+        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             items(entries, key = { it.turn * 1_000 + it.index }) { e -> EntryRow(data, st, e, 48.dp) { open = listOf(e.turn, e.index) } }
         }
     }

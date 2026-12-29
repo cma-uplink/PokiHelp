@@ -1,5 +1,12 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -253,8 +260,8 @@ fun SeasonsContent(
                 .then(if (beside) Modifier else Modifier.padding(horizontal = screenPadding()).padding(top = 4.dp)).padding(bottom = 16.dp),
         ) {
             when {
-                current == null -> EmptyState(BittoPose.Idle, "No season yet", "Set a date and a goal", Modifier.fillMaxWidth().padding(vertical = 24.dp)) { PixelButton("New season", { newSeason() }, icon = Glyphs.plus.icon) }
-                cheer -> EmptyState(BittoPose.Wave, "All goals reached", current.name, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp))
+                current == null -> EmptyState(BittoPose.Idle, "No season yet", "Set a date and a goal", Modifier.fillMaxWidth().padding(vertical = 8.dp)) { PixelButton("New season", { newSeason() }, icon = appIconVector(IconMeaning.Add, onGold = true)) }
+                cheer -> EmptyState(BittoPose.Wave, "All goals reached", current.name, Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), room = 0.dp)
                 else -> Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(current.name, Modifier.semantics { heading() }, style = t.title)
@@ -273,6 +280,7 @@ fun SeasonsContent(
                         Modifier.pixelClickable(role = Role.Button, onClickLabel = "change") { sheet = if (g.kind == GoalKind.RANK && rankTarget(g) == null) WordGoal(current.id, g) else GoalNumber(current.id, g.kind, g.id) },
                         reached = p.done, spoken = p.text + if (p.done) ", reached" else "",
                     )
+                    PixelDivider()
                 }
                 Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (freeGoalKinds(current.goals).isNotEmpty()) PixelButton("Add goal", { sheet = PickKind(current.id) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
@@ -299,12 +307,12 @@ fun SeasonsContent(
                 SectionLabel("Other seasons", Modifier.padding(top = 12.dp))
                 others.forEach { o ->
                     val record = headerText(winLoss(seasonMatches(o, matches, zone)))
-                    EventLine(o.name, if (o.startDate.isAfter(today)) "${daysLeftText(o, today)} · $record" else record, onClick = { sheet = EditSeason(o, isNew = false) })
+                    OpenLine(o.name, if (o.startDate.isAfter(today)) "${daysLeftText(o, today)} · $record" else record) { sheet = EditSeason(o, isNew = false) }
                 }
             }
             if (current != null && !cheer) {
-                EventLine("New season", "Start another one", onClick = { newSeason() })
-                if (onOpenMatches != null) EventLine("Match log", "The matches behind these goals", onClick = onOpenMatches)
+                OpenLine("New season", "Start another one") { newSeason() }
+                if (onOpenMatches != null) OpenLine("Match log", "The matches behind these goals", onClick = onOpenMatches)
             }
         }
     }
@@ -334,8 +342,8 @@ fun SeasonsContent(
             }
         }
         is PickKind -> PixelBottomSheet({ sheet = null }, title = "Add goal") {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                freeGoalKinds(seasons.firstOrNull { it.id == sh.seasonId }?.goals.orEmpty()).forEach { k -> EventLine(k.label, goalDetail(k), Modifier.heightIn(min = 52.dp), onClick = { sheet = GoalNumber(sh.seasonId, k) }) }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                freeGoalKinds(seasons.firstOrNull { it.id == sh.seasonId }?.goals.orEmpty()).forEach { k -> OpenLine(k.label, goalDetail(k), Modifier.heightIn(min = 52.dp)) { sheet = GoalNumber(sh.seasonId, k) } }
             }
         }
         is GoalNumber -> {
@@ -355,6 +363,11 @@ fun SeasonsContent(
         )) { if (sheet == sh) sheet = null }
     }
 }
+
+/** A line of a list that opens something. */
+@Composable
+private fun OpenLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    EventLine(name, caption, modifier, onClick, soft = true) { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 private fun plainMatches(n: Int) = if (n == 1) "1 match" else String.format(Locale.US, "%,d matches", n)
 /** "20 matches · 12-8". */
@@ -384,7 +397,7 @@ internal fun NumberSheet(
     var fresh by rememberSaveable { mutableStateOf(true) }
     val v = text.toIntOrNull()?.takeIf { it in range }
     fun type(d: Int) { text = ((if (fresh) "" else text) + d).trimStart('0').take(range.last.toString().length); fresh = false }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         above?.invoke()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clearAndSetSemantics { contentDescription = "$title, ${text.ifEmpty { "empty" }}"; liveRegion = LiveRegionMode.Polite },
@@ -399,7 +412,10 @@ internal fun NumberSheet(
             KeyRow {
                 PixelButton("Clear", { text = ""; fresh = false }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
                 PixelButton("0", { type(0) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
-                PixelButton("", { text = text.dropLast(1); fresh = false }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = Glyphs.back.icon, spokenText = "Delete one")
+                PixelSurface(
+                    Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Delete one" }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
+                    contentColor = c.onSurface, depth = SlabDepth.Raised, onClick = { text = text.dropLast(1); fresh = false },
+                ) { PixelGlyph(Glyphs.back, 16.dp, Modifier.align(Alignment.Center)) }
             }
         }
         PixelButton("Save", { v?.let(onSave) }, Modifier.padding(top = 12.dp).fillMaxWidth(), enabled = v != null)
@@ -424,7 +440,7 @@ private fun SeasonEditSheet(
         val d = LocalDate.parse(value)
         DatePickerDialog(context, { _, y, m, dd -> set(LocalDate.of(y, m + 1, dd).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
     }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         PixelTextField(name, { name = it.take(SEASON_NAME_MAX) }, "Season name")
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectRow("From", dateText(LocalDate.parse(start), today), { pick(start) { start = it } }, Modifier.weight(1f))

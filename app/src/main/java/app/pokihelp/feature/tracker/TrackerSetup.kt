@@ -190,18 +190,20 @@ internal fun resumeHeading(s: TrackerSession): String = if (s.stage == TrackerSt
 /** K1a: an unfinished battle is on the phone. End opens the end of the game, so its result can still be saved. */
 @Composable
 internal fun ResumeDialog(data: GameData, s: TrackerSession, now: Long, onResume: () -> Unit, onEnd: () -> Unit) = PixelDialog(onResume, dismissOnOutside = false) {
-    Text("Battle in progress", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-    Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
-        Text(resumeHeading(s), style = MaterialTheme.pokiType.cardTitle)
-        Text(listOfNotNull(s.teamName.ifBlank { null }, agoText(s.startedAt, now)).joinToString(" · "), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    val foes = s.oppPreview.filterNotNull().mapNotNull(data.speciesById::get)
-    if (foes.isNotEmpty()) FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        foes.forEach { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = displayName(it)) }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton("End", onEnd, Modifier.weight(1f), style = PixelButtonStyle.Secondary, spokenText = "End the battle")
-        PixelButton("Resume", onResume, Modifier.weight(1f))
+    Column {
+        Text("Battle in progress", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+            Text(resumeHeading(s), style = MaterialTheme.pokiType.cardTitle)
+            Text(listOfNotNull(s.teamName.ifBlank { null }, agoText(s.startedAt, now)).joinToString(" · "), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val foes = s.oppPreview.filterNotNull().mapNotNull(data.speciesById::get)
+        if (foes.isNotEmpty()) FlowRow(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            foes.forEach { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = displayName(it)) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton("End", onEnd, Modifier.weight(1f), style = PixelButtonStyle.Secondary, spokenText = "End the battle")
+            PixelButton("Resume", onResume, Modifier.weight(1f))
+        }
     }
 }
 

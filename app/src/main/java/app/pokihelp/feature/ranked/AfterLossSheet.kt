@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.components.statusGlyph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,10 +97,12 @@ internal fun AfterLossBody(read: LossRead, edited: Boolean, data: GameData, slot
     @Composable fun Line(tone: StatusTone, text: String, strong: Boolean = false) = Row(
         Modifier.fillMaxWidth().heightIn(min = if (strong) 56.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = if (strong) Alignment.CenterVertically else Alignment.Top,
     ) {
-        Box(Modifier.width(12.dp).padding(top = if (strong) 0.dp else 1.dp), contentAlignment = Alignment.Center) { StatusMark(tone) }
+        // A strong line stands alone; the others line up under each other.
+        if (strong) statusGlyph(tone)?.let { PixelGlyph(it, tint = statusInk(tone)) }
+        else Box(Modifier.width(12.dp).padding(top = 1.dp), contentAlignment = Alignment.Center) { StatusMark(tone) }
         Text(text, Modifier.weight(1f), style = if (strong) t.cardTitle else t.body)
     }
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         val worst = report?.worst
         if (worst != null) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +136,7 @@ internal fun AfterLossBody(read: LossRead, edited: Boolean, data: GameData, slot
                         Text(change.who, style = t.label)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(change.from, Modifier.weight(1f, fill = false), style = t.body, color = soft)
-                            PixelGlyph(Glyphs.arrowRight, contentDescription = "to")
+                            PixelGlyph(Glyphs.arrowRight, tint = soft, contentDescription = "to")
                             Text(change.to, Modifier.weight(1f, fill = false), style = t.cardTitle)
                         }
                     }

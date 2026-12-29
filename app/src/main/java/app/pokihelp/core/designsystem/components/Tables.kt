@@ -75,9 +75,9 @@ fun DenseTableRow(name: String, type: String, spriteId: String?, spoken: String,
     cells()
 }
 
-/** The event over its teams: 48dp, its name over one caption, on a 1dp outline line. */
+/** The event over its teams: 48dp, its name over one caption, on a 1dp outline line; [soft]: on the quiet line of a list. */
 @Composable
-fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
+fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, soft: Boolean = false, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -88,7 +88,7 @@ fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onCl
         }
         trailing?.invoke()
     }
-    PixelDivider(color = MaterialTheme.colorScheme.outline)
+    PixelDivider(color = if (soft) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline)
 }
 
 /** What stays in view over the bottom bar while a long table scrolls: 56dp, container mid, a 1dp outline line on top. */

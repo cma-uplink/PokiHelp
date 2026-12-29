@@ -22,8 +22,10 @@ fun hpPercent(m: MonNow): Int = if (m.hp <= 0) 0 else (m.hp * 100.0 / m.maxHp).r
 
 private fun signedStage(v: Int) = if (v > 0) "+$v" else "\u2212${-v}"
 
-/** The stages as short tags, "+1 Atk", and the Intimidate drops it took. */
-fun stageTags(m: MonNow): List<String> = STAGES.mapNotNull { (stat, label) -> m.stage(stat).takeIf { it != 0 }?.let { "${signedStage(it)} $label" } } +
+private val TAG_ORDER = listOf("Atk", "Def", "SpA", "SpD", "Spe")
+
+/** The stages as short tags in the usual order of the stats, "+1 Atk", and the Intimidate drops it took. */
+fun stageTags(m: MonNow): List<String> = STAGES.sortedBy { TAG_ORDER.indexOf(it.second) }.mapNotNull { (stat, label) -> m.stage(stat).takeIf { it != 0 }?.let { "${signedStage(it)} $label" } } +
     listOfNotNull((if (m.intimidated > 1) "Intimidated ×${m.intimidated}" else "Intimidated").takeIf { m.intimidated > 0 })
 
 /** The status as the tiles say it, "Poison"; null without one. */

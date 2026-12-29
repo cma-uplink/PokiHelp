@@ -29,7 +29,7 @@ import app.pokihelp.core.designsystem.screenPadding
 @Composable
 fun PageBar(title: String, help: HelpTopic? = null, beside: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     if (beside) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.Top) {
             Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
             Row(Modifier.drawnHeight(36.dp), content = actions)
         }

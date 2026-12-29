@@ -19,9 +19,9 @@ fun pairNumbers(data: GameData, view: BattleView, mine: Int, theirs: Int, max: I
     val ctx = BattleContext(data, view)
     val me = ctx.me.getOrNull(mine) ?: return null
     val foe = ctx.foes.getOrNull(theirs) ?: return null
-    fun ranked(l: List<Scored>) = l.sortedWith(compareBy({ it.hit.charges }, { -it.hit.koChance }, { -it.mean })).take(max).map { it.hit }
-    val my = ranked(ctx.myMoves(me).filter { calcSupports(it) }.mapNotNull { scoreMine(ctx, me, it, foe) })
-    val their = ranked(foe.moves.mapNotNull { scoreTheirs(ctx, foe, it, me) })
+    fun ranked(l: List<Scored>, check: (Scored) -> Scored) = l.sortedWith(compareBy({ it.hit.charges }, { -it.hit.koChance }, { -it.mean })).take(max).map { check(it).hit }
+    val my = ranked(ctx.myMoves(me).filter { calcSupports(it) }.mapNotNull { scoreMine(ctx, me, it, foe) }) { checkMine(ctx, me, foe, it) }
+    val their = ranked(foe.moves.mapNotNull { scoreTheirs(ctx, foe, it, me) }) { checkTheirs(ctx, foe, me, it) }
     val top = foe.sets.first()
     // The calculator has one stage a side and no list of Intimidate drops: they count into the stage.
     val attacker = me.side.copy(moveId = my.firstOrNull()?.moveId ?: me.side.moveId, boost = (me.mon.atkStage - me.mon.intimidated).coerceIn(-6, 6), atkOnly = false, intimidated = 0)
@@ -35,5 +35,5 @@ fun moveNumbers(data: GameData, view: BattleView, mine: Boolean, user: Int, move
     val move = data.movesById[moveId]?.takeIf { calcSupports(it) } ?: return null
     val me = ctx.me.getOrNull(if (mine) user else target) ?: return null
     val foe = ctx.foes.getOrNull(if (mine) target else user) ?: return null
-    return (if (mine) scoreMine(ctx, me, move, foe) else scoreTheirs(ctx, foe, move, me))?.hit
+    return (if (mine) scoreMine(ctx, me, move, foe)?.let { checkMine(ctx, me, foe, it) } else scoreTheirs(ctx, foe, move, me)?.let { checkTheirs(ctx, foe, me, it) })?.hit
 }

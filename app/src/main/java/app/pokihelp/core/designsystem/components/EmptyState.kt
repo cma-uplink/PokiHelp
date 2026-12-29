@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +43,11 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
  * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
- * takes no taps; pro mode hides it. A null body draws no body line.
+ * takes no taps; pro mode hides it. A null body draws no body line. [room] is kept free all round.
  */
 @Composable
-fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
-    EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
+fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, room: Dp = Spacing.lg, action: (@Composable () -> Unit)? = null) =
+    EmptyStateLayout(modifier.padding(room), { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
 /**
  * Bitto for a load that failed (spec item 21): Searching while a retry is running, Offline when the phone has no network,
@@ -81,7 +82,7 @@ private val EMPTY_BODY_WIDTH = 280.dp
 
 @Composable
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String?, action: (@Composable () -> Unit)?) {
-    Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         art()
         Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
         if (body != null) Text(
