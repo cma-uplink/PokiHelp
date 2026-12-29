@@ -8,7 +8,7 @@ import app.pokihelp.core.domain.brain.GuidedStep
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.feature.teams.brainui.GuidedContent
 import app.pokihelp.feature.teams.brainui.GuidedUi
-import app.pokihelp.feature.teams.brainui.stepContent
+import app.pokihelp.feature.teams.brainui.guidedStepContent
 import org.junit.Test
 
 /** The step-by-step build (guided spec G1) on the worked check, a Mega Camerupt anchor against the top 20: each step, then the full team. */
@@ -45,8 +45,8 @@ class GuidedScreenshotTest(look: Look) : ScreenshotTest(look) {
 
         private fun ui(step: GuidedStep, team: List<TeamSlot>): GuidedUi = synchronized(uis) {
             uis.getOrPut(step to team) {
-                val (lines, lanes, score) = stepContent(g, step, team)
-                GuidedUi(step, GuidedStep.FILL, "cameruptmega", team, lines, lanes, score)
+                val done = step == GuidedStep.FILL && team.all { it.speciesId != null }
+                GuidedUi(step, GuidedStep.FILL, done, "cameruptmega", team, guidedStepContent(g, step, team, complete = done))
             }
         }
     }
