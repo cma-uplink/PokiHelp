@@ -33,9 +33,11 @@ Everywhere else the app's own rules and limits stay (list below).
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
 | 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
-| 2 | Batch 1, Home | built, review findings being fixed (branch design-b1) |
+| 2 | Batch 1, Home | done 2026-12-29: reviewed, fixed, merged; tested together with Settings |
 | 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
-| 4 to 13 | Batches 3 to 12 | in work in their own branches design-b3, b4, b5, b9, b11, b12; 6, 7, 8 and 10 not started |
+| 4 | Batch 12, Settings | done 2026-12-29: 4,774 logic tests (one time-budget test failed on the busy machine, passed when repeated) and 560 picture tests (0 failed) on the merge |
+| 5 | Batch 9, Meta | done 2026-12-29: 4,785 logic tests on the merge (1 failed: two tests set the main dispatcher at the same time; repeated on its own) and 566 picture tests (3 failed, one row too low, fixed, repeated: 999 tests, 0 failed) |
+| 6 to 13 | Batches 3 to 8, 10, 11 | in work in their own branches: b3, b4, b5, b10, b11 fixing review findings; b6, b7 (two builders), b8 being built |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
@@ -779,5 +781,6 @@ The parts are ready and drawn (Z boards). These pages do not use them yet.
 - `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
 - `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
 - `OfflineLine` (Z2): every page with live data. Only Home has it.
+- The open row on Meta (tablet) as a filled row, like the board and the Teams list, instead of the ink bar with a notch.
 - Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
 - `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.
