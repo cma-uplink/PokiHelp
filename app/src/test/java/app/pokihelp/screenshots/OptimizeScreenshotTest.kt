@@ -51,7 +51,7 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun maxDamageRows() = snap("optimize_max_damage_rows") { Body { IntoDefenderBody(OptimizeFixtures2.maxRockSlide) {} } }
 
     private fun vsMeta(name: String, mode: Int, open: Boolean = false) = snap(name) {
-        Body { VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), { 1f }, 20, {}, mode, {}, foesOpen = open) {} }
+        Body { VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), { 1f }, 20, {}, mode, {}, keepMoves = false, foesOpen = open) {} }
     }
 
     @Test fun vsMetaAttack() = vsMeta("optimize_vs_meta_attack", 0)

@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.OHKO_MOVES
+
 /*
  * Curated id tables (spec 5.1): champions.json has move flags since schema 2 (contact, pulse, sound...), but no roles or
  * effects, so these tables hold what flags can't say. New code reads a move's job through MoveKinds, the one lookup.
@@ -80,6 +82,8 @@ val SPECIAL_SETUP = setOf("nastyplot", "calmmind", "quiverdance")
 val SETUP_MOVES = PHYSICAL_SETUP + SPECIAL_SETUP + "shellsmash"
 val PIVOT_MOVES = setOf("uturn", "voltswitch", "flipturn", "partingshot")
 val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon")
+/** Never suggested, on any set: a lost turn after it, or a one-hit KO that misses seven times in ten. A move the user holds stays. */
+val NEVER_SUGGESTED = RECHARGE_MOVES + OHKO_MOVES
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
 /**

@@ -109,11 +109,11 @@ class BuildAdvisor(
     }
 
     /**
-     * Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves, nor a move that locks its user in
+     * Moves worth considering: learnable, in the data, never recharge, one-hit KO or fixed-damage moves, nor a move that locks its user in
      * unless half its players run it ([misplacedMove]), nor one the user blocked.
      */
     fun learnable(species: Species): List<Move> = species.learnset.mapNotNull(data.movesById::get).filter {
-        it.id !in RECHARGE_MOVES && it.id !in bans.moves && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER) &&
+        it.id !in NEVER_SUGGESTED && it.id !in bans.moves && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER) &&
             (it.id !in LOCK_MOVES || !misplacedMove(it.id, playedShare(species, it.id), null, null))
     }.sortedBy { it.id }
 
