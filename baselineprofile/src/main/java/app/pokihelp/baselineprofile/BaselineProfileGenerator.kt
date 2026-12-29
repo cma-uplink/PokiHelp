@@ -32,10 +32,10 @@ class BaselineProfileGenerator {
         device.tapTab("Dex")
         device.scrollList()
         // The first Pokémon in the list opens its page; then every tab of it.
-        device.waitFor(By.text("Venusaur"))?.click() ?: device.click(device.displayWidth / 2, device.displayHeight / 3)
+        if (!device.tap(By.text("Venusaur"))) device.click(device.displayWidth / 2, device.displayHeight / 3)
         device.waitForIdle()
         listOf("Stats", "Usage", "Matchups", "Moves").forEach { tab ->
-            device.waitFor(By.text(tab))?.click()
+            device.tap(By.text(tab))
             device.waitForIdle()
         }
         device.pressBack()
@@ -49,29 +49,26 @@ class BaselineProfileGenerator {
 
     /** Best 6 builds and saves a team (the brain's heaviest path), then the team page's tabs, Check gaps, Fit team and the picker. */
     private fun UiDevice.teamTools() {
-        waitFor(By.descStartsWith("More"))?.click() ?: return
+        if (!tap(By.descStartsWith("More"))) return
         waitForIdle()
-        waitFor(By.text("Best 6"))?.click() ?: run { pressBack(); return }
+        if (!tap(By.text("Best 6"))) { pressBack(); return }
         waitForIdle()
-        waitFor(By.text("Build team"))?.click()
-        waitFor(By.text("Save team"), 30_000)?.click() ?: run { pressBack(); return }
+        tap(By.text("Build team"))
+        if (!tap(By.text("Save team"), 30_000)) { pressBack(); return }
         waitForIdle()
         listOf("Defense", "Offense", "Threats", "Speed", "Damage", "Summary").forEach { tab ->
-            waitFor(By.text(tab))?.click()
+            tap(By.text(tab))
             waitForIdle()
         }
-        waitFor(By.text("Check gaps"))?.let { gaps ->
-            gaps.click()
+        if (tap(By.text("Check gaps"))) {
             wait(Until.findObject(By.text("Apply")), 15_000)
             pressBack()
             waitForIdle()
         }
-        waitFor(By.descStartsWith("Slot 1"))?.let { slot ->
-            slot.click()
+        if (tap(By.descStartsWith("Slot 1"))) {
             waitForIdle()
-            waitFor(By.text("Fit team"))?.let { it.click(); wait(Until.findObject(By.text("Fit team")), 10_000) }
-            waitFor(By.text("Change"))?.let { change ->
-                change.click()
+            if (tap(By.text("Fit team"))) wait(Until.findObject(By.text("Fit team")), 10_000)
+            if (tap(By.text("Change"))) {
                 waitForIdle()
                 scrollList()
                 pressBack()
@@ -84,17 +81,30 @@ class BaselineProfileGenerator {
         waitForIdle()
     }
 
+    /** Taps what [selector] finds; false when it isn't there. Compose may redraw it between finding and tapping, so it is found again then. */
+    private fun UiDevice.tap(selector: BySelector, ms: Long = 3_000): Boolean {
+        repeat(5) {
+            try {
+                (waitFor(selector, ms) ?: return false).click()
+                return true
+            } catch (_: StaleObjectException) {
+                waitForIdle()
+            }
+        }
+        return false
+    }
+
     private fun UiDevice.waitFor(selector: BySelector, ms: Long = 3_000): UiObject2? = wait(Until.findObject(selector), ms)
 
     /** First launch asks for the format and the view, then offers pictures; an earlier answer skips them. */
     private fun UiDevice.passFirstRun() {
-        repeat(2) { waitFor(By.text("Continue"), 2_000)?.click(); waitForIdle() }
-        waitFor(By.textStartsWith("Later"), 2_000)?.click()
+        repeat(2) { tap(By.text("Continue"), 2_000); waitForIdle() }
+        tap(By.textStartsWith("Later"), 2_000)
         waitForIdle()
     }
 
     private fun UiDevice.tapTab(label: String) {
-        (waitFor(By.text(label)) ?: waitFor(By.desc(label), 1_000))?.click()
+        if (!tap(By.text(label))) tap(By.desc(label), 1_000)
         waitForIdle()
     }
 
