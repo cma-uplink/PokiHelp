@@ -10,9 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +33,7 @@ internal const val NO_DAMAGE_WAYS = "No single change does more"
 /** Other ways (C1g), open: one change per row with what it makes of the hit, worked out off the main thread while the section is open. */
 @Composable
 internal fun DamageWaysSection(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false) {
-    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    var open by rememberSection("ways", initiallyOpen)
     Column(modifier.fillMaxWidth()) {
         ExpandRow("Other ways", open, { open = !open }, "other ways")
         if (!open) return@Column
@@ -49,7 +47,7 @@ internal fun DamageWaysSection(state: CalcUiState, actions: CalcActions, modifie
             if (i > 0) PixelDivider()
             UseRow(w.label, "Use: ${w.label}", { actions.onChange(w) }) {
                 Text(formatRange(w.minPercent, w.maxPercent), style = MaterialTheme.pokiType.numberDense, maxLines = 1, softWrap = false)
-                KoWord(koWord(w.ko), koBadgeBand(verdictKind(w.ko), w.ko?.hits))
+                KoWord(koWord(w.ko, uses = w.uses), koBadgeBand(verdictKind(w.ko), w.ko?.hits))
             }
         }
     }

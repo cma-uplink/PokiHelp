@@ -20,7 +20,6 @@ import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.offenseStat
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.MassRow
@@ -35,6 +34,7 @@ import app.pokihelp.feature.calc.dropBoosts
 import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.liveSpreadGuessed
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.setSummary
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
@@ -199,11 +199,8 @@ fun spLine(sp: Stats, maxTotal: Int): String {
     return "$parts (${sp.total} of $maxTotal)"
 }
 
-/** A set under its name on a prep page: "Life Orb · Adamant · 32 Atk 32 Spe"; without an item or points those parts are left out. */
-internal fun setCaption(data: GameData, side: Side): String = listOfNotNull(
-    side.item?.let { data.itemsById[it]?.name ?: it }, side.nature.displayName,
-    Stat.entries.filter { side.sp[it] > 0 }.joinToString(" ") { "${side.sp[it]} ${it.short}" }.ifEmpty { null },
-).joinToString(" · ")
+/** A set under its name on a prep page: "Life Orb · Adamant · 32 Atk 32 Spe", with the two highest Stat Points; without an item or points those parts are left out. */
+internal fun setCaption(data: GameData, side: Side): String = setSummary(side.item?.let { data.itemsById[it]?.name ?: it }, side.nature, side.sp)
 
 /** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
 internal fun fieldWords(f: Field): String =

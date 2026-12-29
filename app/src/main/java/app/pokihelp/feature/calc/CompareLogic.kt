@@ -103,8 +103,8 @@ private val CompareColumn.missPercent: Int get() = if (immune) 0 else 100 - (dam
 /** "misses 30% of the time", or for moves that roll accuracy on every hit "each hit can miss (10% chance)". */
 private fun missWords(c: CompareColumn) = if (c.damage.multiAccuracy) "each hit can miss (${c.missPercent}% chance)" else "misses ${c.missPercent}% of the time"
 
-/** A move is used, not "hit", so a move with several hits never reads wrong. */
-private fun uses(n: Int) = if (n == 1) "1 use" else "$n uses"
+/** "2 hits"; "2 uses" with a move that hits several times in one use ([many]), so it never reads wrong. */
+private fun times(n: Int, many: Boolean) = if (many) (if (n == 1) "1 use" else "$n uses") else if (n == 1) "1 hit" else "$n hits"
 
 /** "2HKO", "64% 3HKO", "no KO" from a KO curve, skipping chances too small to show. */
 private fun koWords(curve: List<Double>): String =
@@ -115,9 +115,9 @@ private fun koWords(curve: List<Double>): String =
  * lands". In this order:
  * - a move with no effect;
  * - a KO lead that misses undo: "B KOs faster when it hits, but misses 30% of the time", no winner;
- * - a KO lead at every number of uses: "A KOs faster: 2HKO vs 3HKO", "B is likelier to KO in 2 uses: 64% vs 40%". When the other
+ * - a KO lead at every number of uses: "A KOs faster: 2HKO vs 3HKO", "B is likelier to KO in 2 hits: 64% vs 40%". When the other
  *   side hits harder it says both, with the odds and, when the calc shows it, the cause ([conflictReason]), and no winner;
- * - each side ahead at a different number of uses: "A has a 10% chance to KO in 2 uses, but B always KOs in 3 uses";
+ * - each side ahead at a different number of uses: "A has a 10% chance to KO in 2 hits, but B always KOs in 3 hits";
  * - the same KO chances: the average damage decides, as a share of [defender]'s HP.
  * [sitrus]: the defender holds a Sitrus Berry. [checkCancel] runs before every extra KO calc.
  */
@@ -126,6 +126,8 @@ fun compareVerdict(a: CompareColumn, b: CompareColumn, sitrus: Boolean, defender
     if (a.immune) return CompareVerdict("A has no effect on $defender", CompareWinner.B, missNotes(b))
     if (b.immune) return CompareVerdict("B has no effect on $defender", CompareWinner.A, missNotes(a))
     fun other(c: CompareColumn) = if (c === a) b else a
+    val many = a.damage.hits.size > 1 || b.damage.hits.size > 1
+    fun uses(n: Int) = times(n, many)
     val real = koLead(a, b) { it.missCurve } ?: return damageVerdict(a, b, defender)
     val ifHits = koLead(a, b) { it.curve }?.takeIf { it.otherAt == null } // ahead at every number of uses, or nothing
 
@@ -346,7 +348,7 @@ fun compareView(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}
 
 /** KO shorthand as TalkBack should say it: "2HKO" is "knocks out in 2 uses", "7.8% 2HKO" a "7.8% chance to knock out in 2 uses". */
 fun spokenKo(text: String): String {
-    fun count(n: String) = uses(if (n == "O") 1 else n.toInt())
+    fun count(n: String) = times(if (n == "O") 1 else n.toInt(), many = true)
     return text
         .replace(Regex("([\\d.]+%) ([O\\d])HKO")) { "${it.groupValues[1]} chance to knock out in ${count(it.groupValues[2])}" }
         .replace(Regex("([O\\d])HKO")) { "knocks out in ${count(it.groupValues[1])}" }

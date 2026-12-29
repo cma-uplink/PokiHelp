@@ -101,7 +101,7 @@ internal fun HitBackCard(r: TradeResult, actions: CalcActions) {
                     Text(step.title, style = t.cardTitle)
                 }
                 PixelButton(
-                    "Use", { step.plan?.let { actions.onApplyBuild(CalcSide.DEFENDER, it) } ?: actions.onItem(CalcSide.DEFENDER, step.item) },
+                    "Use", { step.plan?.let { actions.onApplyBuild(CalcSide.DEFENDER, it) } ?: actions.onSwapItem(step.item, step.title.substringBefore(" \u00b7 "), CalcSide.DEFENDER) },
                     style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Use ${step.title}",
                 )
             }

@@ -6,6 +6,7 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.koWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,12 +72,86 @@ class StagesTest {
     @Test fun undoTakesBackOneTapAndKeepsWhatCameAfter() {
         val after = d.copy(attacker = d.attacker.copy(item = "choiceband"))
         val later = after.copy(attacker = after.attacker.copy(nature = Nature.JOLLY), trickRoom = true)
-        assertEquals(d.copy(attacker = d.attacker.copy(nature = Nature.JOLLY), trickRoom = true), undoChange(later, d, after))
+        assertEquals(d.copy(attacker = d.attacker.copy(nature = Nature.JOLLY), trickRoom = true), undoChange(data, later, d, after))
         val bulk = d.copy(defender = d.defender.copy(nature = Nature.CAREFUL, sp = Stats(32, 0, 0, 0, 32, 2)))
-        assertEquals(d, undoChange(bulk, d, bulk))
+        assertEquals(d, undoChange(data, bulk, d, bulk))
         // Another Pok\u00e9mon since: its set is not touched.
         val other = after.copy(attacker = withSpecies(after.attacker, data.speciesById.getValue("rillaboom"), data))
-        assertEquals(other, undoChange(other, d, after))
+        assertEquals(other, undoChange(data, other, d, after))
+    }
+
+    /** Every part goes back only while it still is what the tap made it: what was set on the same side since stays. */
+    @Test fun undoLeavesWhatWasEditedSince() {
+        val spread = d.copy(attacker = d.attacker.copy(nature = Nature.JOLLY, sp = Stats(0, 20, 14, 0, 0, 32)))
+        // Attack points moved on by hand; the rest is still the applied spread.
+        val later = spread.copy(attacker = spread.attacker.copy(sp = Stats(0, 25, 9, 0, 0, 32)))
+        val undone = undoChange(data, later, d, spread).attacker
+        assertEquals(Nature.ADAMANT, undone.nature)
+        assertEquals("HP has no room left in the total", Stats(0, 25, 9, 0, 0, 32), undone.sp)
+        // The item was changed again: Undo of the first swap leaves it.
+        val band = d.copy(attacker = d.attacker.copy(item = "choiceband"))
+        val scarf = band.copy(attacker = band.attacker.copy(item = "choicescarf"))
+        assertEquals(scarf, undoChange(data, scarf, d, band))
+    }
+
+    @Test fun undoGivesPointsBackWithinTheTotal() {
+        val before = d.copy(attacker = d.attacker.copy(sp = Stats(32, 32, 2, 0, 0, 0)))
+        val after = before.copy(attacker = before.attacker.copy(sp = Stats(0, 32, 2, 0, 0, 32)))
+        assertEquals(before, undoChange(data, after, before, after))
+        val later = after.copy(attacker = after.attacker.copy(sp = Stats(20, 14, 0, 0, 0, 32))) // HP, Attack and Defense by hand since
+        val undone = undoChange(data, later, before, after).attacker.sp
+        assertEquals(Stats(20, 14, 0, 0, 0, 0), undone)
+        assertTrue(undone.total <= data.rules.maxSpTotal)
+    }
+
+    @Test fun undoKeepsAStageAndAConditionSetSince() {
+        val boosted = withSingleChange(data, d, SingleChange.Boost)
+        val more = boosted.copy(attacker = withStage(data, boosted.attacker, Stat.SPE, 1, attacker = true), field = boosted.field.copy(weather = Weather.RAIN))
+        val undone = undoChange(data, more, d, boosted)
+        assertEquals(0, undone.attacker.boost)
+        assertEquals(mapOf(Stat.SPE to 1), undone.attacker.stages)
+        assertEquals(Weather.RAIN, undone.field.weather)
+        val helped = withSingleChange(data, d, SingleChange.HelpingHand)
+        assertEquals(d.field.copy(crit = true), undoChange(data, helped.copy(field = helped.field.copy(crit = true)), d, helped).field)
+        // Another move, then a stage for that move: Undo brings the move and its own stage back, the new stage stays with its stat.
+        val up = d.copy(attacker = d.attacker.copy(boost = 2))
+        val special = withSingleChange(data, up, SingleChange.OtherMove("dracometeor"))
+        val raised = special.copy(attacker = withStage(data, special.attacker, Stat.SPA, 1, attacker = true))
+        val back = undoChange(data, raised, up, special).attacker
+        assertEquals("earthquake", back.moveId)
+        assertEquals(2, back.boost)
+        assertEquals(mapOf(Stat.SPA to 1), back.stages)
+    }
+
+    /** The hit back is the same calc as the swapped one, whatever stages stand on either side. */
+    @Test fun theHitBackCountsBothSidesStages() {
+        val base = d.copy(defender = d.defender.copy(intimidate = false, moveId = "flareblitz"))
+        val plain = damageOf(data, backInputs(data, base))
+        val up = base.copy(defender = withStage(data, base.defender, Stat.ATK, 1, attacker = false))
+        assertTrue("my Attack stage counts", damageOf(data, backInputs(data, up)).max > plain.max)
+        assertEquals(damageOf(data, swapSides(up, data)).rolls, damageOf(data, backInputs(data, up)).rolls)
+        assertTrue(liveThenKo(data, up)!!.backRange != liveThenKo(data, base)!!.backRange)
+        // Foul Play hits with the foe's Attack: its own stage is a stage of the target then.
+        val foul = base.copy(attacker = base.attacker.copy(boost = 2), defender = base.defender.copy(moveId = "foulplay"))
+        assertTrue(damageOf(data, backInputs(data, foul)).max > damageOf(data, backInputs(data, foul.copy(attacker = foul.attacker.copy(boost = 0)))).max)
+        assertEquals(damageOf(data, swapSides(foul, data)).rolls, damageOf(data, backInputs(data, foul)).rolls)
+    }
+
+    @Test fun aStageSetBeforeTheFirstMoveCounts() {
+        val none = withStage(data, d.attacker.copy(moveId = null), Stat.ATK, 2, attacker = true)
+        val first = withMove(data, none, "earthquake")
+        assertEquals(2, first.boost)
+        assertEquals(emptyMap<Stat, Int>(), first.stages)
+    }
+
+    /** Icy Wind lowers the Speed the Speed-based moves read, not only who moves first. */
+    @Test fun icyWindCountsInSpeedBasedDamage() {
+        val slowed = d.defender.copy(icyWinds = 1)
+        assertTrue(sideSpeed(data, d, slowed, false) < sideSpeed(data, d, d.defender, false))
+        assertEquals(sideSpeed(data, d, withStage(data, d.defender, Stat.SPE, -1, attacker = false), false), sideSpeed(data, d, slowed, false))
+        val ball = d.copy(attacker = d.attacker.copy(moveId = "electroball"), defender = withSpecies(d.defender, data.speciesById.getValue("pelipper"), data))
+        val more = ball.copy(defender = ball.defender.copy(icyWinds = 2))
+        assertTrue(damageOf(data, more).max > damageOf(data, ball).max)
     }
 
     @Test fun theMovePickerKnowsEveryAttacksDamage() {

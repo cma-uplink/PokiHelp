@@ -111,7 +111,7 @@ internal fun ItemSwaps(state: CalcUiState, onSwap: (ItemOption) -> Unit, modifie
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(o.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                DamageCells(o.minPercent, o.maxPercent, o.ko)
+                DamageCells(o.minPercent, o.maxPercent, o.ko, uses = state.result.hits.size > 1)
             }
         }
     }

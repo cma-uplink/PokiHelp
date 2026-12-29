@@ -1,20 +1,29 @@
 package app.pokihelp.boards
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
+import app.pokihelp.core.designsystem.widthClassFor
 import app.pokihelp.ui.BarTab
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.MainTopBar
+import app.pokihelp.ui.Routes
+import app.pokihelp.ui.shellWidth
 
 internal val NAV = listOf(
     PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
@@ -34,7 +43,22 @@ internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = fa
             if (!rail && bars) BottomBar(tab)
         }
     }
-    if (rail) Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); body(Modifier.weight(1f)) } else body(Modifier.fillMaxSize())
+    InShell(TAB_ROUTES.getValue(tab), tab, rail) { body(Modifier.fillMaxSize()) }
+}
+
+private val TAB_ROUTES = mapOf(BarTab.Home to Routes.HOME, BarTab.Dex to Routes.DEX, BarTab.Calc to Routes.CALC, BarTab.Teams to Routes.TEAMS, BarTab.Meta to Routes.META)
+
+/** [page] as wide as the app shell makes [route] beside the rail: the whole width only where the shell gives it, else one centred column. */
+@Composable
+internal fun InShell(route: String, tab: BarTab, rail: Boolean, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val widthClass = widthClassFor(maxWidth)
+    val height = maxHeight
+    CompositionLocalProvider(LocalWidthClass provides widthClass, LocalWindowHeight provides height) {
+        Row(Modifier.fillMaxSize()) {
+            if (rail) PixelNavigationRail(NAV, tab.ordinal, {})
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box(shellWidth(route, widthClass, height).fillMaxSize()) { page() } }
+        }
+    }
 }
 
 /** A page of its own beside the rail with [tab] lit, on a wide window. */

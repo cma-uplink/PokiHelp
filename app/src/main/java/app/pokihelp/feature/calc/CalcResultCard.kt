@@ -21,9 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +91,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier, rolls
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val r = state.result
-    var showRolls by rememberSaveable { mutableStateOf(rollsOpen) }
+    var showRolls by rememberSection("rolls", rollsOpen)
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
     CalcKeyCard(MaterialTheme.scales.ko.getValue(koBadgeBand(state.verdict.kind, state.ko?.hits)).band, modifier, Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 8.dp)) {
@@ -117,22 +115,29 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier, rolls
         }
         AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollTable(rollGroups(r), r) }
         Text(state.sentence, style = t.body, fontWeight = FontWeight.Medium)
-        // One line each; with the rolls open they show whole.
+        // One line each, with one near miss; with the rolls open they show whole.
         val lines = if (showRolls) Int.MAX_VALUE else 1
         @Composable
         fun Note(text: String, top: Dp) = Text(text, Modifier.padding(top = top), style = t.caption, color = c.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
         state.accuracyLine?.let { Note(it, 4.dp) }
-        state.nearMiss?.let { Note(it, 4.dp) }
+        state.nearMiss?.let { Note(if (showRolls) it else firstNearMiss(it, displayName(state.defender.species)), 4.dp) }
         state.applied?.let { Note(it, 2.dp) }
         state.setterNote?.let { Note(it, 2.dp) }
-        // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
-        state.warning?.let { w ->
-            Row(Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                StatusMark(StatusTone.WARN)
-                Text(w, style = t.body, fontWeight = FontWeight.Medium)
-            }
-        }
+        WarningLine(state)
         ResultSpeed(state)
+    }
+}
+
+/** "Near miss: +4 Atk SP → OHKO 16 of 16": the first of the two, so the closed card's line is never cut in the second. */
+internal fun firstNearMiss(line: String, defender: String): String = line.substringBefore(" · $defender: ")
+
+/** An ability Champions lacks: icon and words, so the player knows the number can't happen in game. */
+@Composable
+private fun WarningLine(state: CalcUiState) {
+    val w = state.warning ?: return
+    Row(Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        StatusMark(StatusTone.WARN)
+        Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -187,7 +192,7 @@ private fun HeroLine(shown: String, spoken: String, onPlaced: (LayoutCoordinates
 private fun ResultSpeed(state: CalcUiState) {
     val c = MaterialTheme.colorScheme
     val m = state.metaSpeed
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSection("speed", false)
     val lines = heroSpeedLines(state)
     PixelDivider(Modifier.padding(top = 8.dp))
     Box(Modifier.fillMaxWidth().padding(top = 7.dp).drawnHeight(15.dp * LocalDensity.current.fontScale)) {
@@ -214,6 +219,7 @@ private fun ImmuneCard(state: CalcUiState, modifier: Modifier, onNumberPlaced: (
         // The move is in the title, so the sentence only says who is immune, or what makes it so.
         Text(state.sentence.removeSuffix(" to ${state.move.name}."), Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
         state.setterNote?.let { Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        WarningLine(state)
         ResultSpeed(state)
     }
 }

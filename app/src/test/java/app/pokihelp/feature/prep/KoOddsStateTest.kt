@@ -50,6 +50,45 @@ class KoOddsStateTest {
         assertEquals(before, st.turn1)
     }
 
+    /** Undo puts back only the attack that was removed, at its place; everything done since stays. */
+    @Test fun undoOfARemovedAttackKeepsWhatCameAfter() {
+        val st = state()
+        st.edit(0) { it + rillaboom }
+        val (first, second) = st.turn1
+        val undo = st.remove(0, 0)
+        st.edit(0) { l -> l.map { it.copy(moveId = "woodhammer") } + first.copy(moveId = "dragonclaw") }
+        undo()
+        assertEquals(listOf(first, second.copy(moveId = "woodhammer"), first.copy(moveId = "dragonclaw")), st.turn1)
+        assertTrue(st.sameTurn2)
+        // Turn 2 got its own attacks after the removal: it gets the attack back too, and its own change stays.
+        val again = st.remove(0, 0)
+        st.edit(1) { it.drop(1) }
+        again()
+        assertEquals(3, st.turn1.size)
+        assertEquals(listOf(first, first.copy(moveId = "dragonclaw")), st.turn2)
+    }
+
+    @Test fun clearingTheFieldCanBeUndone() {
+        val st = state()
+        st.field = Field(weather = Weather.SAND, terrain = Terrain.GRASSY)
+        val undo = st.clearField()!!
+        assertEquals(Field(), st.field)
+        st.field = st.field.copy(terrain = Terrain.PSYCHIC)
+        undo()
+        assertEquals(Field(weather = Weather.SAND, terrain = Terrain.PSYCHIC), st.field)
+        st.field = Field()
+        assertEquals(null, st.clearField())
+    }
+
+    @Test fun aBadlyPoisonedCalcTargetKeepsItsOwnChoice() {
+        val st = state(calc.copy(defender = calc.defender.copy(status = Status.TOXIC)))
+        assertTrue(st.cameToxic && st.end.badPoison)
+        st.toggleStatus(Status.TOXIC)
+        assertTrue(st.cameToxic && !st.end.badPoison)
+        st.setTarget(data, "garchomp")
+        assertFalse(st.cameToxic)
+    }
+
     @Test fun theFieldAndTheTargetDecideTheEndOfTheTurn() {
         val st = state()
         st.leftovers = false

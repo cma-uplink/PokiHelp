@@ -87,6 +87,8 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C1-damage") fun damage() { calc(bars = true); save() }
     @Test @Board("C1-damage-font-1.3") fun damageLargeText() { calc(bars = true); save() }
     @Test @Board("C1-damage-tablet") fun damageTablet() { calc(bars = true, rail = true); save() }
+    /** Wider than one column and too narrow for two panes. */
+    @Test @Board("C1-damage-tablet", extra = "one-pane", width = 980) fun damageOnePane() { calc(bars = true, rail = true); save() }
     @Test @Board("C1a-damage-defender") fun damageDefender() { calc(side = CalcSide.DEFENDER); save() }
     @Test @Board("C1b-damage-pinned") fun damagePinned() { calc(scrollTo = "Atk"); save() }
     @Test @Board("C1c-damage-immune") fun damageImmune() {
@@ -102,7 +104,8 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C2-field") fun field() { calc(fieldOpen = true, scrollTo = "Field"); save() }
     @Test @Board("C3-more-conditions") fun moreConditions() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null)), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save() }
     @Test @Board("C3a-more-conditions-special", height = 520) fun moreConditionsSpecial() {
-        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "kingambit", ability = "supremeoverlord", moveId = "kowtowcleave")), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save()
+        // Last Respects counts fainted allies and Stakeout has its switch: both of the board's rows at once.
+        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "kingambit", ability = "stakeout", moveId = "lastrespects", fainted = 2, abilityOn = true)), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save()
     }
 
     // ---- The pop-ups: opened with a tap on their field, over the tab ----

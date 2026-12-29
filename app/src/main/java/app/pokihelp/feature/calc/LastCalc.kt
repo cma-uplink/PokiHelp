@@ -20,9 +20,9 @@ private fun known(s: Side, data: GameData) = s.speciesId in data.speciesById &&
     (s.moveId == null || s.moveId in data.movesById) && (s.item == null || s.item in data.itemsById) &&
     (s.ability == null || s.ability in data.abilitiesById)
 
-/** [inputs] when every id the calc needs still exists (a gone compare side, foe 2 or ally is dropped alone); else null. Ids only, so it is cheap. */
+/** [inputs] when every id the calc needs still exists; an attacker without a move yet is fine (a gone compare side, foe 2 or ally is dropped alone); else null. Ids only, so it is cheap. */
 fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
-    if (inputs.attacker.moveId == null || !known(inputs.attacker, data) || !known(inputs.defender, data)) return null
+    if (!known(inputs.attacker, data) || !known(inputs.defender, data)) return null
     val compare = inputs.compare
     // A gone compare side, foe 2 or ally is dropped alone; the calc itself still opens.
     return inputs.copy(

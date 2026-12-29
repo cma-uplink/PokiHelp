@@ -11,6 +11,7 @@ import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.threatSets
+import app.pokihelp.core.designsystem.components.LineMark
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
@@ -29,6 +30,20 @@ import org.junit.Test
 
 /** Vs the meta (C14): the setup and its one line, the words of a row, and which sources are named. */
 class VsMetaTest {
+    /** The row under the wide line is the list's first foe whose sprite the line opens on, not one that is scrolled away. */
+    @Test fun theFirstRowIsInView() {
+        fun mark(key: String, percent: Double) = LineMark(key, key, null, "normal", percent)
+        val marks = listOf(mark("a", 180.0), mark("b", 90.0), mark("c", 50.0), mark("d", 0.0))
+        assertEquals("b", firstInView(marks, 360f))
+        assertEquals("a", firstInView(marks, 840f))
+        assertEquals(null, firstInView(listOf(mark("d", 0.0)), 360f))
+    }
+
+    @Test fun theSetupLineSaysHowManyFoesThereAre() {
+        assertEquals("Top 20 \u00b7 1 spread \u00b7 4 attacks", setupLine(VsMetaSetup(), 4, 4))
+        assertEquals("Top 7 \u00b7 1 spread \u00b7 4 attacks", setupLine(VsMetaSetup(), 4, 4, foes = 7))
+    }
+
     @Test fun smogonKeepsItsShareLiveShowsTheRank() {
         val m = mon("garchomp", 1, 0.414)
         assertEquals("#1 · 41.4%", vsMetaRankText(m, rankOnly = false))

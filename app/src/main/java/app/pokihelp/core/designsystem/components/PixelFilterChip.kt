@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding

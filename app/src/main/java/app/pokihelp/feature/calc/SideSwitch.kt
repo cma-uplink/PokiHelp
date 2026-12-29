@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -117,6 +118,9 @@ internal fun SideSwitch(
     // Measured out here: the criss-cross needs the tile width, and a BoxWithConstraints inside an intrinsic-height Row would crash.
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val tileWidth = (maxWidth - SWAP_COLUMN - 8.dp) / 2
+        val nameStyle = sideNameStyle(
+            CalcSide.entries.map { s -> displayName((if (s == CalcSide.ATTACKER) state.attacker else state.defender).species) to nameRoom(tileWidth, s == selected) },
+        )
         val density = LocalDensity.current
         // Item 16: when a swap lands (the new pair can arrive a frame or more after the tap) the tiles cross to their new sides.
         val reduced = rememberReducedMotion()
@@ -145,9 +149,9 @@ internal fun SideSwitch(
             }
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, onSelect, onChangePokemon, tileWidth, Modifier.weight(1f).fillMaxHeight().then(crossing(true)))
+            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, onSelect, onChangePokemon, nameStyle, Modifier.weight(1f).fillMaxHeight().then(crossing(true)))
             SideSwapButton(state.canSwap) { cross.armed = true; onSwap() }
-            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, onSelect, onChangePokemon, tileWidth, Modifier.weight(1f).fillMaxHeight().then(crossing(false)))
+            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, onSelect, onChangePokemon, nameStyle, Modifier.weight(1f).fillMaxHeight().then(crossing(false)))
         }
     }
 }
@@ -161,7 +165,7 @@ private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) = Box(Modifier.
 }
 
 @Composable
-private fun SideTile(side: CalcSide, state: CalcUiState, selected: Boolean, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit, width: Dp, modifier: Modifier) {
+private fun SideTile(side: CalcSide, state: CalcUiState, selected: Boolean, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit, nameStyle: TextStyle, modifier: Modifier) {
     val attacker = side == CalcSide.ATTACKER
     val view = if (attacker) state.attacker else state.defender
     val s = if (attacker) state.inputs.attacker else state.inputs.defender
@@ -193,25 +197,30 @@ private fun SideTile(side: CalcSide, state: CalcUiState, selected: Boolean, onSe
             Column(Modifier.weight(1f)) {
                 Text(if (attacker) "Attacker" else "Defender", style = MaterialTheme.pokiType.caption, color = if (selected) pick.content.copy(alpha = 0.8f) else c.onSurfaceVariant, maxLines = 1)
                 // Two lines at most: a long form's name ("Mega Charizard Y") never pushes the tile wider.
-                // The tile less its padding, the sprite, the arrow and the gaps.
-                TileName(name, width - 12.dp - 32.dp - 6.dp - if (selected) 16.dp else 0.dp)
+                Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (selected) PixelGlyph(Glyphs.chevronDown)
         }
     }
 }
 
-/** The tile's name at the card title's size; a word that is too long for its line makes it smaller, down to the caption's, so no word breaks. */
+/** A name's room: the tile less its padding, the sprite, the arrow and the gaps. */
+private fun nameRoom(tile: Dp, selected: Boolean): Dp = tile - 12.dp - 32.dp - 6.dp - if (selected) 16.dp else 0.dp
+
+/**
+ * One size for both tiles' [names] (each with its room): the card title's, or smaller, down to the caption's, until both stand on one
+ * line. Two names too long for that take two lines, at a size that breaks no word.
+ */
 @Composable
-private fun TileName(name: String, width: Dp) {
+private fun sideNameStyle(names: List<Pair<String, Dp>>): TextStyle {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val big = t.label.copy(fontSize = t.cardTitle.fontSize)
-    val room = with(LocalDensity.current) { width.roundToPx() }
-    val style = remember(name, room, big, t, measurer) {
-        listOf(big, t.label, t.caption.copy(fontWeight = big.fontWeight)).let { sizes ->
-            sizes.firstOrNull { s -> name.split(' ').all { measurer.measure(it, s, softWrap = false, maxLines = 1).size.width <= room } } ?: sizes.last()
-        }
+    val density = LocalDensity.current
+    return remember(names, density, big, t, measurer) {
+        val sizes = listOf(big, t.label, big.copy(fontSize = big.fontSize * 12f / 14f), t.caption.copy(fontWeight = big.fontWeight))
+        fun fits(s: TextStyle, text: String, room: Dp) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width <= with(density) { room.roundToPx() }
+        sizes.firstOrNull { s -> names.all { (n, room) -> fits(s, n, room) } }
+            ?: sizes.firstOrNull { s -> names.all { (n, room) -> n.split(' ').all { fits(s, it, room) } } } ?: sizes.last()
     }
-    Text(name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }

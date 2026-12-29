@@ -156,7 +156,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
     // Once the list moves under what is pinned, a line says so.
     val line = Modifier.drawWithContent { drawContent(); if (scrolled) drawRect(c.outline, size = Size(size.width, 1.dp.toPx())) }
     LazyColumn(Modifier.fillMaxWidth().then(line).hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }
+        if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(Modifier.heightIn(min = 1.dp), content = top) } // never 0 high, or the list would count as scrolled
         sections.forEach { (header, rows) ->
             if (header != null && rows.isNotEmpty()) item(key = "header:$header") { SectionLabel(header, Modifier.padding(top = 12.dp), trailing = { note(header) }) }
             itemsIndexed(rows, key = { _, it -> key(it) }) { i, it -> row(it); if (i < rows.lastIndex) PixelDivider() }

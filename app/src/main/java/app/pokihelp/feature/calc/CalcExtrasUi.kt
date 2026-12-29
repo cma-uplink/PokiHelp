@@ -65,6 +65,7 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -235,7 +236,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
             }
             if (!showAll) item(key = "all") {
                 PixelDivider()
-                TextLink("Show all abilities", { showAll = true }, atEnd = false)
+                TextLink("Show all abilities", { showAll = true }, Modifier.drawnHeight(36.dp), atEnd = false)
             } else {
                 item(key = "header") { SectionLabel("Other abilities", Modifier.padding(top = 12.dp)) }
                 itemsIndexed(others, key = { _, a -> a.id }) { i, a ->
@@ -243,7 +244,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
                     if (i < others.lastIndex && a.id != current) PixelDivider()
                 }
             }
-            if (usage != null && share.isNotEmpty()) item(key = "source") { UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 8.dp)) }
+            if (usage != null && share.isNotEmpty()) item(key = "source") { UsageSourceLine(usage.live, usage.source, Modifier.drawnHeight(24.dp)) }
         }
     }
 }
@@ -291,7 +292,7 @@ internal fun SpreadCard(
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
     // Wave 3, item 6: the explanations sit behind the section's "?"; the switch's label says what it does on its own.
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSection("spread", false)
     Column(modifier) {
         ExpandRow(
             "Spread hit", open, { open = !open }, "spread hit", trailing = if (oneTarget) "One target" else lines.joinToString(" · ") { it.role }.ifEmpty { null },

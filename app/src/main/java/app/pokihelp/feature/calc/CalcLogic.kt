@@ -152,7 +152,7 @@ data class Side(
 val Side.effectiveStatus: Status get() = if (status == Status.NONE && burned) Status.BURN else status
 
 /** The stage that [Side.boost] holds while [side] attacks: its move's attack stat, or none for Foul Play, whose boost is the target's Attack. */
-private fun boostStat(data: GameData, side: Side): Stat? = side.moveId?.let(data.movesById::get)?.takeIf { it.id !in TARGET_ATTACK }?.let(::offenseStat)
+internal fun boostStat(data: GameData, side: Side): Stat? = side.moveId?.let(data.movesById::get)?.takeIf { it.id !in TARGET_ATTACK }?.let(::offenseStat)
 /** [side]'s stage in [stat], -6..6. An attacker keeps its move's attack stat in [Side.boost], every other stage is in [Side.stages]. */
 fun stageOf(data: GameData, side: Side, stat: Stat, attacker: Boolean): Int =
     if (attacker && stat == boostStat(data, side)) side.boost else side.stages[stat] ?: 0
@@ -167,6 +167,8 @@ fun withMove(data: GameData, side: Side, moveId: String): Side {
     val from = boostStat(data, side)
     val next = side.copy(moveId = moveId, hits = null)
     val to = boostStat(data, next)
+    // The first move of a set without one: a stage set by hand before it counts as that move's own.
+    if (side.moveId == null && to != null) return next.copy(boost = next.stages[to] ?: side.boost, stages = next.stages - to)
     if (from == to || from == null || to == null) return next
     return withStage(data, next.copy(boost = next.stages[to] ?: 0, stages = next.stages - to), from, side.boost, attacker = false)
 }
@@ -342,8 +344,12 @@ fun battleField(data: GameData, inputs: CalcInputs, attacker: Side = inputs.atta
 /** [side]'s Speed this turn ([finalSpeed]: Tailwind, weather abilities, Scarf, paralysis...). Tailwind is the attacker's side only. */
 fun sideSpeed(data: GameData, inputs: CalcInputs, side: Side, tailwind: Boolean, attacker: Side = inputs.attacker): Int =
     finalSpeed(
-        battlerOf(data, side).copy(abilityOn = side.abilityOn, boosts = side.stages.filterKeys { it == Stat.SPE }), tailwind, battleField(data, inputs, attacker),
+        battlerOf(data, side).copy(abilityOn = side.abilityOn, boosts = mapOf(Stat.SPE to speedStage(data, side))), tailwind, battleField(data, inputs, attacker),
     )
+
+/** [side]'s Speed stage: its own, and the Icy Winds it took, as its ability takes them. */
+private fun speedStage(data: GameData, side: Side): Int =
+    ((side.stages[Stat.SPE] ?: 0) + (if (side.icyWinds > 0) dropBoosts(data, side)[Stat.SPE] ?: 0 else 0)).coerceIn(-6, 6)
 
 /** Whether the attacker acts after the defender this turn: priority, then Speed (Trick Room reverses; a tie counts as last, as Showdown's calc). */
 fun attackerMovesLast(inputs: CalcInputs, data: GameData, attacker: Side = inputs.attacker): Boolean {
@@ -627,9 +633,9 @@ fun swapSides(inputs: CalcInputs, data: GameData): CalcInputs = if (inputs.defen
     else inputs.copy(attacker = asAttacker(data, inputs.defender), defender = asDefender(data, inputs.attacker), compare = null, compareField = null, foe2 = inputs.ally, ally = inputs.foe2)
 
 /** A swap keeps every stage with its stat: the new attacker's stepper takes its attack stat's stage, the new defender's goes back to its stages. */
-private fun asAttacker(data: GameData, side: Side): Side =
+internal fun asAttacker(data: GameData, side: Side): Side =
     boostStat(data, side)?.let { stat -> side.copy(boost = side.stages[stat] ?: side.boost, stages = side.stages - stat) } ?: side
-private fun asDefender(data: GameData, side: Side): Side =
+internal fun asDefender(data: GameData, side: Side): Side =
     boostStat(data, side)?.takeIf { side.boost != 0 }?.let { stat -> side.copy(boost = 0, stages = side.stages + (stat to side.boost)) } ?: side
 
 /** [side] with no status the game blocks for its types and ability (a Fire type can't stay burned). */

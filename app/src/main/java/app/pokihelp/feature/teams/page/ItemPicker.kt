@@ -115,7 +115,7 @@ internal fun ItemFilterRow(chips: List<ItemCategory>, picked: ItemCategory?, onP
 
 /**
  * One item row: the art, the name, and one line under it: "Not in Champions yet", the teammate that holds it ([HeldByLine], with the
- * tag that says a tap moves it), or the effect, which shrinks to the floor and then ends in "…". [open] (a long press) shows the whole
+ * tag that says a tap moves it), or the effect in two lines at most. [open] (a long press) shows the whole
  * effect, wrapped. [share] sits at the end. TalkBack reads the row as one sentence ([itemRowSpoken]).
  */
 @Composable
@@ -136,7 +136,7 @@ internal fun ItemRow(
             !available -> NotInChampionsNote(muted)
             mate != null -> HeldByLine(mate, muted)
             megaMate != null -> MegaTakenLine(megaMate)
-            !open && item.desc.isNotEmpty() -> Text(item.desc, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            !open && item.desc.isNotEmpty() -> Text(item.desc, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (open && available && item.desc.isNotEmpty()) Text(item.desc, style = t.caption, color = muted)
     }
@@ -164,7 +164,7 @@ internal fun itemRowSpoken(item: Item, share: Double?, available: Boolean, mate:
 }
 
 /**
- * The item a slot holds, pinned over the list: the [CHOSEN_EYEBROW] block with its art, name, share and one line of effect, and a ×
+ * The item a slot holds, pinned over the list: the [CHOSEN_EYEBROW] block with its art, name, share and effect, and a ×
  * that takes it off (no item).
  */
 @Composable
@@ -175,7 +175,8 @@ internal fun ChosenItem(item: Item, megaTypes: List<String>?, share: Double?, on
         leading = { ItemTile(item.id, megaTypes) }, trailing = share?.let { { ChosenShare(it) } },
     ) { muted ->
         FitText(item.name, t.cardTitle)
-        if (item.desc.isNotEmpty()) Text(item.desc, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The × takes part of its line, so it may need one more than a row.
+        if (item.desc.isNotEmpty()) Text(item.desc, style = t.caption, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

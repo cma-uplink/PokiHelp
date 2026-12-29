@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
@@ -71,11 +72,13 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.VerdictBlock
+import app.pokihelp.core.designsystem.components.WIDE_LEAD
 import app.pokihelp.core.designsystem.components.WIDE_UNIT_MAX
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.wideLineEnd
 import app.pokihelp.core.designsystem.components.wideUnitMin
+import app.pokihelp.core.designsystem.onePane
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -105,6 +108,7 @@ internal sealed interface VsMetaRows {
 internal data class VsMetaUi(
     val set: PrepSet?, val setup: VsMetaSetup, val line: String, val rows: VsMetaRows, val take: Boolean = false, val only: Verdict? = null, val open: String? = null,
     val rankOnly: Boolean = true, val oneMove: String? = null,
+    val foes: Int = setup.top, // how many are tested: fewer than asked when the usage lists fewer
 )
 
 /** What the page asks for; the default bodies are for previews. */
@@ -134,7 +138,7 @@ internal fun VsMetaPage(data: GameData, ui: VsMetaUi, actions: VsMetaActions, li
         val done = ui.rows as? VsMetaRows.Done
         val shown = remember(done, ui.only, ui.setup.worstFirst) { done?.let { d -> orderRows(filterByVerdict(d.rows, ui.only, d::verdict), ui.setup.worstFirst, d::verdict) }.orEmpty() }
         val open = done?.rows?.firstOrNull { vsMetaRowKey(it) == ui.open }
-        Row(Modifier.fillMaxSize()) {
+        Row(if (two) Modifier.fillMaxSize() else Modifier.onePane()) {
             VsMetaList(data, ui, shown, actions, listState, two, if (two) Modifier.width(VS_META_LIST) else Modifier.weight(1f), under, foot)
             if (two) {
                 PixelVerticalDivider()
@@ -193,7 +197,7 @@ private fun VsMetaList(
         }
         if (ui.rows is VsMetaRows.NoData) {
             item(key = "none") {
-                EmptyState(BittoPose.Offline, "No battle data yet", "Connect to load data", Modifier.padding(vertical = 24.dp)) {
+                EmptyState(BittoPose.Offline, "No battle data yet", "Connect to load data") {
                     PixelButton("Try again", actions::onRetry, style = PixelButtonStyle.Secondary, maxLines = 1)
                 }
             }
@@ -204,7 +208,7 @@ private fun VsMetaList(
                 SegmentedControl(VS_META_SIDES, if (ui.take) 1 else 0, { actions.onTake(it == 1) })
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     val name = ui.set?.let { s -> data.speciesById[s.side.speciesId]?.let(::displayName) ?: s.side.speciesId }.orEmpty()
-                    Text(vsTopTitle(name, ui.setup.top), Modifier.weight(1f).semantics { heading() }, style = t.title)
+                    Text(vsTopTitle(name, ui.foes), Modifier.weight(1f).semantics { heading() }, style = t.title)
                     if (ui.only != null) TextLink("Clear", { actions.onOnly(null) }, Modifier.drawnHeight(22.dp), spoken = "Show all foes")
                 }
                 when {
@@ -351,6 +355,12 @@ internal val VS_META_HELP = HelpTopic(
 @Composable
 private fun HelpNumber(text: String) = Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) { Text(text, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
 
+/** The first of [marks] that stands whole in the opening view of a line [width] dp wide: it opens on the weakest hit, zoomed in ([DamageLineWide]). */
+internal fun firstInView(marks: List<LineMark>, width: Float): String? {
+    val from = marks.filter { it.percent > 0.0 }.minOfOrNull { it.percent } ?: return null
+    return marks.firstOrNull { it.percent in from..from + (width - WIDE_LEAD - 32f) / WIDE_UNIT_MAX }?.key
+}
+
 /** The wide damage line as a page of its own (C14b); the zoom buttons stand in the top bar. The tapped foe's row stands under the line. */
 @Composable
 internal fun VsMetaLinePage(data: GameData, ui: VsMetaUi, unit: Float, onUnit: (Float) -> Unit, actions: VsMetaActions) {
@@ -359,14 +369,17 @@ internal fun VsMetaLinePage(data: GameData, ui: VsMetaUi, unit: Float, onUnit: (
     val marks = remember(rows, ui.take) { lineMarks(data, rows, ui.take) }
     var tapped by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val low = maxWidth > maxHeight // a phone on its side: the line takes the height
-        val min = wideUnitMin(maxWidth.value, wideLineEnd(marks))
+        val low = maxWidth > maxHeight // a phone on its side: the line takes the height and, past the page's usual width, all of the width
+        val width = if (low) maxWidth else minOf(maxWidth, MaxContentWidth)
+        val min = wideUnitMin(width.value, wideLineEnd(marks))
         val zoom = unit.coerceIn(min, WIDE_UNIT_MAX)
-        Column(Modifier.fillMaxSize()) {
+        Column(if (low) Modifier.fillMaxSize() else Modifier.onePane()) {
             SegmentedControl(VS_META_SIDES, if (ui.take) 1 else 0, { actions.onTake(it == 1) }, Modifier.padding(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = 12.dp))
             if (marks.isEmpty()) Text("No hits to show", Modifier.padding(horizontal = screenPadding()), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else DamageLineWide(marks, zoom, { onUnit((zoom * it).coerceIn(min, WIDE_UNIT_MAX)) }, tapped, { tapped = it.key }, if (low) Modifier.weight(1f) else Modifier.height(248.dp))
-            val row = rows.firstOrNull { vsMetaRowKey(it) == tapped } ?: rows.firstOrNull().takeIf { !low }
+            // Before a tap: the first of the list among those the line opens on, so the row's own sprite is in view.
+            val first = remember(rows, marks, width) { firstInView(marks, width.value)?.let { k -> rows.firstOrNull { vsMetaRowKey(it) == k } } }
+            val row = rows.firstOrNull { vsMetaRowKey(it) == tapped } ?: first.takeIf { !low }
             if (row != null && (!low || tapped != null)) {
                 PixelDivider()
                 Column(Modifier.padding(horizontal = screenPadding())) {

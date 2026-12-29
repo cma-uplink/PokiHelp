@@ -1,6 +1,9 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 
@@ -15,8 +18,8 @@ sealed interface SingleChange {
     data object HelpingHand : SingleChange
 }
 
-/** One row: the [change], its [label], and the damage and KO words of the calc with it. */
-data class DamageWay(val change: SingleChange, val label: String, val minPercent: Double, val maxPercent: Double, val ko: KoResult?)
+/** One row: the [change], its [label], and the damage and KO of the calc with it; [uses]: its move hits more than once. */
+data class DamageWay(val change: SingleChange, val label: String, val minPercent: Double, val maxPercent: Double, val ko: KoResult?, val uses: Boolean = false)
 
 /** The rows the list shows at most. */
 const val DAMAGE_WAYS_SHOWN = 5
@@ -47,7 +50,7 @@ fun damageWays(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {})
         checkCancel()
         val i = withSingleChange(data, inputs, change)
         val r = damageOf(data, i)
-        return DamageWay(change, label, r.minPercent, r.maxPercent, koOf(r, sitrus))
+        return DamageWay(change, label, r.minPercent, r.maxPercent, koOf(r, sitrus), r.hits.size > 1)
     }
     val moves = others.map { row(SingleChange.OtherMove(it.id), "Use ${it.name}") }.sortedByDescending { it.maxPercent }.let { if (set.isEmpty()) it.take(1) else it }
     return buildList {
@@ -59,22 +62,46 @@ fun damageWays(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {})
 }
 
 /**
- * Undo of one change: every part of the calc that [after] changed from [before] goes back on [now]; what was changed since, elsewhere,
- * stays. One tap can change a side's own set and the field, nothing else.
+ * Undo of one change: a part of the calc that [after] changed from [before] goes back on [now] only while it still is what the change
+ * made it, so anything edited since stays. SP and stages count per stat, the field per condition. One tap can change a side's own set
+ * and the field, nothing else.
  */
-fun undoChange(now: CalcInputs, before: CalcInputs, after: CalcInputs): CalcInputs = now.copy(
-    attacker = undoSide(now.attacker, before.attacker, after.attacker), defender = undoSide(now.defender, before.defender, after.defender),
-    field = if (before.field != after.field && now.attacker.speciesId == after.attacker.speciesId) before.field.copy(doubles = now.field.doubles) else now.field,
-)
-
-private fun undoSide(n: Side, b: Side, x: Side): Side {
-    if (n.speciesId != x.speciesId) return n // another Pokémon since: there is nothing left to undo
-    fun <T> back(f: (Side) -> T): T = if (f(b) != f(x)) f(b) else f(n)
-    return n.copy(
-        speciesId = back(Side::speciesId), item = back(Side::item), ability = back(Side::ability), abilityOn = back(Side::abilityOn),
-        moveId = back(Side::moveId), setMoves = back(Side::setMoves), hits = back(Side::hits), boost = back(Side::boost), stages = back(Side::stages),
-        nature = back(Side::nature), sp = back(Side::sp), intimidate = back(Side::intimidate),
+fun undoChange(data: GameData, now: CalcInputs, before: CalcInputs, after: CalcInputs): CalcInputs {
+    val same = now.attacker.speciesId == after.attacker.speciesId && now.defender.speciesId == after.defender.speciesId
+    return now.copy(
+        attacker = undoSide(data, now.attacker, before.attacker, after.attacker, true), defender = undoSide(data, now.defender, before.defender, after.defender, false),
+        field = if (same) undoField(now.field, before.field, after.field) else now.field, // another Pokémon may have brought its own weather
     )
+}
+
+/** [now] with every condition that still is as [after] made it back at [before]'s; the format is the app's and stays. */
+fun undoField(now: Field, before: Field, after: Field): Field {
+    fun <T> back(f: (Field) -> T): T = if (f(now) == f(after)) f(before) else f(now)
+    return Field(
+        doubles = now.doubles, weather = back(Field::weather), terrain = back(Field::terrain), reflect = back(Field::reflect), lightScreen = back(Field::lightScreen),
+        auroraVeil = back(Field::auroraVeil), helpingHand = back(Field::helpingHand), friendGuard = back(Field::friendGuard), crit = back(Field::crit),
+        spreadHitsMultiple = back(Field::spreadHitsMultiple), fieldAbilities = back(Field::fieldAbilities),
+    )
+}
+
+private fun undoSide(data: GameData, n: Side, b: Side, x: Side, attacker: Boolean): Side {
+    if (b == x || n.speciesId != x.speciesId) return n // nothing changed here, or another Pokémon since: there is nothing left to undo
+    fun <T> back(f: (Side) -> T): T = if (f(n) == f(x)) f(b) else f(n)
+    val next = n.copy(
+        speciesId = back(Side::speciesId), item = back(Side::item), ability = back(Side::ability), abilityOn = back(Side::abilityOn),
+        moveId = back(Side::moveId), setMoves = back(Side::setMoves), hits = back(Side::hits), nature = back(Side::nature), sp = undoSp(data, n.sp, b.sp, x.sp),
+        intimidate = back(Side::intimidate), stages = emptyMap(),
+        // Kept as it is only for a move whose stepper is not one of its own stats (Foul Play); every other stage is set below.
+        boost = if (attacker && boostStat(data, n) != null) b.boost else back(Side::boost),
+    )
+    return Stat.entries.filter { it != Stat.HP }.fold(next) { s, stat -> withStage(data, s, stat, back { stageOf(data, it, stat, attacker) }, attacker) }
+}
+
+/** Each stat's points back to [b] where they still are [x]'s, within the rules: what goes down first, then what goes up as far as the total leaves room. */
+private fun undoSp(data: GameData, n: Stats, b: Stats, x: Stats): Stats {
+    val r = data.rules
+    val stats = Stat.entries.filter { b[it] != x[it] && n[it] == x[it] }.sortedBy { b[it] - n[it] }
+    return stats.fold(n) { sp, stat -> withSp(sp, stat, b[stat], r.maxSpPerStat, r.maxSpTotal) }
 }
 
 /** What each of the attacker's supported attacks does to the defender now, by move id ("46.5\u201355.4%"), for the move picker. */

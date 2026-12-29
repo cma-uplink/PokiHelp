@@ -33,7 +33,7 @@ class PrepLogicTest {
     }
 
     @Test fun aSetsCaptionLeavesOutWhatIsMissing() {
-        assertEquals("Life Orb · Jolly · 2 HP 32 Atk 32 Spe", setCaption(data, Side("garchomp", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "lifeorb", "earthquake")))
+        assertEquals("Life Orb · Jolly · 32 Atk 32 Spe", setCaption(data, Side("garchomp", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "lifeorb", "earthquake")))
         assertEquals("Adamant", setCaption(data, Side("garchomp", Nature.ADAMANT, Stats.ZERO, null, "earthquake")))
     }
 

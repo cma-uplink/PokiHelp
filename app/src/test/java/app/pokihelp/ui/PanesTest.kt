@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -10,6 +11,7 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.widthClassFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -82,7 +84,11 @@ class PanesTest {
     @Test fun theShellAndPagesAreWired() {
         val shell = java.io.File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
         assertTrue("LocalWindowHeight provides maxHeight" in shell)
-        assertTrue("mayShowPageBeside(widthClass, LocalWindowHeight.current)" in shell)
+        assertTrue("shellWidth(route, widthClass, LocalWindowHeight.current)" in shell)
+        // The whole width only for those pages, off a phone and in a window tall enough; every other page is one column.
+        assertEquals(Modifier, shellWidth(Routes.DEX, WidthClass.Expanded, 800.dp))
+        assertNotEquals(Modifier, shellWidth(Routes.DEX, WidthClass.Expanded, 400.dp))
+        assertNotEquals(Modifier, shellWidth(Routes.KO_ODDS, WidthClass.Expanded, 800.dp))
         val header = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
         assertEquals(1, Regex("PixelIcons.back").findAll(header).count()) // only in PageBackArrow
         assertTrue("LocalPageBeside.current" in header)

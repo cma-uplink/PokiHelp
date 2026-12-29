@@ -73,6 +73,12 @@ class TypeIconsTest {
         assertTrue(Array(72) { y -> IntArray(72) { x -> flat[y * 72 + x] } }.sameAs(art.scaled(3)))
     }
 
+    @Test fun aSymbolInItsBoxIsNeverBigger() {
+        assertEquals(24 to 3, TypeIcons.fit(32f, 2f)) // 36dp
+        assertEquals(32 to 2, TypeIcons.fit(32f, 2f, inBox = true))
+        for (density in listOf(1.5f, 2f, 2.625f, 3f, 3.5f, 4f)) TypeIcons.fit(32f, density, inBox = true).let { (grid, k) -> assertTrue("$density", grid * k <= 32 * density) }
+    }
+
     @Test fun belowTheSmallestGridTheSymbolIsTheSmallestArt() {
         assertEquals(16 to 1, TypeIcons.fit(14f, 0.75f))
         assertEquals(16 to 1, TypeIcons.fit(14f, 1f))

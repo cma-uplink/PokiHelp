@@ -48,7 +48,7 @@ data class VsMetaSetup(
  * The test in one line: "Top 20 · 1 spread · 4 attacks", with attacks left out "3 of 4 attacks", then each drop that is on, with whom
  * it reaches when that is one side: "Top 20 · 1 spread · 4 attacks · Intimidate, Snarl on you".
  */
-internal fun setupLine(s: VsMetaSetup, enabledMoves: Int, totalMoves: Int): String {
+internal fun setupLine(s: VsMetaSetup, enabledMoves: Int, totalMoves: Int, foes: Int = s.top): String {
     val moves = when {
         totalMoves <= 0 -> "No attacks"
         enabledMoves >= totalMoves -> if (totalMoves == 1) "1 attack" else "$totalMoves attacks"
@@ -56,7 +56,7 @@ internal fun setupLine(s: VsMetaSetup, enabledMoves: Int, totalMoves: Int): Stri
     }
     val drops = listOf(s.intimidate to "Intimidate", s.icyWind to "Icy Wind", s.snarl to "Snarl", s.partingShot to "Parting Shot").filter { it.first }.joinToString(", ") { it.second }
     val on = when (s.dropsOn) { DropsOn.BOTH -> ""; DropsOn.YOU -> " on you"; DropsOn.THEM -> " on them" }
-    return "Top ${s.top} · " + (if (s.topSpreads) "3 spreads" else "1 spread") + " · $moves" + if (drops.isEmpty()) "" else " · $drops$on"
+    return "Top $foes · " + (if (s.topSpreads) "3 spreads" else "1 spread") + " · $moves" + if (drops.isEmpty()) "" else " · $drops$on"
 }
 
 /** The hits a KO takes with the lowest roll every time: "1 hit", "2 hits"; "5+ hits" when the calc counts no KO. */

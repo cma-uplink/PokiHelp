@@ -365,6 +365,19 @@ class CalcViewModelTest {
         assertEquals(vm.state.value!!.inputs, decodeLastCalc(saved.single(), data))
     }
 
+    /** A set of status moves only: the calc comes back with it after the app was closed, but it is no recent calc. */
+    @Test fun aCalcWithoutAMoveIsSavedToo() = runTest(dispatcher) {
+        val saved = mutableListOf<String>()
+        var history: String? = null
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null), saveCalc = { saved += it }, updateCalcHistory = { f -> history = f(history) }, work = Dispatchers.Unconfined)
+        runCurrent()
+        vm.onTeamSet(CalcSide.ATTACKER, defaultInputs(data).attacker.copy(moveId = null)); runCurrent()
+        advanceTimeBy(1_000); runCurrent()
+        assertTrue(vm.state.value!!.noMove)
+        assertEquals(null, decodeLastCalc(saved.single(), data)!!.attacker.moveId)
+        assertNull(history)
+    }
+
     @Test fun hitsStepperClampsAndAMoveChangeResetsIt() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()

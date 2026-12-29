@@ -57,8 +57,8 @@ private fun bareField(inputs: CalcInputs, helping: Boolean) =
     inputs.field.copy(reflect = false, lightScreen = false, auroraVeil = false, friendGuard = false, helpingHand = helping && inputs.field.doubles)
 
 /** The calc turned round for my hit back: I attack with my move, the foe defends. [myTailwind]: my side's Tailwind. */
-internal fun backInputs(inputs: CalcInputs, myTailwind: Boolean = false, helping: Boolean = false): CalcInputs = inputs.copy(
-    attacker = inputs.defender, defender = inputs.attacker, field = bareField(inputs, helping), tailwind = myTailwind, compare = null, foe2 = null, ally = null,
+internal fun backInputs(data: GameData, inputs: CalcInputs, myTailwind: Boolean = false, helping: Boolean = false): CalcInputs = inputs.copy(
+    attacker = asAttacker(data, inputs.defender), defender = asDefender(data, inputs.attacker), field = bareField(inputs, helping), tailwind = myTailwind, compare = null, foe2 = null, ally = null,
 )
 
 /**
@@ -78,7 +78,7 @@ fun tradeOrder(data: GameData, inputs: CalcInputs, myTailwind: Boolean = false):
     }
     val myMove = me.moveId?.let(data.movesById::get) ?: return OrderCheck(TradeOrder.FOE_FIRST, "$myName has no attack to hit back with")
     val fp = calcPriority(data, inputs, foe, foeMove)
-    val mp = calcPriority(data, backInputs(inputs, myTailwind), me, myMove)
+    val mp = calcPriority(data, backInputs(data, inputs, myTailwind), me, myMove)
     if (fp > mp) return OrderCheck(TradeOrder.FOE_FIRST, "$foeName moves first: ${foeMove.name} has priority")
     if (mp > fp) return OrderCheck(TradeOrder.ME_FIRST, "$myName moves first: ${myMove.name} has priority, no need to survive")
     val fs = sideSpeed(data, inputs, foe, inputs.tailwind, foe)
@@ -122,7 +122,7 @@ private class Search(val data: GameData, val inputs: CalcInputs, val myTailwind:
     val offStat: Stat? = if (myMove.id in TARGET_ATTACK) null else offenseStat(myMove)
     fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
     fun liveP(n: Nature, sp: Stats): Double { checkCancel(); return koWithin(data, inputs.copy(defender = withNature(me, n, sp)), 1) }
-    fun koP(n: Nature, sp: Stats): Double { checkCancel(); return koWithin(data, backInputs(inputs.copy(defender = withNature(me, n, sp)), myTailwind, helping), 1) }
+    fun koP(n: Nature, sp: Stats): Double { checkCancel(); return koWithin(data, backInputs(data, inputs.copy(defender = withNature(me, n, sp)), myTailwind, helping), 1) }
     fun plan(n: Nature, sp: Stats) = TradePlan(n, sp, 16 - of16(liveP(n, sp)), of16(koP(n, sp)))
 
     /**
@@ -190,7 +190,7 @@ fun liveThenKo(data: GameData, inputs: CalcInputs, myTailwind: Boolean = false, 
     val now = s.plan(me.nature, me.sp)
     val met = (!mustLive || now.lives == 16) && now.kos == 16
     val plan = bestOf(s, natures, mustLive)
-    val multi = damageOf(data, inputs).hits.size > 1 || damageOf(data, backInputs(inputs, myTailwind)).hits.size > 1
+    val multi = damageOf(data, inputs).hits.size > 1 || damageOf(data, backInputs(data, inputs, myTailwind)).hits.size > 1
     var closest: TradePlan? = null
     var reason: String? = null
     var options = emptyList<String>()
@@ -202,10 +202,10 @@ fun liveThenKo(data: GameData, inputs: CalcInputs, myTailwind: Boolean = false, 
     }
     val hint = if (met) null else listOfNotNull(
         if (mustLive && now.lives < 16) nearMissSurvive(data, inputs, 1, checkCancel = checkCancel)?.let { "To live it: $it" } else null,
-        if (now.kos < 16) nearMissKo(data, backInputs(inputs, myTailwind), 1, checkCancel = checkCancel)?.let { "To KO back: $it" } else null,
+        if (now.kos < 16) nearMissKo(data, backInputs(data, inputs, myTailwind), 1, checkCancel = checkCancel)?.let { "To KO back: $it" } else null,
     ).joinToString(" · ").ifEmpty { null }
     val foeName = name(data, inputs.attacker)
-    val back = damageOf(data, backInputs(inputs, myTailwind))
+    val back = damageOf(data, backInputs(data, inputs, myTailwind))
     return TradeResult(
         order, s.defStat, s.offStat, now, plan, met, closest, reason, options, hint,
         tradeLine(now, mustLive, s.foeMove.name, multi), multi, foeName, s.foeMove.name, name(data, me), s.myMove.name,
@@ -223,7 +223,7 @@ private fun tradeStep(s: Search, now: TradePlan, plan: TradePlan?, closest: Trad
         listOf("lifeorb", if (s.myMove.category == "Physical") "choiceband" else "choicespecs").filter { it != s.me.item && it in s.data.itemsById }.mapNotNull { id ->
             val trial = s.inputs.copy(defender = s.me.copy(item = id))
             if (mustLive && 16 - of16(koWithin(s.data, trial, 1)) < now.lives) return@mapNotNull null
-            damageOf(s.data, backInputs(trial, s.myTailwind)).takeIf { it.maxPercent > backMax }?.let { id to it }
+            damageOf(s.data, backInputs(s.data, trial, s.myTailwind)).takeIf { it.maxPercent > backMax }?.let { id to it }
         }.maxByOrNull { it.second.maxPercent }?.let { (id, d) -> return TradeStep("Closest", "${itemName(s.data, id)} \u00b7 ${formatRange(d.minPercent, d.maxPercent)}", item = id) }
     }
     return closest?.takeIf { it.nature != s.me.nature || it.sp != s.me.sp }?.let { TradeStep("Closest", title(it), SpPlan(it.nature, it.sp)) }
@@ -248,7 +248,7 @@ fun turnOrder(data: GameData, inputs: CalcInputs, second: Side, myTailwind: Bool
     val first = foes.filter { foe ->
         val at = inputs.copy(attacker = foe)
         val fp = calcPriority(data, at, foe, data.movesById.getValue(foe.moveId!!))
-        val mp = calcPriority(data, backInputs(at, myTailwind), me, myMove)
+        val mp = calcPriority(data, backInputs(data, at, myTailwind), me, myMove)
         val fs = sideSpeed(data, at, foe, inputs.tailwind, foe)
         val ms = sideSpeed(data, at, me, myTailwind, foe)
         if (mp != fp) mp > fp else ms != fs && (ms > fs) != inputs.trickRoom
@@ -266,7 +266,7 @@ private fun tradeReason(data: GameData, s: Search, natures: List<Nature>, mustLi
     val r = data.rules
     val me = s.me
     val foe = name(data, s.inputs.attacker)
-    val back = backInputs(s.inputs, myTailwind)
+    val back = backInputs(data, s.inputs, myTailwind)
     val strong = natures.firstOrNull { it.plus == s.offStat } ?: natures.first()
     val full = s.offStat?.let { s.set(me.sp, it, r.maxSpPerStat) } ?: me.sp
     val dmg = damageOf(data, back.copy(attacker = withNature(me, strong, full)))

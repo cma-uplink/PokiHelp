@@ -150,9 +150,10 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             else -> result?.getOrNull()?.let { doneRows(data, it, setRuns, foeSets, moves, enabled) } ?: VsMetaRows.Working
         }
     }
+    val foes = threats.size.takeIf { it > 0 } ?: setup.top
     val ui = VsMetaUi(
-        set, setup, setupLine(setup, enabled.size, moves.size), rows, take, onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }, open,
-        rankOnly = usage?.format?.rankOnly == true, oneMove = enabled.singleOrNull()?.let { data.movesById[it]?.name ?: it },
+        set, setup, setupLine(setup, enabled.size, moves.size, foes), rows, take, onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }, open,
+        rankOnly = usage?.format?.rankOnly == true, oneMove = enabled.singleOrNull()?.let { data.movesById[it]?.name ?: it }, foes = foes,
     )
     val listState = rememberLazyListState()
     val actions = object : VsMetaActions {

@@ -97,6 +97,7 @@ internal val KO_ODDS_HELP = HelpTopic(
 internal fun KoOddsPage(
     data: GameData, st: KoOddsState, answer: (GameData, OddsInput, () -> Unit) -> OddsAnswer, onTarget: () -> Unit, onAdd: (turn: Int) -> Unit, onMove: (turn: Int, index: Int) -> Unit,
     onRemove: (turn: Int, index: Int, words: String) -> Unit, work: CoroutineContext = Dispatchers.Default,
+    onClearField: () -> Unit = {},
 ) {
     HelpInTopBar(KO_ODDS_HELP)
     val defender = st.defender ?: return
@@ -125,7 +126,7 @@ internal fun KoOddsPage(
             PixelDivider()
             Turn(1, turn2.orEmpty().map { it.second }, null, if (st.sameTurn2) null else ({ st.sameTurn2 = true }), onAdd, onMove, onRemove)
             PixelDivider()
-            Conditions(data, st, defender, hits.map { it.first })
+            Conditions(data, st, defender, hits.map { it.first }, onClearField)
             PixelDivider()
             SectionLabel("End of turn", Modifier.padding(top = 12.dp))
             EndChips(st, defender, end)
@@ -214,10 +215,10 @@ private fun Turn(turn: Int, rows: List<OddsRow>, now: String?, onSame: (() -> Un
 
 /** "Conditions": the calc's field rows in place, then the start HP, Intimidate and who a spread move hits. */
 @Composable
-private fun Conditions(data: GameData, st: KoOddsState, defender: Side, hits: List<OddsHit>) {
+private fun Conditions(data: GameData, st: KoOddsState, defender: Side, hits: List<OddsHit>, onClear: () -> Unit) {
     val actions = object : CalcActions {
         override fun onField(field: Field) { st.field = field }
-        override fun onClearField() { st.field = Field(doubles = st.field.doubles) }
+        override fun onClearField() = onClear()
     }
     val attacker = st.turn1.firstOrNull() ?: defender
     val more = listOfNotNull(if (st.hp < 100) "${st.hp}% HP" else null, if (st.intimidate != 0) "Intimidate" else null)
@@ -233,9 +234,10 @@ private fun Conditions(data: GameData, st: KoOddsState, defender: Side, hits: Li
 @Composable
 private fun EndChips(st: KoOddsState, defender: Side, end: EndOfTurn) {
     fun chip(name: String, on: Boolean, spoken: String? = null, toggle: () -> Unit) = FilterOption(name, on, toggle, spoken = spoken)
-    val options = listOf(
+    val options = listOfNotNull(
         chip("Sitrus Berry", defender.item == "sitrusberry") { st.toggleSitrus() },
         chip("Poison", end.poison) { st.toggleStatus(Status.POISON) },
+        if (st.cameToxic || end.badPoison) chip("Toxic", end.badPoison, "Badly poisoned") { st.toggleStatus(Status.TOXIC) } else null,
         chip("Burn", end.burn) { st.toggleStatus(Status.BURN) },
         chip("Leftovers", end.leftovers) { st.leftovers = !st.leftovers },
         chip("Leech Seed", end.leechSeed) { st.leechSeed = !st.leechSeed },

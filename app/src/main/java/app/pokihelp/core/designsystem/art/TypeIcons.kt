@@ -284,18 +284,18 @@ object TypeIcons {
         ALL_TYPES.forEach { bitmap(it, grid, k).prepareToDraw() }
     }
 
-    /** The grid and whole-number scale that draw biggest within 15% over [targetDp]; the finer grid on a tie, the 16 grid when none fits. */
-    internal fun fit(targetDp: Float, density: Float): Pair<Int, Int> {
-        val max = (targetDp * density * 1.15f).toInt()
+    /** The grid and whole-number scale that draw biggest within 15% over [targetDp] (none over it with [inBox]); the finer grid on a tie, the 16 grid when none fits. */
+    internal fun fit(targetDp: Float, density: Float, inBox: Boolean = false): Pair<Int, Int> {
+        val max = (targetDp * density * if (inBox) 1f else 1.15f).toInt()
         return listOf(32, 24, 16).filter { it <= max }.maxByOrNull { max / it * it }?.let { it to max / it } ?: (16 to 1)
     }
 }
 
 /** The side a [TypeIcon] draws at, and takes up, for a [size] box on this screen. */
 @Composable
-internal fun typeIconSide(size: Dp): Dp {
+internal fun typeIconSide(size: Dp, inBox: Boolean = false): Dp {
     val density = LocalDensity.current
-    return remember(size, density) { TypeIcons.fit(size.value, density.density).let { (grid, k) -> with(density) { (grid * k).toDp() } } }
+    return remember(size, density, inBox) { TypeIcons.fit(size.value, density.density, inBox).let { (grid, k) -> with(density) { (grid * k).toDp() } } }
 }
 
 /**
@@ -303,21 +303,22 @@ internal fun typeIconSide(size: Dp): Dp {
  * filtered, and never squeezed by its parent. Decorative: the type's name must be shown or spoken beside it.
  * UI audit A3: a long press shows the type's name in a small tip ([TypeNameTip]); a short tap still goes to the parent.
  * [nameOnLongPress] false leaves it out where the name is already written beside the symbol (a full type chip).
+ * [inBox]: never bigger than [size].
  */
 @Composable
-fun TypeIcon(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph, nameOnLongPress: Boolean = true) {
+fun TypeIcon(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph, nameOnLongPress: Boolean = true, inBox: Boolean = false) {
     val density = LocalDensity.current.density
-    val art = remember(type, size, density) { TypeIcons.fit(size.value, density).let { (grid, k) -> TypeIcons.bitmap(type, grid, k) } }
+    val art = remember(type, size, density, inBox) { TypeIcons.fit(size.value, density, inBox).let { (grid, k) -> TypeIcons.bitmap(type, grid, k) } }
     val px = IntSize(art.width, art.height)
     val draw = Modifier.drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) }
     if (!nameOnLongPress) {
-        Spacer(modifier.requiredSize(typeIconSide(size)).then(draw))
+        Spacer(modifier.requiredSize(typeIconSide(size, inBox)).then(draw))
         return
     }
     var tip by remember { mutableStateOf(false) }
     val fire = rememberFeedback()
     // One node either way: the tip's popup is a child of the icon's own box, so layouts that count their children are unchanged.
-    Box(modifier.requiredSize(typeIconSide(size)).longPressReveal { fire(Feedback.LongPress); tip = true }.then(draw)) {
+    Box(modifier.requiredSize(typeIconSide(size, inBox)).longPressReveal { fire(Feedback.LongPress); tip = true }.then(draw)) {
         if (tip) TypeNameTip(type) { tip = false }
     }
 }

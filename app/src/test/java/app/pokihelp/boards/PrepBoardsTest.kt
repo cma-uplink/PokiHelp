@@ -2,7 +2,7 @@ package app.pokihelp.boards
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
@@ -21,7 +25,6 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
-import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.designsystem.components.StepButton
 import app.pokihelp.core.designsystem.components.WIDE_UNIT_MAX
 import app.pokihelp.core.designsystem.screenPadding
@@ -46,7 +49,6 @@ import app.pokihelp.feature.prep.OPTIMIZER_HELP
 import app.pokihelp.feature.prep.OptimizerActions
 import app.pokihelp.feature.prep.OptimizerPage
 import app.pokihelp.feature.prep.OptimizerUi
-import app.pokihelp.feature.prep.PlanList
 import app.pokihelp.feature.prep.PrepStart
 import app.pokihelp.feature.prep.TestMove
 import app.pokihelp.feature.prep.UsePlan
@@ -66,6 +68,8 @@ import app.pokihelp.feature.prep.prepSetFromCalc
 import app.pokihelp.feature.prep.setupLine
 import app.pokihelp.feature.prep.spreadAnswer
 import app.pokihelp.feature.prep.vsMetaRowKey
+import app.pokihelp.ui.BarTab
+import app.pokihelp.ui.Routes
 import app.pokihelp.ui.SubTopBar
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
@@ -77,11 +81,10 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
     private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).asBestPair().doubles.format!!
 
     /** A page over a tab: the shell's top bar with the back arrow, and the bottom bar or the rail where the board has it. */
-    private fun push(title: String, help: HelpTopic? = null, bar: Boolean = false, rail: Boolean = false, actions: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = show {
-        Row(Modifier.fillMaxSize()) {
-            if (rail) PixelNavigationRail(NAV, 2, {})
-            Column(Modifier.weight(1f)) {
-                SubTopBar(title, null, help, actions) {}
+    private fun push(title: String, help: HelpTopic? = null, bar: Boolean = false, rail: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, route: String = Routes.MASS_CALC, content: @Composable () -> Unit) = show {
+        InShell(route, BarTab.Calc, rail) {
+            Column(Modifier.fillMaxSize()) {
+                SubTopBar(title, help, actions) {}
                 Box(Modifier.weight(1f)) { content() }
                 if (bar) PixelNavigationBar(NAV, 2, {})
             }
@@ -107,6 +110,9 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
         val fourth = vsMetaRowKey((rows as VsMetaRows.Done).rows[3])
         push("Vs the meta", VS_META_HELP, rail = true) { VsMetaPage(data, ui().copy(open = fourth), none) }; save()
     }
+    /** Between one column's width and the two panes: the page stays one centred column. */
+    @Test @Board("C14-vs-meta-tablet", extra = "one-pane", width = 960) fun vsMetaOnePane() { push("Vs the meta", VS_META_HELP, rail = true) { VsMetaPage(data, ui(), none) }; save() }
+    @Test @Board("C14b-vs-meta-line", extra = "tablet", width = 900, height = 1200) fun vsMetaLineTablet() { push("Damage line", rail = true) { VsMetaLinePage(data, ui(), WIDE_UNIT_MAX, {}, none) }; save() }
     @Test @Board("C14a-vs-meta-test") fun vsMetaTest() {
         push("Vs the meta", VS_META_HELP) {
             VsMetaPage(data, ui(), none)
@@ -134,7 +140,7 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
         val st = KoOddsState().apply { start(data, PrepStart(prepSetFromCalc(data, c), c)) }
         val rilla = partnerSide(data, emptyList(), "rillaboom").copy(moveId = "fakeout")
         st.edit(1) { it + rilla }
-        push("KO odds", KO_ODDS_HELP, bar = true) { KoOddsPage(data, st, { d, i, check -> oddsAnswer(d, i, check) }, {}, {}, { _, _ -> }, { _, _, _ -> }, work = EmptyCoroutineContext) }
+        push("KO odds", KO_ODDS_HELP, bar = true, route = Routes.KO_ODDS) { KoOddsPage(data, st, { d, i, check -> oddsAnswer(d, i, check) }, {}, {}, { _, _ -> }, { _, _, _ -> }, work = EmptyCoroutineContext) }
         save()
     }
 
@@ -152,12 +158,12 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
 
     @Test @Board("C16-optimizer") fun optimizer() {
         val answer = spreadAnswer(data, chomp, goals, listOf(Stat.SPE)).let { it.copy(plans = it.plans.take(2)) }
-        push("Optimize SP", OPTIMIZER_HELP, bar = true) { OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE), answer), still, useIt) }
+        push("Optimize SP", OPTIMIZER_HELP, bar = true, route = Routes.OPTIMIZER) { OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE), answer), still, useIt) }
         save()
     }
-    @Test @Board("C16c-optimizer-start") fun optimizerStart() { push("Optimize SP", OPTIMIZER_HELP) { OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE)), still, useIt) }; save() }
+    @Test @Board("C16c-optimizer-start") fun optimizerStart() { push("Optimize SP", OPTIMIZER_HELP, route = Routes.OPTIMIZER) { OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE)), still, useIt) }; save() }
     @Test @Board("C16a-optimizer-add-goal") fun addGoal() {
-        push("Optimize SP", OPTIMIZER_HELP) {
+        push("Optimize SP", OPTIMIZER_HELP, route = Routes.OPTIMIZER) {
             OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE)), still, useIt)
             GoalSheet(data, chomp, true, threats, null, survive, editing = false, {}, {}) {}
         }
@@ -174,10 +180,25 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
         }
         save()
     }
+    /** The board's two kinds as the sheet shows them. */
+    @Test @Board("C16a2-optimizer-goal-fields", extra = "ko-sheet") fun goalSheetKo() { goalSheet(ko); save() }
+    @Test @Board("C16a2-optimizer-goal-fields", extra = "outspeed-sheet") fun goalSheetOutspeed() { goalSheet(outspeed); save() }
+    private fun goalSheet(form: GoalForm) = push("Optimize SP", OPTIMIZER_HELP, route = Routes.OPTIMIZER) {
+        OptimizerPage(data, OptimizerUi(chomp, goals, listOf(Stat.SPE)), still, useIt)
+        GoalSheet(data, chomp, true, threats, null, form, editing = false, {}, {}) {}
+    }
+
+    /** Scrolls the page until [text] stands [above] dp under its top. */
+    private fun scrollTo(text: String, above: Float) {
+        val page = compose.onAllNodes(hasScrollAction())[0]
+        val at = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y - page.fetchSemanticsNode().positionInRoot.y
+        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, at - above * 2) }
+    }
     @Test @Board("C16b-optimizer-none") fun optimizerNone() {
         val hard = listOf(goal(GoalForm(GoalKind.SURVIVE, "froslassmega", build = FoeBuild.MAX_SPA, theirMove = "icebeam", must = true))) + goals.drop(1)
         val answer = spreadAnswer(data, chomp, hard, listOf(Stat.SPE))
-        show { Column(Modifier.fillMaxSize().padding(horizontal = screenPadding())) { PlanList(data, chomp, answer, still, useIt) } }
+        show { OptimizerPage(data, OptimizerUi(chomp, hard, listOf(Stat.SPE), answer), still, useIt) }
+        scrollTo("No spread meets every Must goal.", above = 20f)
         save()
     }
 }

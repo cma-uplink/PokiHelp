@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -128,8 +130,8 @@ interface CalcActions {
     suspend fun damageWays(inputs: CalcInputs): List<DamageWay> = emptyList()
     /** What each attack of the attacker does now, by move id; computed off the main thread. Empty in previews. */
     suspend fun moveDamages(inputs: CalcInputs): Map<String, Pair<Double, Double>> = emptyMap()
-    /** An Item swaps row, or Use on Other ways: the change at once, and a message with Undo. */
-    fun onSwapItem(id: String?, name: String) {}
+    /** An Item swaps row, Use on Other ways or an item step: the change at once, and a message with Undo. */
+    fun onSwapItem(id: String?, name: String, side: CalcSide = CalcSide.ATTACKER) {}
     fun onChange(way: DamageWay) {}
     /** The Max damage card for [inputs]; computed off the main thread. Null in previews. */
     suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? = null
@@ -142,12 +144,16 @@ interface CalcActions {
 private const val SAVE_DEBOUNCE_MS = 500L
 
 /**
- * The one calc per data version, kept in [owner]: the app's (activity's) owner, not a back stack entry's. The Calc tab and a Calc
+ * The one calc, kept in [owner]: the app's (activity's) owner, not a back stack entry's. The Calc tab and a Calc
  * pushed on top of a sub-screen by a handoff (Open in calc) are then the same calc, so the tab, Home's "continue calc" card
- * (last_calc) and the prep tools never disagree, and a handed-off set is still there after Back. [create] runs only the first time.
+ * (last_calc) and the prep tools never disagree, and a handed-off set is still there after Back. [create] runs only the first time;
+ * new game data reaches the same calc as a new [feed].
  */
-fun calcViewModelIn(owner: ViewModelStoreOwner, data: GameData, create: () -> CalcViewModel): CalcViewModel =
-    ViewModelProvider.create(owner.viewModelStore, viewModelFactory { initializer { create() } })["calc-${data.dataVersion}", CalcViewModel::class]
+fun calcViewModelIn(owner: ViewModelStoreOwner, feed: CalcFeed, create: () -> CalcViewModel): CalcViewModel =
+    ViewModelProvider.create(owner.viewModelStore, viewModelFactory { initializer { create() } })["calc", CalcViewModel::class].also { it.onFeed(feed) }
+
+/** The game data the calc works on, and what is read for that data: its usage and the load of its live sets. */
+class CalcFeed(val data: GameData, val usage: Flow<BestUsagePair?> = flowOf(null), val loadSets: suspend (doubles: Boolean) -> Unit = {})
 
 /**
  * Runs [block] once while [open] is true: the screen leaving cancels it, and coming back starts it again, so a view model kept
@@ -163,9 +169,9 @@ internal suspend fun onceWhileOpen(open: Flow<Boolean>, block: suspend () -> Uni
     }.first()
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class CalcViewModel(
-    private val data: GameData,
+    data: GameData,
     format: Flow<BattleFormat>,
     savedCalc: Flow<String?> = flowOf(null),
     private val saveCalc: suspend (String) -> Unit = {},
@@ -178,19 +184,21 @@ class CalcViewModel(
     /** MetaRepository.speedUsageFlow for the top 50: live as soon as the ladder's ranks are shown, else the Smogon file. */
     usage: Flow<BestUsagePair?> = flowOf(null),
     /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open ([onScreen]), never in the background. */
-    private val loadSets: suspend (doubles: Boolean) -> Unit = {},
+    loadSets: suspend (doubles: Boolean) -> Unit = {},
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     /** The "Don't suggest" list: Optimize vs meta brings in nothing blocked for every team. */
     private val blocks: Flow<Set<app.pokihelp.core.data.Block>> = flowOf(emptySet()),
 ) : ViewModel(), CalcActions {
+    private val feed = MutableStateFlow(CalcFeed(data, usage, loadSets))
+    private val data: GameData get() = feed.value.data
     private var best: BestUsagePair? = null
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
     private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private val openScreens = java.util.concurrent.atomic.AtomicInteger(0) // the Calc tab and a pushed Calc can both be started for a moment
     // Worked out once per game data (Rosters): the attacker list finds a default move for every legal species.
-    private val roster = Rosters.of(data).calc
-    private val attackers = Rosters.of(data).attackers
+    private val roster get() = Rosters.of(data).calc
+    private val attackers get() = Rosters.of(data).attackers
     // Each edit's damage calcs (six or more) run on [work]; a newer edit replaces one still working (spec item 8).
     private val builds = LatestWins<CalcUiState>(viewModelScope, work)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -201,9 +209,9 @@ class CalcViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
 
-    val saved: StateFlow<List<SavedCalcRow>> = savedCalcs.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }.flowOn(work)
+    val saved: StateFlow<List<SavedCalcRow>> = savedCalcs.catch { emit(null) }.combine(feed) { raw, f -> savedRows(decodeSavedCalcs(raw), f.data) }.flowOn(work)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val history: StateFlow<List<SavedCalcRow>> = calcHistory.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data, recent = true) }.flowOn(work)
+    val history: StateFlow<List<SavedCalcRow>> = calcHistory.catch { emit(null) }.combine(feed) { raw, f -> savedRows(decodeSavedCalcs(raw), f.data, recent = true) }.flowOn(work)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
@@ -213,10 +221,10 @@ class CalcViewModel(
             // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
             format.collect { f ->
                 val doubles = f == BattleFormat.DOUBLES
-                if (setsAsked.add(doubles)) launch { onceWhileOpen(screenOpen) { loadSets(doubles) } }
+                askSets(doubles)
                 val s = _state.value
                 if (s == null) {
-                    val i = restored ?: defaultInputs(data)
+                    val i = latestInputs ?: restored ?: defaultInputs(data)
                     rebuild(withLegalStatuses(i.copy(field = i.field.copy(doubles = doubles)), data))
                 } else {
                     edit { i -> i.copy(field = i.field.copy(doubles = doubles)) }
@@ -225,17 +233,39 @@ class CalcViewModel(
         }
         // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
         // From the inputs last sent to a build, so usage that lands while the first build works (no state yet) is not missed.
-        usage.catch { emit(null) }.onEach { u -> best = u; latestInputs?.let(::rebuild) }.launchIn(viewModelScope)
+        feed.flatMapLatest { f -> f.usage.catch { emit(null) } }.onEach { u -> best = u; latestInputs?.let(::rebuild) }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
-            .filter { it.attacker.moveId != null } // nothing is worked out yet: neither the last calc nor a recent one
             .onEach { i ->
                 try { saveCalc(encodeLastCalc(i)) } catch (e: IOException) { /* only Home's shortcut is lost */ }
+                if (i.attacker.moveId == null) return@onEach // nothing is worked out yet, so it is no recent calc
                 try {
                     updateCalcHistory { raw -> encodeSavedCalcs(pushHistory(decodeSavedCalcs(raw) ?: SavedCalcList(), SavedCalc(newId(), now(), i))) }
                 } catch (e: IOException) { /* history is a convenience; the next settled edit tries again */ }
             }
             .launchIn(viewModelScope)
+    }
+
+    /** The live sets of a format, asked once for each data. */
+    private fun askSets(doubles: Boolean) {
+        val load = feed.value.loadSets
+        if (setsAsked.add(doubles)) viewModelScope.launch { onceWhileOpen(screenOpen) { load(doubles) } }
+    }
+
+    /**
+     * New game data (it updates over the air): the calc goes on with the same inputs, checked against it as a restored calc is, and
+     * from the defaults when the data no longer has one of them. The same data version changes nothing.
+     */
+    fun onFeed(next: CalcFeed) {
+        if (next.data.dataVersion == data.dataVersion) return
+        feed.value = next
+        best = null
+        lastCompare = null
+        setsAsked.clear()
+        val now = latestInputs ?: return // nothing is shown yet: the first state reads the new data
+        askSets(now.field.doubles)
+        _state.value = null // its species and moves are the old data's
+        rebuild(withLegalStatuses(knownInputs(now, data) ?: defaultInputs(data).let { it.copy(field = it.field.copy(doubles = now.field.doubles)) }, data))
     }
 
     /**
@@ -252,7 +282,8 @@ class CalcViewModel(
     private fun rebuild(inputs: CalcInputs) {
         latestInputs = inputs
         val usage = best // read here, on the main thread, where it changes
-        builds.run({ buildState(inputs, data, roster, attackers, usage) }, { _state.value = it })
+        val from = data
+        builds.run({ buildState(inputs, from, Rosters.of(from).calc, Rosters.of(from).attackers, usage) }, { _state.value = it })
     }
 
     /** The new inputs show at once (the slider thumb, the chip); the result card follows when [rebuild] lands. */
@@ -448,12 +479,12 @@ class CalcViewModel(
         withContext(work) { app.pokihelp.feature.calc.damageWays(data, inputs) { ensureActive() } }
     override suspend fun moveDamages(inputs: CalcInputs): Map<String, Pair<Double, Double>> =
         withContext(work) { app.pokihelp.feature.calc.moveDamages(data, inputs) { ensureActive() } }
-    override fun onSwapItem(id: String?, name: String) = onItem(CalcSide.ATTACKER, id)
+    override fun onSwapItem(id: String?, name: String, side: CalcSide) = onItem(side, id)
     override fun onChange(way: DamageWay) = edit { withSingleChange(data, it, way.change) }
     /** Undo of one tap that turned [before] into [after] ([undoChange]). */
-    fun undoTo(before: CalcInputs, after: CalcInputs) = edit { undoChange(it, before, after) }
+    fun undoTo(before: CalcInputs, after: CalcInputs) = edit { now -> undoChange(data, now, before, after).takeIf { withKnownIds(it, data) != null } ?: now }
     override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? =
-        withContext(work) { runCatching { maxDamageView(data, inputs) { ensureActive() } }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
+        withContext(work) { maxDamageView(data, inputs) { ensureActive() } } // the card says when it fails
 
     override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit, keepMoves: Boolean): VsMetaView? {
         val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes

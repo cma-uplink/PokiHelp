@@ -19,9 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +70,7 @@ internal fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: 
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
     val win = v.verdict.winner
-    var open by rememberSaveable { mutableStateOf(openAtStart) }
+    var open by rememberSection("compare", openAtStart)
     PixelSurface(modifier.fillMaxWidth(), shape = PixelShapes.c6, color = c.surfaceContainer, contentColor = c.onSurface, border = c.outline) {
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -104,6 +102,9 @@ internal fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: 
 
 /** The verdict's first words, "B hits harder"; by how much stands behind the arrow. */
 internal fun verdictShort(text: String): String = text.substringBefore(": ")
+
+/** By how much, for the part behind the arrow ("7.1–8.4% more of Incineroar's HP"): the words above it are not said again. */
+internal fun verdictBy(text: String): String? = text.substringAfter(": ", "").ifEmpty { null }
 
 /** One attacker's hit: its letter, the range (ink while it is not the lower one), the KO word and what is left. TalkBack hears it as one sentence. */
 @Composable
@@ -140,7 +141,7 @@ private fun Different(v: CompareView) {
                 Text(r.b.text, Modifier.widthIn(max = 140.dp), style = t.cardTitle)
             }
         }
-        val more = listOfNotNull(v.verdict.text.takeIf { ": " in it }, v.speed) + v.verdict.notes
+        val more = listOfNotNull(verdictBy(v.verdict.text), v.speed) + v.verdict.notes
         more.forEach { Text(it, Modifier.padding(top = 2.dp), style = t.caption, color = soft) }
     }
 }

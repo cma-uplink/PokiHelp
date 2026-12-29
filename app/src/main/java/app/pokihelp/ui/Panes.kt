@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import app.pokihelp.core.designsystem.MaxContentWidth
 import kotlin.math.round
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +92,10 @@ internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route
 
 /** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
 internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.CALC || route == Routes.MASS_CALC
+
+/** How wide the shell draws [route]: the whole width where a page or a pane may stand beside it, else one column of a page's usual width. */
+internal fun shellWidth(route: String?, widthClass: WidthClass, windowHeight: Dp): Modifier =
+    if (usesWholeWidth(route) && mayShowPageBeside(widthClass, windowHeight)) Modifier else Modifier.widthIn(max = MaxContentWidth)
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }

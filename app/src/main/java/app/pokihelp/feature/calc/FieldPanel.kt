@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,7 +37,7 @@ internal fun FieldPanel(
     moreSummary: List<String> = emptyList(), more: (@Composable () -> Unit)? = null,
 ) {
     val field = inputs.field
-    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    var open by rememberSection("field", initiallyOpen)
     val any = clearField(inputs) != inputs
     Column(modifier.fillMaxWidth()) {
         ExpandRow(
@@ -125,7 +123,7 @@ internal val FIELD_ROWS = listOf("Weather", "Terrain", "Screens", "Attacker's al
 private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, none: T, labelWidth: Dp, icon: (T) -> ImageVector?, onSelect: (T) -> Unit) {
     LabelGroup(options.map { enumLabel(it) }) {
         CompactFilterRow(
-            title, options.map { o -> FilterOption(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it) } }) },
+            title, options.map { o -> FilterOption(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it, inBox = true) } }) },
             labelWidth = labelWidth, single = true, chipPad = FIELD_CHIP_PAD, pickedFirst = true,
         )
     }
@@ -133,4 +131,4 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 
 /** An on/off option of a Field row: a tap flips it. */
 private fun toggle(text: String, icon: ImageVector?, selected: Boolean, spoken: String? = null, onToggle: (Boolean) -> Unit) =
-    FilterOption(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it) } }, spoken = spoken)
+    FilterOption(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it, inBox = true) } }, spoken = spoken)

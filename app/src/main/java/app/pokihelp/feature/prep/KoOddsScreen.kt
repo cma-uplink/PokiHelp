@@ -48,6 +48,8 @@ import app.pokihelp.feature.calc.effectiveStatus
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.intimidates
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.undoField
+import app.pokihelp.feature.calc.withMove
 import app.pokihelp.feature.calc.withSpecies
 import app.pokihelp.feature.teams.threatSide
 import app.pokihelp.ui.LocalAppContainer
@@ -65,6 +67,8 @@ class KoOddsState : ViewModel() {
     var hp by mutableIntStateOf(100)
     var leftovers by mutableStateOf(false)
     var leechSeed by mutableStateOf(false)
+    /** The calc's target came badly poisoned: the end of the turn then offers it beside Poison. */
+    var cameToxic by mutableStateOf(false)
 
     val turn2: List<Side> get() = if (sameTurn2) turn1 else ownTurn2
 
@@ -88,6 +92,7 @@ class KoOddsState : ViewModel() {
         turn1 = listOfNotNull(c.attacker.takeIf { it.moveId != null && it.moveId in data.movesById })
         hp = c.defender.hpPercent
         leftovers = c.defender.item == "leftovers"
+        cameToxic = c.defender.effectiveStatus == Status.TOXIC
         ready = true
     }
 
@@ -97,6 +102,7 @@ class KoOddsState : ViewModel() {
         defender = withSpecies(old, data.speciesById.getValue(speciesId), data).copy(intimidate = false, moveId = null, status = Status.NONE, burned = false)
         leftovers = false
         leechSeed = false
+        cameToxic = false
         intimidate = 0
     }
 
@@ -106,11 +112,31 @@ class KoOddsState : ViewModel() {
         else { ownTurn2 = change(turn2); sameTurn2 = false }
     }
 
-    /** Takes attack [index] out of [turn] and gives back how to undo it. */
+    /** Takes attack [index] out of [turn] and gives back how to undo it: only that attack returns, to its place; what was changed since stays. */
     fun remove(turn: Int, index: Int): () -> Unit {
-        val before = Triple(turn1, ownTurn2, sameTurn2)
+        val wasSame = sameTurn2
+        val gone = (if (turn == 0) turn1 else turn2).getOrNull(index) ?: return {}
         edit(turn) { l -> l.filterIndexed { i, _ -> i != index } }
-        return { turn1 = before.first; ownTurn2 = before.second; sameTurn2 = before.third }
+        fun put(l: List<Side>) = l.toMutableList().apply { add(index.coerceAtMost(size), gone) }.toList()
+        return {
+            if (turn == 0) {
+                turn1 = put(turn1)
+                // Turn 2 followed turn 1 then and has its own attacks now: it lost this one too.
+                if (wasSame && !sameTurn2) ownTurn2 = put(ownTurn2)
+            } else if (!sameTurn2) {
+                ownTurn2 = put(ownTurn2)
+                if (wasSame && ownTurn2 == turn1) sameTurn2 = true
+            }
+        }
+    }
+
+    /** "Clear all" on the field, giving back how to undo it; null when it was clear already. A condition set since stays. */
+    fun clearField(): (() -> Unit)? {
+        val before = field
+        val clear = Field(doubles = before.doubles)
+        if (before == clear) return null
+        field = clear
+        return { field = undoField(field, before, clear) }
     }
 
     /** Sitrus Berry on or off: the berry is the target's item. */
@@ -183,7 +209,7 @@ internal fun idleEffects(data: GameData, side: Side, end: EndOfTurn): List<Strin
     ).map { "$it doesn\u2019t hurt $name" }
 }
 
-/** P5, route KO_ODDS (C15): the KO chance over two turns with several attackers and the end of each turn. [onRemoved]: says an attack was removed, with its undo. */
+/** P5, route KO_ODDS (C15): the KO chance over two turns with several attackers and the end of each turn. [onRemoved]: says what was removed or cleared, with its undo. */
 @Composable
 fun KoOddsScreen(data: GameData, onRemoved: (String, () -> Unit) -> Unit = { _, _ -> }) {
     val start = rememberPrepStart(data, null, null)
@@ -201,7 +227,7 @@ fun KoOddsScreen(data: GameData, onRemoved: (String, () -> Unit) -> Unit = { _, 
     var moveFor by rememberSaveable { mutableStateOf<String?>(null) } // "0:0": turn, attack
     KoOddsPage(
         data, st, { d, i, check -> oddsAnswer(d, i, check) }, onTarget = { picking = "defender" }, onAdd = { picking = "$it" }, onMove = { turn, i -> moveFor = "$turn:$i" },
-        onRemove = { turn, i, words -> onRemoved(words, st.remove(turn, i)) },
+        onRemove = { turn, i, words -> onRemoved(words, st.remove(turn, i)) }, onClearField = { st.clearField()?.let { undo -> onRemoved("Field cleared", undo) } },
     )
     // Sheets: choose the target, add an attack, or change one's move.
     when (val p = picking) {
@@ -217,7 +243,7 @@ fun KoOddsScreen(data: GameData, onRemoved: (String, () -> Unit) -> Unit = { _, 
         val side = (if (turn == 0) st.turn1 else st.turn2).getOrNull(index)
         if (side == null) moveFor = null
         else MovePickerSheet(moveOptions(data, data.speciesById.getValue(side.speciesId)), { id ->
-            st.edit(turn) { l -> l.mapIndexed { i, s -> if (i == index) s.copy(moveId = id, hits = null) else s } }
+            st.edit(turn) { l -> l.mapIndexed { i, s -> if (i == index) withMove(data, s, id) else s } }
             moveFor = null
         }, { moveFor = null })
     }

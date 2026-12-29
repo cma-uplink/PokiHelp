@@ -34,6 +34,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.TEAM_FOE_COUNTS
 import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
@@ -67,12 +68,12 @@ import kotlinx.coroutines.CancellationException
 internal fun MaxDamageSection(
     state: CalcUiState, actions: CalcActions, count: Int, onCount: (Int) -> Unit, modifier: Modifier = Modifier, initiallyOpen: Boolean = false,
 ) {
-    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    var open by rememberSection("max", initiallyOpen)
     Column(modifier.fillMaxWidth()) {
         ExpandRow("Max damage", open, { open = !open }, "max damage")
         if (!open) return@Column
-        var keepMoves by rememberSaveable { mutableStateOf(true) }
-        var mode by rememberSaveable { mutableIntStateOf(1) }
+        var keepMoves by rememberSection("max moves", true)
+        var mode by rememberSectionChoice("max mode", 1)
         var tries by remember { mutableIntStateOf(0) }
         var progress by remember { mutableFloatStateOf(0f) }
         // A key on every input: a change starts the check afresh, and leaving stops it.
@@ -82,12 +83,15 @@ internal fun MaxDamageSection(
                 value = runCatching { actions.vsMeta(state.inputs, count, { p -> progress = p }, keepMoves) }.onFailure { if (it is CancellationException) throw it }
             }
         }
-        VsMetaBody(view, { progress }, count, onCount, mode, { mode = it }, keepMoves, { keepMoves = it }, { tries++ }) { p ->
+        VsMetaBody(view, { progress }, count, onCount, mode, { mode = it }, keepMoves, { keepMoves = it }, { tries++ }, foes = foesToCheck(state.usage?.format, count)) { p ->
             actions.onApplyDamageBuild(DamageBuild(state.inputs.attacker.speciesId, p.nature, p.sp, p.item, 0.0, 0.0, null, state.maxSpTotal - p.sp.total, p.moves))
         }
         IntoDefender(state, actions)
     }
 }
+
+/** How many foes a check against the top [count] has: fewer when the usage lists fewer. */
+internal fun foesToCheck(usage: UsageFormat?, count: Int): Int = usage?.pokemon?.size?.takeIf { it in 1 until count } ?: count
 
 /** How many foes are done, from the search's 0..1. */
 internal fun checkedFoes(progress: Float, count: Int): Int = (progress * count).toInt().coerceIn(0, count)
@@ -96,7 +100,7 @@ internal fun checkedFoes(progress: Float, count: Int): Int = (progress * count).
 @Composable
 internal fun VsMetaBody(
     view: Result<VsMetaView?>?, progress: () -> Float, count: Int, onCount: (Int) -> Unit, mode: Int, onMode: (Int) -> Unit,
-    keepMoves: Boolean = true, onKeepMoves: (Boolean) -> Unit = {}, onRetry: () -> Unit = {}, foesOpen: Boolean = false, onUse: (VsMetaPlanView) -> Unit,
+    keepMoves: Boolean = true, onKeepMoves: (Boolean) -> Unit = {}, onRetry: () -> Unit = {}, foesOpen: Boolean = false, foes: Int = count, onUse: (VsMetaPlanView) -> Unit,
 ) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,7 +116,7 @@ internal fun VsMetaBody(
             view == null -> {
                 Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     LoadingDots()
-                    Text("Checking ${checkedFoes(progress(), count)} of $count", style = t.body)
+                    Text("Checking ${checkedFoes(progress(), foes)} of $foes", style = t.body)
                 }
                 PixelProgressBar(progress(), Modifier.padding(bottom = 16.dp))
             }
@@ -137,7 +141,7 @@ internal fun TryAgainRow(text: String, onRetry: () -> Unit, modifier: Modifier =
 private fun PlanBody(v: VsMetaView, p: VsMetaPlanView, foesOpen: Boolean, onUse: (VsMetaPlanView) -> Unit) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    var open by rememberSaveable { mutableStateOf(foesOpen) }
+    var open by rememberSection("max foes", foesOpen)
     if (p.same) Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         PixelGlyph(Glyphs.check, tint = MaterialTheme.pokiColors.success)
         Text("Already the best spread", style = t.cardTitle)
@@ -181,7 +185,7 @@ private fun GainRow(before: String, g: Gain, after: String) = Row(
         },
         Modifier.weight(1f), style = MaterialTheme.pokiType.body,
     )
-    if (g.by != 0) ChangeNumber(if (g.by > 0) "+${g.by}" else "\u2212${-g.by}", g.by > 0)
+    if (g.by != 0) ChangeNumber(if (g.by > 0) "+${g.by}" else "\u2212${-g.by}", g.by > 0, style = MaterialTheme.pokiType.label)
 }
 
 /** One foe: the hit now and with the new spread. */
@@ -200,13 +204,21 @@ private fun FoeLine(f: MetaFoeLine) = Row(
 /** "Into Incineroar": the most damage into this defender, the fewest points for a sure KO and the Mega, each with its Use. */
 @Composable
 private fun IntoDefender(state: CalcUiState, actions: CalcActions) {
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSection("max into", false)
     PixelDivider()
     ExpandRow("Into ${displayName(state.defender.species)}", open, { open = !open }, "the best build into this defender")
     if (!open) return
-    val view by produceState<MaxDamageView?>(null, state.inputs) { value = actions.maxDamage(state.inputs) }
-    val v = view
-    if (v == null) Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() } else IntoDefenderBody(v) { actions.onApplyDamageBuild(it) }
+    var tries by remember { mutableIntStateOf(0) }
+    val view by produceState<Result<MaxDamageView?>?>(null, state.inputs, tries) {
+        if (value?.getOrNull() == null) value = null // a failed answer goes at once; the last build stays until the new one is there
+        value = runCatching { actions.maxDamage(state.inputs) }.onFailure { if (it is CancellationException) throw it }
+    }
+    val v = view?.getOrNull()
+    when {
+        view == null -> Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
+        v == null -> TryAgainRow("Could not finish", { tries++ })
+        else -> IntoDefenderBody(v) { actions.onApplyDamageBuild(it) }
+    }
 }
 
 @Composable

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarDuration
@@ -49,7 +48,6 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.ProDense
@@ -62,6 +60,7 @@ import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.components.tabContent
+import app.pokihelp.core.designsystem.onePane
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.META_SPEED_TOP
@@ -103,13 +102,16 @@ fun CalcScreen(
     val container = LocalAppContainer.current
     val owner = vmOwner ?: checkNotNull(LocalViewModelStoreOwner.current) { "CalcScreen needs a ViewModelStoreOwner" }
     val vm: CalcViewModel = remember(owner, data) {
-        calcViewModelIn(owner, data) {
+        // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
+        val feed = CalcFeed(
+            data, usage = container.meta.speedUsageFlow(data, META_SPEED_TOP), // live as soon as ranks show, not once all 50 sets are held
+            loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+        )
+        calcViewModelIn(owner, feed) {
             val p = container.preferences
-            // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
             CalcViewModel(
                 data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
-                usage = container.meta.speedUsageFlow(data, META_SPEED_TOP), // live as soon as ranks show, not once all 50 sets are held
-                loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                usage = feed.usage, loadSets = feed.loadSets,
                 blocks = container.blocks.state.map { it.blocks.toSet() },
             )
         }
@@ -156,7 +158,7 @@ fun CalcScreen(
                 val after = vm.state.value?.inputs ?: return
                 if (after != before) offerUndo(text) { vm.undoTo(before, after) }
             }
-            override fun onSwapItem(id: String?, name: String) = once(if (id == null) "Item taken off" else "$name put in") { vm.onSwapItem(id, name) }
+            override fun onSwapItem(id: String?, name: String, side: CalcSide) = once(if (id == null) "Item taken off" else "$name put in") { vm.onSwapItem(id, name, side) }
             override fun onChange(way: DamageWay) = once("${way.label.removePrefix("Use ")} applied") { vm.onChange(way) }
             override fun onApplyBuild(side: CalcSide, plan: SpPlan) = once("Spread applied") { vm.onApplyBuild(side, plan) }
             override fun onApplyWay(ways: OtherWays, way: OtherWay) = once("${way.change.label} applied") { vm.onApplyWay(ways, way) }
@@ -263,11 +265,11 @@ fun CalcContent(
     val shownSpecies = (if (side == CalcSide.ATTACKER) state.attacker else state.defender).species
     val sideUsage = remember(slotUsage, shownSpecies) { slotUsage(shownSpecies) }
     val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val sections = rememberCalcSections()
+    CompositionLocalProvider(LocalCalcSections provides sections) { BoxWithConstraints(modifier.fillMaxSize()) {
         val two = maxWidth >= TWO_PANES_FROM && tool == CalcTool.DAMAGE && !pro
         val pad = if (two) 24.dp else screenPadding()
         val card = Modifier.tabContent(tabMotion).padding(horizontal = pad)
-        val one = Modifier.widthIn(max = MaxContentWidth).then(card) // Reverse and Saved stay one column
         // Everything that is worked out for the hit and can be tried on it (C1's second half, the right pane on a tablet).
         val more: @Composable (Modifier) -> Unit = { m ->
             Suggestions(state, actions, m, two, foeCount, onFoeCount, openAtStart, fieldOpen) { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }
@@ -284,8 +286,8 @@ fun CalcContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (tool) {
-                    CalcTool.REVERSE -> ReverseTab(state, actions, one, { picker = Picker.MOVE }, onChangePokemon, startHits, onOpenOptimizer)
-                    CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, one, onRenameSaved, { open(CalcTool.DAMAGE) })
+                    CalcTool.REVERSE -> ReverseTab(state, actions, card, { picker = Picker.MOVE }, onChangePokemon, startHits, onOpenOptimizer)
+                    CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card, onRenameSaved, { open(CalcTool.DAMAGE) })
                     CalcTool.DAMAGE -> {
                         // What the calc doesn't count sits behind the top bar's "?", after the tool's and Compare's topics.
                         HelpInTopBar(CALC_FOOTNOTE_HELP, order = 2)
@@ -318,7 +320,7 @@ fun CalcContent(
             // The row keeps its 56dp; its 4dp above and below show once the page moves under it.
             ToolsRow(tool, ::open, { proOpen = true }, Modifier.padding(start = pad, end = if (two) 0.dp else pad, bottom = 8.dp).offset(y = if (scrolled) 4.dp else 0.dp), prepReady)
         }
-        if (!two) Column(Modifier.fillMaxSize()) {
+        if (!two) Column(Modifier.onePane()) {
             tools()
             Box(Modifier.weight(1f)) { left() }
         } else Row(Modifier.fillMaxSize()) {
@@ -333,7 +335,7 @@ fun CalcContent(
                 finish(Modifier)
             }
         }
-    }
+    } }
     if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
     when (picker) {
         Picker.ATTACKER, Picker.DEFENDER -> {
@@ -343,15 +345,15 @@ fun CalcContent(
             SpeciesPickerSheet(
                 roster, { actions.onSpecies(side, it); picker = null }, { picker = null },
                 fromTeams = picks.map { it.first }, onPickTeam = { t -> picks.firstOrNull { it.first.key == t.key }?.let { actions.onTeamSet(side, it.second) }; picker = null },
-                title = if (side == CalcSide.ATTACKER) "Choose attacker" else "Choose defender", usage = state.usage?.format,
+                title = if (side == CalcSide.ATTACKER) "Choose attacker" else "Choose defender", usage = state.usage?.format, source = state.usage?.label,
             )
         }
         Picker.MOVE -> MovePickerSheet(
             state.moves, { actions.onMove(it); picker = null }, { picker = null }, doubles = state.inputs.field.doubles, setMoves = state.inputs.attacker.setMoves,
             current = state.move.id.takeIf { !state.noMove }, damages = { actions.moveDamages(state.inputs) },
         )
-        Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null }, usage = state.usage?.format)
-        Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null }, usage = state.usage?.format)
+        Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null }, usage = state.usage?.format, source = state.usage?.label)
+        Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null }, usage = state.usage?.format, source = state.usage?.label)
         null -> {}
     }
 }

@@ -13,8 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,10 +65,10 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
     val stepper = stat.takeIf { !(attacker && targetAttack) }
     val large = isLargeText()
     // Both sides' open sections are held here, so each side keeps its own when the switch moves between them.
-    val allSpA = rememberSaveable("allSpA") { mutableStateOf(false) }
-    val moreA = rememberSaveable("moreA") { mutableStateOf(conditionsOpen) }
-    val allSpD = rememberSaveable("allSpD") { mutableStateOf(false) }
-    val moreD = rememberSaveable("moreD") { mutableStateOf(conditionsOpen) }
+    val allSpA = rememberSection("allSpA", false)
+    val moreA = rememberSection("moreA", conditionsOpen)
+    val allSpD = rememberSection("allSpD", false)
+    val moreD = rememberSection("moreD", conditionsOpen)
     var allSp by if (attacker) allSpA else allSpD
     var more by if (attacker) moreA else moreD
     Column(modifier.fillMaxWidth()) {

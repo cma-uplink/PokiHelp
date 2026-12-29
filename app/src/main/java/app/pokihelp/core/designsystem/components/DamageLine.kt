@@ -132,6 +132,9 @@ private const val WIDE_END = 44f
 const val WIDE_UNIT_MAX = 3f
 fun wideUnitMin(width: Float, end: Double): Float = ((width - 2 * WIDE_START - 40f) / end.toFloat()).coerceIn(0.5f, WIDE_UNIT_MAX)
 
+/** The wide line opens with the weakest hit this many dp in. */
+const val WIDE_LEAD = 52f
+
 /** How far one tap on − or + zooms. */
 const val WIDE_ZOOM = 1.25f
 
@@ -175,12 +178,12 @@ fun DamageLineWide(
             withFrameNanos {}
             scroll.scrollTo(((middle * unit + WIDE_START - view / 2) * density.density).roundToInt())
         }
-        // It opens with the weakest hit 52dp in.
+        // It opens with the weakest hit [WIDE_LEAD] in.
         var placed by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(hit.isNotEmpty()) {
             if (placed || hit.isEmpty()) return@LaunchedEffect
             placed = true
-            scroll.scrollTo((((hit.minOf { it.percent }.toFloat() * unit + WIDE_START - 16f - 52f)) * density.density).roundToInt())
+            scroll.scrollTo((((hit.minOf { it.percent }.toFloat() * unit + WIDE_START - 16f - WIDE_LEAD)) * density.density).roundToInt())
         }
         Box(Modifier.fillMaxHeight().horizontalScroll(scroll)) {
             Box(Modifier.width(maxOf(width, view).dp).fillMaxHeight()) {

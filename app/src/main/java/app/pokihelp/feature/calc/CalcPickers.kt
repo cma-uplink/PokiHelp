@@ -61,6 +61,8 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.feature.teams.page.ShareCaption
+import app.pokihelp.feature.teams.page.usedSource
 import java.util.Locale
 
 /** A saved team member offered first in the picker: [key] says which one, [label] where it is ("Sand, slot 1"). With its set known, [team] and [summary] ([setSummary]) stand instead, and [item] on the sprite. */
@@ -106,13 +108,13 @@ internal fun byUsage(roster: List<Species>, usage: UsageFormat?): List<RankedPic
 
 /**
  * Choose Pokémon (C4): the search, "From your teams" with each set in one line, then every Pokémon of [roster], in the order of
- * [usage] with its place where the caller has one.
+ * [usage] with its place where the caller has one. Shares are only in Smogon's files, so a line over them says so ([source]: the file's label).
  */
 @Composable
 internal fun SpeciesPickerSheet(
     roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit,
     fromTeams: List<TeamPick> = emptyList(), onPickTeam: (TeamPick) -> Unit = {}, // "From your teams" lists first, until a search starts
-    title: String = "Choose Pokémon", usage: UsageFormat? = null,
+    title: String = "Choose Pokémon", usage: UsageFormat? = null, source: String? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val ranked = remember(roster, usage) { byUsage(roster, usage) }
@@ -120,6 +122,7 @@ internal fun SpeciesPickerSheet(
         if (query.isBlank()) ranked else ranked.associateBy { it.species.id }.let { byId -> filterRoster(roster, query).mapNotNull { byId[it.id] } }
     }
     val teams = if (query.isBlank()) fromTeams else emptyList()
+    val shares = remember(shown) { shown.any { it.share != null } }
     // A centred card (owner 2026-12-26). It opens on the list with no keyboard over it, as every picker does since 0.35.0
     // (item 29's open-ready-to-type gave way to that rule): tap the search to type, and the card moves up above the keyboard.
     PickerDialog(title, onDismiss) {
@@ -131,7 +134,9 @@ internal fun SpeciesPickerSheet(
                     TeamPickRow(t) { onPickTeam(t) }
                     if (i < teams.lastIndex) PixelDivider()
                 }
-                item(key = "all-heading") { SectionLabel("All Pokémon", Modifier.padding(top = 12.dp)) }
+            }
+            if (teams.isNotEmpty() || shares) item(key = "all-heading") {
+                SectionLabel(if (query.isBlank()) "All Pokémon" else "Found", Modifier.padding(top = 12.dp), trailing = if (shares) ({ ShareCaption(teamShareLabel(source)) }) else null)
             }
             itemsIndexed(shown, key = { _, r -> r.species.id }) { i, r ->
                 SpeciesPickRow(r, numbered = usage != null) { onPick(r.species.id) }
@@ -191,6 +196,9 @@ private fun SpeciesPickRow(r: RankedPick, numbered: Boolean, onPick: () -> Unit)
         r.share?.let { Text(formatShare(it), style = type.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }
     }
 }
+
+/** What the shares are and where they are from: "Share of teams · Smogon". */
+internal fun teamShareLabel(source: String?): String = "Share of teams · " + usedSource(false, source ?: "Smogon").label
 
 /** "41.4%". */
 private fun formatShare(share: Double): String = String.format(Locale.US, "%.1f%%", share * 100)
@@ -257,7 +265,7 @@ private fun PickMoveRow(o: MoveOption, chosen: Boolean, damage: Pair<Double, Dou
     val m = o.move
     val range = damage?.let { formatRange(it.first, it.second) }
     val spoken = listOfNotNull(m.name, m.type, m.category, moveCaption(o, doubles), range).joinToString(", ")
-    val leading = @Composable { MoveTypeTile(m.type, size = 32.dp, nameOnLongPress = false) }
+    val leading = @Composable { MoveTypeTile(m.type, size = 32.dp, nameOnLongPress = false, inBox = true) }
     val words: @Composable (Color) -> Unit = { muted ->
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(m.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)

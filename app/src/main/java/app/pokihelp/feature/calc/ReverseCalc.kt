@@ -172,7 +172,7 @@ internal data class Closest(val text: String, val rank: Double, val plan: SpPlan
 
 /**
  * When no build meets the goal: the best the budget can do with [nature]. SURVIVE tries every HP / [stat] split of the SP the
- * other stats leave and keeps the one that survives the most hits, then the lowest KO chance on the next one.
+ * other stats leave and keeps the one that survives the most hits, then the lowest KO chance on the next one, then the least damage.
  * "Closest: 32 HP and 2 Def SP (Impish): survives 1 hit always; 2 hits KO 61% of the time." or "Closest: 32 Atk SP (Adamant): 2HKO 87% of the time."
  */
 internal fun closestOf(
@@ -185,13 +185,18 @@ internal fun closestOf(
         val bare = set(set(inputs.defender.sp, Stat.HP, 0), stat, 0)
         val room = r.maxSpTotal - bare.total
         // (sp, chances per hit count, hits survived every time)
-        val best = (0..minOf(r.maxSpPerStat, room)).map { hp ->
+        fun trial(sp: Stats) = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = sp))
+        val tried = (0..minOf(r.maxSpPerStat, room)).map { hp ->
             checkCancel()
             val sp = set(set(bare, Stat.HP, hp), stat, minOf(r.maxSpPerStat, room - hp))
-            val trial = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = sp))
-            val chances = (1..hits).map { koWithin(data, trial, it, defenderBoosts) }
+            val chances = (1..hits).map { koWithin(data, trial(sp), it, defenderBoosts) }
             Triple(sp, chances, chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it })
-        }.minWith(compareBy({ -it.third }, { it.second.getOrElse(it.third) { 0.0 } }))
+        }
+        // A KO chance of 100% may miss 1.0 by a rounding error: such builds are equal.
+        fun rankOf(t: Triple<Stats, List<Double>, Int>) = t.second.getOrElse(t.third) { 0.0 }.let { if (it >= SURE_KO) 1.0 else it } - t.third
+        val lowest = tried.minOf(::rankOf)
+        // Equally close (every split always falls): the one that takes the least, not the first one tried.
+        val best = tried.filter { rankOf(it) == lowest }.let { l -> l.singleOrNull() ?: l.minBy { checkCancel(); damageOf(data, trial(it.first), defenderBoosts = defenderBoosts).maxPercent } }
         val (sp, chances, safe) = best
         val head = "Closest: ${sp.hp} HP and ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
         if (safe >= hits) return Closest(head + "survives $hits hits.", -hits.toDouble(), SpPlan(nature, sp)) // not reached when no plan works; kept total

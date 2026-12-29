@@ -55,6 +55,19 @@ class ReverseCalcTest {
         assertEquals(hard.defender.sp.copy(hp = 0, def = 0), plan.sp.copy(hp = 0, def = 0)) // other SP untouched
     }
 
+    /** When every split falls every time, the closest build is the one that takes the least, not the first one tried. */
+    @Test fun theClosestOfEqualBuildsTakesTheLeast() {
+        val sure = hard.copy(attacker = hard.attacker.copy(boost = 6))
+        val closest = closestOf(data, sure, ReverseGoal.SURVIVE, 1, Stat.DEF, Nature.IMPISH).plan
+        fun max(sp: Stats) = damageOf(data, sure.copy(defender = sure.defender.copy(nature = Nature.IMPISH, sp = sp))).maxPercent
+        val room = data.rules.maxSpTotal - sure.defender.sp.copy(hp = 0, def = 0).total
+        val all = (0..32).map { hp -> sure.defender.sp.copy(hp = hp, def = minOf(32, room - hp)) }
+        assertTrue(all.all { koWithin(data, sure.copy(defender = sure.defender.copy(nature = Nature.IMPISH, sp = it)), 1) >= SURE_KO })
+        assertEquals(all.minOf(::max), max(closest.sp), 0.0)
+        assertTrue(max(closest.sp) < max(all.first()))
+        assertTrue(closest.sp.total <= data.rules.maxSpTotal)
+    }
+
     @Test fun aBoostingNatureIsOfferedOnlyWhenItSavesSp() {
         val hardy = hard.copy(defender = hard.defender.copy(nature = Nature.HARDY))
         val r = reverseCalc(data, hardy, ReverseGoal.SURVIVE, 1)

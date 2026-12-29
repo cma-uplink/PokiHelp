@@ -80,11 +80,11 @@ const val MAX_CALC_NAME = 60
 
 /** Rows for the entries whose ids the data still has; the rest stay stored but hidden. [recent]: titles name the move too. Works out every hit: call it off the main thread. */
 fun savedRows(list: SavedCalcList?, data: GameData, recent: Boolean = false): List<SavedCalcRow> = list?.entries.orEmpty().mapNotNull { e ->
-    withKnownIds(e.inputs, data)?.let {
+    withKnownIds(e.inputs, data)?.takeIf { it.attacker.moveId != null }?.let {
         val hit = damageOf(data, it)
         val ko = koOf(hit, it.defender.item == "sitrusberry")
         SavedCalcRow(
-            e.id, e.name ?: calcTitle(it, data, recent), calcSubtitle(it, data), it, formatRange(hit.minPercent, hit.maxPercent), koWord(ko, immune = hit.effectiveness == 0.0),
+            e.id, e.name ?: calcTitle(it, data, recent), calcSubtitle(it, data), it, formatRange(hit.minPercent, hit.maxPercent), koWord(ko, uses = hit.hits.size > 1, immune = hit.effectiveness == 0.0),
             koBadgeBand(verdictKind(ko), ko?.hits), named = e.name != null,
         )
     }

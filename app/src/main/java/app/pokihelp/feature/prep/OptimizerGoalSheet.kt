@@ -90,7 +90,7 @@ internal fun GoalSheet(
     }
     val close = { sheet = null }
     when (sheet) {
-        "foe" -> SpeciesPickerSheet(calcRoster(data), { onForm(start.withFoe(it)); sheet = null }, close, usage = usage?.format)
+        "foe" -> SpeciesPickerSheet(calcRoster(data), { onForm(start.withFoe(it)); sheet = null }, close, usage = usage?.format, source = usage?.label)
         "item" -> ItemSheet(calcItems(data), start.item, emptyMap(), { onForm(start.copy(item = it)); sheet = null }, close, data.notInChampionsItems)
         "move" -> {
             val user = if (start.kind == GoalKind.KO) me else draft.foe
