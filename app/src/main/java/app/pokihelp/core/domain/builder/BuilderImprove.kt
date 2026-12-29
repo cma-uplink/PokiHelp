@@ -1,0 +1,444 @@
+package app.pokihelp.core.domain.builder
+
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.data.BlockKind
+import app.pokihelp.core.data.SlotLocks
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.CHANGE_MIN
+import app.pokihelp.core.domain.brain.Change
+import app.pokihelp.core.domain.brain.ChangeKind
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.FIT_BUDGET_MS
+import app.pokihelp.core.domain.brain.FIX_BUDGET_MS
+import app.pokihelp.core.domain.brain.FixKind
+import app.pokihelp.core.domain.brain.FixSearch
+import app.pokihelp.core.domain.brain.GAP_BUDGET_MS
+import app.pokihelp.core.domain.brain.GapCheck
+import app.pokihelp.core.domain.brain.IMPROVE_BUDGET_MS
+import app.pokihelp.core.domain.brain.ImproveWatch
+import app.pokihelp.core.domain.brain.Member
+import app.pokihelp.core.domain.brain.OPTION_MIN
+import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.TeamMatchups
+import app.pokihelp.core.domain.brain.anchorTarget
+import app.pokihelp.core.domain.brain.applyChanges
+import app.pokihelp.core.domain.brain.battleName
+import app.pokihelp.core.domain.brain.benchmarks
+import app.pokihelp.core.domain.brain.changesBetween
+import app.pokihelp.core.domain.brain.diffReasons
+import app.pokihelp.core.domain.brain.fitTeam
+import app.pokihelp.core.domain.brain.foeSpecies
+import app.pokihelp.core.domain.brain.improveClash
+import app.pokihelp.core.domain.brain.improveTeam
+import app.pokihelp.core.domain.brain.jobBreak
+import app.pokihelp.core.domain.brain.key
+import app.pokihelp.core.domain.brain.matchupFacts
+import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.domain.brain.points
+import app.pokihelp.core.domain.brain.setProblems
+import app.pokihelp.core.domain.brain.swapSource
+import app.pokihelp.core.domain.brain.usualSlot
+import app.pokihelp.core.domain.brain.wordList
+import app.pokihelp.core.domain.displayName
+
+/** How much more a foe picked by hand counts in the search of "Beat the meta" than its place in the usage gives it. */
+private const val PICKED_WEIGHT = 5.0
+/** The normal score may fall this much for foes picked by hand or a matchup's fix, and the answer then says so. */
+private const val PICKED_SLACK = 1.0
+/** Foes of one problem looked at, and fixes given for them. */
+private const val PROBLEM_FOES = 4
+private const val PROBLEM_FIXES = 3
+/** Rows of "More you could do", and lines of "now beats" and "gives up", at most. */
+private const val MORE_MAX = 6
+private const val LINES_MAX = 4
+private const val EPS = 1e-6
+/** How [diffReasons] starts a line whose level changed. */
+private const val NOW = "Now: "
+
+private const val ALL_LOCKED = "Everything on this team is locked, so there is nothing to change. Unlock a Pokémon or a part of its set to go on."
+
+/** The run's progress and its Cancel: parts of the work follow each other, and the share never goes back. */
+private class Meter(private val cancel: () -> Unit, private val onProgress: (BuilderProgress) -> Unit) {
+    private var share = 0f
+    private var from = 0f
+    private var to = 0f
+    private var began = 0L
+    private var budget = 1L
+    private var said: String? = null
+    var trying: String? = null
+
+    /** The next part: up to [end] of the whole, about [budgetMs] long. */
+    fun part(end: Float, budgetMs: Long) { from = maxOf(share, to); to = end; began = System.nanoTime(); budget = budgetMs.coerceAtLeast(1); show(from) }
+    fun show(at: Float) { if (at > share + 0.01f || trying != said) { share = maxOf(share, at); said = trying; onProgress(BuilderProgress(share, trying)) } }
+    val tick: () -> Unit = {
+        cancel()
+        show(from + (to - from) * ((System.nanoTime() - began) / 1_000_000f / budget).coerceIn(0f, 1f))
+    }
+    fun done() { trying = null; share = 1f; onProgress(BuilderProgress(1f)) }
+}
+
+/** What a task found, on the team without lock marks. [note]: words of its own when it found nothing. */
+private class Found(val changes: List<Change>, val more: List<Change> = emptyList(), val choice: BuilderChoice? = null, val beaten: Pair<Int, Int>? = null, val note: String? = null, val timedOut: Boolean = false, val gains: List<String> = emptyList())
+
+
+
+/**
+ * BETTER, META, FIX and TUNE. Each uses the brain's own searches ([improveTeam], [GapCheck], [FixSearch], [wholeFit][app.pokihelp.core.domain.brain.wholeFit])
+ * with the request's [LockGuard] inside them, so locks and the limit cost no search time and no answer breaks them. Every score is the full
+ * team score. [choose]: the three-part choice for a place, FIX's own part.
+ */
+fun builderImprove(
+    brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {},
+    choose: (BuilderRequest, Int?, () -> Unit) -> BuilderChoice,
+): BuilderResult = ImproveRun(brain, r.copy(slots = sixPlaces(r.slots)), cancel, Meter(cancel, onProgress), choose).run()
+
+private class ImproveRun(
+    brain: DefaultTeamBrain, private val r: BuilderRequest, private val cancel: () -> Unit, private val meter: Meter,
+    private val choose: (BuilderRequest, Int?, () -> Unit) -> BuilderChoice,
+) {
+    /** The brain with the species left out of this run on its "Don't suggest" list. It gives the same scores. */
+    private val b: DefaultTeamBrain = if (r.exclude.isEmpty()) brain
+    else DefaultTeamBrain(brain.context.copy(blocks = brain.context.blocks + r.exclude.map { Block(BlockKind.POKEMON, it) }), brain.duels, brain.pairCache)
+    private val data = b.data
+    private val guard = LockGuard.of(data, if (r.task == BuilderTask.TUNE) r.copy(limit = ChangeLimit.SETS) else r, b.ownedIds)
+    /** The team as the engines see it: the marks off, so a lock changes neither a score nor a cache. Locked moves stay marked: the engines know them. */
+    private val team = r.slots.map { it.copy(locks = SlotLocks.NONE) }
+    private val filled = team.indices.filter { team[it].speciesId != null }
+    /** The places where something may change. */
+    private val open: Set<Int> = team.indices.filterTo(HashSet()) { !r.slots[it].allLocked && (r.onlySlot == null || r.task != BuilderTask.TUNE || it == r.onlySlot) }
+
+    fun run(): BuilderResult {
+        val check = builderCheck(b, r)
+        val stop = check.conflicts.firstOrNull()?.text ?: check.style?.text
+        val canChange = open.any { team[it].speciesId != null || r.task != BuilderTask.TUNE }
+        val found = when {
+            stop != null -> Found(emptyList(), note = stop)
+            filled.isEmpty() -> Found(emptyList(), note = "Add a Pokémon first.")
+            !canChange && r.task != BuilderTask.FIX -> Found(emptyList(), note = if (r.onlySlot != null && filled.any { !r.slots[it].allLocked }) "Everything on ${battleName(data, team[r.onlySlot])} is locked. Unlock a part of its set to tune it." else ALL_LOCKED)
+            else -> when (r.task) {
+                BuilderTask.META -> meta()
+                BuilderTask.FIX -> if (canChange) fix() else Found(emptyList(), choice = guarded(choose(r, null, cancel)), note = ALL_LOCKED)
+                BuilderTask.TUNE -> tune()
+                else -> better(b)
+            }
+        }
+        return result(found, blocked = stop != null || !canChange)
+    }
+
+    // ---- the four tasks
+
+    /** Improve team, then what Check gaps still finds on the result, as one list. [on]: the brain that searches. */
+    private fun better(on: DefaultTeamBrain): Found {
+        var start = team
+        var timedOut = false
+        if (r.style != BuilderStyle.ANY && !hasStyle(data, team, r.style) { app.pokihelp.core.domain.brain.memberFacts(data, it) }) {
+            meter.part(0.35f, IMPROVE_BUDGET_MS)
+            start = reachStyle(on, team, r.style, guard, IMPROVE_BUDGET_MS, meter.tick) ?: return Found(emptyList(), note = "No ${r.style.label} version of this team was found that keeps what you locked and stays within your limit.", timedOut = timedOut)
+        }
+        meter.part(0.75f, IMPROVE_BUDGET_MS)
+        val watch = ImproveWatch()
+        val done = team.indices.filterTo(HashSet()) { it !in open }
+        val found = improveTeam(on, start, done, null, IMPROVE_BUDGET_MS, watch, guard) { meter.trying = watch.trying?.name; meter.tick() }
+        meter.trying = null
+        timedOut = timedOut || found.timedOut
+        val styled = start !== team
+        var changes = if (!styled) found.changes else applyChanges(start, found.changes).let { e -> if (hasStyle(data, e, r.style) { app.pokihelp.core.domain.brain.memberFacts(data, it) }) e else start }
+            .let { e -> explained(on, team, e, changesBetween(data, team, e), found.changes) }
+        val more = ArrayList(found.options)
+        meter.part(0.9f, GAP_BUDGET_MS)
+        val end = applyChanges(team, changes)
+        // Without a full team the empty places come first; the choices of the next steps fill them.
+        val gaps = if (end.count { it.speciesId != null } < app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS) null else GapCheck.fresh(on, end, null, guard).swaps(GAP_BUDGET_MS, checkCancel = meter.tick)
+        gaps?.gaps.orEmpty().forEach { g ->
+            // One answer per member and gap, and only one that does something in battle: a point that crosses nothing is noise.
+            g.fixes.sortedByDescending { it.gain }.distinctBy { it.change.slot }.forEach { f ->
+                val now = applyChanges(team, changes)
+                val next = applyChanges(end, listOf(f.change))
+                val facts = matchupFacts(on, end, next, f.change.slot)
+                if (!facts.hasFact && f.gain < OPTION_MIN) return@forEach
+                // Improve team keeps every job; a swap that gives one up is offered here with that said.
+                val job = if (f.kind == FixKind.SWAP) jobBreak(end, f.change.slot, next[f.change.slot], on::member) else null
+                val why = f.why.replaceFirstChar { it.uppercase() }
+                val row = f.change.copy(reason = facts.reason(listOfNotNull("${g.title}. $why".trim(), job?.let { "Gives up a job: $it" })), gain = f.gain)
+                val later = applyChanges(now, listOf(row))
+                // A set change that clears Improve's own floor belongs to the list; anything else is offered beside it.
+                val taken = f.kind != FixKind.SWAP && facts.hasFact && !facts.outweighed && changes.none { it.slot == row.slot } && fits(now, later) && on.score(later).total - on.score(now).total >= CHANGE_MIN
+                if (taken) changes = changes + row else more += row
+            }
+        }
+        if (changes.size > found.changes.size && !styled) changes = regained(on, changes)
+        val used = changes.mapTo(HashSet()) { it.key }
+        val left = more.filter { it.key !in used }.distinctBy { it.key }.sortedByDescending { it.gain }.take(MORE_MAX)
+        return Found(changes, left, timedOut = timedOut, note = found.verdict)
+    }
+
+    /** [better] against the meta: the app's Top N, or foes picked by hand, which then weigh more in the search but not in the score shown. */
+    private fun meta(): Found {
+        val picked = r.foes.mapTo(LinkedHashSet()) { foeSpecies(data, it) }
+        if (picked.isEmpty()) return better(b)
+        val on = brainFor(picked)
+        val found = better(on)
+        val now = b.score(team).total
+        // What helps against the picked foes may cost a little elsewhere, never more than the slack.
+        var changes = found.changes
+        while (changes.isNotEmpty()) {
+            val total = b.score(applyChanges(team, changes)).total
+            if (total >= now - PICKED_SLACK) break
+            changes = changes.minus(changes.filter { fits(team, applyChanges(team, changes - it)) }.maxByOrNull { b.score(applyChanges(team, changes - it)).total } ?: changes.last())
+        }
+        if (beats(on, applyChanges(team, changes), picked) < beats(on, team, picked) && b.score(applyChanges(team, changes)).total <= now) changes = emptyList()
+        val end = applyChanges(team, changes)
+        val won = beats(on, end, picked)
+        return Found(regained(b, changes), found.more, beaten = won to picked.size, note = null, timedOut = found.timedOut)
+    }
+
+    /** The choice for the place that helps most, and what the team's own sets can do about the problem. */
+    private fun fix(): Found {
+        val sets = LockGuard.of(data, r.copy(limit = ChangeLimit.SETS), b.ownedIds)
+        var changes = emptyList<Change>()
+        val more = ArrayList<Change>()
+        var late = false
+        meter.part(0.5f, FIX_BUDGET_MS)
+        val foes = problemFoes()
+        if (foes.isNotEmpty()) {
+            val end = System.nanoTime() + FIX_BUDGET_MS * 1_000_000
+            val board = boardOf(foes)
+            val anchor = r.main ?: mainSlotOf(data, team, null)?.let { team[it].speciesId }
+            val worst = TeamMatchups(board, team).all.filter { it.trouble > 0.0 || it.beatenBy.isEmpty() }.sortedWith(compareBy({ it.beatenBy.size - it.losesTo.size }, { it.rank })).take(PROBLEM_FOES)
+            for (m in worst) {
+                val left = (end - System.nanoTime()) / 1_000_000
+                if (left <= 0 || changes.size + more.size >= PROBLEM_FIXES) { late = late || left <= 0; break }
+                val now = applyChanges(team, changes)
+                // A fix made for one foe may beat the next one too.
+                if (changes.isNotEmpty() && TeamMatchups(board, now).all.first { it.rank == m.rank }.beatenBy.isNotEmpty()) continue
+                val f = FixSearch(board, now, anchor, judge = b, slack = PICKED_SLACK, guard = sets).fix(m, meter.tick, team.indices.filterTo(HashSet()) { it !in open }, left) { late = true } ?: continue
+                val row = f.change.copy(reason = listOfNotNull(f.fixes, f.costs?.let { c -> c.lines().joinToString("\n") { if (it.startsWith("Loses:")) it else "Loses: ${it.removePrefix("You lose ")}" } }).joinToString("\n"), gain = f.after - f.before)
+                if (row.gain > EPS && changes.none { it.slot == row.slot }) changes = changes + row else more += row
+            }
+        }
+        (r.problem as? BuilderProblem.Type)?.let { p ->
+            val end = applyChanges(team, changes)
+            if (end.count { it.speciesId != null } < app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS) return@let
+            val gap = GapCheck.fresh(b, end, null, sets).own(GAP_BUDGET_MS, checkCancel = meter.tick).gaps.firstOrNull { it.key == "weak:${p.type}" }
+            gap?.fixes.orEmpty().forEach { f ->
+                val row = f.change.copy(reason = matchupFacts(b, end, applyChanges(end, listOf(f.change)), f.change.slot).reason(listOf(f.why)), gain = f.gain)
+                if (changes.none { it.slot == row.slot } && f == gap?.fixes?.first()) changes = changes + row else more += row
+            }
+        }
+        meter.part(0.95f, FIX_BUDGET_MS)
+        val choice = guarded(choose(r, null, meter.tick))
+        return Found(regained(b, changes), more.distinctBy { it.key }, choice, timedOut = late || choice.timedOut, note = if (choice.best == null) choice.alreadyFine ?: choice.shortBecause else null)
+    }
+
+    private fun tune(): Found {
+        meter.part(0.9f, FIT_BUDGET_MS * open.count { team[it].speciesId != null })
+        val end = tunedTeam(b, team, guard, r.onlySlot, open, meter.tick) { n, _ ->
+            meter.trying = filled.filter { it in open }.getOrNull(n - 1)?.let { displayName(data, team[it].speciesId!!) }
+        }
+        meter.trying = null
+        // Fitted one after the other, a set may no longer pay once the later ones are in: then it stays as it was, unless it made no sense.
+        fun mends(c: Change) = setProblems(data, team[c.slot]).isNotEmpty() && setProblems(data, end[c.slot]).isEmpty()
+        var kept = wholeRows(data, team, end)
+        while (true) {
+            val worst = regained(b, kept).withIndex().filter { (n, c) -> c.gain < -EPS && !mends(kept[n]) && fits(team, applyChanges(team, kept - kept[n])) }.minByOrNull { it.value.gain } ?: break
+            kept = kept.filterIndexed { n, _ -> n != worst.index }
+        }
+        val rows = explained(b, team, applyChanges(team, kept), kept, emptyList())
+        val one = r.onlySlot?.takeIf { team[it].speciesId != null }?.let { battleName(data, team[it]) }
+        return Found(rows, note = if (one != null) "$one's set already fits the team." else "Every set already fits the team.")
+    }
+
+    // ---- foes
+
+    /** The most used set of [id], as a foe plays it: what the player blocks for themselves does not bind it. */
+    private fun usual(id: String): TeamSlot? {
+        val open = b.unblocked
+        return open.allThreats.firstOrNull { it.speciesId == id } ?: usualSlot(open, id, sixPlaces(emptyList()), 0)
+    }
+
+    /** The brain that weighs [picked] more, those outside the Top N included. It searches; it never shows a score. */
+    private fun brainFor(picked: Set<String>): DefaultTeamBrain {
+        val top = b.allThreats.take(b.context.topN)
+        val rest = picked.filter { id -> top.none { it.speciesId == id } }.mapNotNull(::usual)
+        val learned = b.context.learned + picked.associateWith { PICKED_WEIGHT }
+        return DefaultTeamBrain(b.context.copy(threats = b.threatSource.copy(slots = top + rest), topN = top.size + rest.size, learned = learned, learnedFoes = emptyList()), b.duels, b.pairCache)
+    }
+
+    private fun beats(on: DefaultTeamBrain, slots: List<TeamSlot>, picked: Set<String>): Int =
+        TeamMatchups(on, slots).all.filter { it.foe.id in picked && it.beatenBy.isNotEmpty() }.distinctBy { it.foe.id }.size
+
+    /** The brain that knows only [foes]. It never shows a score. */
+    private fun boardOf(foes: List<TeamSlot>): DefaultTeamBrain = DefaultTeamBrain(
+        b.context.copy(threats = b.threatSource.copy(slots = foes, isSample = false, fromTeams = true), topN = foes.size, learned = emptyMap(), learnedFoes = emptyList()), b.duels, b.pairCache,
+    )
+
+    /** The foes the problem is about: the one named, those of the lost match, or the top foes that carry the type or play the style. */
+    private fun problemFoes(): List<TeamSlot> {
+        fun set(f: BuilderProblem.Foe): TeamSlot? = f.set?.takeIf { it.speciesId != null } ?: anchorTarget(data, f.speciesId)?.let { t ->
+            usual(t.speciesId)?.let { u -> if (t.megaStone != null) u.copy(item = t.megaStone) else u }
+        }
+        fun top(n: Int = PROBLEM_FOES, has: (Member) -> Boolean) = b.threats.filter(has).take(n).map { it.slot }
+        return when (val p = r.problem) {
+            null -> emptyList()
+            is BuilderProblem.Foe -> listOfNotNull(set(p))
+            is BuilderProblem.LostMatch -> p.foes.mapNotNull(::set).distinctBy { it.speciesId }
+            is BuilderProblem.Type -> top { m -> m.damaging.any { it.type == p.type && it.type in m.types } }
+            is BuilderProblem.Style -> top { m ->
+                when (p.style) {
+                    BuilderStyle.TRICK_ROOM -> Role.TRICK_ROOM in m.roles
+                    BuilderStyle.TAILWIND -> Role.TAILWIND in m.roles
+                    BuilderStyle.BOTH -> Role.TRICK_ROOM in m.roles || Role.TAILWIND in m.roles
+                    BuilderStyle.HYPER_OFFENSE -> !m.support && m.planSpeed >= app.pokihelp.core.domain.brain.TAILWIND_FAST
+                    BuilderStyle.WEATHER -> m.sets.keys.any { it.weather }
+                    BuilderStyle.PERISH_SONG -> "perishsong" in m.moveIds
+                    BuilderStyle.ANY, BuilderStyle.BALANCE -> false
+                }
+            }
+        }
+    }
+
+    // ---- rows
+
+    /** The rules of the game and the player's hold for [next], as [now] kept them; a team that plays the style asked for goes on playing it. */
+    private fun fits(now: List<TeamSlot>, next: List<TeamSlot>) = guard.allows(next) && improveClash(data, next, now) == null && (r.style == BuilderStyle.ANY || !styled(now) || styled(next))
+
+    private fun styled(slots: List<TeamSlot>) = hasStyle(data, slots, r.style) { memberFacts(data, it) }
+
+    /** [rows] with what each adds to the team with all of them, in the full score of [on]. */
+    private fun regained(on: DefaultTeamBrain, rows: List<Change>): List<Change> {
+        val total = on.score(applyChanges(team, rows)).total
+        return rows.map { c -> cancel(); c.copy(gain = total - on.score(applyChanges(team, rows.filterNot { it === c })).total) }
+    }
+
+    /** [rows] from [from] to [end] with their reasons, read from real duels, and gains; [known]: rows whose reason is already worked out. */
+    private fun explained(on: DefaultTeamBrain, from: List<TeamSlot>, end: List<TeamSlot>, rows: List<Change>, known: List<Change>): List<Change> {
+        val total = on.score(end).total
+        val trickRoom = end.any { "trickroom" in it.moves }
+        return rows.map { c ->
+            cancel()
+            val without = applyChanges(from, rows.filterNot { it === c })
+            val was = without[c.slot]
+            val now = end[c.slot]
+            val bench = if (was.speciesId == now.speciesId && (was.nature != now.nature || was.sp != now.sp)) benchmarks(on, now.copy(nature = was.nature, sp = was.sp), now, trickRoom) else emptyList()
+            val swap = c.kind == ChangeKind.SWAP || c.kind == ChangeKind.ADD
+            val source = if (swap) known.firstOrNull { it.slot == c.slot && it.to == c.to }?.source ?: swapSource(on, emptyMap(), now) else null
+            c.copy(reason = matchupFacts(on, without, end, c.slot, bench).reason(listOfNotNull(styleNote(from[c.slot], c.slot, end))), gain = total - on.score(without).total, source = source)
+        }
+    }
+
+    /** "Sets Tailwind for the team": what a change does for the style that was asked for. */
+    private fun styleNote(was: TeamSlot, slot: Int, end: List<TeamSlot>): String? {
+        val now = end[slot]
+        fun move(id: String) = id in now.moves && id !in was.moves
+        fun gone(id: String) = id in was.moves && id !in now.moves
+        val asked = r.style
+        return when {
+            asked == BuilderStyle.ANY -> null
+            asked == BuilderStyle.WEATHER -> weatherNote(was, slot, end)
+            asked == BuilderStyle.PERISH_SONG -> if (move("perishsong")) "Brings Perish Song" else null
+            move("tailwind") && asked != BuilderStyle.TRICK_ROOM -> "Sets Tailwind for the team"
+            move("trickroom") && asked != BuilderStyle.TAILWIND -> "Sets Trick Room for the team"
+            gone("trickroom") && asked != BuilderStyle.TRICK_ROOM && asked != BuilderStyle.BOTH -> "Makes room: ${asked.aTeam} doesn't play Trick Room"
+            gone("tailwind") && asked == BuilderStyle.TRICK_ROOM -> "Makes room: a Trick Room team doesn't play Tailwind"
+            else -> null
+        }
+    }
+
+    /** "Sets rain for the team" or "Gains from the team's rain". */
+    private fun weatherNote(was: TeamSlot, slot: Int, end: List<TeamSlot>): String? {
+        val before = memberFacts(data, was)
+        val now = memberFacts(data, end[slot]) ?: return null
+        val others = end.filterIndexed { i, _ -> i != slot }.mapNotNull { memberFacts(data, it) }
+        val sets = now.sets.keys.firstOrNull { f -> f.weather && before?.sets?.containsKey(f) != true && others.any { f in it.uses } }
+        if (sets != null) return "Sets ${sets.label} for the team"
+        return now.uses.keys.firstOrNull { f -> f.weather && before?.uses?.containsKey(f) != true && others.any { f in it.sets } }?.let { "Gains from the team's ${it.label}" }
+    }
+
+    /** [c] without the picks that would break the guard; the next one takes the best pick's place. */
+    private fun guarded(c: BuilderChoice): BuilderChoice {
+        val ok = (listOfNotNull(c.best) + c.alsoGood).filter { guard.allows(sixPlaces(it.slots)) }
+        return if (ok.size == c.alsoGood.size + (if (c.best == null) 0 else 1)) c else c.copy(best = ok.firstOrNull()?.copy(betterWhen = null, betterAt = emptyList(), worseAt = emptyList()), alsoGood = ok.drop(1))
+    }
+
+    // ---- the answer
+
+    private fun result(f: Found, blocked: Boolean): BuilderResult {
+        // On the team as the player has it, marks and all; a row that does nothing there is no row.
+        var changes = f.changes.map(guard::safe).filter { it.apply(r.slots[it.slot]) != r.slots[it.slot] }
+        val found = changes.size
+        while (changes.isNotEmpty() && !fits(r.slots, applyChanges(r.slots, changes))) changes = changes.dropLast(1)
+        if (changes.size < found) changes = regained(b, changes)
+        val end = applyChanges(r.slots, changes)
+        val before = b.score(team)
+        val bare = end.map { it.copy(locks = SlotLocks.NONE) }
+        val after = if (changes.isEmpty()) before else b.score(bare)
+        val more = f.more.map(guard::safe).filter { it.apply(end[it.slot]) != end[it.slot] && fits(end, applyChanges(end, listOf(it))) }
+        val foes = TeamMatchups(b, team).all
+        val foesNow = if (changes.isEmpty()) foes else TeamMatchups(b, bare).all
+        val had = foes.filter { it.beatenBy.isNotEmpty() }.mapTo(HashSet()) { it.rank }
+        val has = foesNow.filter { it.beatenBy.isNotEmpty() }.mapTo(HashSet()) { it.rank }
+        fun names(ranks: Set<Int>) = ranks.sorted().map { k -> foesNow.first { it.rank == k }.foe.name }.distinct().let { l -> if (l.size > LINES_MAX) l.take(LINES_MAX - 1) + "${l.size - LINES_MAX + 1} more" else l }
+        val diff = if (changes.isEmpty()) emptyList() else diffReasons(before, after, 2 * LINES_MAX + LINES_MAX)
+        val gains = buildList {
+            if (changes.isEmpty()) return@buildList
+            if (has.size > had.size) add("Beats ${has.size} of the top ${foesNow.size}, up from ${had.size}")
+            (has - had).takeIf { it.isNotEmpty() }?.let { add("Now beats ${wordList(names(it))}") }
+            addAll(diff.filter { it.points > 0 && !it.text.startsWith("Answers ") && !it.text.startsWith(NOW) }.map { it.text })
+        }.distinct().take(LINES_MAX)
+        val costs = buildList {
+            if (changes.isEmpty()) return@buildList
+            (had - has).takeIf { it.isNotEmpty() }?.let { add("No longer beats ${wordList(names(it))}") }
+            if (after.total < before.total - 0.05) add("Costs ${points(before.total - after.total)} points against the usual top foes")
+            addAll(diff.filter { it.points < 0 && !(it.key.startsWith("weak:") && it.text.startsWith(NOW)) }.map { d -> d.text.removePrefix(NOW).replaceFirstChar { it.uppercase() } })
+        }.distinct().take(LINES_MAX)
+        val lockCost = if (blocked) null else lockCost(bare)
+        meter.done()
+        return BuilderResult(
+            r, before, after, changes, gains, costs, more, lockCost, f.choice, f.beaten,
+            verdict = if (changes.isNotEmpty()) null else verdict(f, blocked, more.any { it.gain >= CHANGE_MIN }, has.size, foesNow), timedOut = f.timedOut,
+        )
+    }
+
+    /** "Nothing is clearly better within these limits. The team beats 16 of the top 20. Its biggest risk: their Sylveon beats 5 of your 6." */
+    private fun verdict(f: Found, blocked: Boolean, trades: Boolean, beaten: Int, foes: List<app.pokihelp.core.domain.brain.FoeMatchup>): String {
+        if (blocked && f.note != null) return f.note
+        val head = when {
+            r.task == BuilderTask.FIX -> f.note ?: "No change to a set alone solves this."
+            r.task == BuilderTask.TUNE || r.style != BuilderStyle.ANY && f.note?.startsWith("No ${r.style.label}") == true -> f.note!!
+            trades -> "Nothing scores clearly higher without giving something up; what you could trade is listed below."
+            else -> "Nothing is clearly better within these limits."
+        }
+        if (foes.isEmpty()) return head
+        val risk = foes.maxByOrNull { it.losesTo.size }?.takeIf { it.losesTo.size * 2 > filled.size }?.let { " Its biggest risk: their ${it.foe.name} beats ${it.losesTo.size} of your ${filled.size}." }.orEmpty()
+        return "$head The team beats $beaten of the top ${foes.size}.$risk"
+    }
+
+    /**
+     * What the player's locks on sets cost the team [end], in one line; null when none costs [OPTION_MIN] points. Each locked set is fitted once
+     * more without its locks, within one member's time ([FIT_BUDGET_MS]) for all of them. The main Pokémon and the setters stay what they are.
+     */
+    private fun lockCost(end: List<TeamSlot>): String? {
+        val places = filled.filter { i -> r.slots[i].speciesId == end[i].speciesId && (r.slots[i].locks.copy(pokemon = false) != SlotLocks.NONE || r.slots[i].keep.any { r.slots[i].moves.getOrNull(it) != null }) && (r.onlySlot == null || i == r.onlySlot) }
+        if (places.isEmpty()) return null
+        val free = LockGuard(data, r.slots.map { it.copy(keep = emptySet(), locks = SlotLocks(pokemon = it.locks.pokemon)) }, mainSlotOf(data, r.slots, r.main), speedSetters(r.slots), ChangeLimit.SETS)
+        val total = b.score(end).total
+        val stop = System.nanoTime() + FIT_BUDGET_MS * 1_000_000
+        val dearest = places.mapNotNull { i ->
+            val left = (stop - System.nanoTime()) / 1_000_000
+            if (left <= 0) return@mapNotNull null
+            val open = end.toMutableList().also { it[i] = it[i].copy(keep = emptySet()) }
+            val s = fitTeam(b, open, i, minOf(left, FIT_BUDGET_MS), cancel) { free.hold(i, it) }?.slot ?: return@mapNotNull null
+            Triple(i, s, b.score(open.toMutableList().also { it[i] = s }).total - total)
+        }.maxByOrNull { it.third }?.takeIf { it.third >= OPTION_MIN } ?: return null
+        val (i, s, cost) = dearest
+        val was = r.slots[i]
+        val held = buildList {
+            was.keep.sorted().mapNotNull { was.moves.getOrNull(it) }.filter { it !in s.moves }.forEach { add(data.movesById[it]?.name ?: it) }
+            if (was.locks.item && was.item != s.item) add(data.itemsById[was.item]?.name ?: "no item")
+            if (was.locks.ability && was.ability != s.ability) add(data.abilitiesById[was.ability]?.name ?: "its ability")
+            if (was.locks.nature && was.nature != s.nature) add("its ${was.nature.displayName} nature")
+            if (was.locks.points && was.sp != s.sp) add("its Stat Points")
+        }
+        return if (held.isEmpty()) null else "Keeping ${wordList(held)} on ${battleName(data, was)} costs about ${points(cost)} points."
+    }
+}

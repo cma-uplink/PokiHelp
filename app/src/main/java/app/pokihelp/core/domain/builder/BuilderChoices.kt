@@ -84,25 +84,16 @@ private const val FULL_GAIN = 12.0
 /** Base stats under this on a Pokémon outside the usage ranks: nobody plays it for a reason. */
 private const val PLAIN_STATS = 500
 
-/** The slots as six places. */
-internal fun sixPlaces(slots: List<TeamSlot>): List<TeamSlot> = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
-
 /** Any lock or kept move holds the Pokémon in its place. */
 internal fun held(s: TeamSlot): Boolean = s.speciesId != null && (s.keep.isNotEmpty() || s.locks != SlotLocks.NONE)
-
-/** The place of the main Pokémon: the one marked, else the Mega, else none. */
-internal fun mainPlace(b: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): Int? {
-    val id = main?.let { anchorTarget(b.data, it)?.speciesId ?: it }
-    slots.indexOfFirst { it.speciesId != null && it.speciesId == id }.takeIf { it >= 0 }?.let { return it }
-    return slots.indices.firstOrNull { b.member(slots[it])?.isMega == true }
-}
 
 /** Why the Pokémon in [place] may not be replaced, in one line; null when it may. */
 internal fun whyStays(b: DefaultTeamBrain, slots: List<TeamSlot>, place: Int, r: BuilderRequest): String? {
     val m = b.member(slots[place]) ?: return null
     if (held(slots[place])) return "${m.name} is locked"
     if (r.limit == ChangeLimit.SETS) return "Only sets may change, so ${m.name} stays"
-    if (place == mainPlace(b, slots, r.main)) return "${m.name} is your main Pokémon"
+    if (place in r.release) return null // the player let it go
+    if (place == mainSlotOf(b.data, slots, r.main)) return "${m.name} is your main Pokémon"
     for ((role, name) in listOf(Role.TRICK_ROOM to "Trick Room", Role.TAILWIND to "Tailwind")) {
         if (role in m.roles && b.membersOf(slots).count { role in it.roles } == 1) return "${m.name} is your only $name setter"
     }
@@ -266,7 +257,7 @@ internal class Chooser(
     private val data = b.data
     private val rest = slots.mapIndexed { i, s -> if (i == place) TeamSlot() else s }
     val others = b.membersOf(rest)
-    val mainAt = mainPlace(b, slots, r.main)?.takeIf { it != place }
+    val mainAt = mainSlotOf(b.data, slots, r.main)?.takeIf { it != place }
     val main = mainAt?.let { b.member(slots[it]) }
     val focus by lazy { focusOf(b, others, main, r, slots[place]) }
     private val plans = planFor(others, main, r.style)

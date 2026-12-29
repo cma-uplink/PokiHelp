@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -92,7 +93,7 @@ internal fun normalizeTeam(t: Team): Team = t.copy(
 /** A hand-edited file may hold builds of another species, short move lists or long names: fix or drop them. */
 internal fun normalizeOwned(e: OwnedEntry): OwnedEntry = e.copy(
     builds = e.builds.filter { it.id.isNotBlank() && it.slot.speciesId == e.speciesId }.distinctBy { it.id }.map { b ->
-        b.copy(label = b.label.take(BUILD_LABEL_MAX), slot = b.slot.copy(moves = List(MOVES_PER_SLOT) { b.slot.moves.getOrNull(it) }, keep = cleanKeep(b.slot.keep)))
+        b.copy(label = b.label.take(BUILD_LABEL_MAX), slot = b.slot.copy(moves = List(MOVES_PER_SLOT) { b.slot.moves.getOrNull(it) }, keep = cleanKeep(b.slot.keep), locks = SlotLocks.NONE))
     },
 )
 

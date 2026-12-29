@@ -60,11 +60,15 @@ fun wholeFit(
     /** The Calc's top N foes for the one-judge check ([fitMetaSeeds]); null reads the brain's own. */
     threats: List<ThreatSet>? = null,
     stop: () -> Boolean = { false },
+    /** Only these places are fitted; null: all. */
+    only: Set<Int>? = null,
+    /** Puts what the player locked on a place's set back ([ChangeGuard.hold]): every set tried has it. */
+    hold: (Int, TeamSlot) -> TeamSlot = { _, s -> s },
 ): WholeFit? {
     val b = brain as? DefaultTeamBrain ?: return null
     val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
-    val filled = start.indices.filter { start[it].speciesId != null }
-    if (filled.size < 2) return null
+    if (start.count { it.speciesId != null } < 2) return null
+    val filled = start.indices.filter { start[it].speciesId != null && (only == null || it in only) }
     val team = start.toMutableList()
     var changed = 0
     var total = b.score(team).total
@@ -72,7 +76,7 @@ fun wholeFit(
         checkCancel()
         if (stop()) return@forEachIndexed
         onMember(n + 1, filled.size)
-        val r = fitTeam(b, team, i, budgetMs, checkCancel, threats) ?: return@forEachIndexed
+        val r = fitTeam(b, team, i, budgetMs, checkCancel, threats) { hold(i, it) } ?: return@forEachIndexed
         if (r.slot == team[i]) return@forEachIndexed
         // A fit never takes a job off the team (2026-12-26): the only Trick Room, Fake Out or screens stay.
         if (jobBreak(team, i, r.slot, b::member) != null) return@forEachIndexed
@@ -129,6 +133,8 @@ fun fitTeam(
     brain: TeamBrain, slots: List<TeamSlot>, index: Int, budgetMs: Long = FIT_BUDGET_MS, checkCancel: () -> Unit = {},
     /** The Calc's top N foes for the one-judge check ([fitMetaSeeds]); null reads the brain's own. */
     threats: List<ThreatSet>? = null,
+    /** Puts what the player locked on this set back: every set tried has it, so the best one is the best with it. */
+    hold: (TeamSlot) -> TeamSlot = { it },
 ): FitResult? {
     val b = brain as? DefaultTeamBrain ?: return null
     val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
@@ -143,12 +149,12 @@ fun fitTeam(
         if (e is java.util.concurrent.CancellationException) throw e
         emptyList()
     }
-    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel, seeds).run()
+    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel, seeds, hold).run()
 }
 
 private class FitSearch(
     val b: DefaultTeamBrain, val team: List<TeamSlot>, val index: Int, val species: Species, val rules: FitRules,
-    private val budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
+    private val budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(), val hold: (TeamSlot) -> TeamSlot = { it },
 ) {
     val data = b.data
     val now = team[index]
@@ -195,8 +201,8 @@ private class FitSearch(
 
     private val ownMoves = now.moves.filterNotNullTo(HashSet())
 
-    /** [x] with its moves, nature, Stat Points and item made to agree ([repairSet]); a Mega Stone stays. */
-    fun sound(x: TeamSlot): TeamSlot = b.sensible(on(x), index, keepItem = megaStone != null, ownMoves = ownMoves)
+    /** [x] with its moves, nature, Stat Points and item made to agree ([repairSet]); a Mega Stone and what is locked ([hold]) stay. */
+    fun sound(x: TeamSlot): TeamSlot = hold(b.sensible(on(hold(x)), index, keepItem = megaStone != null, ownMoves = ownMoves))
 
     /** [now] with only its kept moves. */
     val keptOnly = now.copy(moves = now.moves.mapIndexed { i, m -> m.takeIf { i in now.keep } })
@@ -328,7 +334,7 @@ private class FitSearch(
         var top: TeamSlot? = null
         var topTeam = curTeam
         var topAim = curAim + FIT_MIN_GAIN
-        for (o in options.distinct()) {
+        for (o in options.map(hold).distinct()) {
             if (o == cur || !allowed.containsAll(rules.problems(o)) || !noNewProblem(data, cur, o)) continue
             tick()
             val v = quick(o)

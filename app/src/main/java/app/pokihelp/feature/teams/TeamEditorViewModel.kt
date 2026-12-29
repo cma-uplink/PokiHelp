@@ -10,6 +10,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.Rules
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_FOE_COUNTS
@@ -416,7 +417,11 @@ class TeamEditorViewModel(
 
     override fun onApplySlot(slot: Int, value: TeamSlot) {
         if (value.speciesId != null && value.speciesId !in rosterIds) return
-        editSlot(slot) { value.copy(moves = List(MOVES_PER_SLOT) { value.moves.getOrNull(it) }) }
+        editSlot(slot) { now ->
+            val next = value.copy(moves = List(MOVES_PER_SLOT) { value.moves.getOrNull(it) })
+            // Locks belong to the Pokémon they were set on: another one starts without any.
+            if (next.speciesId == now.speciesId) next else next.copy(keep = emptySet(), locks = SlotLocks.NONE)
+        }
     }
 
     override fun onReplaceTeam(team: Team) = edit { team.copy(id = teamId) }

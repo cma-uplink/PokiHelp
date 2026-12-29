@@ -132,8 +132,8 @@ fun checkGaps(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null, b
  * stops at its budget and the next call carries on where it stopped, so "Check again" is quick. [of] keeps the last few checks for
  * the same brain, so reopening the sheet or undoing a fix gives the answer at once. Calls on one check run one at a time.
  */
-class GapCheck private constructor(private val brain: TeamBrain, private val team: List<TeamSlot>, private val anchor: String?) {
-    private val search: GapSearch? by lazy { (brain as? DefaultTeamBrain)?.let { GapSearch(it, team, anchor) } }
+class GapCheck private constructor(private val brain: TeamBrain, private val team: List<TeamSlot>, private val anchor: String?, guard: ChangeGuard? = null) {
+    private val search: GapSearch? by lazy { (brain as? DefaultTeamBrain)?.let { GapSearch(it, team, anchor, guard) } }
 
     /** The gaps and their own fixes; a gap that may still get a swap is [GapStage.SWAPS]. */
     fun own(budgetMs: Long = GAP_BUDGET_MS, onStep: (done: Int, of: Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {}): GapReport = run(false, budgetMs, onStep, checkCancel)
@@ -162,15 +162,15 @@ class GapCheck private constructor(private val brain: TeamBrain, private val tea
             check
         }
 
-        /** A check of its own: nothing shared but the brain's own caches. */
-        fun fresh(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null) = GapCheck(brain, padded(slots), anchor)
+        /** A check of its own: nothing shared but the brain's own caches. No fix breaks [guard] (the player's locks and change limit). */
+        fun fresh(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null, guard: ChangeGuard? = null) = GapCheck(brain, padded(slots), anchor, guard)
     }
 }
 
 /** A changed team as a fix check reads it: the slots, the members (the changed one may lack its duels) and the score. */
 internal class Eval(val slots: List<TeamSlot>, val members: List<Member>, val score: TeamScore)
 
-internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?) {
+internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?, private val guard: ChangeGuard? = null) {
     val data = b.data
     val score = b.score(team)
     val before = score.total
@@ -447,7 +447,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     fun candidates(g: Gap): List<Option> {
         val out = ArrayList<Option>()
         fun allowed(i: Int) = g.slots == null || i in g.slots
-        fun ruleOk(i: Int, s: TeamSlot) = !b.bans.adds(team[i], s) && noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
+        fun ruleOk(i: Int, s: TeamSlot) = guard?.allows(with(i, s)) != false && !b.bans.adds(team[i], s) && noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
         g.moveFits?.let { fits ->
             val moves = ArrayList<Pair<Option, Double>>()
             for (i in filled) {
@@ -486,7 +486,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             val species = data.speciesById[s.speciesId] ?: continue
             // Abilities (a Mega's is fixed).
             if (battleSpecies(data, s)?.isMega != true) abilityIds(species).filter { it != s.ability && rules[i]?.abilityAllowed(it) != false }
-                .forEach { a -> out += Option(FixKind.ABILITY, i, s.copy(ability = a), "") }
+                .map { a -> s.copy(ability = a) }.filter { guard?.allows(with(i, it)) != false }.forEach { out += Option(FixKind.ABILITY, i, it, "") }
             // Items: the gap's own (a resist berry, an Iron Ball), never a Mega Stone holder's, never one a teammate holds.
             if (s.item !in b.megaStones) {
                 val held = team.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.item }
@@ -516,7 +516,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     }.distinctBy { it.first.slot to it.first.next }.let { gainOf(g, it) }
 
     /** Members a swap may take out: never the anchor, never one with kept moves. */
-    val open = filled.filter { it != frozen && team[it].keep.isEmpty() }
+    val open = filled.filter { it != frozen && team[it].keep.isEmpty() && (guard == null || it !in guard.stay && guard.maxSwaps > 0) }
 
     /** How much the team score drops without member [i], cached: the cheapest cuts are swapped first. */
     private val worthCache = HashMap<Int, Double>()
@@ -550,7 +550,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     fun losesCore(i: Int, s: TeamSlot): Boolean = coreLoss(members[i] ?: return false, bare(s) ?: return false, filled.filter { it != i }.map { members[it]!! }) != null
 
     fun swapOption(g: Gap, i: Int, s: TeamSlot): Pair<Option, Double>? {
-        if (improveClash(data, with(i, s), team) != null || losesCore(i, s)) return null
+        if (improveClash(data, with(i, s), team) != null || losesCore(i, s) || guard?.allows(with(i, s)) == false) return null
         g.cheapFixed?.let { closes -> tick(); cheap(i, s)?.let { if (!closes(it)) return null } }
         val e = full(i, s)
         val gain = e.score.total - quick.total
