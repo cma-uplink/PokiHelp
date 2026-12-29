@@ -85,14 +85,14 @@ fun RankedPokemonRow(
             .clearAndSetSemantics { contentDescription = spoken }.padding(top = 7.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.widthIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.widthIn(min = if (isLargeText()) 28.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("$rank", style = t.label, maxLines = 1, softWrap = false)
             rankMove?.invoke()
         }
         SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis) // large text: a long name takes a second line
                 types.forEach { TypeIcon(it) }
             }
             if (caption != null) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)

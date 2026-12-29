@@ -64,8 +64,8 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
         pressed = press, role = null,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = 12.dp).clearAndSetSemantics {},
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(label, style = body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
             FitText(name, body, Modifier.weight(1f), fontWeight = FontWeight.Medium)

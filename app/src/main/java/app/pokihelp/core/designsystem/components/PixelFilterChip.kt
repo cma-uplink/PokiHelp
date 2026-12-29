@@ -54,6 +54,7 @@ fun PixelFilterChip(
     role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
     maxLines: Int = Int.MAX_VALUE, // 1 in a row that must stay one line
     spoken: String? = null, // what TalkBack says in place of the label
+    listOpen: Boolean = false, // with [opensList]: the list stands open under the chip, so the arrow points up
     onRemove: (() -> Unit)? = null, // a removable chip: a tap anywhere on it takes it away, and a small cross says so
 ) {
     val c = MaterialTheme.colorScheme
@@ -72,7 +73,7 @@ fun PixelFilterChip(
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.
             if (spoken == null) PixelText(label, style = style, maxLines = maxLines) else Text(label, style = style, maxLines = maxLines)
-            if (opensList) PixelGlyph(Glyphs.chevronDown)
+            if (opensList) PixelGlyph(if (listOpen) Glyphs.chevronUp else Glyphs.chevronDown)
             if (onRemove != null) PixelGlyph(Glyphs.clear, Modifier.padding(start = 2.dp))
         }
     }

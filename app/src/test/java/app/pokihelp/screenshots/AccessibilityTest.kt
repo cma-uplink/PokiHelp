@@ -21,8 +21,9 @@ import app.pokihelp.feature.dex.previewDetailState
 import app.pokihelp.feature.home.HomeContent
 import app.pokihelp.feature.home.HomeUiState
 import app.pokihelp.feature.meta.MoversTab
+import app.pokihelp.feature.meta.TeamsTab
+import app.pokihelp.feature.meta.TourFilter
 import app.pokihelp.feature.meta.UsageTab
-import app.pokihelp.feature.meta.usageRowFit
 import app.pokihelp.feature.settings.DataCheckState
 import app.pokihelp.feature.settings.SettingsContent
 import app.pokihelp.feature.settings.offlineStatus
@@ -111,9 +112,15 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
         )
     }
     @Test fun metaUsage() = check {
-        UsageTab(ScreenFixtures.metaState, RealData.data, rememberLazyListState(), usageRowFit(ScreenFixtures.CONTENT_DP, look.fontScale), false, {}, {}, "", {}, 0, {}, {})
+        UsageTab(ScreenFixtures.metaState, RealData.data, rememberLazyListState(), false, {}, {}, "", {}, 0, {}, {})
     }
-    @Test fun metaMovers() = check { MoversTab(ScreenFixtures.metaState, rememberLazyListState(), ScreenFixtures.CONTENT_DP - 24f, look.fontScale, false, {}, {}) }
+    @Test fun metaTiers() = check {
+        UsageTab(ScreenFixtures.metaState, RealData.data, rememberLazyListState(), false, {}, {}, "", {}, 1, {}, {})
+    }
+    @Test fun metaTeams() = check {
+        TeamsTab(ScreenFixtures.metaState, RealData.data, rememberLazyListState(), false, {}, { _, _ -> }, { _, _ -> }, {}, TourFilter(), {}, {})
+    }
+    @Test fun metaMovers() = check { MoversTab(ScreenFixtures.metaState, rememberLazyListState(), false, {}, {}) }
     @Test fun home() = check { HomeContent(previewDetailData, HomeUiState(), ScreenFixtures.homePage, {}, onOpenUpdate = {}) }
     @Test fun pokemonUsage() = check { DetailContent(previewDetailState(DetailTab.USAGE), previewDetailData, object : DetailActions {}, {}, {}, {}) }
 

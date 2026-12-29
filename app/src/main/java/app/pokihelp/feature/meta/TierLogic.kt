@@ -21,7 +21,7 @@ const val TIER_NAMES_CHIP = "Names"
 data class TierSwatch(val fill: Color, val ink: Color)
 
 /**
- * UI wave A1: the tier letters as a graded ramp instead of four golds. S is ink on light gold, A teal, B slate, C sand and D
+ * The shared picture's tier letters as a graded ramp instead of four golds (the tab itself has the status colours, [tierTone]). S is ink on light gold, A teal, B slate, C sand and D
  * the plain card, so the colour steps down with the tier while the letter still says it. Every pair keeps 4.5:1.
  */
 fun tierSwatch(name: String, dark: Boolean): TierSwatch = if (dark) when (name) {
@@ -38,13 +38,18 @@ fun tierSwatch(name: String, dark: Boolean): TierSwatch = if (dark) when (name) 
     else -> TierSwatch(Color(0xFFFFFDF7), Color(0xFF5A4C62))
 }
 
-/**
- * How many sprite columns a tier row [roomDp] wide gets: 6 (5 with names under them), fewer when a tile would be under [minTileDp]
- * (a 40 dp sprite and a little air; a 360 dp phone still gets 6).
- */
-fun tierColumns(roomDp: Float, names: Boolean, minTileDp: Float = 42f, gapDp: Float = 4f): Int {
-    val most = if (names) 5 else 6
-    return (most downTo 1).firstOrNull { n -> (roomDp - gapDp * (n - 1)) / n >= minTileDp } ?: 1
+/** The room a tier's letter and the gap after it take, and a sprite tile's width and gap; with names the tile grows with the text. In dp. */
+internal const val TIER_LEFT = 52f
+internal const val TIER_CELL = 40f
+internal const val TIER_GAP = 7f
+internal const val TIER_NAME_CELL = 88f
+internal const val TIER_NAME_GAP = 6f
+
+/** How many tiles fit [roomDp] beside the letter: 6 on a 360dp phone, 3 with names, more on a wider screen; never none. */
+fun tierColumns(roomDp: Float, names: Boolean, fontScale: Float = 1f): Int {
+    val cell = if (names) TIER_NAME_CELL * fontScale else TIER_CELL
+    val gap = if (names) TIER_NAME_GAP else TIER_GAP
+    return ((roomDp + gap) / (cell + gap)).toInt().coerceAtLeast(1)
 }
 
 /** One tier of the Usage list: its letter and its rows in rank order. */
@@ -52,7 +57,7 @@ data class Tier(val name: String, val rows: List<UsageRow>)
 
 /** The tier letters and the last rank each takes: S 1-5, A 6-15, B 16-30, C 31-50, D the rest. */
 private val TIER_BANDS = listOf("S" to 5, "A" to 15, "B" to 30, "C" to 50)
-private const val LAST_TIER = "D"
+const val LAST_TIER = "D"
 val TIER_NAMES: List<String> = TIER_BANDS.map { it.first } + LAST_TIER
 
 /** The tier letter for usage rank [rank]. */
@@ -141,13 +146,6 @@ fun mainItem(m: UsageMon, data: GameData): String? =
 fun tileSpoken(row: UsageRow, data: GameData): String = listOfNotNull(
     "Rank ${row.mon.rank}", row.name, mainItem(row.mon, data)?.let { data.itemsById[it]?.name ?: it }, shownArrow(row)?.let(::arrowSpoken),
 ).joinToString(", ")
-
-/** The Usage header's second line: the battles for Smogon (not the sample), else the update date. */
-fun usageSecondLine(s: MetaState): String? {
-    val file = s.file ?: return null
-    val battles = s.format?.takeIf { file.label != app.pokihelp.core.data.meta.SAMPLE_LABEL }?.let { battlesLine(it, withMonth = false) }
-    return battles ?: "Updated ${dateText(file.generatedAt)}"
-}
 
 /** The "?" note for the arrows: "▲ and ▼ are places moved since 15 Dec 2026. NEW wasn't ranked then." [since] is a shown date or month. */
 fun arrowNote(since: String): String = "▲ and ▼ are places moved since $since. NEW wasn't ranked then."

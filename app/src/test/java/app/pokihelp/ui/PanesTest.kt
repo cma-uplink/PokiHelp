@@ -85,7 +85,7 @@ class PanesTest {
         assertTrue("LocalPageBeside.current" in header)
         assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
-        for (f in listOf("dex/DexScreen.kt", "teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
+        for (f in listOf("dex/DexScreen.kt", "teams/TeamsScreen.kt", "meta/UsageTab.kt")) {
             assertTrue(f, "openBesideMark(" in java.io.File("src/main/java/app/pokihelp/feature/$f").readText())
         }
     }
