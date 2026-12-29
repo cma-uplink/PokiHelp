@@ -126,6 +126,15 @@ class MetaLogicTest {
         assertEquals("Copy 1st place team from Cup t to My teams", copySpoken(tour, tour.teams[1]))
     }
 
+    /** Owner 2026-12-29: a list that goes from 1st to 3rd says what happened to the 2nd. */
+    @Test fun aPlaceWithoutATeamIsNamed() {
+        fun at(vararg places: Int) = places.map { TourTeam(it, 5, 2, 0, listOf(good)) }
+        val t = tournament("t", 109, teams = emptyList())
+        assertEquals(listOf(2), missingPlaces(t, at(1, 3, 4, 5, 6, 7, 8)))
+        assertEquals(listOf(1, 8), missingPlaces(t, at(2, 3, 4, 5, 6, 7)))
+        assertEquals(emptyList<Int>(), missingPlaces(t, at(1, 2, 3, 3, 5, 5, 5, 5))) // shared places leave no gap
+    }
+
     @Test fun tiedPlacingsStillGetUniqueRowKeys() {
         // Placings can tie (two teams out in the same round); a duplicate LazyColumn key would crash the page.
         val teams = listOf(TourTeam(1, 7, 0, 0, listOf(good)), TourTeam(3, 5, 2, 0, listOf(good)), TourTeam(3, 5, 2, 0, listOf(good)))

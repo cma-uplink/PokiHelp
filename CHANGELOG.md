@@ -18,11 +18,13 @@
 - Try a spread: all six stats stand in one line. Tap one, move its bar, and the stats at the top change with it.
 - Options in pop-ups such as Sort stand in their own boxes.
 - "Show all" on a Pokémon's Usage can be closed again with "Show less".
+- "Choose Pokémon" shows its list at once, most used first, while the app works out who fits your team.
 - Every Pokémon stands in the middle of its box.
 
 ### Fixed
 
 - The search bar no longer slides behind the status bar.
+- Tournament teams no longer go missing: a team was left out when its player wrote a Mega's ability on the normal form. A team sheet nobody can read now keeps its place, with a note.
 - Aegislash now attacks with its Blade Forme stats, in the Calc and in every team score. It still takes hits as Shield.
 
 ## 0.53.0

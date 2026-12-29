@@ -41,4 +41,16 @@ class PickerLayoutTest {
         assertEquals(b, fitNumberFor("y", mapOf("x" to a), mapOf("y" to b))) // a row the quick pass skipped gets the full pass's
         assertNull(fitNumberFor("z", null, null))
     }
+
+    /** Owner 2026-12-29: what the phone holds shows at once; an empty team has nothing to fit yet. */
+    @Test fun anEmptyTeamOpensByUseAndNoRowIsHiddenWhileFitsLoad() {
+        val usage = PickerSources(live = null, usage = app.pokihelp.core.data.meta.parseUsageFile(File("src/main/assets/meta/usage.json").readText()))
+        val empty = List(6) { app.pokihelp.core.data.TeamSlot() }
+        assertEquals(PickSort.USED, firstOrder(empty, 0, usage))
+        assertEquals(PickSort.FITS, firstOrder(empty, 0, PickerSources()))
+        val one = listOf(app.pokihelp.core.data.TeamSlot("garchomp")) + empty.drop(1)
+        assertEquals(PickSort.FITS, firstOrder(one, 1, usage))
+        assertEquals(PickSort.USED, firstOrder(one, 0, usage)) // changing the only one
+        assertFalse("Skeleton" in picker)
+    }
 }

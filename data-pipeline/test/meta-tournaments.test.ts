@@ -62,6 +62,19 @@ test("decklists become validated team slots; a misspelt ability drops the team",
   assert.equal(first.find((s) => s.speciesId === "sneasler")!.nature, "ADAMANT");
 });
 
+test("a set written as it looks after Mega Evolution keeps its team", () => {
+  const real = JSON.parse(readFileSync(new URL("../../data/champions.json", import.meta.url), "utf8"));
+  const deck: DeckMon[] = structuredClone(standings[0].decklist!);
+  const swap = (m: Partial<DeckMon>) => [{ ...deck[0], ...m }, ...deck.slice(1).map((x, i) => ({ ...x, item: i === 0 ? null : x.item }))];
+  const first = (m: Partial<DeckMon>) => { const r = teamSlots(swap(m), real, null); return typeof r === "string" ? r : `${r[0].speciesId} ${r[0].ability}`; };
+  assert.match(first({ id: "froslass", item: "Froslassite", ability: "Snow Warning", attacks: ["Blizzard", "Protect"] }), /^froslass (snowcloak|cursedbody)$/);
+  assert.equal(first({ id: "charizard", item: "Charizardite Y", ability: "Drought", attacks: ["Heat Wave", "Protect"] }), "charizard blaze");
+  assert.equal(first({ id: "floette", item: "Floettite", ability: "Fairy Aura", attacks: ["Moonblast", "Protect"] }), "floetteeternal flowerveil");
+  // Without the stone, or with the other one, it is a mistake nobody can read.
+  assert.equal(first({ id: "froslass", item: "Focus Sash", ability: "Snow Warning", attacks: ["Blizzard", "Protect"] }), "ability Snow Warning on froslass");
+  assert.equal(first({ id: "charizard", item: "Charizardite X", ability: "Drought", attacks: ["Heat Wave", "Protect"] }), "ability Drought on charizard");
+});
+
 test("team rules: Species Clause, Item Clause, unknown species, unlearnable move, upcoming Mega Stone", () => {
   const deck: DeckMon[] = structuredClone(standings[0].decklist!);
   const swap = (i: number, patch: Partial<DeckMon>) => { const d = structuredClone(deck); d[i] = { ...d[i], ...patch }; return d; };

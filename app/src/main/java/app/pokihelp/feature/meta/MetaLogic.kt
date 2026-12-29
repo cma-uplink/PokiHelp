@@ -162,6 +162,23 @@ fun usableTourTeam(team: TourTeam, data: GameData): Boolean =
 /** The teams of [t] that [usableTourTeam] accepts, by placing; the card says how many were left out. */
 fun shownTeams(t: Tournament, data: GameData): List<TourTeam> = t.teams.filter { usableTourTeam(it, data) }.sortedBy { it.placing }
 
+/** The places of the top [TOP_CUT] that [shown] has no team for, so a list never jumps from 1st to 3rd without a word. Shared places count as many as they are. */
+fun missingPlaces(t: Tournament, shown: List<TourTeam>): List<Int> {
+    val missing = mutableListOf<Int>()
+    var filled = 0
+    shown.map { it.placing }.sorted().forEach { place ->
+        while (filled < place - 1) missing += ++filled
+        filled++
+    }
+    while (filled < minOf(TOP_CUT, t.players)) missing += ++filled
+    return missing
+}
+
+private const val TOP_CUT = 8
+
+/** The line at a place of [missingPlaces]. */
+const val MISSING_TEAM = "Team sheet can't be read. See it on Limitless."
+
 /** "1 team isn't shown: it uses Pokémon, items or moves this app's data doesn't have yet." */
 fun hiddenTeamsNote(hidden: Int): String? = when (hidden) {
     0 -> null

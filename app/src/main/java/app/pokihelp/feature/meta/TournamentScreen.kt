@@ -1,5 +1,8 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,6 +144,7 @@ internal fun TournamentContent(
     t: Tournament, data: GameData, team: Int?, copyEnabled: Boolean, onCopy: (TourTeam) -> Unit, onOpenPokemon: (String) -> Unit, onPlanAgainst: (String) -> Unit, onTextCopied: () -> Unit,
 ) {
     val teams = remember(t, data) { libraryTeams(listOf(t), data) }
+    val missing = remember(t, teams) { missingPlaces(t, teams.map { it.team }) }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     // The key of the open team; "" once the user closed it.
     var open by rememberSaveable(t.id) { mutableStateOf((teams.firstOrNull { it.index == team } ?: teams.firstOrNull())?.let(::foeKey).orEmpty()) }
@@ -153,9 +157,10 @@ internal fun TournamentContent(
     val pad = screenPadding()
     MetaList(list, gap = 0.dp, side = 0.dp) {
         item(key = "facts") { TournamentFacts(t, Capped.padding(horizontal = pad)) }
-        itemsIndexed(teams, key = { _, l -> foeKey(l) }) { _, l ->
+        itemsIndexed(teams, key = { _, l -> foeKey(l) }) { i, l ->
             val key = foeKey(l)
             val shown = open == key
+            missing.filter { it < l.team.placing && it > (teams.getOrNull(i - 1)?.team?.placing ?: 0) }.forEach { MissingPlace(it, Capped.padding(horizontal = pad)) }
             Column(Capped.then(if (shown) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier)) {
                 Column(Modifier.padding(horizontal = pad)) {
                     TeamLine(l.team, data, teamSpoken(l.team, data), { open = if (shown) "" else key }, { menu = key }, open = shown, divider = !shown)
@@ -164,9 +169,21 @@ internal fun TournamentContent(
                 if (shown) PixelDivider()
             }
         }
+        items(missing.filter { it > (teams.lastOrNull()?.team?.placing ?: 0) }, key = { "missing-$it" }) { MissingPlace(it, Capped.padding(horizontal = pad)) }
     }
     teams.firstOrNull { foeKey(it) == menu }?.let { l -> TeamActions(libraryMenuTitle(l), { onCopy(l.team) }, { onPlanAgainst(foeKey(l)) }, null) { menu = null } }
     teams.firstOrNull { foeKey(it) == text }?.let { l -> ShowdownSheet(l.team, data, onTextCopied) { text = null } }
+}
+
+/** A place whose team no one can read, in line with the teams. */
+@Composable
+private fun MissingPlace(place: Int, modifier: Modifier) = Column(modifier) {
+    val t = MaterialTheme.pokiType
+    Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(ordinal(place), Modifier.width((52 * LocalDensity.current.fontScale).dp), style = t.cardTitle, maxLines = 1, softWrap = false)
+        Text(MISSING_TEAM, Modifier.weight(1f), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    PixelDivider()
 }
 
 @Composable
