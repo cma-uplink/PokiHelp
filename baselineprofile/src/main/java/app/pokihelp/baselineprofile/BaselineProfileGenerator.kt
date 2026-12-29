@@ -16,8 +16,8 @@ import org.junit.runner.RunWith
 /**
  * Walks the paths a player uses most: start, Home, Dex (scroll), a Pokémon page (each tab), Calc, Teams, then the team tools:
  * Best 6 (build and save), every tab of the saved team, Check gaps, a member's Fit team and Choose Pokémon. Run it with
- * `./gradlew :app:generateReleaseBaselineProfile` on an API 28+ device (see README.md). A missing control is skipped, not a
- * failure: the profile only needs the code paths to run.
+ * `./gradlew :app:generateReleaseBaselineProfile` on an API 28+ device (see README.md). Most missing controls
+ * are skipped; the way to a saved team is not, or the profile would leave out the page used most without anyone noticing.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -49,12 +49,12 @@ class BaselineProfileGenerator {
 
     /** Best 6 builds and saves a team (the brain's heaviest path), then the team page's tabs, Check gaps, Fit team and the picker. */
     private fun UiDevice.teamTools() {
-        if (!tap(By.descStartsWith("More"))) return
-        waitForIdle()
-        if (!tap(By.text("Best 6"))) { pressBack(); return }
+        check(tap(By.desc("Build the best 6"))) { "No Best 6 button on Teams: the walk no longer fits the app" }
         waitForIdle()
         tap(By.text("Build team"))
-        if (!tap(By.text("Save team"), 30_000)) { pressBack(); return }
+        check(tap(By.desc("Save as new team"), 60_000)) { "Best 6 gave no team to save" }
+        waitForIdle()
+        check(tap(By.desc("Open the saved team"), 5_000)) { "The saved team can't be opened" }
         waitForIdle()
         listOf("Defense", "Offense", "Threats", "Speed", "Damage", "Summary").forEach { tab ->
             tap(By.text(tab))
@@ -96,10 +96,12 @@ class BaselineProfileGenerator {
 
     private fun UiDevice.waitFor(selector: BySelector, ms: Long = 3_000): UiObject2? = wait(Until.findObject(selector), ms)
 
-    /** First launch asks for the format and the view, then offers pictures; an earlier answer skips them. */
+    /** First launch asks for the format and the view, then offers pictures and shows the tour; an earlier answer skips them. */
     private fun UiDevice.passFirstRun() {
-        repeat(2) { tap(By.text("Continue"), 2_000); waitForIdle() }
+        repeat(2) { tap(By.text("Next"), 2_000); waitForIdle() }
         tap(By.textStartsWith("Later"), 2_000)
+        waitForIdle()
+        tap(By.desc("Skip the tour"), 2_000)
         waitForIdle()
     }
 
