@@ -7,7 +7,6 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.editedStamps
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
-import app.pokihelp.feature.teams.brainui.bestSixInfoLine
 import app.pokihelp.core.domain.brain.fixedLine
 import app.pokihelp.core.domain.brain.isFixedLine
 import app.pokihelp.core.domain.brain.levelLine
@@ -21,7 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** UI wave B18/A9/B31: team cards with grade, format and "edited 2 h ago"; Best 6's short lines. */
+/** UI wave B18/A9/B31: team cards with grade, format and "edited 2 h ago"; the score's short lines. */
 class UxTeamsListWaveTest {
     private val utc: ZoneId = ZoneOffset.UTC
     private fun at(y: Int, mo: Int, d: Int, h: Int = 12, mi: Int = 0) = LocalDateTime.of(y, mo, d, h, mi).toInstant(ZoneOffset.UTC).toEpochMilli()
@@ -80,15 +79,8 @@ class UxTeamsListWaveTest {
         assertEquals(listOf("A", "B"), store.teams.first().teams.map { it.name }) // the list itself reads as before
     }
 
-    @Test fun bestSixMergesItsInfoIntoOneLine() {
-        assertEquals("Checked 4,391 teams · none owned", bestSixInfoLine(4391, 6))
-        assertEquals("Checked 120 teams · 4 of 6 owned", bestSixInfoLine(120, 2))
-        assertEquals("Checked 120 teams", bestSixInfoLine(120, 0))
-        assertEquals("Checked 9,000 teams · stopped at 2.0 s · none owned", bestSixInfoLine(9000, 6, "2.0"))
-    }
-
-    /** B31/A8: the score diff words Best 6 (and Build around, Check gaps, history) reasons short and plain. */
-    @Test fun bestSixReasonsAreShort() {
+    /** B31/A8: the score diff words reasons short and plain. */
+    @Test fun reasonsAreShort() {
         assertEquals("Answers Basculegion-M", fixedLine("threat:basculegionm:0", "No answer to Basculegion-M"))
         assertEquals("Answers Garchomp", fixedLine("threat:garchomp:1", "One answer to Garchomp: Salamence"))
         assertEquals("Answers Basculegion-M", levelLine("threat:basculegionm:1", "No answer to Basculegion-M", "One answer to Basculegion-M: Salamence", better = true))

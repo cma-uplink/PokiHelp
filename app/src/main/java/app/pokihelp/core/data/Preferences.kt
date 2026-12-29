@@ -137,7 +137,7 @@ class Preferences(
     /** The Board as last left, as JSON (see feature/board/BoardSave.kt); null when none was saved. */
     val lastBoard: Flow<String?> = data.map { it[lastBoardKey] }.distinctUntilChanged()
 
-    /** The step-by-step build that is not saved yet, as JSON (see feature/teams/brainui/GuidedDraft.kt); null or blank when none. */
+    /** The unsaved build of the old Step by step, as JSON (see feature/teams/brainui/GuidedDraft.kt), which goes on in the new page; null or blank when none. */
     val guidedDraft: Flow<String?> = data.map { it[guidedDraftKey] }.distinctUntilChanged()
 
     /** The team being built around a Pokémon that is not saved yet, as JSON (see feature/builder/BuildDraft.kt); null: never one, blank: forgotten. */
@@ -297,7 +297,6 @@ class Preferences(
 
     suspend fun setLastBoard(json: String) = edit { it[lastBoardKey] = json }
 
-    suspend fun setGuidedDraft(json: String) = edit { it[guidedDraftKey] = json }
     /** The old Step by step's draft is read once ([guidedDraft]) and goes with the first new one. */
     suspend fun setBuildDraft(json: String) = edit { it[buildDraftKey] = json; it.remove(guidedDraftKey) }
 

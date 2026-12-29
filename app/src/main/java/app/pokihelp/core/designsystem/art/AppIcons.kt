@@ -31,7 +31,7 @@ enum class IconMeaning {
     TypeChart,
     /** Counters: who beats a Pokémon. */
     Counters,
-    /** Best 6: the strongest six for you. */
+    /** Building a team. */
     BestSix,
     /** My Pokémon: the Pokémon you own. */
     Collection,

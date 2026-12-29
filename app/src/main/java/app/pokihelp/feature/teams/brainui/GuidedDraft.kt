@@ -9,7 +9,7 @@ import app.pokihelp.feature.teams.legalSp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A step-by-step build that is not saved yet, as it is kept between visits. */
+/** An unsaved build of the old Step by step, as it was kept between visits; it goes on as a [app.pokihelp.feature.builder.BuildDraft]. */
 @Serializable
 data class GuidedDraft(
     val anchorId: String, val role: AnchorRole = AnchorRole.AUTO, val step: GuidedStep = GuidedStep.ANCHOR, val reached: GuidedStep = GuidedStep.ANCHOR,
@@ -17,8 +17,6 @@ data class GuidedDraft(
 )
 
 private val draftJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
-
-internal fun encodeDraft(draft: GuidedDraft): String = draftJson.encodeToString(GuidedDraft.serializer(), draft)
 
 /** The kept draft as [data] knows it now; null when there is none, it can't be read or its Pokémon is gone. */
 internal fun decodeDraft(text: String?, data: GameData): GuidedDraft? =
@@ -39,6 +37,3 @@ internal fun GuidedDraft.cleaned(data: GameData): GuidedDraft? {
     }
     return copy(team = six, complete = complete && six.all { it.speciesId != null }, reached = maxOf(reached, step))
 }
-
-/** The one kept draft: [read] gives it cleaned for the current data, [save] replaces it (null forgets it). */
-class GuidedDrafts(val read: suspend () -> GuidedDraft?, val save: (GuidedDraft?) -> Unit)

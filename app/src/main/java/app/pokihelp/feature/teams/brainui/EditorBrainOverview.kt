@@ -51,7 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
+/** Gates the brain in the editor (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
 /** What the grade was judged by: opens to list the graded teams when it was judged by whole teams; otherwise the Sample tag's row. */

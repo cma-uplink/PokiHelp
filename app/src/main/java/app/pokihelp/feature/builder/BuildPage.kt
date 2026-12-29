@@ -1,5 +1,11 @@
 package app.pokihelp.feature.builder
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.DisposableEffect
+import app.pokihelp.feature.teams.brainui.EngineFailed
+import app.pokihelp.core.data.withBlock
+import app.pokihelp.core.data.BlockKind
+import app.pokihelp.core.data.Block
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,28 +49,24 @@ import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.builder.BuildStep
 import app.pokihelp.core.domain.builder.BuilderPick
 import app.pokihelp.core.domain.builder.BuilderStyle
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.AnchorSetEditor
-import app.pokihelp.feature.teams.brainui.ChoicePickerSheet
 import app.pokihelp.feature.teams.brainui.SixStrip
 import app.pokihelp.feature.teams.brainui.SpeciesChoice
 import app.pokihelp.feature.teams.brainui.appUsage
-import app.pokihelp.feature.teams.brainui.builtAroundName
-import app.pokihelp.feature.teams.brainui.choiceRoster
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 
-internal const val BUILD_TITLE = "Build around a Pokémon"
+internal const val BUILD_TITLE = "Build a team"
+internal const val BUILD_AROUND = "Build around a Pokémon"
 internal const val BUILD_FINISH = "Finish it for me"
 internal const val BUILD_NEXT = "Next"
 internal const val BUILD_SKIP = "Skip"
@@ -90,13 +92,13 @@ internal data class BuildButton(val label: String, val shorter: String? = null, 
 
 /** "Finish it for me" stands on every step; the way on is "Skip" while a step still has something to choose and nothing was chosen. */
 internal fun buildBar(ui: BuildUi): List<BuildButton> {
-    val main = "Choose a Pokémon first".takeIf { ui.main == null }
-    val finish = BuildButton(BUILD_FINISH, "Finish", main)
+    val finish = BuildButton(BUILD_FINISH, "Finish")
     val save = BuildButton(if (ui.savedId == null) BUILD_SAVE else BUILD_OPEN, if (ui.savedId == null) "Save" else "Open", "No team to save".takeIf { ui.result == null })
     return when {
         ui.progress != null -> listOf(BuildButton(BUILD_STOP))
-        ui.finished != null -> listOf(BuildButton(BUILD_BACK, "Back"), save)
-        ui.step != BuildStep.FINISH -> listOf(finish, BuildButton(if (canSkip(ui)) BUILD_SKIP else BUILD_NEXT, blocked = main))
+        ui.finished != null -> listOf(BuildButton(if (ui.main == null) "Back" else BUILD_BACK, "Back"), save)
+        ui.main == null -> listOf(BuildButton(STRONG_TEAM, "Strong team", "Loading".takeIf { ui.loading }))
+        ui.step != BuildStep.FINISH -> listOf(finish, BuildButton(if (canSkip(ui)) BUILD_SKIP else BUILD_NEXT))
         ui.full -> listOf(BuildButton(BUILD_AGAIN, "Restart"), save.copy(blocked = "The sets are being finished".takeIf { ui.result == null }))
         else -> listOf(finish)
     }
@@ -108,14 +110,19 @@ internal val BuildHelp = HelpTopic(
     BUILD_TITLE,
     listOf(
         "Start with a Pokémon you like. Each step shows what it needs next and who could bring it. You choose, and the next step answers to that.",
-        "Finish it for me works at any step: it keeps what you chose, fills the rest and shows up to three teams that play differently.",
+        "Build me a strong team needs no Pokémon: it shows up to three teams that play differently.",
+        "Finish it for me works at any step: it keeps what you chose and fills the rest. It goes on when you leave the page, and a message says when it is done.",
         "Locked things never change. Tap a move, the item, the ability, the nature or the Stat Points on the first step to lock them.",
-        "Not for me leaves a Pokémon out of this team. Choose my own takes any Pokémon and says what fits and what doesn't.",
+        "Not for me leaves a Pokémon out of this team. Choose my own Pokémon takes any and says what fits and what doesn't.",
+        "More limits uses only your own Pokémon or leaves some out.",
         "Tap a partner in the row of six to take it out.",
     ),
 )
 
-/** Building around [around] (a species or Mega form id), the build left unfinished, or a Pokémon chosen here. [nav]: where the set editor can go. */
+/**
+ * Building a team around [around] (a species or Mega form id), the build left unfinished, a Pokémon chosen here, or none at all ("Build me a
+ * strong team"). [nav]: where the set editor can go.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun BuildPage(data: GameData, around: String?, onOpenTeam: (String) -> Unit, nav: TeamPageNav) {
@@ -124,36 +131,42 @@ fun BuildPage(data: GameData, around: String?, onOpenTeam: (String) -> Unit, nav
         key = "build-$around",
         factory = viewModelFactory {
             initializer {
-                val engines = container.repository.data.filterNotNull().flatMapLatest { container.brainHub.brains(it) }.mapNotNull { it as? DefaultTeamBrain }.map { BuildEngine(it.data, StandInBuilder(it)) }
-                BuildViewModel(engines, container.teams, around?.takeIf { it in data.speciesById }, drafts = container.buildDrafts, saved = createSavedStateHandle())
+                val engines = container.repository.data.filterNotNull().flatMapLatest { d -> container.builderHub.builders(d).map { BuildEngine(d, it) } }
+                BuildViewModel(
+                    engines, container.teams, around?.takeIf { it in data.speciesById }, drafts = container.buildDrafts, saved = createSavedStateHandle(), search = container.buildSearch,
+                    styles = { main -> container.repository.data.filterNotNull().flatMapLatest { container.builderHub.styles(it, main = main) } },
+                    onDislike = { team, species -> container.appScope.launch { container.blocks.update { b -> species.fold(b) { all, id -> withBlock(all, Block(BlockKind.POKEMON, id, team)) } } } },
+                )
             }
         },
     )
     val ui by vm.ui.collectAsStateWithLifecycle()
-    TitleInTopBar(BUILD_TITLE)
+    // A search that ends on screen needs no message.
+    DisposableEffect(vm, ui.main) { val main = ui.main; vm.shown(main, true); onDispose { vm.shown(main, false) } }
+    TitleInTopBar(if (ui.main == null) BUILD_TITLE else BUILD_AROUND)
     HelpInTopBar(BuildHelp)
-    BackHandler(enabled = ui.main != null && (ui.step != BuildStep.SET || ui.progress != null || ui.finished != null)) { vm.back() }
+    BackHandler(enabled = ui.progress == null && (ui.finished != null || ui.main != null && ui.step != BuildStep.SET)) { vm.back() }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var leavingOut by rememberSaveable { mutableStateOf(false) }
     val again: () -> Unit = { if (ui.filled > 1) leaving = true else vm.startOver() }
     BuildContent(
         ui, data, usage = { appUsage(data) },
         act = BuildActions(
             onMain = vm::setMain, onChange = again, onEditSet = { editing = true }, onKeepMove = vm::keepMove, onKeepPart = vm::keepPart, onStyle = vm::setStyle, onStep = vm::goTo,
-            onAdd = vm::add, onNotForMe = { p, _ -> vm.notForMe(p) }, onOwn = { choosing = true }, onRemove = vm::remove, onFinish = vm::finish, onNext = vm::next, onStop = vm::cancel,
+            onAdd = vm::add, onNotForMe = vm::notForMe, onOwn = { choosing = true }, onRemove = vm::remove, onFinish = vm::finish, onNext = vm::next, onStop = vm::cancel,
             onAgain = again, onBack = { vm.back() }, onSave = { vm.save(onOpenTeam) }, onShow = vm::show, onRetry = vm::retry,
+            onLimits = vm::setLimits, onLeaveOut = { leavingOut = true },
         ),
     )
     if (leaving) ConfirmDialog(
         "Start over?", BUILD_AGAIN, { leaving = false; vm.startOver() }, { leaving = false },
         text = if (ui.savedId != null) "The saved team stays in My teams." else "The Pokémon you picked so far are lost.",
     )
-    if (choosing) {
-        val onTeam = ui.slots.mapNotNullTo(HashSet()) { it.speciesId }
-        ChoicePickerSheet("Choose your own", remember(data) { choiceRoster(data, null) }.filter { it.id !in onTeam }, emptyList(), { displayName(data, it) }, { choosing = false; vm.own(it) }, { choosing = false })
-    }
-    if (ui.ownLoading || ui.own != null) OwnDialog(ui.own, data, vm::addOwn, vm::dropOwn)
+    if (choosing) PickSpeciesDialog(OWN_CHOICE, data, { appUsage(data) }, vm::own) { choosing = false }
+    if (leavingOut) PickSpeciesDialog(LEAVE_OUT_TITLE, data, { appUsage(data) }, { vm.setLimits(ui.ownedOnly, ui.exclude + it) }) { leavingOut = false }
+    ui.own?.let { own -> OwnChoiceSheet(own, ui.slots, data, { vm.addOwn() }, vm::dropOwn, { vm.own(own.speciesId) }, vm::dropOwn) }
     if (editing && ui.main != null) {
         val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
         AnchorSetEditor(
@@ -168,6 +181,7 @@ internal class BuildActions(
     val onStyle: (BuilderStyle) -> Unit = {}, val onStep: (BuildStep) -> Unit = {}, val onAdd: (BuilderPick) -> Unit = {}, val onNotForMe: (BuilderPick, NotForMe) -> Unit = { _, _ -> },
     val onOwn: () -> Unit = {}, val onRemove: (Int) -> Unit = {}, val onFinish: () -> Unit = {}, val onNext: () -> Unit = {}, val onStop: () -> Unit = {}, val onAgain: () -> Unit = {},
     val onBack: () -> Unit = {}, val onSave: () -> Unit = {}, val onShow: (Int) -> Unit = {}, val onRetry: () -> Unit = {},
+    val onLimits: (ownedOnly: Boolean, exclude: Set<String>) -> Unit = { _, _ -> }, val onLeaveOut: () -> Unit = {},
 )
 
 /** The page: the ruler, the six places, the step's own content and the bar. Stateless, for the page and the pictures. */
@@ -177,7 +191,7 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
         Column(Modifier.widthIn(max = MaxContentWidth).fillMaxSize()) {
             val steps = BuildStep.entries
             val head: @Composable () -> Unit = {
-                StepBar(
+                if (ui.main != null) StepBar(
                     steps.size, if (ui.finished != null) steps.size else ui.step.ordinal, labels = if (LocalNarrowWindow.current || isLargeText()) emptyList() else steps.map(::stepWord),
                     reached = ui.reached.ordinal, onStep = { act.onStep(steps[it]) },
                 )
@@ -189,8 +203,9 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
                     onTap = { i: Int -> if (battleSpecies(data, shown[i])?.let { displayName(it) } == main) act.onEditSet() else act.onRemove(i) }.takeIf { ui.finished == null && ui.progress == null },
                 ) { if (it == main) "Edit the set of $it" else "Take $it out" }
             }
-            if (ui.main == null && !ui.loading) SpeciesChoice(data, usage(), act.onMain, Modifier.weight(1f), side = screenPadding()) {
-                head()
+            if (ui.starting) SpeciesChoice(data, usage(), act.onMain, Modifier.weight(1f), side = screenPadding()) {
+                if (ui.trouble != null) EngineFailed("No team was built. Your choices are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm))
+                BuildLimits(ui, data, act, style = true)
                 Text("Who is your team about?", Modifier.padding(vertical = Spacing.sm).semantics { heading() }, style = MaterialTheme.pokiType.title)
             } else {
                 val scroll = rememberScrollState()
@@ -206,8 +221,8 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
                     val action = when (b.label) {
                         BUILD_STOP -> act.onStop
                         BUILD_AGAIN -> act.onAgain
-                        BUILD_BACK -> act.onBack
-                        BUILD_FINISH -> act.onFinish
+                        BUILD_BACK, "Back" -> act.onBack
+                        BUILD_FINISH, STRONG_TEAM -> act.onFinish
                         BUILD_NEXT, BUILD_SKIP -> act.onNext
                         else -> act.onSave // also Open team: saved already, so it opens that team
                     }

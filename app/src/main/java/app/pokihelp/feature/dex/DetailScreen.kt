@@ -92,7 +92,7 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
     onOpenCounters: (String) -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null, // J5: the ability page; null keeps the sheet
-    onBuildAround: ((String) -> Unit)? = null, // the guided build around this species; null hides the Stats tab's row
+    onBuildAround: ((String) -> Unit)? = null, // the builder around this species; null hides the Stats tab's row
     onOpenMatchup: ((CalcInputs) -> Unit)? = null, // a Matchups meta row's "Open in Calc"; null hides the button
     onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, // "Added … to …" with its Open
 ) {

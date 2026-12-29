@@ -10,7 +10,6 @@ import app.pokihelp.core.domain.pro.prep.applyPlan
 import app.pokihelp.core.domain.pro.prep.metaSetupFor
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
 import app.pokihelp.core.domain.pro.prep.optimizeVsMeta
-import app.pokihelp.feature.teams.brainui.otherPicks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -84,7 +83,6 @@ class SetSenseEnginesTest {
     @Test fun bestSix() {
         val t = brain.bestSix(BestSixOptions(ownedOnly = false))
         for (team in listOf(t) + t.alternatives) { team.slots.forEach { look("Best 6", it) }; legal("Best 6", team.slots) }
-        for (i in t.slots.indices) otherPicks(brain, t, i, emptySet(), false).forEach { look("Other picks $i", it.candidate.slot) }
         done()
     }
 

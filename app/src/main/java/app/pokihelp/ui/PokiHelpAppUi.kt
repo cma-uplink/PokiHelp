@@ -1,5 +1,8 @@
 package app.pokihelp.ui
 
+import app.pokihelp.feature.builder.buildEndedText
+import app.pokihelp.feature.builder.BUILD_TITLE
+import app.pokihelp.feature.builder.BuildPage
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.components.LocalDataDate
 import app.pokihelp.core.designsystem.components.LocalGoHome
@@ -251,18 +254,12 @@ import app.pokihelp.feature.teams.IncomingTeamHost
 import app.pokihelp.feature.teams.RemovedTeam
 import app.pokihelp.feature.teams.TeamEditorScreen
 import app.pokihelp.feature.teams.TeamsScreen
-import app.pokihelp.feature.teams.brainui.BestSixScreen
-import app.pokihelp.feature.teams.brainui.GuidedBuildScreen
-import app.pokihelp.feature.teams.brainui.STEP_BY_STEP
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.brainui.bestSixEndedText
-import app.pokihelp.feature.teams.brainui.bestSixTitle
 import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.core.domain.builder.BuilderProblem
-import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.feature.teams.page.BuilderAsked
 import app.pokihelp.feature.teams.restoredTo
 import app.pokihelp.feature.teams.weakness.MatchFinderScreen
@@ -363,14 +360,13 @@ object Routes {
     const val COLLECTION_ADD = "collection/add"
     const val OWNED_BUILD = "collection/build/{species}?build={build}"
     fun ownedBuild(species: String, build: String? = null) = "collection/build/$species" + (build?.let { "?build=$it" } ?: "")
+    const val BUILD = "build?around={around}"
+    /** "Build a team" everywhere: around [around] (a species or Mega form id), else the page asks who the team is about. */
+    fun build(around: String? = null) = query("build", "around" to around)
+    /** The addresses of the old Best 6 and Step by step: they open the same page. */
     const val BEST_SIX = "bestsix?around={around}"
-    /** [around]: a species id (base or Mega form) to build the team around; null is plain Best 6. */
-    fun bestSix(around: String? = null) = query("bestsix", "around" to around)
-    /** "Build a team" everywhere: around [around] with its steps, else from the start. */
-    fun build(task: BuilderTask = BuilderTask.BETTER, around: String? = null) = if (task == BuilderTask.AROUND || around != null) guided(around) else bestSix()
-    /** The guided build ("Step by step", guided spec G1) around [around], or from its own picker. */
     const val GUIDED = "guided?around={around}"
-    fun guided(around: String? = null) = query("guided", "around" to around)
+    val BUILD_PAGES = setOf(BUILD, BEST_SIX, GUIDED)
     const val WEAKNESS = "team/{id}/weakness/{type}"
     fun weakness(id: String, type: String) = "team/$id/weakness/$type"
     const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}&advanced={advanced}"
@@ -520,7 +516,6 @@ fun PokiHelpAppUi(
     val lit = remember(currentEntry, lastTab) { litTab(route, lastTab, tabRoutes.filter { t -> runCatching { nav.getBackStackEntry(t) }.isSuccess }) }
     // Only a page that is really there: right after the phone is turned there is none yet, and Home would take the light.
     if (currentEntry != null && route in tabRoutes) SideEffect { lastTab = route }
-    val aroundArg = if (route == Routes.BEST_SIX) currentEntry?.arguments?.getString("around") else null
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
     SideEffect { if (step != null) onFirstRunKnown() }
     val externalNav = shouldHandleExternalNav(step)
@@ -544,12 +539,12 @@ fun PokiHelpAppUi(
     val moversAsked = remember { mutableStateOf(false) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
-    // A Best 6 that finished while its page was closed.
+    // A team that was ready while its page was closed.
     val named by rememberUpdatedState(data)
     LaunchedEffect(container) {
-        container.bestSixSearch.ended.collect { e ->
-            val words = bestSixEndedText(e) { id -> named?.let { displayName(it, id) } ?: id }
-            if (snackbar.showSnackbar(words, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nav.openBestSix(e.around)
+        container.buildSearch.ended.collect { e ->
+            val words = buildEndedText(e) { id -> named?.let { displayName(it, id) } ?: id }
+            if (snackbar.showSnackbar(words, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nav.openBuild(e.main)
         }
     }
 
@@ -801,9 +796,7 @@ fun PokiHelpAppUi(
                             Routes.COMPARE -> "Compare"
                             Routes.COLLECTION -> "My Pokémon"
                             Routes.COLLECTION_ADD -> "Add Pokémon"
-                            // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
-                            Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
-                            Routes.GUIDED -> STEP_BY_STEP
+                            in Routes.BUILD_PAGES -> topBarTitle.current ?: BUILD_TITLE
                             Routes.WEAKNESS -> topBarTitle.current ?: "Weakness"
                             Routes.MATCH_FINDER -> "Find by matchup"
                             Routes.PLANNER -> "Battle plan"
@@ -1025,22 +1018,16 @@ fun PokiHelpAppUi(
                             composable(Routes.OWNED_BUILD, arguments = listOf(str("species"), optional("build"))) { entry -> Dissolving {
                                 data?.let { OwnedBuildScreen(it, entry.arg("species").orEmpty(), entry.arg("build"), onDone = dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.BEST_SIX, arguments = listOf(optional("around"))) { entry -> Dissolving {
+                            for (address in Routes.BUILD_PAGES) composable(address, arguments = listOf(optional("around"))) { entry -> Dissolving {
                                 data?.let {
-                                    BestSixScreen(
-                                        it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }, around = entry.arg("around"),
-                                        onStepByStep = { sid -> open(entry, Routes.guided(sid)) },
-                                    )
-                                } ?: LoadingSkeleton()
-                            } }
-                            composable(Routes.GUIDED, arguments = listOf(optional("around"))) { entry -> Dissolving {
-                                data?.let { GuidedBuildScreen(
-                                        it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, around = entry.arg("around"),
+                                    BuildPage(
+                                        it, entry.arg("around"), onOpenTeam = { id -> open(entry, Routes.team(id)) },
                                         nav = TeamPageNav(
                                             onOpenInCalc = { slot -> slotToCalc(entry, it, slot) }, onOpenCollection = { open(entry, Routes.COLLECTION) },
                                             onOpenTool = { r -> open(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
                                         ),
-                                    ) } ?: LoadingSkeleton()
+                                    )
+                                } ?: LoadingSkeleton()
                             } }
                             composable(Routes.WEAKNESS, arguments = listOf(str("id"), str("type"))) { entry -> Dissolving {
                                 data?.let {
@@ -1215,7 +1202,7 @@ fun PokiHelpAppUi(
 /** Pages with live data whose offline line the shell draws under the top bar. Home, Dex, Meta, a team and a Pokémon draw it themselves: tabs or a header stand in between. */
 internal fun showsLiveData(route: String?): Boolean = route in setOf(
     Routes.CALC, Routes.SPEED, Routes.COUNTERS, Routes.ABILITY, Routes.ITEM, Routes.MOVE, Routes.REGULATION_DETAIL, Routes.WEAKNESS, Routes.MATCH_FINDER, Routes.PLANNER, Routes.META_CHECK,
-    Routes.TOURNAMENT, Routes.OPTIMIZER, Routes.MASS_CALC, Routes.RULES, Routes.BOARD, Routes.BEST_SIX, Routes.GUIDED, Routes.DRILLS, Routes.TEAM_SHEET, Routes.COLLECTION,
+    Routes.TOURNAMENT, Routes.OPTIMIZER, Routes.MASS_CALC, Routes.RULES, Routes.BOARD, Routes.BUILD, Routes.BEST_SIX, Routes.GUIDED, Routes.DRILLS, Routes.TEAM_SHEET, Routes.COLLECTION,
 )
 
 /** Pushed pages that draw their own top bar. */
@@ -1468,9 +1455,9 @@ internal fun SubTopBar(title: String, help: HelpTopic?, actions: @Composable Row
 
 internal fun NavBackStackEntry.arg(name: String) = arguments?.getString(name)
 
-/** Best 6 around [around], from the message that it is ready: the page on top when that is the one, else a new one, so Back still finds the other. */
-internal fun NavController.openBestSix(around: String?) {
+/** The build around [around], from the message that its team is ready: the page on top when that is the one, else a new one, so Back still finds the other. */
+internal fun NavController.openBuild(around: String?) {
     val top = currentBackStackEntry
-    val there = top?.destination?.route == Routes.BEST_SIX && top.arg("around") == around
-    navigate(Routes.bestSix(around)) { launchSingleTop = there }
+    val there = top?.destination?.route in Routes.BUILD_PAGES && top?.arg("around") == around
+    if (!there) navigate(Routes.build(around))
 }

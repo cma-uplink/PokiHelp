@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Spec 13: the Rules guide screen, its route and its All tools row (source scan, like BestSixLayoutTest). */
+/** Spec 13: the Rules guide screen, its route and its All tools row (source scan). */
 class RulesLayoutTest {
     // Code only: import lines and comment lines don't count as "placed".
     private fun code(path: String) = File("src/main/java/app/pokihelp/$path").readLines()

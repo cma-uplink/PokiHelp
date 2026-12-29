@@ -46,7 +46,7 @@ class CardPalette(val dark: Boolean) {
 data class PlainCardPage(override val ops: List<CardOp>) : CardPage
 
 /**
- * What every shared picture (team, tiers, Meta this week, Build around) is drawn with, so they have one look: the page, its header, its
+ * What every shared picture (team, tiers, Meta this week) is drawn with, so they have one look: the page, its header, its
  * footer and the parts in between. Ops go into [ops] in drawing order. All sizes are whole px, three to a dp of the design ([CardSpec.U]).
  */
 internal class CardPen(val dark: Boolean, val measure: CardMeasure) {

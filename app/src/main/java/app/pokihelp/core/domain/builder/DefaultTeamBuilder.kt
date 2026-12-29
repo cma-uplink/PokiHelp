@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.brain.buildableStyles
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Change
@@ -21,17 +22,17 @@ private fun notJoined(what: String): Nothing = throw IllegalStateException("The 
  * The builder over one [brain]. Each question goes to its engine; every team in an answer is then checked once more with [fits] (the request's
  * locks, its limit, the main Pokémon and the only speed setter), and what breaks one is left out, whatever the engine said.
  *
- * JOIN: the engines' own functions become the defaults here, and nowhere else: `::builderCheck`, `::builderImprove`, `::builderChoose`,
- * `::builderOwnChoice`, `::builderStep`, `::builderFinish`, and for [fits] `LockGuard.of(brain.data, request, owned).allows(slots)`.
+ * JOIN: the engines' own functions are the defaults here, and nowhere else. Still to come: `::builderCheck`, `::builderImprove` (which takes
+ * [chooses] for a fix), and for [fits] `LockGuard.of(brain.data, request, owned).allows(slots)`.
  */
 class DefaultTeamBuilder(
     private val brain: DefaultTeamBrain,
     private val checks: (DefaultTeamBrain, BuilderRequest) -> BuilderCheck = { _, _ -> BuilderCheck() },
     private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { _, _, _, _ -> notJoined("improve") },
-    private val chooses: (DefaultTeamBrain, BuilderRequest, place: Int?, cancel: () -> Unit) -> BuilderChoice = { _, _, _, _ -> notJoined("choice") },
-    private val owns: (DefaultTeamBrain, BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit) -> OwnVerdict = { _, _, _, _, _ -> notJoined("own choice") },
-    private val steps: (DefaultTeamBrain, BuilderRequest, BuildStep, cancel: () -> Unit) -> StepView = { _, _, _, _ -> notJoined("step") },
-    private val finishes: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> FinishedTeams = { _, _, _, _ -> notJoined("finish") },
+    private val chooses: (DefaultTeamBrain, BuilderRequest, place: Int?, cancel: () -> Unit) -> BuilderChoice = ::builderChoose,
+    private val owns: (DefaultTeamBrain, BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit) -> OwnVerdict = ::builderOwnChoice,
+    private val steps: (DefaultTeamBrain, BuilderRequest, BuildStep, cancel: () -> Unit) -> StepView = { b, r, step, cancel -> builderStep(b, r, step, { q, place, stop -> chooses(b, q, place, stop) }, cancel) },
+    private val finishes: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> FinishedTeams = ::builderFinish,
     private val fits: (DefaultTeamBrain, BuilderRequest, List<TeamSlot>) -> Boolean = { _, _, _ -> true },
 ) : TeamBuilder {
     override fun check(request: BuilderRequest): BuilderCheck = checks(brain, request)
@@ -78,12 +79,12 @@ class DefaultTeamBuilder(
 
 /**
  * Where every screen gets its builder and the styles that can be offered, over the brain of the team it is for ([brains]: BrainHub.brains).
- * [styles]: JOIN: `::buildableStyles` becomes the default. A new brain (another Top N, "Don't suggest" or owned list) gives a new builder.
+ * A new brain (another Top N, "Don't suggest" or owned list) gives a new builder.
  */
 class BuilderHub(
     private val brains: (GameData, String?) -> Flow<TeamBrain>,
     private val builder: (DefaultTeamBrain) -> TeamBuilder = { DefaultTeamBuilder(it) },
-    private val styles: (DefaultTeamBrain, String?) -> List<BuilderStyle> = { _, _ -> BuilderStyle.entries },
+    private val styles: (DefaultTeamBrain, String?) -> List<BuilderStyle> = ::buildableStyles,
 ) {
     /** The builder for team [teamId] (null: no team yet), whose own "Don't suggest" list holds too. */
     fun builders(data: GameData, teamId: String? = null): Flow<TeamBuilder> = brains(data, teamId).filterIsInstance<DefaultTeamBrain>().map { builder(it) }

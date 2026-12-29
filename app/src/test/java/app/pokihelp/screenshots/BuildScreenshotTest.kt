@@ -1,5 +1,10 @@
 package app.pokihelp.screenshots
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import app.pokihelp.feature.builder.BuildTrouble
+import app.pokihelp.core.domain.builder.DefaultTeamBuilder
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,10 +14,7 @@ import androidx.compose.ui.unit.Density
 import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.core.domain.brain.MetaBrainFixture
-import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.builder.BuildStep
 import app.pokihelp.core.domain.builder.BuilderProgress
 import app.pokihelp.core.domain.builder.BuilderRequest
@@ -20,12 +22,8 @@ import app.pokihelp.core.domain.builder.BuilderStyle
 import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.core.domain.builder.FinishedTeam
 import app.pokihelp.core.domain.builder.FinishedTeams
-import app.pokihelp.core.domain.builder.OwnFit
-import app.pokihelp.core.domain.builder.OwnVerdict
 import app.pokihelp.feature.builder.BuildContent
 import app.pokihelp.feature.builder.BuildUi
-import app.pokihelp.feature.builder.OwnBody
-import app.pokihelp.feature.builder.StandInBuilder
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -42,7 +40,7 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
         snap(name) { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { Surface(Modifier.fillMaxSize()) { BuildContent(u, data) } } }
     }
 
-    @Test fun choose() = shot("build_choose") { BuildUi() }
+    @Test fun choose() = shot("build_choose") { BuildUi(styles = styles) }
     @Test fun set() = shot("build_set") { step(BuildStep.SET) }
     @Test fun speed() = shot("build_speed") { step(BuildStep.SPEED) }
     @Test fun stops() = shot("build_stops") { step(BuildStep.STOPS) }
@@ -61,13 +59,24 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Config(qualifiers = "w800dp-h1280dp-mdpi") @Test fun finishedTablet() { assumeTrue(look == Look.LIGHT); shot("build_finished_tablet") { step(BuildStep.HELP).copy(finished = teams) } }
     @Config(qualifiers = "w800dp-h360dp-land-mdpi") @Test fun setLandscape() { assumeTrue(look == Look.LIGHT); shot("build_set_landscape") { step(BuildStep.SET) } }
 
-    @Test fun own() = snap("build_own") {
-        PixelDialogSurface { OwnBody(OwnVerdict("garchomp", OwnFit.RISKY, listOf(Reason("a", "Takes Rock attacks for Pinsir", tone = Tone.GOOD)), listOf(Reason("b", "Its Earthquake hits its partner too", tone = Tone.WARN)), 1, six, -2.0), data, {}, {}) }
+    private val styles = BuilderStyle.entries - BuilderStyle.BOTH - BuilderStyle.PERISH_SONG
+    private fun limits() = BuildUi(styles = styles, style = BuilderStyle.TAILWIND, ownedOnly = true, exclude = setOf("incineroar"), disliked = setOf("incineroar"))
+    @Test fun chooseLimits() {
+        show { BuildContent(limits(), data) }
+        compose.onNode(hasText("More limits", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        snapNow("build_choose_limits")
     }
+    @Test fun strongTeam() = shot("build_strong") { BuildUi(finished = teams, styles = styles) }
+    @Test fun strongProgress() = shot("build_strong_progress") { BuildUi(progress = BuilderProgress(0.4f, "Trying Swampert"), styles = styles) }
+    @Test fun strongFailed() = shot("build_strong_failed") { BuildUi(trouble = BuildTrouble.FINISH, styles = styles) }
+    @Config(qualifiers = "w320dp-h900dp-mdpi") @Test fun chooseTight() = tight("build_choose_tight") { BuildUi(styles = styles) }
+    @Config(qualifiers = "w320dp-h1800dp-mdpi") @Test fun helpTight() = tight("build_help_tight") { step(BuildStep.HELP) }
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi") @Test fun chooseLandscape() { assumeTrue(look == Look.LIGHT); shot("build_choose_landscape") { BuildUi(styles = styles) } }
 
     companion object {
         private val data get() = MetaBrainFixture.brain.data
-        private val builder by lazy { StandInBuilder(MetaBrainFixture.brain) }
+        private val builder by lazy { DefaultTeamBuilder(MetaBrainFixture.brain) }
         private val six = listOf(TeamSlot("pinsir", item = "pinsirite", moves = listOf("thrash", "quickattack", null, null), keep = setOf(0, 1), locks = SlotLocks(pokemon = true))) + List(TEAM_SIZE - 1) { TeamSlot() }
         private fun ask(slots: List<TeamSlot>) = BuilderRequest(BuilderTask.AROUND, slots, "pinsir", style = BuilderStyle.TAILWIND)
         /** Teams written down here, with their real scores: the search stops by the clock, so its teams may differ from run to run. */

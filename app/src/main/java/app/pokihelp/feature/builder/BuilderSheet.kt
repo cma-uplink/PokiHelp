@@ -1,5 +1,6 @@
 package app.pokihelp.feature.builder
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,6 +55,7 @@ internal const val SETTLE_TITLE = "Before it starts"
 internal const val ALLOW_IT = "Allow it"
 internal const val KEEP_STYLE = "Keep the style"
 internal const val CHANGE_LOCKS = "Change the locks"
+internal const val LEAVE_OUT_TITLE = "Leave which one out?"
 
 /** A task as the pop-up shows it: [blocked] says why it can't be chosen now. */
 internal data class TaskRow(val task: BuilderTask, val title: String, val help: String, val blocked: String? = null)
@@ -89,7 +91,7 @@ internal fun problemWords(p: BuilderProblem, data: GameData): String = when (p) 
 
 internal fun speciesName(data: GameData, id: String): String = data.speciesById[id]?.let(::displayName) ?: id
 
-private enum class Picking(val title: String) { FOE("Beat which Pokémon?"), PROBLEM("Which Pokémon beats you?"), TYPE("Which attacks beat you?"), LEAVE_OUT("Leave which one out?"), LOCKS("") }
+private enum class Picking(val title: String) { FOE("Beat which Pokémon?"), PROBLEM("Which Pokémon beats you?"), TYPE("Which attacks beat you?"), LEAVE_OUT(LEAVE_OUT_TITLE), LOCKS("") }
 
 /**
  * The builder's one question: what to do, then in one line each how much may change, the style, and what must stay. Rarer limits stand
@@ -193,21 +195,27 @@ private fun Limits(r: BuilderRequest, data: GameData, styles: List<BuilderStyle>
                 filled.map { s -> FilterOption(slotName(data, s), r.main == s.speciesId, { onChange(r.copy(main = s.speciesId)) }) },
             "Main Pokémon, never swapped out",
         )
-        line(
-            "From",
-            listOf(
-                FilterOption("Any Pokémon", !r.ownedOnly, { onChange(r.copy(ownedOnly = false)) }),
-                FilterOption("Only my own", r.ownedOnly, { onChange(r.copy(ownedOnly = true)) }),
-            ),
-            "Which Pokémon it may use",
-        )
-        line(
-            "Leave out",
-            r.exclude.map { id -> FilterOption(speciesName(data, id), true, { onChange(r.copy(exclude = r.exclude - id)) }, spoken = "${speciesName(data, id)}, allow again") } +
-                FilterOption("Choose…", false, { onPick(Picking.LEAVE_OUT) }, spoken = "Choose a Pokémon to leave out", role = Role.Button),
-            "Left out this time", single = false,
-        )
+        PoolLimits(r, data, width, onChange) { onPick(Picking.LEAVE_OUT) }
     }
+}
+
+/** Which Pokémon a search may use: any or only the player's own, and the ones left out. [width]: the column their labels share with the lines above. */
+@Composable
+internal fun PoolLimits(r: BuilderRequest, data: GameData, width: Dp, onChange: (BuilderRequest) -> Unit, onLeaveOut: () -> Unit) {
+    CompactFilterRow(
+        "From",
+        listOf(
+            FilterOption("Any Pokémon", !r.ownedOnly, { onChange(r.copy(ownedOnly = false)) }),
+            FilterOption("Only my own", r.ownedOnly, { onChange(r.copy(ownedOnly = true)) }),
+        ),
+        labelWidth = width, single = true, title = "Which Pokémon it may use",
+    )
+    CompactFilterRow(
+        "Leave out",
+        r.exclude.map { id -> FilterOption(speciesName(data, id), true, { onChange(r.copy(exclude = r.exclude - id)) }, spoken = "${speciesName(data, id)}, allow again") } +
+            FilterOption("Choose…", false, onLeaveOut, spoken = "Choose a Pokémon to leave out", role = Role.Button),
+        labelWidth = width, single = false, title = "Left out this time",
+    )
 }
 
 /** What stands behind the fold, so a limit that is set is never hidden: "More limits: main Swampert, only my own". */

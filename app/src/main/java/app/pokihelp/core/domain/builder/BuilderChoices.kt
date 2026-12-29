@@ -79,9 +79,9 @@ private const val MIN_FILL = 0.12
 /** Foes a type problem reads when the player's own top list has fewer carriers than [MIN_CARRIERS]. */
 private const val WIDE_TOP = 50
 private const val MIN_CARRIERS = 3
-/** A gain past this counts no further for an empty place: with few Pokémon on the team any strong one adds that much. */
+/** A gain past this counts no further for an empty place: with few PokÃ©mon on the team any strong one adds that much. */
 private const val FULL_GAIN = 12.0
-/** Base stats under this on a Pokémon outside the usage ranks: nobody plays it for a reason. */
+/** Base stats under this on a PokÃ©mon outside the usage ranks: nobody plays it for a reason. */
 private const val PLAIN_STATS = 500
 
 /** The slots as six places. */
@@ -363,7 +363,7 @@ internal class Chooser(
     /** Whether anybody's usage is known: offline without it, nobody is held back for being rare. */
     private val ranked by lazy { b.swapPool.orEmpty().any { b.usageRank(it) != null } }
 
-    /** What people bring comes first; a Pokémon hardly anyone plays needs a clearly better case. */
+    /** What people bring comes first; a PokÃ©mon hardly anyone plays needs a clearly better case. */
     private fun rank(id: String): Double = when (b.usageRank(id) ?: if (ranked) Int.MAX_VALUE else 100) {
         in 1..20 -> 2.5
         in 21..50 -> 1.2
@@ -392,7 +392,7 @@ internal class Chooser(
         }
     }
 
-    /** The Pokémon players bring beside the main one: 1.5 for the most common partner, less further down. */
+    /** The PokÃ©mon players bring beside the main one: 1.5 for the most common partner, less further down. */
     private val partners by lazy { main?.let { m -> (b.context.usageFor(m.form.id) ?: b.context.usageFor(m.id))?.teammates }.orEmpty() }
     private fun partner(m: Member): Double = partners.indexOf(m.slot.speciesId).let { if (it < 0) 0.0 else 1.5 * (1 - minOf(it, 10) / 10.0) }
 

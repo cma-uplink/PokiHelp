@@ -62,7 +62,7 @@ import app.pokihelp.feature.teams.megaTypesByItem
 /** Why a pick is not for this player. [DISLIKE] counts for this team from now on, the others for this search. */
 enum class NotForMe(val label: String, val detail: String) {
     DISLIKE("I don't like it", "Never suggested for this team again"),
-    NOT_OWNED("I don't own it", "Left out of this search"),
+    NOT_OWNED("I don't own it", "Only your own Pokémon from now on"),
     WRONG_STYLE("It is the wrong style", "Left out of this search"),
 }
 

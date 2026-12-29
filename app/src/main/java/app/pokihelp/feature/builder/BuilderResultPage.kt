@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -42,7 +39,6 @@ import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.GradeSize
 import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.RadioMark
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiType
@@ -52,7 +48,6 @@ import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.improveClash
 import app.pokihelp.core.domain.builder.BuilderRequest
-import app.pokihelp.core.domain.builder.FinishedTeam
 import app.pokihelp.feature.teams.brainui.EngineApply
 import app.pokihelp.feature.teams.brainui.EngineChangeRow
 import app.pokihelp.feature.teams.brainui.EngineFailed
@@ -62,7 +57,6 @@ import app.pokihelp.feature.teams.brainui.EngineTimeout
 import app.pokihelp.feature.teams.brainui.EngineWayOn
 import app.pokihelp.feature.teams.brainui.MarkedLine
 import app.pokihelp.feature.teams.brainui.ScoreHeadline
-import app.pokihelp.feature.teams.brainui.SixStrip
 import app.pokihelp.feature.teams.brainui.gradeView
 import app.pokihelp.feature.teams.brainui.scorePair
 import app.pokihelp.feature.teams.brainui.shownReasons
@@ -227,36 +221,7 @@ private fun TeamsPage(ui: BuilderUi.Teams, data: GameData, act: BuilderActions) 
     val teams = ui.result.teams
     Page(bar = if (teams.isEmpty()) null else ({ BottomActionBar { EngineApply({ act.onApply(teams[ui.picked].slots) }, Modifier.weight(1f), label = USE_TEAM) } })) {
         if (ui.teamChanged) TeamChanged(act.onAgain)
-        if (teams.isEmpty()) MarkedLine(ui.result.fewer ?: NO_TEAM, StatusTone.WARN)
-        Column(Modifier.selectableGroup()) {
-            teams.forEachIndexed { i, team -> FinishedRow(team, data, i == ui.picked, teams.size > 1) { act.onPickTeam(i) }; PixelDivider() }
-        }
-        if (teams.isNotEmpty()) ui.result.fewer?.let { Text(it, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (ui.result.timedOut) EngineTimeout(KEEP_LOOKING, act.onKeepLooking, spoken = "Keep looking for more teams")
+        FinishedTeamsView(ui.result, ui.picked, data, act.onPickTeam, act.onKeepLooking)
         if (teams.isEmpty() && !ui.result.timedOut) EngineWayOn("Change the limits", act.onCancel, modifier = Modifier.padding(top = 12.dp))
-    }
-}
-
-/** One finished team: grade, how it plays, the six; the picked one also says what it beats and its risks. */
-@Composable
-private fun FinishedRow(team: FinishedTeam, data: GameData, picked: Boolean, radio: Boolean, onPick: () -> Unit) = Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
-    val view = gradeView(team.score)
-    val t = MaterialTheme.pokiType
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (radio) Modifier.selectable(picked, role = Role.RadioButton, onClick = onPick) else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (radio) RadioMark(picked)
-        GradeTile(view.square, view.tone, GradeSize.Small)
-        Column(Modifier.weight(1f)) {
-            Text(team.plays, style = t.cardTitle)
-            Text(view.headline, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    SixStrip(team.slots, data, Modifier.padding(top = Spacing.xs, bottom = 12.dp)) // the items stand 8dp out of the pictures
-    team.differs?.let { Text(it, style = t.body) }
-    if (picked) {
-        team.beats.forEach { MarkedLine(it, StatusTone.GOOD) }
-        team.risks.forEach { MarkedLine(it, StatusTone.BAD) }
     }
 }

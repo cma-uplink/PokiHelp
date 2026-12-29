@@ -48,20 +48,4 @@ class BestSixGradeTest {
         println("watchog: ${best.score.grade} ${"%.1f".format(best.score.total)} ${best.slots.map { it.speciesId }} note: ${best.note}")
         assertTrue(best.note.toString(), best.note?.startsWith("Best found with Watchog: ") == true)
     }
-
-    /**
-     * Other picks per slot (coordinator 2026-12-27: every slot listed the same three meta Pokémon): each slot keeps picks that do the
-     * replaced member's job, so the Trick Room setter's slot offers another setter and the lists differ from slot to slot.
-     */
-    @Test fun otherPicksDifferPerSlotAndKeepTheJob() {
-        val team = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "farigiraf"))
-        val picks = team.slots.indices.map { i -> app.pokihelp.feature.teams.brainui.otherPicks(brain, team, i, emptySet(), ownedOnly = false) }
-        val lists = picks.map { l -> l.map { it.speciesId } }
-        lists.forEachIndexed { i, l -> println("slot $i ${team.slots[i].speciesId}: $l") }
-        assertTrue(lists.toString(), lists.map { it.take(3).toSet() }.distinct().size > 1)
-        brain.membersOf(team.slots).forEachIndexed { i, m ->
-            if (Role.TRICK_ROOM in m.roles && picks[i].isNotEmpty())
-                assertTrue("slot $i: ${lists[i]}", picks[i].any { p -> brain.member(p.candidate.slot)?.let { Role.TRICK_ROOM in it.roles } == true })
-        }
-    }
 }

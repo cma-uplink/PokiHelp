@@ -209,15 +209,15 @@ class BuilderViewModel(
 
     private fun onDone(change: (BuilderUi.Done) -> BuilderUi.Done) = _ui.update { if (it is BuilderUi.Done) change(it) else it }
 
-    /** Takes [speciesId] out of the choice; the next one takes its place. [NotForMe.DISLIKE] is kept for this team, the others count for this search. */
+    /** Takes [speciesId] out of the choice; the next one takes its place. [NotForMe.DISLIKE] is kept for this team, the others count for this search: after [NotForMe.NOT_OWNED] only owned ones are offered. */
     fun notForMe(speciesId: String, why: NotForMe) {
         val d = _ui.value as? BuilderUi.Done ?: return
         if (why == NotForMe.DISLIKE) onDislike(speciesId)
-        val request = d.request.copy(exclude = d.request.exclude + speciesId)
+        val request = d.request.copy(exclude = d.request.exclude + speciesId, ownedOnly = d.request.ownedOnly || why == NotForMe.NOT_OWNED)
         saved[REQUEST] = request.toJson()
         val old = d.choice
         val gone = (listOfNotNull(old?.best) + old?.alsoGood.orEmpty()).firstOrNull { it.speciesId == speciesId }
-        val left = old?.let { c -> (listOfNotNull(c.best) + c.alsoGood).filter { it.speciesId != speciesId } }
+        val left = old?.let { c -> (listOfNotNull(c.best) + c.alsoGood).filter { it.speciesId != speciesId && (it.owned || !request.ownedOnly) } }
         onDone { it.copy(request = request, choice = old?.copy(best = left?.firstOrNull(), alsoGood = left.orEmpty().drop(1)), own = null) }
         // A change that would bring it in is no longer ticked.
         val now = _ui.value as? BuilderUi.Done ?: return

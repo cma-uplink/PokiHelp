@@ -222,7 +222,7 @@ fun TeamPage(
         }
         true
     }
-    val (build, buildPage) = rememberTeamBuilder(builder, data, state.team, actions, onSlots) { nav.onOpenTool(Routes.build(BuilderTask.AROUND)) }
+    val (build, buildPage) = rememberTeamBuilder(builder, data, state.team, actions, onSlots) { nav.onOpenTool(Routes.build()) }
     var details by rememberSaveable { mutableStateOf(false) } // the score details, a page of their own (B13)
     val detail = analysis?.summary?.takeIf { details && sheet == null && it.score != null }
     var speedLine by rememberSaveable { mutableStateOf(false) } // the Speed line on a page of its own (T8b)

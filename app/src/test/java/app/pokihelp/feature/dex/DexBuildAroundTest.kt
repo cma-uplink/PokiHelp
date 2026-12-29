@@ -16,9 +16,9 @@ class DexBuildAroundTest {
         // The row closes the tab, under the abilities.
         assertTrue(body, "\"Build a team around it\"" in body)
         assertTrue(body, "IconMeaning.BestSix" in body)
-        // Wired from the page to the shell, which opens the guided build around the species.
+        // Wired from the page to the shell, which opens the builder around the species.
         assertTrue("onBuildAround" in screen)
-        assertTrue("onBuildAround = { sid -> open(entry, Routes.guided(sid)) }" in shell)
+        assertTrue("onBuildAround = { sid -> open(entry, Routes.build(around = sid)) }" in shell)
     }
 
     @Test fun onlyTeamPokemonOfferIt() {

@@ -32,7 +32,7 @@ class PickerDialogSitesTest {
         "feature/calc/CalcPickers.kt" to "MovePickerSheet",
         "feature/calc/CalcExtrasUi.kt" to "CalcAbilitySheet",
         "core/designsystem/components/TypePickerSheet.kt" to "TypePickerSheet",
-        "feature/teams/brainui/BuildAroundParts.kt" to "ChoicePickerSheet",
+        "feature/builder/OwnChoiceSheet.kt" to "PickSpeciesDialog",
         "feature/speed/SpeedSheets.kt" to "ChoosePokemon",
     )
 

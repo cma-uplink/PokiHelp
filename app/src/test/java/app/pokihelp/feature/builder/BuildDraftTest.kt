@@ -1,5 +1,6 @@
 package app.pokihelp.feature.builder
 
+import kotlinx.serialization.json.Json
 import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
@@ -8,7 +9,6 @@ import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.builder.BuildStep
 import app.pokihelp.core.domain.builder.BuilderStyle
 import app.pokihelp.feature.teams.brainui.GuidedDraft
-import app.pokihelp.feature.teams.brainui.encodeDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,6 +20,9 @@ class BuildDraftTest {
     private val pinsir = TeamSlot("pinsir", item = "pinsirite", moves = listOf("thrash", "quickattack", null, null), keep = setOf(0, 1), locks = SlotLocks(pokemon = true, item = true))
     private val partner get() = MetaBrainFixture.usualTeam("incineroar").single()
 
+    /** As the old Step by step wrote it. */
+    private fun oldText(d: GuidedDraft) = Json.encodeToString(GuidedDraft.serializer(), d)
+
     @Test fun aDraftComesBackWhole() {
         val d = BuildDraft("pinsirmega", six(pinsir, partner), BuildStep.STOPS, BuildStep.GAPS, BuilderStyle.TAILWIND, setOf("garchomp"))
         assertEquals(d, decodeBuildDraft(encodeBuildDraft(d), null, data))
@@ -29,18 +32,18 @@ class BuildDraftTest {
         val near = mapOf(GuidedStep.ANCHOR to BuildStep.SET, GuidedStep.COVERS to BuildStep.SET, GuidedStep.WEAK to BuildStep.HELP, GuidedStep.MODE to BuildStep.SUPPORT, GuidedStep.FILL to BuildStep.GAPS)
         assertEquals(GuidedStep.entries.toSet(), near.keys)
         for ((old, new) in near) {
-            val d = decodeBuildDraft(null, encodeDraft(GuidedDraft("pinsirmega", step = old, reached = old, team = six(pinsir, partner))), data)!!
+            val d = decodeBuildDraft(null, oldText(GuidedDraft("pinsirmega", step = old, reached = old, team = six(pinsir, partner))), data)!!
             assertEquals(new, d.step)
             assertEquals(six(pinsir, partner), d.slots)
             assertEquals("pinsirmega", d.main)
         }
         val full = MetaBrainFixture.usualTeam("incineroar", "farigiraf", "garchomp", "sinistcha", "kingambit")
-        assertEquals(BuildStep.FINISH, decodeBuildDraft("", encodeDraft(GuidedDraft("pinsirmega", complete = true, team = listOf(pinsir) + full)), data)!!.step)
+        assertEquals(BuildStep.FINISH, decodeBuildDraft("", oldText(GuidedDraft("pinsirmega", complete = true, team = listOf(pinsir) + full)), data)!!.step)
     }
 
     @Test fun theNewDraftWinsOverTheOldOne() {
         val new = encodeBuildDraft(BuildDraft("cameruptmega", six(TeamSlot("camerupt", item = "cameruptite"))))
-        assertEquals("cameruptmega", decodeBuildDraft(new, encodeDraft(GuidedDraft("pinsirmega")), data)?.main)
+        assertEquals("cameruptmega", decodeBuildDraft(new, oldText(GuidedDraft("pinsirmega")), data)?.main)
     }
 
     @Test fun whatTheGameNoLongerHasGoesWithItsLock() {

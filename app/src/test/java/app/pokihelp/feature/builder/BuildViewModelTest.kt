@@ -1,5 +1,8 @@
 package app.pokihelp.feature.builder
 
+import app.pokihelp.core.domain.builder.BuilderTask
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.MemoryPrefsStore
@@ -55,6 +58,7 @@ class BuildViewModelTest {
     /** Answers at once; [hold] keeps a step or a finish waiting until it is released or stopped. */
     private inner class Fake : TeamBuilder {
         val asked = ArrayList<Pair<BuildStep, BuilderRequest>>()
+        val finished = java.util.Collections.synchronizedList(ArrayList<BuilderRequest>())
         @Volatile var hold: CountDownLatch? = null
         @Volatile var fail = false
         private fun wait(cancel: () -> Unit) { while (hold?.await(5, TimeUnit.MILLISECONDS) == false) cancel(); if (fail) error("made up") }
@@ -73,6 +77,7 @@ class BuildViewModelTest {
             return StepView(step, request.slots, listOf(Reason("n", "${request.slots.count { it.speciesId != null }} chosen")), choices = if (step == BuildStep.HELP && !full) listOf(choice(request)) else emptyList())
         }
         override fun finish(request: BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit): FinishedTeams {
+            finished += request
             onProgress(BuilderProgress(0.5f, "Trying")); wait(cancel)
             val ids = PARTNERS.filter { id -> request.slots.none { it.speciesId == id } }.iterator()
             val six = request.slots.map { if (it.speciesId != null) it else MetaBrainFixture.usualTeam(ids.next()).single() }
@@ -94,11 +99,15 @@ class BuildViewModelTest {
     private val drafts by lazy { BuildDrafts({ decodeBuildDraft(kept, null, data) }) { d -> kept = d?.let(::encodeBuildDraft) } }
     private val store = TeamsStore(MemoryPrefsStore())
     private val made = mutableListOf<BuildViewModel>()
+    private val scopes = mutableListOf<CoroutineScope>()
+    private fun newSearch() = BuildSearch(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it })
+    private var search = newSearch()
+    private val disliked = ArrayList<Pair<String, Set<String>>>()
 
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() { fake.hold?.countDown(); made.forEach { it.viewModelScope.cancel() }; Thread.sleep(50); releaseMain() }
+    @After fun tearDown() { fake.hold?.countDown(); made.forEach { it.viewModelScope.cancel() }; scopes.forEach { it.cancel() }; Thread.sleep(50); releaseMain() }
 
-    private fun vm(around: String? = null, saved: SavedStateHandle? = null) = BuildViewModel(engines, store, around, newId = { "new" }, drafts = drafts, saved = saved).also { made += it }
+    private fun vm(around: String? = null, saved: SavedStateHandle? = null) = BuildViewModel(engines, store, around, newId = { "new" }, drafts = drafts, saved = saved, search = search, onDislike = { id, s -> disliked += id to s }).also { made += it }
     private suspend fun BuildViewModel.ready() = withTimeout(20_000) { ui.first { !it.loading && it.progress == null && it.main != null && (it.view != null || it.trouble != null) } }
     private suspend fun BuildViewModel.at(step: BuildStep): BuildUi { ready(); while (ui.value.step != step) { next(); ready() }; return ui.value }
 
@@ -153,7 +162,7 @@ class BuildViewModelTest {
         vm.remove(1)
         assertEquals("1 chosen", vm.ready().view!!.lines[0].text)
         // Not for me: the next one takes its place, and it stays away for the finishing too.
-        vm.notForMe(pick)
+        vm.notForMe(pick, NotForMe.WRONG_STYLE)
         assertFalse(vm.ready().view!!.choices[0].best!!.speciesId == pick.speciesId)
         assertEquals(setOf(pick.speciesId), fake.asked.last().second.exclude)
     }
@@ -170,7 +179,7 @@ class BuildViewModelTest {
         val vm = vm("pinsirmega")
         vm.at(BuildStep.HELP)
         vm.own("garchomp")
-        assertEquals(OwnFit.RISKY, withTimeout(5_000) { vm.ui.first { it.own != null } }.own!!.fit)
+        assertEquals(OwnFit.RISKY, withTimeout(5_000) { vm.ui.first { it.own?.verdict != null } }.own!!.verdict!!.fit)
         vm.addOwn()
         val s = vm.ready().slots[1]
         assertEquals("garchomp", s.speciesId)
@@ -228,7 +237,7 @@ class BuildViewModelTest {
         fake.hold = CountDownLatch(1)
         vm.finish()
         assertEquals(listOf(BUILD_STOP), buildBar(vm.ui.value).map { it.label })
-        assertTrue("Back stops it", vm.back())
+        vm.cancel()
         fake.hold!!.countDown(); fake.hold = null
         val now = vm.ready()
         assertNull(now.finished)
@@ -292,7 +301,94 @@ class BuildViewModelTest {
         vm.startOver()
         assertNull(vm.ui.value.main)
         assertNull(kept)
-        assertTrue("nothing to do before a Pokémon is chosen", buildBar(vm.ui.value).all { it.blocked != null })
+        assertTrue("the question is open again", vm.ui.value.starting)
+    }
+
+    @Test fun whyItIsNotForMeCounts() = runBlocking {
+        val vm = vm("pinsirmega")
+        val first = vm.at(BuildStep.HELP).view!!.choices[0].best!!
+        vm.notForMe(first, NotForMe.WRONG_STYLE)
+        assertFalse(vm.ready().ownedOnly)
+        assertTrue("only this time", vm.ui.value.disliked.isEmpty())
+        val second = vm.ui.value.view!!.choices[0].best!!
+        vm.notForMe(second, NotForMe.NOT_OWNED)
+        assertTrue("only owned ones from now on", vm.ready().ownedOnly && fake.asked.last().second.ownedOnly)
+        val third = vm.ui.value.view!!.choices[0].best!!
+        vm.notForMe(third, NotForMe.DISLIKE)
+        assertEquals(setOf(third.speciesId), vm.ready().disliked)
+        assertEquals("kept with the draft", vm.ui.value.disliked to true, decodeBuildDraft(kept, null, data)!!.let { it.disliked to it.ownedOnly })
+        assertTrue("nothing is stored before there is a team", disliked.isEmpty())
+        vm.finish()
+        withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        vm.save {}
+        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
+        assertEquals(listOf("new" to setOf(third.speciesId)), disliked)
+    }
+
+    @Test fun theLimitsHoldAndCanBeLifted() = runBlocking {
+        val vm = vm()
+        withTimeout(5_000) { vm.ui.first { it.starting } }
+        vm.setLimits(true, setOf("incineroar"))
+        vm.setMain("pinsirmega")
+        vm.at(BuildStep.HELP)
+        assertEquals("set on the first page", true to setOf("incineroar"), fake.asked.last().second.let { it.ownedOnly to it.exclude })
+        vm.setLimits(false, emptySet())
+        vm.ready()
+        assertEquals(false to emptySet<String>(), fake.asked.last().second.let { it.ownedOnly to it.exclude })
+    }
+
+    @Test fun aStrongTeamNeedsNoPokemon() = runBlocking {
+        val vm = vm()
+        withTimeout(5_000) { vm.ui.first { it.starting } }
+        assertEquals(listOf(STRONG_TEAM), buildBar(vm.ui.value).map { it.label })
+        vm.setStyle(BuilderStyle.TAILWIND)
+        vm.finish()
+        val done = withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        assertEquals(BuilderTask.BETTER to BuilderStyle.TAILWIND, fake.finished.last().let { it.task to it.style })
+        assertNull(fake.finished.last().main)
+        assertEquals(2, done.finished!!.teams.size)
+        vm.save {}
+        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
+        assertEquals(STRONG_TEAM_NAME to null, store.teams.first().teams.single().let { it.name to it.main })
+        assertTrue("back is at the question again", vm.back())
+        assertTrue(vm.ui.value.starting)
+    }
+
+    @Test fun theFinishingGoesOnWithoutThePage() = runBlocking {
+        val gate = CountDownLatch(1)
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.HELP)
+        fake.hold = gate
+        vm.finish()
+        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        assertFalse("Back leaves the page", vm.back())
+        vm.viewModelScope.cancel()
+        val again = vm("pinsirmega")
+        assertNotNull("the next visit sees it run", withTimeout(5_000) { again.ui.first { it.progress != null } }.progress)
+        gate.countDown(); fake.hold = null
+        val done = withTimeout(5_000) { again.ui.first { it.finished != null } }
+        assertEquals(BuildStep.HELP, done.step)
+        assertEquals("pinsir", done.result!![0].speciesId)
+    }
+
+    @Test fun afterTheEndOfTheProcessItIsAskedAgain() = runBlocking {
+        val saved = SavedStateHandle()
+        val vm = vm("pinsirmega", saved)
+        vm.at(BuildStep.HELP)
+        fake.hold = CountDownLatch(1)
+        vm.finish()
+        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        vm.viewModelScope.cancel(); search.stop()
+        fake.hold!!.countDown(); fake.hold = null
+        search = newSearch() // another process
+        val again = vm("pinsirmega", SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        assertNotNull(withTimeout(5_000) { again.ui.first { it.finished != null } })
+    }
+
+    @Test fun bothPlansOnlyWhenSuchATeamCanBeBuilt() {
+        assertFalse(offered(BuilderStyle.BOTH, listOf(BuilderStyle.ANY, BuilderStyle.TAILWIND)))
+        assertTrue(offered(BuilderStyle.BOTH, listOf(BuilderStyle.ANY, BuilderStyle.BOTH)))
+        assertTrue("the other plans are always a choice", offered(BuilderStyle.TRICK_ROOM, listOf(BuilderStyle.ANY)))
     }
 
     private companion object { val PARTNERS = listOf("incineroar", "farigiraf", "garchomp", "sinistcha", "kingambit", "rillaboom", "whimsicott") }

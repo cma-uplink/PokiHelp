@@ -12,11 +12,11 @@ import app.pokihelp.feature.teams.brainui.decodeDraft
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A team being built around [main] (a species or Mega form id) that is not saved yet, as it is kept between visits. */
+/** A team being built around [main] (a species or Mega form id) that is not saved yet, as it is kept between visits. [disliked]: the ones of [exclude] the player does not like. */
 @Serializable
 data class BuildDraft(
     val main: String, val slots: List<TeamSlot> = emptyList(), val step: BuildStep = BuildStep.SET, val reached: BuildStep = step,
-    val style: BuilderStyle = BuilderStyle.ANY, val exclude: Set<String> = emptySet(),
+    val style: BuilderStyle = BuilderStyle.ANY, val exclude: Set<String> = emptySet(), val ownedOnly: Boolean = false, val disliked: Set<String> = emptySet(),
 )
 
 private val buildJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }

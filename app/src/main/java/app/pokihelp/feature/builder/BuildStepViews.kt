@@ -1,16 +1,22 @@
 package app.pokihelp.feature.builder
 
+import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.components.FoldRow
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.domain.builder.ChangeLimit
+import app.pokihelp.core.domain.builder.BuilderTask
+import app.pokihelp.core.domain.builder.BuilderStyle
+import app.pokihelp.core.domain.builder.BuilderRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -26,33 +32,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
-import app.pokihelp.core.designsystem.components.GradeSize
-import app.pokihelp.core.designsystem.components.GradeTile
-import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.MiniTag
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pixelSurface
@@ -60,29 +54,19 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.anchorTarget
 import app.pokihelp.core.domain.builder.BuildStep
-import app.pokihelp.core.domain.builder.FinishedTeams
-import app.pokihelp.core.domain.builder.OwnFit
-import app.pokihelp.core.domain.builder.OwnVerdict
 import app.pokihelp.core.domain.builder.SpeedChoice
 import app.pokihelp.core.domain.builder.Stopper
 import app.pokihelp.core.domain.builder.pointsPlace
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.AccentToggle
 import app.pokihelp.feature.teams.brainui.AnchorHeader
 import app.pokihelp.feature.teams.brainui.EDIT_SET
 import app.pokihelp.feature.teams.brainui.EngineFailed
 import app.pokihelp.feature.teams.brainui.EngineLinkRow
 import app.pokihelp.feature.teams.brainui.EngineProgress
-import app.pokihelp.feature.teams.brainui.EngineTimeout
 import app.pokihelp.feature.teams.brainui.MarkedLine
-import app.pokihelp.feature.teams.brainui.buildSummary
-import app.pokihelp.feature.teams.brainui.gradeView
-import app.pokihelp.feature.teams.page.gradeLines
 import kotlin.math.roundToInt
 
 /** Lines a step shows before the rest folds. */
@@ -95,10 +79,14 @@ private fun toneOf(t: Tone) = when (t) { Tone.GOOD -> StatusTone.GOOD; Tone.WARN
 internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildActions) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    ui.progress?.let { p -> return EngineProgress(p.trying ?: "Filling the rest…", "${(p.share * 100).roundToInt()}%", p.share, null, countAfterWords = true) }
+    ui.progress?.let { p ->
+        EngineProgress(p.trying ?: if (ui.main == null) "Trying teams…" else "Filling the rest…", "${(p.share * 100).roundToInt()}%", p.share, null, countAfterWords = true)
+        Text("It goes on when you leave this page.", Modifier.padding(vertical = Spacing.xs), style = t.caption, color = soft)
+        return
+    }
     ui.trouble?.let { EngineFailed("Couldn't work this out. Your picks are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm)) }
     if (ui.saveFailed) MarkedLine("Couldn't save the team. Try again.", StatusTone.BAD, Modifier.padding(vertical = Spacing.sm))
-    ui.finished?.let { return Finished(it, ui.shown, data, act) }
+    ui.finished?.let { return FinishedTeamsView(it, ui.shown, data, act.onShow, act.onFinish) }
     Text(ui.step.label, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = t.title)
     val v = ui.view
     v?.formNote?.let { Text(it, style = t.caption, color = soft) }
@@ -106,12 +94,13 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
     if (v == null) { if (ui.trouble == null) SkeletonRows(count = 3); return }
     when (ui.step) {
         BuildStep.SET -> { SectionLabel("What it does"); Lines(v.lines, all = true) }
-        BuildStep.SPEED -> Speeds(v.speeds, ui, act)
+        BuildStep.SPEED -> Speeds(v.speeds.filter { offered(it.style, ui.styles) }, ui, act)
         BuildStep.STOPS -> { v.stoppers.forEach { StopperRow(it) }; Lines(v.lines, all = true) }
         BuildStep.HELP, BuildStep.SUPPORT, BuildStep.GAPS -> {
             Lines(v.lines)
             if (ui.full) Text("All six are chosen", Modifier.padding(vertical = Spacing.sm), style = t.body, color = soft)
             v.choices.forEach { ChoiceCards(it, data, act.onAdd, act.onNotForMe, act.onOwn) }
+            if (!ui.full) BuildLimits(ui, data, act)
         }
         BuildStep.FINISH -> FinishStep(ui, data, v.lines)
     }
@@ -149,9 +138,8 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SET_PARTS.forEach { p ->
-            LockChip(p.label, p in lockedParts(slot)) { act.onKeepPart(p) }
-        }
+        val locked = lockedParts(slot)
+        SET_PARTS.forEach { p -> LockChip(p.label, p in locked) { act.onKeepPart(p) } }
     }
     EngineLinkRow(EDIT_SET, null, act.onEditSet)
     PixelDivider()
@@ -161,6 +149,17 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
 private fun LockChip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
     PixelFilterChip(label, on, onClick, modifier, leading = if (on) ({ PixelGlyph(Glyphs.lock) }) else null, maxLines = 1, spoken = "Lock $label")
 
+/** Which Pokémon the choices may use, in one line until it is opened. */
+@Composable
+internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions, style: Boolean = false) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val r = remember(ui.slots, ui.style, ui.exclude, ui.ownedOnly) { BuilderRequest(BuilderTask.AROUND, ui.slots, limit = ChangeLimit.ANY, style = ui.style, ownedOnly = ui.ownedOnly, exclude = ui.exclude) }
+    val width = filterLabelWidth(listOf("Style", "From", "Leave out"))
+    if (style && ui.styles.size > 1) CompactFilterRow("Style", ui.styles.map { s -> FilterOption(s.label, ui.style == s, { act.onStyle(s) }) }, labelWidth = width, single = true, title = "Style")
+    FoldRow(moreWords(r, data), open) { open = !open }
+    if (open) PoolLimits(r, data, width, { act.onLimits(it.ownedOnly, it.exclude) }, act.onLeaveOut)
+}
+
 // ---------------------------------------------------------------- 2: the speed plan
 
 @Composable
@@ -168,6 +167,9 @@ private fun Speeds(speeds: List<SpeedChoice>, ui: BuildUi, act: BuildActions) = 
     val mine = speeds.firstOrNull { it.style == ui.style } ?: speeds.firstOrNull { it.advised }
     speeds.forEach { SpeedRow(it, it === mine) { act.onStyle(it.style) } }
 }
+
+/** Both modes only when such a team can be built; the other plans are always a choice. */
+internal fun offered(style: BuilderStyle, styles: List<BuilderStyle>): Boolean = style != BuilderStyle.BOTH || style in styles
 
 private fun planName(s: SpeedChoice) = if (s.plan == app.pokihelp.core.domain.brain.SpeedPlan.NONE) "Neither" else s.style.label
 
@@ -221,7 +223,7 @@ private fun StopperRow(s: Stopper) = Column(Modifier.padding(top = Spacing.sm)) 
     PixelDivider()
 }
 
-// ---------------------------------------------------------------- 7: the sets, and the finished teams
+// ---------------------------------------------------------------- 7: the sets
 
 @Composable
 private fun FinishStep(ui: BuildUi, data: GameData, lines: List<Reason>) {
@@ -230,99 +232,4 @@ private fun FinishStep(ui: BuildUi, data: GameData, lines: List<Reason>) {
     val by = lines.groupBy(::pointsPlace)
     ui.slots.forEachIndexed { i, s -> if (s.speciesId != null) MemberRow(s, data, by[i].orEmpty().map { it.text }) }
     Lines(by[null].orEmpty(), all = true)
-}
-
-/** A member with its whole set in a line, and what its Stat Points are for. */
-@Composable
-private fun MemberRow(slot: TeamSlot, data: GameData, points: List<String>) {
-    val form = battleSpecies(data, slot) ?: return
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SpriteSlot(form.spriteId, form.types.first(), Sprites.row, contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            Text(displayName(form), style = MaterialTheme.pokiType.cardTitle)
-            Text(buildSummary(slot, data), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            points.forEach { Text(it, style = MaterialTheme.pokiType.body) }
-        }
-    }
-    PixelDivider()
-}
-
-@Composable
-private fun GradeRow(score: TeamScore) {
-    val view = gradeView(score)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        GradeTile(view.square, view.tone, GradeSize.Large)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(view.headline, style = MaterialTheme.pokiType.cardTitle)
-            gradeLines(score).forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
-@Composable
-private fun Finished(f: FinishedTeams, shown: Int, data: GameData, act: BuildActions) {
-    val t = MaterialTheme.pokiType
-    Text(if (f.teams.size > 1) "${f.teams.size} teams that play differently" else if (f.teams.isEmpty()) "No team found" else "Your team", Modifier.padding(vertical = Spacing.xs).semantics { heading() }, style = t.title)
-    if (f.teams.size > 1) TeamCells(f, shown, act.onShow)
-    f.teams.getOrNull(shown)?.let { team ->
-        GradeRow(team.score)
-        Text(team.plays, Modifier.padding(bottom = Spacing.xs), style = t.body)
-        team.differs?.let { Text(it, Modifier.padding(bottom = Spacing.xs), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            team.beats.forEach { MarkedLine(it, StatusTone.GOOD) }
-            team.risks.forEach { MarkedLine(it, StatusTone.WARN) }
-        }
-        SectionLabel("The six", Modifier.padding(top = Spacing.sm))
-        team.slots.forEach { MemberRow(it, data, emptyList()) }
-    }
-    f.fewer?.let { Text(it, Modifier.padding(vertical = Spacing.sm), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    if (f.timedOut) EngineTimeout("Keep looking", act.onFinish)
-}
-
-@Composable
-private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    val pick = MaterialTheme.selection
-    val c = MaterialTheme.colorScheme
-    f.teams.forEachIndexed { i, team ->
-        val on = i == shown
-        val ink = if (on) pick.content else c.onSurface
-        val view = gradeView(team.score)
-        Box(
-            Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).selectable(on, role = Role.RadioButton) { onShow(i) }
-                .pixelSurface(PixelShapes.c4, if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, if (on) pick.fill else c.outline)
-                .semantics(mergeDescendants = true) { contentDescription = "Team ${i + 1}, ${view.spoken}" },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (on) Box(Modifier.matchParentSize()) { SelectedNotch(pick.notch) }
-            Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Team ${i + 1}", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1)
-                Text("${view.square} · ${team.score.total.roundToInt()}", style = MaterialTheme.pokiType.cardTitle, color = ink, maxLines = 1)
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- a Pokémon chosen by hand
-
-/** What the builder thinks of a Pokémon the player named: both sides, and Add whatever it says. [v] null: still being worked out. */
-@Composable
-internal fun OwnDialog(v: OwnVerdict?, data: GameData, onAdd: () -> Unit, onDismiss: () -> Unit) = PixelDialog(onDismiss) { OwnBody(v, data, onAdd, onDismiss) }
-
-@Composable
-internal fun ColumnScope.OwnBody(v: OwnVerdict?, data: GameData, onAdd: () -> Unit, onDismiss: () -> Unit) {
-    DialogTitle(v?.let { displayName(data, it.speciesId) } ?: "Your own pick", onDismiss)
-    if (v == null) { EngineProgress("Trying it on the team…", null, null, null); return }
-    val tone = when (v.fit) { OwnFit.GREAT -> StatusTone.GOOD; OwnFit.CATCH -> StatusTone.WARN; OwnFit.RISKY -> StatusTone.BAD }
-    MarkedLine(v.impossible ?: v.fit.label, if (v.impossible != null) StatusTone.BAD else tone)
-    Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        v.good.forEach { MarkedLine(it.text, StatusTone.GOOD) }
-        v.catches.forEach { MarkedLine(it.text, StatusTone.WARN) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelButton("Cancel", onDismiss, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, pad = 8.dp)
-        if (v.slots != null) PixelButton(if (v.fit == OwnFit.GREAT) "Add" else "Add anyway", onAdd, Modifier.weight(1f), shorter = listOf("Add"), maxLines = 1, pad = 8.dp)
-    }
 }
