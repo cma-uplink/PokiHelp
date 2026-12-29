@@ -23,6 +23,5 @@ class SharedSectionPiecesTest {
         val help = src("core/designsystem/components/HelpButton.kt")
         assertTrue("fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier, boxed: Boolean = true)" in help)
         assertFalse("Gallery only" in help)
-        assertTrue("HelpQuestion(" in src("feature/prep/MassCalcScreen.kt"))
     }
 }

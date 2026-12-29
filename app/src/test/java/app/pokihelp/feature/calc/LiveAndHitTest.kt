@@ -36,7 +36,7 @@ class LiveAndHitTest {
         val r = liveThenKo(data, CalcInputs(foe, me, doubles))!!
         note("S1 Incineroar (${me.nature} ${spWords(me.sp)} ${me.item}) vs Kingambit ${foe.moveId} / back ${me.moveId}")
         note("  order: ${r.order.text}")
-        note("  now: ${tradeLine(r.now, r.order.order != TradeOrder.ME_FIRST, r.foeName, r.foeMove, r.myMove, r.multiHit)}")
+        note("  now: ${r.line}")
         note("  plan: ${r.plan?.let { "${it.nature} ${spWords(it.sp)} -> ${r.line}" } ?: "none"}")
         note("  closest: ${r.closest?.let { "${it.nature} ${spWords(it.sp)}" }} reason: ${r.reason}")
         note("  options: ${r.options}  hint: ${r.hint}")

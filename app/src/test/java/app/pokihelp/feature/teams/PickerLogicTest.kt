@@ -70,8 +70,9 @@ class PickerLogicTest {
 
     @Test fun naturesGroupByRaisedStat() {
         val groups = natureGroups()
-        assertEquals(listOf("Attack", "Sp. Atk", "Speed", "Defense", "Sp. Def", "No change"), groups.map { it.first })
-        assertTrue(groups.all { it.second.size == 4 || it.first == "No change" })
+        assertEquals(listOf("Attack", "Sp. Atk", "Defense", "Sp. Def", "Speed", "Neutral"), groups.map { it.first })
+        assertEquals(listOf("Speed", "Attack", "Sp. Atk", "Defense", "Sp. Def", "Neutral"), natureGroups(Stat.SPE).map { it.first })
+        assertTrue(groups.all { it.second.size == 4 || it.first == "Neutral" })
         assertEquals(Nature.entries.toSet(), groups.flatMap { it.second }.toSet())
         assertEquals(listOf(Nature.SERIOUS, Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY), groups.last().second) // the four Champions lacks last
         assertTrue(groups.first().second.all { it.plus == Stat.ATK })

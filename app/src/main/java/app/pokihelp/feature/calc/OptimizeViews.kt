@@ -1,6 +1,6 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.domain.brain.Bans
+import androidx.compose.runtime.getValue
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.BestUsage
@@ -10,17 +10,19 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.pro.prep.FoeRow
 import app.pokihelp.core.domain.pro.prep.MetaOptimum
 import app.pokihelp.core.domain.pro.prep.MetaPlan
 import app.pokihelp.core.domain.pro.prep.MetaSetup
 import app.pokihelp.core.domain.pro.prep.MetaSpeed
 import app.pokihelp.core.domain.pro.prep.MoveChange
-import app.pokihelp.core.domain.pro.prep.slotUsageFromMon
 import app.pokihelp.core.domain.pro.prep.SpreadRole
 import app.pokihelp.core.domain.pro.prep.metaSecondLine
 import app.pokihelp.core.domain.pro.prep.metaSummary
 import app.pokihelp.core.domain.pro.prep.optimizeVsMeta
+import app.pokihelp.core.domain.pro.prep.slotUsageFromMon
 import app.pokihelp.feature.teams.megaTeamForm
 
 /** A row of the Max damage card: what it is, the build, what it does, and the build Use applies. */
@@ -117,10 +119,18 @@ data class VsMetaPlanView(
     /** S4: the moveset Use gives it (null: its moves stay), each changed move with why, and what the new moves give up. */
     val moves: List<String>? = null, val moveLines: List<String> = emptyList(), val moveCost: String? = null,
     val moveNames: List<String> = emptyList(),
+    /** What the plan gains over the spread it has: foes it OHKOs, and foes that don't OHKO it, before and after. */
+    val ohko: Gain = Gain(0, 0), val safe: Gain = Gain(0, 0), val foes: List<MetaFoeLine> = emptyList(),
 )
+/** A count now and with the plan. */
+data class Gain(val now: Int, val new: Int) { val by: Int get() = new - now }
+/** One foe of "Each foe": the hit of the spread as it is and with the plan ("62\u201374%" to "80\u201395%"), each null when nothing hits it. */
+data class MetaFoeLine(val spriteId: String?, val type: String, val name: String, val before: String?, val after: String?, val text: String)
+/** "Adamant · HP 2 · Atk 32 · Spe 32". */
+fun spreadWords(nature: Nature, sp: Stats): String = (listOf(nature.displayName) + Stat.entries.filter { sp[it] > 0 }.map { "${it.short} ${sp[it]}" }).joinToString(" · ")
 
 /** Optimize vs meta for the calc: plans for Attack, Balanced and Bulk, the source line and what it assumed. */
-data class VsMetaView(val plans: Map<SpreadRole, VsMetaPlanView>, val now: String, val source: String, val speed: String, val notes: List<String>, val top: Int)
+data class VsMetaView(val plans: Map<SpreadRole, VsMetaPlanView>, val now: String, val source: String, val speed: String, val notes: List<String>, val top: Int, val nowSpread: String = "")
 
 /** The three calc modes: Attack, Balanced and Bulk. */
 val CALC_META_ROLES = listOf(SpreadRole.OFFENSE, SpreadRole.BALANCED, SpreadRole.DEFENSIVE)
@@ -151,10 +161,16 @@ fun vsMetaView(
             same = p.nature == side.nature && p.sp == side.sp && p.item == side.item && newMoves == null,
             moves = newMoves, moveLines = p.moveChanges.map(::moveChangeLine), moveCost = p.moveCost,
             moveNames = newMoves.orEmpty().map { data.movesById[it]?.name ?: it },
+            ohko = Gain(r.now.ohko, p.ohko), safe = Gain(r.now.notOhkod, p.notOhkod),
+            foes = p.rows.map { f ->
+                fun hit(x: FoeRow?) = x?.takeIf { it.myMove != null }?.let { formatRange(it.myMin, it.myMax) }
+                val sp = data.speciesById[f.speciesId]
+                MetaFoeLine(sp?.spriteId, sp?.types?.first() ?: "Normal", f.name, hit(r.now.rows.firstOrNull { it.speciesId == f.speciesId && it.name == f.name }), hit(f), f.text)
+            },
         )
     }
     return VsMetaView(
         r.plans.mapValues { view(it.value) }, "Now: ${metaBuildLine(data, side.nature, side.sp, side.item)} · ${metaSummary(r.now, n)}",
-        "Top $n · ${metaSourceText(usage)}", speedWords, r.notes, n,
+        "Top $n · ${metaSourceText(usage)}", speedWords, r.notes, n, spreadWords(side.nature, side.sp),
     )
 }

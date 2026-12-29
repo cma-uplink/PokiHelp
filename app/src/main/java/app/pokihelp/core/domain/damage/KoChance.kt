@@ -131,6 +131,18 @@ fun badgeText(ko: KoResult?): String {
     else String.format(Locale.ROOT, "%.1f%% %s", (ko.chance * 100).coerceIn(0.1, 99.9), n)
 }
 
+/**
+ * How a hit ends, in the fewest words (0.51): "OHKO", "7.8% 2HKO", "2HKO", then "3 hits" for a sure KO that takes three or more, "Survives",
+ * or "Immune". With [uses] (a move that hits more than once) the count is of uses of the move: "4 uses".
+ */
+fun koWord(ko: KoResult?, uses: Boolean = false, immune: Boolean = false): String = when {
+    immune -> "Immune"
+    ko == null -> "Survives"
+    ko.chance >= 1.0 && uses && ko.hits > 1 -> "${ko.hits} uses"
+    ko.chance >= 1.0 && ko.hits > 2 -> "${ko.hits} hits"
+    else -> badgeText(ko)
+}
+
 /** Badge style for a verdict: Guaranteed OHKO, Guaranteed nHKO, a % chance, or no KO. */
 enum class VerdictKind { OHKO, GUARANTEED, CHANCE, SURVIVES }
 

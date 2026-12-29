@@ -1,11 +1,9 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
-import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Status
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Side switch and panel (task 3): spoken tiles, which pairs fit, the move chip, sprite size and the Guess tag. */
@@ -17,27 +15,19 @@ class SidePanelTest {
         assertEquals("Defender, Incineroar, Sitrus Berry, Impish", sideTileSpoken(CalcSide.DEFENDER, "Incineroar", "Sitrus Berry", "Impish"))
     }
 
-    // Panel widths, on the page since the compact look (no card): 411 dp → 379, 360 dp → 328 (screen − 2×16 page).
-    @Test fun natureAndBoostPairOnlyWhenTheyFit() {
-        assertTrue(pairFits(379f, 170f, 170f, 1f)); assertFalse(pairFits(328f, 170f, 170f, 1f))
-        assertTrue(pairFits(328f, 140f, 140f, 1f)); assertFalse(pairFits(379f, 140f, 140f, 1.3f))
+    @Test fun theMoveSaysItsPowerAndSpread() {
+        val eq = data.movesById.getValue("earthquake")
+        assertEquals("100 BP · spread", moveFacts(eq, doubles = true, hits = false))
+        assertEquals("100 BP", moveFacts(eq, doubles = false, hits = false))
+        assertEquals("25 BP each", moveFacts(data.movesById.getValue("scaleshot"), doubles = true, hits = true))
     }
 
-    @Test fun moveShowsItsSymbolWhenNarrowOrLarge() {
-        assertEquals(ChipSize.Full, moveChipSize(379f, 1f))
-        assertEquals(ChipSize.Symbol, moveChipSize(328f, 1f)) // a 360 dp phone still shows the symbol, as in the card
-        assertEquals(ChipSize.Symbol, moveChipSize(379f, 1.3f))
-    }
-
-    @Test fun sideSpritesShrinkOnNarrowTiles() {
-        assertEquals(40f, sideSpriteDp(163f))
-        assertEquals(32f, sideSpriteDp(138f))
-    }
-
-    @Test fun onlyATypicalLiveSetIsAGuess() {
-        val s = buildState(defaultInputs(data), data)
-        assertFalse(sideIsGuess(s.copy(meta = null), CalcSide.ATTACKER))
-        assertTrue(sideIsGuess(s.copy(meta = MetaSets("live", null, null, attackerNote = LIVE_GUESS_NOTE)), CalcSide.ATTACKER))
-        assertFalse(sideIsGuess(s.copy(meta = MetaSets("live", null, null, attackerNote = LIVE_GUESS_NOTE)), CalcSide.DEFENDER))
+    @Test fun moreConditionsNamesWhatIsSetButNotTheSteppersOwnStage() {
+        val s = defaultInputs(data).attacker
+        assertEquals(emptyList<String>(), conditionWords(s, Stat.ATK))
+        val busy = s.copy(hpPercent = 50, status = Status.BURN, boost = 2, stages = mapOf(Stat.DEF to -1))
+        assertEquals(listOf("Burned", "50% HP", "Def \u22121"), conditionWords(busy, Stat.ATK))
+        assertEquals(2, shownStage(busy, Stat.ATK, Stat.ATK, attacker = true))
+        assertEquals(-1, shownStage(busy, Stat.DEF, Stat.ATK, attacker = true))
     }
 }

@@ -264,7 +264,7 @@ private fun optimizeCore(
     val base = species.baseStats
     val myAbility = abilityOf(s.me, species)
     val me0 = s.me.copy(
-        boost = 0, hits = null, status = app.pokihelp.core.domain.damage.Status.NONE, burned = false, hpPercent = 100, abilityOn = false,
+        boost = 0, stages = emptyMap(), hits = null, status = app.pokihelp.core.domain.damage.Status.NONE, burned = false, hpPercent = 100, abilityOn = false,
         intimidated = 0, snarled = 0, allyAbility = null, intimidate = myAbility == "intimidate", fainted = 0, timesHit = 0, otherRaises = 0,
     )
     val setMoves = s.moves.mapNotNull(data.movesById::get).distinctBy { it.id }

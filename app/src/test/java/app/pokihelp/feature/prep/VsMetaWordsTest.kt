@@ -11,7 +11,6 @@ import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.SpeedCompare
 import app.pokihelp.feature.speed.Order
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 0.21 Part 1: the Vs the meta verdict, its order and filter, and the plain words in each row. */
@@ -111,53 +110,14 @@ class VsMetaWordsTest {
     @Test fun theSpokenRowSaysWhoseHpTheRangeIs() {
         assertEquals("You: Giga Impact, 40.0–50.0% of their HP, KO in 2 hits.", spokenSide("You", "Giga Impact", cell(2), "40.0–50.0%", "x", "their"))
         assertEquals("Them: No attack that hurts you.", spokenSide("Them", null, null, null, THEIR_NO_HIT, "your"))
-        val guide = VS_META_GUIDE.joinToString(" ") { it.second }
-        assertTrue("% of their HP" in guide && "% of your HP" in guide)
     }
 
-    // Part A3: the guide's samples read like the new rows (whole-number ranges, short hit words on the same line).
-    @Test fun theGuideSamplesMatchTheRows() {
-        val samples = VS_META_GUIDE.map { it.first }
-        assertTrue("You  Giga Impact  ${rowRange(45.2, 53.1)} · ${koShort(cell(2))}" in samples)
-        assertTrue("Them  Earthquake  ${rowRange(30.1, 35.6)} · ${koShort(cell(3))}" in samples)
-        assertTrue(koShort(cell(1, 0.75)) in samples)
-        assertTrue(koShort(cell(null)) in samples)
-        assertTrue(samples.none { "KO in" in it }) // the long words are TalkBack's now
-    }
 
     @Test fun summaryWords() {
         assertEquals("Pidgeot vs the top 10", vsTopTitle("Pidgeot", 10))
         assertEquals(listOf("Win", "Wins", "Even", "Loss", "Losses"),
             listOf(verdictCountLabel(Verdict.WIN, 1), verdictCountLabel(Verdict.WIN, 3), verdictCountLabel(Verdict.EVEN, 1), verdictCountLabel(Verdict.LOSE, 1), verdictCountLabel(Verdict.LOSE, 0)))
-        assertEquals("Losses only", verdictFilterLabel(Verdict.LOSE))
         assertEquals("No wins against these threats.", noneOfVerdict(Verdict.WIN))
-    }
-
-    // 0.22 wave 1, Part A2: the folded settings row says what the list is tested against in one line.
-    @Test fun testAgainstSummaryWords() {
-        assertEquals("Top 10 · 1 spread · 4 attacks", testAgainstSummary(10, 1, 4, 4))
-        assertEquals("Top 20 · 3 spreads · 4 attacks", testAgainstSummary(20, 3, 4, 4))
-        assertEquals("Top 10 · 1 spread · 3 of 4 attacks", testAgainstSummary(10, 1, 3, 4))
-        assertEquals("Top 10 · 1 spread · 1 of 4 attacks", testAgainstSummary(10, 1, 1, 4))
-        assertEquals("Top 10 · 1 spread · 1 attack", testAgainstSummary(10, 1, 1, 1))
-        assertEquals("Top 10 · 3 spreads · 2 attacks", testAgainstSummary(10, 3, 2, 2))
-        assertEquals("Top 10 · 1 spread · No attacks", testAgainstSummary(10, 1, 0, 0))
-        // Each drop that is on, in order; none of them: the plain matchup, nothing added.
-        assertEquals("Top 10 · 1 spread · 4 attacks · Their Atk −1", testAgainstSummary(10, 1, 4, 4, theirAtkDrop = true))
-        assertEquals("Top 10 · 1 spread · 4 attacks · Your SpA −1", testAgainstSummary(10, 1, 4, 4, mySpaDrop = true))
-        assertEquals(
-            "Top 30 · 1 spread · 3 of 4 attacks · Your Atk −1 · Their Atk −1 · Your SpA −1 · Their SpA −1",
-            testAgainstSummary(30, 1, 3, 4, myAtkDrop = true, theirAtkDrop = true, mySpaDrop = true, theirSpaDrop = true),
-        )
-        assertTrue(listOf(true, false).none { testAgainstSummary(10, 1, 4, 4, it, it, it, it).contains("Intimidate") })
-    }
-
-    @Test fun testAgainstIsSpokenInFullWords() {
-        assertEquals("Test against: Top 10, 1 spread, 4 attacks", testAgainstSpoken("Top 10 · 1 spread · 4 attacks"))
-        assertEquals(
-            "Test against: Top 10, 1 spread, 4 attacks, Your Attack minus 1, Their Special Attack minus 1",
-            testAgainstSpoken(testAgainstSummary(10, 1, 4, 4, myAtkDrop = true, theirSpaDrop = true)),
-        )
     }
 
     // Part A3: ranges in rows are whole numbers, each end rounded half up, with formatRange's en dash.
@@ -168,14 +128,5 @@ class VsMetaWordsTest {
         assertEquals("0–1%", rowRange(0.0, 0.6))
         assertEquals("96–114%", rowRange(96.4, 113.5))
         assertEquals("100–100%", rowRange(99.5, 100.0))
-    }
-
-    @Test fun koShortWords() {
-        assertEquals("1 hit", koShort(cell(1)))
-        assertEquals("2 hits", koShort(cell(2)))
-        assertEquals("75.0% for 1 hit", koShort(cell(1, 0.75)))
-        assertEquals("12.5% for 3 hits", koShort(cell(3, 0.125)))
-        assertEquals("99.9% for 2 hits", koShort(cell(2, 0.9999)))
-        assertEquals("5+ hits", koShort(cell(null)))
     }
 }

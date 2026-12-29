@@ -20,7 +20,8 @@ class ChromeCaseTest {
         "$ds/WeaknessGroup.kt" to 0,
         "$ds/PokemonListRow.kt" to 0,
         "$ds/SectionCard.kt" to 1, "$ds/SectionLabel.kt" to 1, // eyebrows
-        "$ds/TypeChip.kt" to 1, "$ds/KoVerdictBadge.kt" to 1, // short codes
+        "$ds/TypeChip.kt" to 1, // short codes
+        "$ds/KoVerdictBadge.kt" to 0, // "2 hits", "Survives"; the KO codes are written in capitals
         "feature/home/HomeCards.kt" to 0, "feature/dex/DexScreen.kt" to 0, "feature/dex/DetailTabs.kt" to 0,
         "feature/teams/TeamSheets.kt" to 0, "ui/PokiHelpAppUi.kt" to 0,
     )

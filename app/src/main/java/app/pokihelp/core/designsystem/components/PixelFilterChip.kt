@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalDenseTokens
@@ -72,7 +72,7 @@ fun PixelFilterChip(
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(horizontal = pad, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.

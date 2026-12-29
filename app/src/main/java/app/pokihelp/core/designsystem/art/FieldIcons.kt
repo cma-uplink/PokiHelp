@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.art.TypeIcons.any
 import app.pokihelp.core.designsystem.art.TypeIcons.line
@@ -325,14 +326,28 @@ object FieldIcons {
 }
 
 /**
+ * The side in dp of a 32-grid glyph that stays in a [box] dp square: the biggest whole-number scale that fits (half a dp over is not
+ * seen), else, when that would leave a fifth of the box empty, the box itself.
+ */
+internal fun sideInBox(box: Float, density: Float): Float {
+    val whole = kotlin.math.floor((box + 0.5f) * density / PixelArt.ICON_GRID).toInt() * PixelArt.ICON_GRID / density
+    return if (whole >= box * 0.8f) whole else box
+}
+
+/**
  * A 32-grid HD glyph ([FieldIcons], [ItemIcons]) at the nearest whole-number scale for [size], as [StatusIcon] draws status
  * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it. [snug]: exactly
- * [size], so it never stands over the number or the word beside it.
+ * [size], so it never stands over the number or the word beside it. [inBox]: never bigger than [size], but still at a whole-number
+ * scale where one fits ([sideInBox]).
  */
 @Composable
-fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null, snug: Boolean = false) {
+fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null, snug: Boolean = false, inBox: Boolean = false) {
     val density = LocalDensity.current
-    val side = if (snug) size else with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
+    val side = when {
+        snug -> size
+        inBox -> sideInBox(size.value, density.density).dp
+        else -> with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
+    }
     Box(
         modifier.size(size).then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image } else Modifier,

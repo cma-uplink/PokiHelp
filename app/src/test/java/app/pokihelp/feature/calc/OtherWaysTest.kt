@@ -7,14 +7,13 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.damage.Weather
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.coroutines.cancellation.CancellationException
 
 class OtherWaysTest {
     private val data = RealData.data
@@ -292,7 +291,7 @@ class OtherWaysTest {
         assertEquals(powerToKo(data, base.copy(attacker = base.attacker.copy(boost = 2)), 1, Nature.ADAMANT), sd.plan.sp)
     }
 
-    @Test fun aDefenderSetupRowIsRealButItsUseIsOff() {
+    @Test fun aDefenderSetupRowRaisesItsStage() {
         // Default calc, Hardy Incineroar, two Earthquakes: Bulk Up (+1 Def) is a way, computed with the engine's defender stage.
         val typical = base.copy(defender = base.defender.copy(nature = Nature.HARDY))
         val w = ways(typical, ReverseGoal.SURVIVE, 2)!!
@@ -301,31 +300,11 @@ class OtherWaysTest {
         assertEquals("needs a turn", bulk.note)
         assertEquals(bulkToSurvive(data, typical, 2, bulk.plan.nature, mapOf(Stat.DEF to 1)), bulk.plan.sp)
         assertEquals(0.0, koWithin(data, typical.copy(defender = typical.defender.copy(nature = bulk.plan.nature, sp = bulk.plan.sp)), 2, mapOf(Stat.DEF to 1)), 0.0)
-        // The calc has no defender stage, so Use would leave a calc that doesn't survive: it is off and changes nothing.
-        assertEquals("The calc has no defender stages", wayUseBlocked(w, bulk))
-        assertEquals(typical, applyWay(data, typical, w, bulk))
-        assertNull(wayUseBlocked(w, w.rows.first { it.change is WayChange.HeldItem }))
-    }
-
-    @Test fun aBlockedUseSaysWhyOnItsOwnLineAndNeverWidensTheButton() {
-        val inc = species("incineroar").baseStats
-        val w = previewSurviveWays()
-        val bulk = w.rows.single { it.change is WayChange.Setup }
-        val parts = wayRowParts(w, bulk, inc, 32)
-        assertEquals("After Bulk Up (+1 Def)", parts.label)
-        assertFalse(parts.useEnabled)
-        assertEquals("Use off: the calc has no defender stages", parts.offNote)
-        assertEquals("Use After Bulk Up (+1 Def), off: the calc has no defender stages", parts.useSpoken)
-        assertEquals(wayLine(bulk, w, inc, 32) + ". Use off: the calc has no defender stages", parts.description)
-        assertEquals("${planLine(bulk.plan, Stat.DEF, ReverseGoal.SURVIVE, inc, 32)} · needs a turn", parts.plan) // the off note is not squeezed in here
-        val vest = wayRowParts(w, w.rows.first(), inc, 32)
-        assertTrue(vest.useEnabled)
-        assertNull(vest.offNote)
-        assertEquals("Use Air Balloon", vest.useSpoken)
-        // A disabled reason turns PixelButton into a full-width column, which leaves the row's weighted label 0 dp wide.
-        val card = java.io.File("src/main/java/app/pokihelp/feature/calc/OtherWaysCard.kt").readText()
-        assertFalse("disabledReason =" in card)
-        assertTrue("parts.offNote" in card)
+        // Use sets the stage and the spread on the defender, and the calc then survives both hits.
+        val used = applyWay(data, typical, w, bulk)
+        assertEquals(1, stageOf(data, used.defender, Stat.DEF, attacker = false))
+        assertEquals(bulk.plan.sp, used.defender.sp)
+        assertEquals(0.0, koWithin(data, used, 2), 0.0)
     }
 
     @Test fun aHarmfulItemCollapsesIntoOneNoItemRow() {

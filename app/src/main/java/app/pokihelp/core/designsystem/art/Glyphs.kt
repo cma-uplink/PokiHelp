@@ -451,6 +451,15 @@ object Glyphs {
         )
     }
 
+    /** A note about where numbers are from: a disc with an "i" cut out. */
+    val info by lazy {
+        g(
+            "info",
+            ".....####.....", "...########...", "..##########..", ".#####..#####.", ".#####..#####.", "##############", "#####...######",
+            "######..######", "######..######", ".#####..#####.", ".####....####.", "..##########..", "...########...", ".....####.....",
+        )
+    }
+
     /** Help, in a bar: 22dp high. */
     val help by lazy {
         g(
@@ -530,7 +539,7 @@ object Glyphs {
         listOf(
             check, watch, problem, clear, plus, minus, equal, arrowRight, raise, lower, moveUp, moveDown, chevronDown, chevronRight, chevronUp, external,
             grip, lock, unlock, note, person, folder, gear, pencil, picture, printer, qr, trash, undo, ban, copy, star, retry,
-            back, search, close, help, sword, gem, cross, dots, sliders,
+            back, search, close, info, help, sword, gem, cross, dots, sliders,
         )
     }
 }

@@ -56,6 +56,6 @@ class CompactFiltersScanTest {
     @Test fun clearIsInTheHeaderNotOnItsOwnLine() {
         assertFalse("PixelButton(\"Clear all\", actions::onClearField" in src("feature/calc/FieldPanel.kt"))
         assertFalse("PixelButton(\"Clear field\"" in src("feature/board/BoardScreen.kt"))
-        assertTrue("SheetClearAction(\"Clear\", actions::onClearField" in src("feature/calc/FieldPanel.kt"))
+        assertTrue("TextLink(\"Clear\", actions::onClearField" in src("feature/calc/FieldPanel.kt"))
     }
 }

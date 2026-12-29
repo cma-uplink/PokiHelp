@@ -23,6 +23,8 @@ data class MassOptions(
     val doubles: Boolean, val spreads: Int = 1,
     val myAtkDrop: Boolean = false, val theirAtkDrop: Boolean = false, val mySpaDrop: Boolean = false, val theirSpaDrop: Boolean = false,
     val abilityIntimidate: Boolean = false,
+    // Icy Wind (Speed −1) and Parting Shot (Attack and Sp. Atk −1) on that side, through its ability like the others.
+    val myIcyWind: Boolean = false, val theirIcyWind: Boolean = false, val myPartingShot: Boolean = false, val theirPartingShot: Boolean = false,
 )
 
 /** [side] as the mass calc runs it: its own Intimidate only with [MassOptions.abilityIntimidate], and the drops asked for that side ([mine] or theirs). */
@@ -30,5 +32,7 @@ fun MassOptions.applyTo(side: Side, mine: Boolean): Side = side.copy(
     intimidate = side.intimidate && abilityIntimidate,
     intimidated = if (if (mine) myAtkDrop else theirAtkDrop) 1 else 0,
     snarled = if (if (mine) mySpaDrop else theirSpaDrop) 1 else 0,
+    icyWinds = if (if (mine) myIcyWind else theirIcyWind) 1 else 0,
+    partingShots = if (if (mine) myPartingShot else theirPartingShot) 1 else 0,
 )
 interface MassCalc { fun run(data: GameData, mine: TeamSlot, threats: List<ThreatSet>, options: MassOptions, checkCancel: () -> Unit = {}): List<MassRow> }

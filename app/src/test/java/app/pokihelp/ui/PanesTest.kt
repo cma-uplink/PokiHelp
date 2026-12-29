@@ -83,6 +83,10 @@ class PanesTest {
         assertTrue(fillsWindow(Routes.DEX, WidthClass.Medium, 800.dp)); assertTrue(fillsWindow(Routes.HOME, WidthClass.Expanded, 800.dp))
         assertFalse(fillsWindow(Routes.DEX, WidthClass.Expanded, 360.dp)); assertFalse(fillsWindow(Routes.COUNTERS, WidthClass.Expanded, 800.dp))
         assertTrue(fillsWindow(Routes.POKEMON, WidthClass.Compact, 800.dp))
+        listOf(Routes.CALC, Routes.MASS_CALC).forEach { // Calc and Vs the meta have two panes, but not on a phone or in a low window
+            assertTrue(it, fillsWindow(it, WidthClass.Expanded, 800.dp)); assertFalse(it, fillsWindow(it, WidthClass.Expanded, 400.dp)); assertFalse(it, fillsWindow(it, WidthClass.Compact, 800.dp))
+        }
+        assertFalse(fillsWindow(Routes.KO_ODDS, WidthClass.Expanded, 800.dp))
         assertTrue(fillsWindow(Routes.COMPARE, WidthClass.Medium, 800.dp)); assertFalse(fillsWindow(Routes.COMPARE, WidthClass.Compact, 800.dp))
         (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
     }

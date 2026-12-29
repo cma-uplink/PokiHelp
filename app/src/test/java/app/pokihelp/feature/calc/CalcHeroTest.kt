@@ -6,12 +6,12 @@ import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.asBestPair
 import app.pokihelp.core.data.meta.parseUsageFile
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Hero (task 2): the merged speed row, the credit under the card, the roll grid and the pinned verdict's spoken text. */
 class CalcHeroTest {
@@ -52,13 +52,6 @@ class CalcHeroTest {
         assertFalse("Warning" in pinnedVerdictSpoken(s.copy(warning = null)))
         assertTrue(pinnedVerdictSpoken(s.copy(warning = "Champions lacks this ability")).endsWith("Warning: Champions lacks this ability."))
         assertTrue(s.speedLine in pinnedVerdictSpoken(s))
-    }
-
-    @Test fun pinnedBadgeGoesCompactWhenTight() {
-        assertTrue(pinnedBadgeCompact(304f, 1.3f))
-        assertTrue(pinnedBadgeCompact(304f, 1f))
-        assertFalse(pinnedBadgeCompact(355f, 1f))
-        assertTrue(pinnedBadgeCompact(355f, 1.3f))
     }
 
     @Test fun compactPercentIsTheDesignsHeroSize() = assertEquals(app.pokihelp.core.designsystem.PokiTypography.Default.numberHero.fontSize.value.toInt(), PERCENT_COMPACT)

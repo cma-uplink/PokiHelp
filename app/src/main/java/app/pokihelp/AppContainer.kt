@@ -232,13 +232,15 @@ class AppContainer(context: Context) {
         // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
         appScope.launch(Dispatchers.IO) { afterFirstFrame(); syncNotifyJobs() }
     }
+    /** What players run on each Pokémon, live before Smogon: the team engines and every picker's shares read this one flow. */
+    val usageInputs = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     // Lazy: built by the first screen that asks, not during the app start.
     val brainHub by lazy {
         BrainHub(
             collection.state, preferences.format, meta.brainMetaTeams(samples),
             threats = { data, doubles, n -> meta.brainThreats(data, doubles, samples, n) },
-            usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
+            usage = usageInputs,
             // The Threats tab's Top N: every brain feature scores against the same list.
             foeCount = preferences.teamFoeCount,
             // A log that can't be read teaches nothing: the scores stay the plain ones.

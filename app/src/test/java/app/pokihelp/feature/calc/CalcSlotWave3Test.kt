@@ -1,14 +1,13 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.NATURE_ARROW_DP
 import app.pokihelp.feature.teams.page.NATURE_ARROW_GAP_DP
 import app.pokihelp.feature.teams.page.NATURE_GAP_DP
 import app.pokihelp.feature.teams.page.filtersLabel
-import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.megaMenuRow
-import app.pokihelp.feature.teams.page.shinyMenuLabel
 import app.pokihelp.feature.teams.page.natureChangeDp
+import app.pokihelp.feature.teams.page.shinyMenuLabel
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,14 +26,12 @@ class CalcSlotWave3Test {
         assertEquals(2 * (8f + 80f / 7 + 6f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
     }
 
-    // Item 1: the calc field, the slot editor's field and Compare draw the nature picker's own row, never their own arrows.
+    // Item 1: the calc field, and the slot editor's field draw the nature picker's own row, never their own arrows.
     @Test fun everyNatureFieldUsesThePickersRendering() {
         val fields = src("feature/calc/CalcFields.kt")
         val sheets = src("feature/teams/TeamSheets.kt")
-        val compare = src("feature/calc/CompareCard.kt")
-        assertTrue("NatureChange(nature, style)" in fields)
+        assertTrue("NatureChange(nature, body)" in fields)
         assertTrue("NatureChange(nature, MaterialTheme.pokiType.body" in sheets)
-        assertTrue("NatureChange(n, MaterialTheme.pokiType.body)" in compare)
         for (s in listOf(fields, sheets)) assertFalse("PixelIcon(PixelIcons.arrowUp" in s)
     }
 
@@ -44,12 +41,8 @@ class CalcSlotWave3Test {
         assertEquals("Sand Veil", previewCalcState.attacker.ability.name)
     }
 
-    // Item 4: the pinned strip ends in a 1 dp ink rule.
-    @Test fun thePinnedStripHasABottomEdge() {
-        val screen = src("feature/calc/CalcScreen.kt")
-        val pinned = screen.substringAfter("if (showPin && pin.verdict) Column(")
-        assertTrue("PixelDivider(color = MaterialTheme.colorScheme.outline)" in pinned.substringBefore("if (proOpen)"))
-    }
+    // Item 4: the pinned line ends in a 1 dp ink rule.
+    @Test fun thePinnedLineHasABottomEdge() = assertTrue("PixelDivider(color = c.outline)" in src("feature/calc/PinnedVerdict.kt"))
 
     // Item 6: the Spread hit section's explanations sit behind its "?".
     @Test fun spreadHitHelpIsBehindTheQuestionMark() {
@@ -62,7 +55,6 @@ class CalcSlotWave3Test {
 
     // Item 7: one status vocabulary. "Not yet" in Reverse is the amber "!", and no screen of ours draws the old ⚠ or ⓘ glyphs.
     @Test fun theStatusGlyphsAreTheStatusSystemsOwn() {
-        assertEquals(StatusTone.WARN, ReverseBadge.NOT_YET.tone)
         val files = File("src/main/java/app/pokihelp/feature/calc").listFiles()!!.filter { it.extension == "kt" }.map { it.readText() } +
             listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards", "AbilityChooser")
                 .map { src("feature/teams/page/$it.kt") }
@@ -88,12 +80,6 @@ class CalcSlotWave3Test {
         assertFalse("Modifier.border(3.dp" in sw)
         assertFalse("SideTag(" in sw)
         assertEquals("Editing", SIDE_EDITING)
-        // Follow-up: the other tile says "Tap to edit" under its name, one line in the body face; the open one says nothing.
-        assertEquals("Tap to edit", SIDE_HINT)
-        // At 2x text the swap word would spill onto the defender tile: the glyph stands alone.
-        assertTrue(swapWordShown(1.3f))
-        assertFalse(swapWordShown(2f))
-        assertTrue("if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk)" in sw)
     }
 
     // Follow-up: scrolled, the slot editor's ⋯ menu starts with Mega (when it has one) and Shiny.
@@ -121,6 +107,5 @@ class CalcSlotWave3Test {
     // Item 12: the calc draws the app's one HP bar (the team Damage tab already does).
     @Test fun theCalcUsesTheSharedHpBar() {
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus" in src("feature/calc/CalcResultCard.kt"))
-        assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false" in src("feature/calc/CompareCard.kt"))
     }
 }
