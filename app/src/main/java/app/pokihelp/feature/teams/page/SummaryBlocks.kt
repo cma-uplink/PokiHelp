@@ -46,6 +46,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -157,7 +158,7 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
     }
     val exact = gradeView(score)
     val full = score.grade != null
-    val large = isLargeText()
+    val large = isLargeText() || LocalNarrowWindow.current // no room beside the grade: the button goes under it
     GradeRowFrame(gap = if (full) 10.dp else Spacing.md) {
         GradeTile(if (full) score.grade!!.name else "${score.filled}/$TEAM_SIZE", if (full) exact.tone else StatusTone.NEUTRAL, GradeSize.Large)
         Column(

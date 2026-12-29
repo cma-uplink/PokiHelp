@@ -32,7 +32,7 @@ class ChromeCaseTest {
     }
 
     @Test fun sheetHeadingsAreSentenceCase() {
-        val sheets = File(root, "feature/teams/TeamSheets.kt").readText()
+        val sheets = listOf("TeamSheets.kt", "NameDialog.kt").joinToString("\n") { File(root, "feature/teams/$it").readText() }
         assertTrue("Rename team" in sheets && "Imported with notes" in sheets)
         assertFalse("RENAME TEAM" in sheets || "IMPORTED WITH NOTES" in sheets)
     }
