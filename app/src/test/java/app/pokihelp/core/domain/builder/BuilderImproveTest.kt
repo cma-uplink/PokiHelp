@@ -149,6 +149,8 @@ class BuilderImproveTest {
             val o = run(r)
             sound(r, o)
             assertTrue("$style: ${o.verdict}", o.changes.isNotEmpty())
+            val end = applyChanges(ownerTeam, o.changes)
+            for (m in o.more) assertTrue("$style stays with ${m.from} -> ${m.to}", hasStyle(data, applyChanges(end, listOf(m)), style) { memberFacts(data, it) })
             if (style == BuilderStyle.WEATHER) {
                 val said = o.changes.map { it.reason }
                 assertTrue("the weather is named, not Tailwind: $said", said.any { "Sets " in it && " for the team" in it || "Gains from the team's" in it } && said.none { "Sets Tailwind" in it })

@@ -299,8 +299,10 @@ private class ImproveRun(
 
     // ---- rows
 
-    /** The rules of the game and the player's hold for [next], as [now] kept them. */
-    private fun fits(now: List<TeamSlot>, next: List<TeamSlot>) = guard.allows(next) && improveClash(data, next, now) == null
+    /** The rules of the game and the player's hold for [next], as [now] kept them; a team that plays the style asked for goes on playing it. */
+    private fun fits(now: List<TeamSlot>, next: List<TeamSlot>) = guard.allows(next) && improveClash(data, next, now) == null && (r.style == BuilderStyle.ANY || !styled(now) || styled(next))
+
+    private fun styled(slots: List<TeamSlot>) = hasStyle(data, slots, r.style) { memberFacts(data, it) }
 
     /** [rows] with what each adds to the team with all of them, in the full score of [on]. */
     private fun regained(on: DefaultTeamBrain, rows: List<Change>): List<Change> {
@@ -363,7 +365,9 @@ private class ImproveRun(
     private fun result(f: Found, blocked: Boolean): BuilderResult {
         // On the team as the player has it, marks and all; a row that does nothing there is no row.
         var changes = f.changes.map(guard::safe).filter { it.apply(r.slots[it.slot]) != r.slots[it.slot] }
+        val found = changes.size
         while (changes.isNotEmpty() && !fits(r.slots, applyChanges(r.slots, changes))) changes = changes.dropLast(1)
+        if (changes.size < found) changes = regained(b, changes)
         val end = applyChanges(r.slots, changes)
         val before = b.score(team)
         val bare = end.map { it.copy(locks = SlotLocks.NONE) }
