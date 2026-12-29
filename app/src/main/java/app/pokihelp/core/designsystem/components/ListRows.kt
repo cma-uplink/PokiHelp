@@ -72,22 +72,24 @@ fun listRowHeight(): Dp = (if (isLargeText()) 64.dp else Dense.spriteRowMin) - 1
 
 /**
  * One Pokémon in a ranking (A9-12): its rank and places moved, sprite, name with its types over one caption, the value with its
- * change, and the arrow. The row opens the Pokémon and is read as [spoken].
+ * change, and the arrow. The row opens the Pokémon and is read as [spoken]. In a list to choose from [arrow] is false and [clickLabel] says
+ * what a tap does; a Pokémon no source ranks has a null [rank].
  */
 @Composable
 fun RankedPokemonRow(
-    rank: Int, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    caption: String? = null, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, value: (@Composable ColumnScope.() -> Unit)? = null,
+    rank: Int?, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    caption: String? = null, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, arrow: Boolean = true, clickLabel: String = "Open $name",
+    value: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(onClickLabel = "Open $name", role = Role.Button, onClick = onClick).peekOnRow(spriteId)
+        modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick).peekOnRow(spriteId)
             .clearAndSetSemantics { contentDescription = spoken }.padding(top = 7.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.widthIn(min = if (isLargeText()) 28.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("$rank", style = t.label, maxLines = 1, softWrap = false)
+            Text(rank?.toString().orEmpty(), style = t.label, maxLines = 1, softWrap = false)
             rankMove?.invoke()
         }
         SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
@@ -97,7 +99,7 @@ fun RankedPokemonRow(
         }
         middle?.invoke()
         if (value != null) Column(horizontalAlignment = Alignment.End, content = value)
-        PixelGlyph(Glyphs.chevronRight, tint = soft)
+        if (arrow) PixelGlyph(Glyphs.chevronRight, tint = soft)
     }
 }
 

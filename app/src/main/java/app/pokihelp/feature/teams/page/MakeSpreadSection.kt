@@ -247,10 +247,10 @@ internal fun madeSpreadLine(m: MadeSpread): String {
 
 /** "Top 20 ▾": the shared Top 10–50 choice as one compact button, its options in the centred pop-up. */
 @Composable
-internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
+internal fun TopCountButton(count: Int, onCount: (Int) -> Unit, prefix: String = "Top") {
     var open by remember { mutableStateOf(false) }
     PixelButton(
-        "Top $count ▾", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1,
+        "$prefix $count ▾", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1,
         spokenText = "Against the top $count. Change",
     )
     if (open) app.pokihelp.core.designsystem.components.OptionsDialog("Top foes", app.pokihelp.core.data.TEAM_FOE_COUNTS.map { n ->
