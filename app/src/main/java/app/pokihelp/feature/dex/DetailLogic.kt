@@ -1,8 +1,13 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.data.TeamSlot
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import java.util.Locale
+import app.pokihelp.feature.pro.percentText
+import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.designsystem.components.BarSegment
-import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Ability
@@ -28,7 +33,6 @@ import app.pokihelp.feature.meta.LADDER_NOTE
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.meta.dateText
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.meta.trendOf
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.feature.pro.usageSourceText
@@ -39,16 +43,12 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.core.domain.weaknessGroups
-import app.pokihelp.feature.teams.page.MEGA_ABILITY_LEAD
-import app.pokihelp.feature.teams.page.megaAbilityLabel
 
 enum class DetailTab(val label: String) {
     STATS("Stats"), USAGE("Usage"), MATCHUPS("Matchups"), MOVES("Moves"),
 }
 
 enum class AbilitySlot(val label: String) { FIRST("Ability 1"), SECOND("Ability 2"), HIDDEN("Hidden") }
-
-val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill); [withSp] is it with the SP but a neutral nature. */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int, val withSp: Int = zeroSp)
@@ -62,11 +62,18 @@ data class DetailMeta(
     val shown: ShownUsage? = null,
 )
 
-/** One option and its share; [spriteId]/[type] for teammates. */
-data class ShareLine(val id: String, val label: String, val p: Double, val spriteId: String? = null, val type: String? = null)
+/** One option and its share; [spriteId]/[type] for teammates. [shown] is the short form a row draws where [label] is long; TalkBack reads [label]. */
+data class ShareLine(val id: String, val label: String, val p: Double, val spriteId: String? = null, val type: String? = null, val shown: String = label)
 
-/** Top-8 tournament teams that used this Pokémon: [teams] of [ofTeams], in [events] events; [best] "1st · Cup" lines. */
-data class TourPresence(val teams: Int, val ofTeams: Int, val events: Int, val best: List<String>)
+/**
+ * Top-8 tournament teams that used this Pokémon: [teams] of [ofTeams], in [events] of the [latest] tournaments; [best] "1st · Cup"
+ * lines. The lists are shares of those teams, most used first. [label], [source] and [url] credit the tournament file.
+ */
+data class TourPresence(
+    val teams: Int, val ofTeams: Int, val events: Int, val best: List<String>, val latest: Int = 0,
+    val items: List<ShareLine> = emptyList(), val abilities: List<ShareLine> = emptyList(), val moves: List<ShareLine> = emptyList(), val teammates: List<ShareLine> = emptyList(),
+    val label: String = "", val source: String = "", val url: String? = null,
+)
 
 /** One Pokémon's ladder numbers in one format. [trend] per [months], oldest first (null: absent that month). */
 data class UsageEntry(
@@ -83,13 +90,9 @@ data class UsageEntry(
 data class UsageView(
     val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
     val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
+    val upcoming: Boolean = false, // not in Champions yet
     val notInLiveList: Boolean = false, // live ranks are shown and do not list this Pokémon: say so under the live credit, not Smogon's file
-    val shortSource: String = "", // A10: the source and date on each section header, "live 25 Dec" or "Smogon Nov 2026"
 )
-
-/** A10: what a Usage section's header says after its title: what the percent is a share of, then the source and date. */
-internal fun shareHeaderTag(teammates: Boolean, shortSource: String): String =
-    (if (teammates) "share of its teams" else "share of its sets") + shortSource.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
 
 /** How many rows a Usage section shows before "Show all N" (B11). */
 internal const val USAGE_TOP_ROWS = 3
@@ -97,37 +100,36 @@ internal const val USAGE_TOP_ROWS = 3
 /** B11: the rows a Usage section shows: the top [USAGE_TOP_ROWS] until opened, every row once opened. */
 internal fun <T> usageRowsShown(rows: List<T>, open: Boolean): List<T> = if (open) rows else rows.take(USAGE_TOP_ROWS)
 
-/** B11: the opener under a cut Usage section, "Show all 7"; null when nothing is cut. */
-internal fun showAllText(total: Int): String? = if (total > USAGE_TOP_ROWS) "Show all $total" else null
-
 /**
- * B12: one meta Pokémon that hits the page's Pokémon super-effectively with a type of its own: its usage [rank] (a rank only, never
- * a share) and the [hits] types, its own, that hit for ×2 or more.
+ * B12: one meta Pokémon that hits the page's Pokémon super-effectively: its usage [rank] (a rank only, never a share), the [hits]
+ * that do ×2 or more (its own types and its usual moves, as [usualHits]) and the [best] of them.
  */
-data class MetaAttacker(val id: String, val name: String, val spriteId: String, val type: String, val rank: Int, val hits: List<String>)
+data class MetaAttacker(val id: String, val name: String, val spriteId: String, val type: String, val rank: Int, val hits: List<MetaHit>, val best: BestHit? = null)
 
 /** B12: the attackers and where their ranks come from, for the Matchups footer. */
 data class MetaAttackers(val list: List<MetaAttacker>, val label: String, val source: String, val url: String)
 
 /**
  * The most used Pokémon (the top [top] of the usage list the app shows) that hit [species] for ×2 or more with one of their own
- * types (the ability rule of [damageTaken]), most used first, at most [take]. Its own species and forms are left out. Null without
+ * types or usual moves (the ability rule of [damageTaken]), most used first, at most [take]. Its own species and forms are left out. Null without
  * a usage list.
  */
-fun metaAttackers(meta: DetailMeta, species: Species, data: GameData, top: Int = 40, take: Int = 5): MetaAttackers? {
+fun metaAttackers(meta: DetailMeta, species: Species, data: GameData, top: Int = META_ROWS_TOP, take: Int = 5): MetaAttackers? {
     val source = dexRankSource(meta.shown, meta.usage) ?: return null
     val f = meta.shown?.format ?: return null
+    val file = if (meta.doubles) meta.usage?.doubles else meta.usage?.singles
     val list = f.pokemon.sortedBy { it.rank }.take(top).mapNotNull { m ->
         val s = data.speciesById[m.id]?.takeIf { it.num != species.num } ?: return@mapNotNull null
-        val hits = s.types.filter { damageTaken(data.typeChart, species, it) >= 2.0 }
-        if (hits.isEmpty()) null else MetaAttacker(s.id, displayName(s), s.spriteId, s.types.first(), m.rank, hits)
+        val moves = m.moves.ifEmpty { file?.pokemon?.firstOrNull { it.id == m.id }?.moves.orEmpty() }.map { it.id to it.p }
+        val hits = usualHits(s, moves, data).map { it to damageTaken(data.typeChart, species, it.type) }.filter { it.second >= 2.0 }
+        if (hits.isEmpty()) null else MetaAttacker(s.id, displayName(s), s.spriteId, s.types.first(), m.rank, hits.map { it.first }, bestHit(hits))
     }.distinctBy { it.id }.take(take)
     return MetaAttackers(list, source.label, source.source, source.url)
 }
 
 /** B13: the Moves tab's orders. [label] on the Sort button. */
 enum class MoveSort(val label: String, val spoken: String) {
-    POWER("Power", "Power, damaging and same-type first"), NAME("Name", "Name"), ACCURACY("Accuracy", "Accuracy"), COMMON("Common first", "Common moves first"),
+    POWER("Power", "Power, damaging and same-type first"), ACCURACY("Accuracy", "Accuracy"), PP("PP", "PP"), NAME("Name", "Name"), COMMON("Most used", "Most used first"),
 }
 
 /** How many of its most used moves get the "Common" tag (B13). */
@@ -136,15 +138,19 @@ internal const val COMMON_MOVES = 8
 /** B13: the ids of the moves its usage sets carry most, [COMMON_MOVES] at most; empty without usage numbers. */
 fun commonMoveIds(usage: UsageView?): Set<String> = usage?.entry?.moves.orEmpty().sortedByDescending { it.p }.take(COMMON_MOVES).mapTo(LinkedHashSet()) { it.id }
 
-/** B13: [moves] (already in [learnsetMoves] order) matching [query] by name, in [sort] order; stable, so a tie keeps the power order. */
-fun sortAndSearchMoves(moves: List<Move>, query: String, sort: MoveSort, common: Set<String>): List<Move> {
+/** The ids of all the moves its usage sets carry, most used first. */
+fun usedMoveIds(usage: UsageView?): List<String> = usage?.entry?.moves.orEmpty().sortedByDescending { it.p }.map { it.id }
+
+/** B13: [moves] (already in [learnsetMoves] order) matching [query] by name, in [sort] order ([used]: most used first); stable, so a tie keeps the power order. */
+fun sortAndSearchMoves(moves: List<Move>, query: String, sort: MoveSort, used: Collection<String>): List<Move> {
     val q = query.trim().replace(" ", "")
     val found = if (q.isEmpty()) moves else moves.filter { it.name.replace(" ", "").contains(q, ignoreCase = true) }
     return when (sort) {
         MoveSort.POWER -> found
         MoveSort.NAME -> found.sortedBy { it.name }
         MoveSort.ACCURACY -> found.sortedByDescending { it.accuracy ?: 101 } // never-miss moves first
-        MoveSort.COMMON -> found.sortedBy { if (it.id in common) 0 else 1 }
+        MoveSort.PP -> found.sortedByDescending { it.pp }
+        MoveSort.COMMON -> used.withIndex().associate { it.value to it.index }.let { place -> found.sortedBy { place[it.id] ?: Int.MAX_VALUE } }
     }
 }
 
@@ -152,7 +158,18 @@ fun sortAndSearchMoves(moves: List<Move>, query: String, sort: MoveSort, common:
 internal fun usageNotes(usage: UsageView): List<String> = when {
     usage.notInLiveList -> listOfNotNull(usage.regulationNote)
     usage.rankOnly -> listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
-    else -> listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")
+    else -> listOfNotNull(LADDER_NOTE, usage.entry?.let(::usageSummary), usage.regulationNote, "Updated ${dateText(usage.updated)}.")
+}
+
+/** What the headline leaves out: "Last month 35.6%. Lead share 8.0%." */
+internal fun usageSummary(e: UsageEntry): String =
+    (e.prevUsage?.let { "Last month ${percentText(it)}." } ?: "Not used last month.") + e.lead?.let { " Lead share ${percentText(it)}." }.orEmpty()
+
+/** The change beside the rank, without its arrow: "−2.3" share points, "4" places, or "New". */
+internal fun rankMoveText(m: MoverRow): String = when {
+    m.kind == Mover.NEW -> "New"
+    m.places -> "${abs(m.delta).roundToInt()}"
+    else -> (if (m.kind == Mover.RISING) "+" else "\u2212") + String.format(Locale.ROOT, "%.1f", abs(m.delta) * 100)
 }
 
 /** Whether the Usage tab's footer line can hold [usageNotes] as its details: not live data's credit block, nor the Sample tag (they have none). */
@@ -184,10 +201,10 @@ data class DetailInputs(
     val plus: Stat? = null,
     val minus: Stat? = null,
     val picked: Nature? = null, // the nature last picked, kept so a neutral one (Docile...) shows as itself; plus/minus follow it
-    val spStat: Stat = Stat.ATK,
-    val moveType: String? = null,
+    val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
     val kinds: Set<MoveKind> = emptySet(),
+    val commonOnly: Boolean = false, // only the moves tagged "Common"
     val openedId: String = speciesId, // shared-element key: stays the opened species while the form changes
     val moveQuery: String = "", // B13: the Moves tab's search
     val moveSort: MoveSort = MoveSort.POWER, // B13: the Moves tab's order
@@ -207,14 +224,13 @@ data class DetailUiState(
     val matchups: List<Pair<Double, List<String>>>,
     val moves: List<Move>,
     val shownMoves: List<Move>,
-    val moveTypes: List<String>,
     val abilities: List<AbilityRow>,
     val megaNotes: List<MegaNote>,
     val usage: UsageView?,
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
-    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
+    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the filter sheet: every kind, counted over the Type and Category result
     val commonMoves: Set<String> = emptySet(), // B13: the moves tagged "Common"
     val attackers: MetaAttackers? = null, // B12: top meta attackers that hit it super-effectively
     val targets: MetaTargets? = null, // wave 3 item 21: top meta Pokémon it hits super-effectively (the default view)
@@ -232,10 +248,10 @@ fun formGroup(data: GameData, species: Species): List<Species> {
     return listOfNotNull(root) + data.species.filter { it.isMega && it.baseSpecies == baseId }
 }
 
-/** "Base", "Mega", "Mega X", "Curly Mega"... */
 /** Whether a team can be built around [species]: Champions legal and not a battle-only forme (a Mega form is fine). */
 fun canBuildAround(species: Species): Boolean = species.status == "legal" && !species.isBattleOnly
 
+/** "Base", "Mega", "Mega X", "Curly Mega"... */
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
 
 /** "#445", "#3": no leading zeros (B7). */
@@ -267,8 +283,8 @@ fun learnsetMoves(data: GameData, species: Species): List<Move> =
         .sortedWith(compareBy({ it.category == "Status" }, { it.type !in species.types }, { -it.power }, { it.name }))
 
 /** No type and no categories selected means "all". */
-fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>, kinds: Set<MoveKind> = emptySet()): List<Move> =
-    filterKinds(moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }, kinds)
+fun filterMoves(moves: List<Move>, types: Set<String>, categories: Set<String>, kinds: Set<MoveKind> = emptySet()): List<Move> =
+    filterKinds(moves.filter { (types.isEmpty() || it.type in types) && (categories.isEmpty() || it.category in categories) }, kinds)
 
 fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abilityId) {
     species.abilities.slot0 -> AbilitySlot.FIRST
@@ -293,24 +309,15 @@ fun abilityHolders(data: GameData, abilityId: String): List<Pair<Species, Abilit
 fun moveLearners(data: GameData, moveId: String): List<Species> =
     data.species.filter { it.battleOnly == null && moveId in it.learnset }
 
-/** A Mega form of the page's Pokémon: its [form] name ("Mega Garchomp") and its fixed [ability]. */
-data class MegaNote(val form: String, val ability: Ability)
+/** A Mega form of the page's Pokémon: the [tag] on its ability ("Mega", or "Mega X" where there are two) and its fixed [ability]. */
+data class MegaNote(val tag: String, val ability: Ability)
 
 /** The group's Mega forms and their fixed abilities, for a base form's page (none on a Mega's own page). An ability missing from the data keeps its id as its name, as in the team editor. */
 fun megaNotes(data: GameData, group: List<Species>, species: Species): List<MegaNote> =
     if (species.isMega) emptyList() else group.filter { it.isMega }.map { m ->
         val id = m.abilities.slot0
-        MegaNote(displayName(m), data.abilitiesById[id] ?: Ability(id, id, ""))
+        MegaNote(formLabel(m), data.abilitiesById[id] ?: Ability(id, id, ""))
     }
-
-/**
- * The Abilities section's Mega lines, each with the length of its plain lead (the rest, the ability's name, is set in SemiBold).
- * One Mega: the team editor's own line ([megaAbilityLabel], "After Mega Evolving: Sand Force"). Several: each names its form
- * ("Mega Garchomp Z: Levitate"), so two lines never read alike.
- */
-fun megaAbilityLines(notes: List<MegaNote>): List<Pair<String, Int>> =
-    if (notes.size == 1) listOf(megaAbilityLabel(notes[0].ability) to MEGA_ABILITY_LEAD.length)
-    else notes.map { "${it.form}: ".let { lead -> lead + it.ability.name to lead.length } }
 
 /** "Adamant:2/32/0/0/0/32" -> "Adamant · 2 HP / 32 Atk / 32 Spe"; zero stats left out; anything malformed as it is. */
 fun spreadText(spread: String): String {
@@ -320,16 +327,39 @@ fun spreadText(spread: String): String {
     return "${natureNamed(nature)?.displayName ?: nature.trim()} · ${parts.ifEmpty { "no SP" }}" // a Hardy spread shows as Serious
 }
 
+/** What a row shows of [spreadText]: "Adamant · 32 Atk 32 Spe". A last point or two beside two full stats is left out. */
+fun spreadShown(spread: String): String {
+    val (nature, numbers) = spreadText(spread).split(" · ").takeIf { it.size == 2 } ?: return spread
+    val parts = numbers.split(" / ")
+    fun points(p: String) = p.substringBefore(' ').toIntOrNull() ?: 0
+    val main = parts.filter { points(it) > SPARE_POINTS }
+    return "$nature · ${(if (main.size >= 2) main else parts).joinToString(" ")}"
+}
+
+private const val SPARE_POINTS = 2
+
 /** Tournament teams using [species]: a base counts every slot of its species, a Mega only the slots holding its stone. Null without a tournament file. */
-fun tourPresence(file: TournamentFile?, species: Species): TourPresence? {
+fun tourPresence(file: TournamentFile?, species: Species, data: GameData): TourPresence? {
     val all = file?.tournaments?.flatMap { t -> t.teams.map { t to it } } ?: return null
     if (all.isEmpty()) return null
-    fun uses(team: TourTeam) = team.slots.any { s ->
-        if (species.isMega) s.speciesId == species.baseSpecies && s.item == species.megaItem else s.speciesId == species.id
-    }
-    val hits = all.filter { uses(it.second) }
+    fun mine(s: TeamSlot) = if (species.isMega) s.speciesId == species.baseSpecies && s.item == species.megaItem else s.speciesId == species.id
+    val hits = all.filter { (_, team) -> team.slots.any(::mine) }
+    /** The share of its teams each id is on, most first; [line] is null for an id the data does not know. */
+    fun shares(ids: (TourTeam) -> List<String>, line: (String, Double) -> ShareLine?): List<ShareLine> =
+        hits.flatMap { ids(it.second).distinct() }.groupingBy { it }.eachCount().entries
+            .sortedWith(compareBy({ -it.value }, { it.key })).mapNotNull { (id, n) -> line(id, n.toDouble() / hits.size) }
+    fun own(of: (TeamSlot) -> List<String>): (TourTeam) -> List<String> = { team -> team.slots.filter(::mine).flatMap(of) }
     val best = hits.sortedWith(compareBy({ it.second.placing }, { -it.first.players }, { it.first.id })).take(3).map { (t, team) -> "${ordinal(team.placing)} · ${t.name}" }
-    return TourPresence(hits.size, all.size, hits.map { it.first.id }.distinct().size, best)
+    return TourPresence(
+        hits.size, all.size, hits.map { it.first.id }.distinct().size, best, latest = file.tournaments.size,
+        items = shares(own { listOfNotNull(it.item) }) { id, p -> data.itemsById[id]?.let { ShareLine(id, it.name, p) } },
+        abilities = shares(own { listOfNotNull(it.ability) }) { id, p -> data.abilitiesById[id]?.let { ShareLine(id, it.name, p) } },
+        moves = shares(own { it.moves.filterNotNull() }) { id, p -> data.movesById[id]?.let { ShareLine(id, it.name, p) } },
+        teammates = shares({ team -> team.slots.filterNot(::mine).mapNotNull { it.speciesId } }) { id, p ->
+            data.speciesById[id]?.let { ShareLine(id, displayName(it), p, it.spriteId, it.types.first()) }
+        },
+        label = file.label, source = file.source, url = file.sourceUrl,
+    )
 }
 
 /** [m]'s numbers in [f]; fields the source lacks (live data has no trend, spreads or teammates) come out empty. */
@@ -341,7 +371,7 @@ private fun usageEntry(f: UsageFormat, m: UsageMon, meta: DetailMeta, data: Game
         items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name ?: meta.regulations?.recordedName(id)?.let { "$it (removed)" } },
         abilities = named(m.abilities) { data.abilitiesById[it]?.name },
         moves = named(m.moves) { data.movesById[it]?.name },
-        spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p) },
+        spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p, shown = spreadShown(it.spread)) },
         teammates = m.teammates.mapNotNull { s -> data.speciesById[s.id]?.let { ShareLine(s.id, displayName(it), s.p, it.spriteId, it.types.first()) } },
         otherItems = m.otherItems, otherSpreads = m.otherSpreads,
     )
@@ -376,8 +406,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     return UsageView(
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
-        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null,
-        shortSource = if (file.label == SAMPLE_LABEL) SAMPLE_LABEL else "${file.label} ${monthText(f.month)}",
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null, upcoming = species.isUpcoming,
     )
 }
 
@@ -388,8 +417,7 @@ private fun liveView(meta: DetailMeta, species: Species, data: GameData, shown: 
         formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
         source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
         updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
-        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList,
-        shortSource = "live ${dateText(shown.updated.orEmpty())}",
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList, upcoming = species.isUpcoming,
     )
 }
 
@@ -405,9 +433,9 @@ fun buildDetail(
     val group = formGroup(data, species)
     val moves = learnsetMoves(data, species)
     // Type and Category first, once: the shown list narrows it by kind, and the kind chips count within it.
-    val typed = filterMoves(moves, inputs.moveType, inputs.categories)
     val usageView = usage(species)
     val common = commonMoveIds(usageView)
+    val typed = filterMoves(moves, inputs.moveTypes, inputs.categories).filter { !inputs.commonOnly || it.id in common }
     return DetailUiState(
         inputs = inputs,
         species = species,
@@ -421,9 +449,8 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = sortAndSearchMoves(filterKinds(typed, inputs.kinds), inputs.moveQuery, inputs.moveSort, common),
-        kindChips = kindChips(typed, inputs.kinds, meta.doubles),
-        moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
+        shownMoves = sortAndSearchMoves(filterKinds(typed, inputs.kinds), inputs.moveQuery, inputs.moveSort, usedMoveIds(usageView)),
+        kindChips = kindOptions(typed, inputs.kinds, meta.doubles),
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
         usage = usageView,
@@ -434,15 +461,6 @@ fun buildDetail(
         targets = metaTargets(meta, species, data, usageView),
         matchupSets = matchupSets(meta),
     )
-}
-
-/** Which parts of the stat bars apply, in legend order (nothing when no SP or nature applies; else the stat itself first): SP when any SP is on, a nature raise or drop when a row shows one. */
-fun statLegendKinds(rows: List<StatRow>): List<BarSegmentKind> = buildList {
-    if (rows.none { it.withSp > it.zeroSp || it.value != it.withSp }) return@buildList
-    add(BarSegmentKind.BASE)
-    if (rows.any { it.withSp > it.zeroSp }) add(BarSegmentKind.SP)
-    if (rows.any { it.value > it.withSp }) add(BarSegmentKind.NATURE_UP)
-    if (rows.any { it.value < it.withSp }) add(BarSegmentKind.NATURE_DOWN)
 }
 
 fun StatRow.segments(max: Int = 255): List<BarSegment> = statBarSegments(zeroSp, withSp, value, max)

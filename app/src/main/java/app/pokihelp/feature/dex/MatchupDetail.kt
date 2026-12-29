@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.koBadgeBand
+import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -114,6 +116,7 @@ internal fun spWords(sp: app.pokihelp.core.data.Stats): String =
 data class MoveLine(
     val moveId: String, val name: String, val type: String, val minPercent: Double, val maxPercent: Double, val ko: String,
     val effectiveness: Double, val notes: List<String>, val strongest: Boolean = false,
+    val category: String = "", val band: KoBand = KoBand.SURVIVES, val hp: String = "",
 ) {
     val range: String get() = formatRange(minPercent, maxPercent)
 }
@@ -121,6 +124,9 @@ data class MoveLine(
 /** The KO in the calc's words: "OHKO", "2HKO", "56.3% chance to OHKO", "Survives 5+ hits", "No effect". */
 fun koText(ko: KoResult?, immune: Boolean): String =
     if (!immune && ko != null && ko.chance >= 1.0) badgeText(ko) else verdictOf(ko, immune).text
+
+/** KO words as the boards have them: "56% chance to OHKO" is "56% OHKO", "3HKO" is "3 hits". */
+internal fun koLabel(ko: String): String = ko.replace(" chance to ", " ").replace(Regex("""^([3-9])HKO$"""), "$1 hits")
 
 /** "OHKO", "2HKO". */
 internal fun koWord(hits: Int): String = if (hits == 1) "OHKO" else "${hits}HKO"
@@ -167,6 +173,10 @@ data class MatchupDetail(
     val view: MetaView, val page: MatchupSet, val other: MatchupSet, val attacker: MatchupSet, val defender: MatchupSet,
     val best: List<MoveLine>, val reply: MoveLine?, val speed: String, val trickRoom: String?,
     val verdict: String, val edge: Edge, val source: String, val field: String, val calc: CalcInputs?,
+    /** The Speed row in short: "Garchomp first" (or "Speed tie") and both Speeds, the page's first. [byPriority]: a move's priority decided it, as [speed] says. */
+    val first: String = "", val speeds: String = "", val byPriority: Boolean = false,
+    /** What the closed Sets row says; null: where the two sets come from. */
+    val setsAre: String? = null,
 )
 
 /**
@@ -220,6 +230,8 @@ fun matchupDetail(data: GameData, pageId: String, otherId: String, view: MetaVie
     return MatchupDetail(
         view, page, other, atk, def, best, theirs?.let { moveLine(data, it, atk.side, field) }, speed, trickRoom, verdict, edge,
         sourceText(page, other), fieldText(data, field, listOf(atk, def)), calc,
+        first = when (order) { Order.FIRST -> "${atk.name} first"; Order.LAST -> "${def.name} first"; else -> "Speed tie" },
+        speeds = if (atk === page) "$sA vs $sD" else "$sD vs $sA", byPriority = byPriority,
     )
 }
 
@@ -239,7 +251,9 @@ internal fun moveLine(data: GameData, h: Hit, target: Side, field: Field, strong
         h.catch?.let(::add)
         if (immune) blockedReason(data, h.damage)?.takeIf { it != "fails" }?.let { add("blocked by $it") }
     }
-    return MoveLine(h.move.id, h.move.name, h.move.type, h.damage.minPercent, h.damage.maxPercent, koText(h.ko, immune), h.damage.effectiveness, notes, strongest)
+    return MoveLine(h.move.id, h.move.name, h.move.type, h.damage.minPercent, h.damage.maxPercent, koText(h.ko, immune), h.damage.effectiveness, notes, strongest,
+        category = h.move.category, band = verdictOf(h.ko, immune).let { koBadgeBand(it.kind, h.ko?.hits) }, hp = "${h.damage.min}–${h.damage.max} of ${h.damage.defenderHp} HP",
+    )
 }
 
 /**
@@ -273,9 +287,9 @@ private val TERRAIN_WORDS = mapOf(
 
 /**
  * What the numbers assume: "No boosts, no field", or the weather and terrain an ability brings ("No boosts · Sun from Drought"),
- * and "Intimidate not applied" when either side has it.
+ * and "Intimidate not applied" when either side has it ([intimidateCounts]: the numbers do count it).
  */
-internal fun fieldText(data: GameData, field: Field, sides: List<MatchupSet>): String {
+internal fun fieldText(data: GameData, field: Field, sides: List<MatchupSet>, intimidateCounts: Boolean = false): String {
     fun from(setters: Map<String, *>, value: Any) = sides.firstOrNull { setters[it.abilityId] == value }?.ability
     val parts = listOfNotNull(
         WEATHER_WORDS[field.weather]?.let { w -> from(WEATHER_SETTERS, field.weather)?.let { "$w from $it" } ?: w },
@@ -283,7 +297,7 @@ internal fun fieldText(data: GameData, field: Field, sides: List<MatchupSet>): S
     )
     val base = if (parts.isEmpty()) "No boosts, no field" else (listOf("No boosts") + parts).joinToString(" · ")
     val intimidate = sides.any { it.abilityId == "intimidate" }
-    return if (intimidate) "$base · Intimidate not applied" else base
+    return if (!intimidate) base else if (intimidateCounts) "$base · Intimidate counts" else "$base · Intimidate not applied"
 }
 
 /** "Pikachu's", "Iron Hands'". */

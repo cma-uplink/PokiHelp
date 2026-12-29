@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
@@ -171,6 +172,8 @@ fun TeamPage(
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     var foeSet by remember { mutableStateOf<Foe?>(null) } // the Damage tab's foe set, open as a full page
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+    val slotAsked by TeamSlotRequest.asked.collectAsStateWithLifecycle()
+    LaunchedEffect(state.team.id, slotAsked) { TeamSlotRequest.take(state.team.id)?.takeIf { it in state.slots.indices }?.let { edit(it, null) } } // "Open" on "Added … to …"
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 

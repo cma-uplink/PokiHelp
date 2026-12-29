@@ -11,7 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.Motion
@@ -22,6 +22,7 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,8 +91,9 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
     onOpenCounters: (String) -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null, // J5: the ability page; null keeps the sheet
-    onBuildAround: ((String) -> Unit)? = null, // Best 6 around this species; null hides the Stats tab's button
+    onBuildAround: ((String) -> Unit)? = null, // the guided build around this species; null hides the Stats tab's row
     onOpenMatchup: ((CalcInputs) -> Unit)? = null, // a Matchups meta row's "Open in Calc"; null hides the button
+    onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, // "Added … to …" with its Open
 ) {
     if (speciesId !in data.speciesById) {
         DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
@@ -137,7 +139,7 @@ fun DetailScreen(
         onOpenAbility = onOpenAbility,
         // Only a Pokémon a team can hold (legal, not a battle-only forme); a Mega passes its own id and the brain maps it.
         onBuildAround = onBuildAround?.takeIf { canBuildAround(state.species) }?.let { open -> { open(state.species.id) } },
-        onOpenMatchup = onOpenMatchup,
+        onOpenMatchup = onOpenMatchup, onAdded = onAdded,
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -167,6 +169,7 @@ fun DetailContent(
     onOpenAbility: ((String) -> Unit)? = null,
     onBuildAround: (() -> Unit)? = null,
     onOpenMatchup: ((CalcInputs) -> Unit)? = null,
+    onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) },
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -174,6 +177,7 @@ fun DetailContent(
     var adding by rememberSaveable { mutableStateOf(false) } // B8/A3: the team list for "Add to team"
     val canAdd = remember(data, state.species.id) { newMemberSlot(data, state.species.id) != null }
     val onAddToTeam = { if (canAdd) adding = true else onMessage("${state.name} can't go on a team yet.") }
+    val taps = HeroTaps(onBack, onOpenInCalc, onCompare, onMessage, onAddToTeam) { viewer = true }
     val listState = rememberLazyListState()
     var heroPx by remember { mutableIntStateOf(0) }
     var barPx by remember { mutableIntStateOf(0) }
@@ -201,30 +205,6 @@ fun DetailContent(
             listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
         }
     }
-    // Wave 3 item 3: beside a list the page opens collapsed (the one-row header over the tabs), so the tab's content shows at
-    // once and the hero is a scroll up away. Once per page, set again with the header's real height once it has drawn.
-    var openedCollapsed by rememberSaveable { mutableStateOf(!beside) }
-    // A short tab gets room at its end, so it still scrolls far enough for the one-row header to take over: the tabs and what
-    // follows fill at least the pane below that header.
-    var fillerPx by remember { mutableIntStateOf(0) }
-    // Measured only while the end of the list is on screen (else kept), afresh for each tab.
-    if (beside) LaunchedEffect(listState, state.inputs.tab) {
-        fillerPx = 0
-        snapshotFlow {
-            val info = listState.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()
-            val tabs = info.visibleItemsInfo.firstOrNull { it.index == 1 }
-            if (last == null || tabs == null || last.index != info.totalItemsCount - 1) null else (last.offset + last.size - tabs.offset) to info.viewportSize.height
-        }.collect { fit ->
-            fit?.let { (content, viewport) -> fillerPx = (viewport - (if (barPx > 0) barPx else barEstimate) - (content - fillerPx)).coerceAtLeast(0) }
-        }
-    }
-    LaunchedEffect(heroPx, barPx, fillerPx) {
-        if (!openedCollapsed && heroPx > 0) {
-            listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
-            if (barPx > 0) openedCollapsed = true
-        }
-    }
     // Item 11: the tab's content is items of the one list, so each of them takes the tab-content wrapper; the hero and the tabs
     // above stay still while the swipe nudge and the step-in move only the tab (layout untouched, so the Moves list stays lazy).
     val tabMotion = rememberTabMotion(state.inputs.tab.ordinal)
@@ -235,14 +215,15 @@ fun DetailContent(
     }
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalWideDetail provides (beside && maxWidth >= WIDE_HERO_FROM)) {
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }, motion = tabMotion),
         state = listState,
     ) {
         item(contentType = "hero") {
-            HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }, onAddToTeam, canAdd) { viewer = true }
+            HeroHeader(state, actions, taps, Modifier.onSizeChanged { heroPx = it.height }, canAdd)
         }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
@@ -252,24 +233,25 @@ fun DetailContent(
             DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets, matchupHost) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
-        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp + with(density) { fillerPx.toDp() })) }
+        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
     // D12: once the hero has left the top, one header row and the tabs fade in over the list (they snap under reduced motion).
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)
     AnimatedVisibility(collapsed, enter = fadeIn(fade), exit = fadeOut(fade)) {
         Column(Modifier.fillMaxWidth()) {
-            CollapsedHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { barPx = it.height }, onAddToTeam)
+            CollapsedHeader(state, actions, taps, Modifier.onSizeChanged { barPx = it.height })
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } }
         }
     }
     // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.
-    val heroTint = headerTint(state).tint
+    val heroTint = headerTint(state)
     Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(heroTint))
+    }
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
     if (viewer) SpriteViewer(data, state.species, state.inputs.shiny) { viewer = false }
-    if (adding) AddToTeamSheet(data, state.species.id, onMessage) { adding = false }
+    if (adding) AddToTeamSheet(data, state.species.id, onMessage, onAdded) { adding = false }
 }
 
 /** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */

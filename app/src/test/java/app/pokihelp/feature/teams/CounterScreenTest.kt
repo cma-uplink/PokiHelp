@@ -1,26 +1,32 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.dex.Edge
+import app.pokihelp.feature.speed.Order
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.pokihelp.core.data.meta.asBest
-import app.pokihelp.core.designsystem.components.StatusTone
 
 class CounterScreenTest {
     private val data = RealData.data
@@ -105,8 +111,111 @@ class CounterScreenTest {
         val row = state(CounterChoice("garchomp", "a")).rows.single()
         assertEquals("Outspeeds · ${row.threatSpeed + 1} vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST, speed = row.threatSpeed + 1)))
         assertEquals("Moves first with priority · 50 vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST, speed = 50)))
-        assertEquals("HP 2 · Atk 32 · Spe 32", spSummary(Stats(2, 32, 0, 0, 0, 32)))
+        assertEquals("2 HP · 32 Atk · 32 Spe", spSummary(Stats(2, 32, 0, 0, 0, 32)))
         assertEquals("No SP", spSummary(Stats.ZERO))
+    }
+
+    @Test fun aRowSaysBothHitsInALineEach() {
+        val eq = data.movesById.getValue("earthquake")
+        fun hit(dmg: Int, ko: KoResult?, uses: Int?, catch: String? = null) = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { dmg }, 200, 1.0))), ko, uses, catch = catch)
+        assertEquals("Earthquake 120–120% · OHKO", hitLine(hit(240, KoResult(1, 1.0), 1), "None"))
+        assertEquals("Earthquake 99–99% · 2HKO · charges first", hitLine(hit(199, KoResult(2, 1.0), 2, "charges first"), "None")) // rounded down: 99.5% is no KO
+        assertEquals("None", hitLine(null, "None"))
+        assertEquals("81% OHKO", koShort(hit(200, KoResult(1, 0.8125), 1)))
+        assertEquals("1% OHKO", koShort(hit(190, KoResult(1, 0.004), 2)))
+        assertEquals("3 hits", koShort(hit(80, KoResult(3, 1.0), 3))); assertEquals("no KO", koShort(hit(4, null, null)))
+    }
+
+    @Test fun theSpeedLineNamesWhoMovesFirst() {
+        val row = state(CounterChoice("garchomp", "a")).rows.single().copy(speed = 100, threatSpeed = 253)
+        assertEquals("Garchomp first · 253 vs 100", firstLine(row.copy(order = app.pokihelp.feature.speed.Order.LAST), "Garchomp"))
+        assertEquals("Weavile first by priority · 100 vs 253", firstLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST), "Garchomp"))
+        assertEquals("Both 253", firstLine(row.copy(order = app.pokihelp.feature.speed.Order.TIE, speed = 253), "Garchomp"))
+        assertEquals("Their Weavile first · 253 vs 100", firstLine(row.copy(order = app.pokihelp.feature.speed.Order.LAST), "Weavile"))
+    }
+
+    @Test fun theThreatsSetReadsOnOneLine() {
+        val b = state(CounterChoice("garchomp", null)).build!!
+        assertEquals("Choice Scarf · Jolly · 32 Atk 32 Spe", setCaption(data, b))
+        assertEquals("No item · Jolly · No SP", setCaption(data, b.copy(item = null, sp = Stats.ZERO)))
+    }
+
+    /** The best counters: only wins, by the row's own judge, one row a Pokémon, none the user marked Don't suggest. */
+    @Test fun bestCountersWinAndRespectDontSuggest() {
+        val few = listOf("weavile", "snorlax", "garchomp", "incineroar").map(data.speciesById::getValue)
+        val build = state(CounterChoice("garchomp", null)).build!!
+        val best = bestCounters(data, build, true, few, format)!!
+        assertTrue(best.rows.isNotEmpty())
+        assertTrue(best.rows.all { verdictWord(it) == "Wins" })
+        assertEquals(best.rows.size, best.rows.map { it.species.id }.distinct().size)
+        val first = best.rows.first().species.id
+        assertTrue(bestCounters(data, build, true, few, format, skip = setOf(first))!!.rows.none { it.species.id == first })
+    }
+
+    /** Beside a one-hit KO move its other moves are tested, on the set the row then opens. */
+    @Test fun aLuckyMoveDoesNotCostAPokemonItsPlace() {
+        val build = state(CounterChoice("garchomp", null)).build!!
+        val best = bestCounters(data, build, true, roster, format)!!.rows.first { "sheercold" in it.species.learnset || "fissure" in it.species.learnset || "guillotine" in it.species.learnset || "horndrill" in it.species.learnset }
+        val lucky = listOf("sheercold", "fissure", "guillotine", "horndrill").first { it in best.species.learnset }
+        val slot = prefillBuild(data, best.species.id, format)!!.first
+        val moves = listOf(best.dealt!!.move.id, lucky)
+        val mon = chompMon.copy(id = best.species.id, abilities = listOf(Share(slot.ability!!, 1.0)), items = slot.item?.let { listOf(Share(it, 1.0)) }.orEmpty(), moves = moves.map { Share(it, 1.0) })
+        val out = bestCounters(data, build, true, listOf(best.species), format.copy(pokemon = listOf(chompMon, mon)))!!
+        val row = out.rows.single()
+        assertEquals(moves[0], row.dealt!!.move.id)
+        assertTrue(moves[0] in out.slots[row.index].moves)
+    }
+
+    /** Live data has an order, no share; Smogon's shares name it. */
+    @Test fun sharesNameTheirSource() {
+        assertEquals("share of its sets · Smogon", sharesCaption(state(CounterChoice("garchomp", null))))
+        val live = buildCounterState(data, CounterChoice("garchomp", null), teams, true, roster, BestUsage(format.copy(rankOnly = true), label = null, updated = "2026-12-26"))
+        assertTrue(live.rankOnly); assertEquals("most used first", sharesCaption(live))
+    }
+
+    /** An open matchup is found again by its key, with the numbers of now. */
+    @Test fun anOpenMatchupIsFoundAgain() {
+        val s = state(CounterChoice("garchomp", "a", compare = true))
+        val p = teamPair(s, rowKey(s.rows.single()))!!
+        assertEquals("weavile", p.slot.speciesId); assertEquals(s.rowsB.single(), p.b)
+        assertNull(teamPair(state(CounterChoice("garchomp", "b")), rowKey(s.rows.single())))
+        assertNull(bestPair(null, "weavile"))
+    }
+
+    /** A one-hit KO move lands three times in ten: a win by it is no counter. */
+    @Test fun bestCountersNeverRestOnLuck() {
+        val build = state(CounterChoice("garchomp", null)).build!!
+        // Every Pokémon that learns one plays Fissure or Sheer Cold and nothing else.
+        val luckOnly = roster.mapNotNull { s ->
+            listOf("fissure", "sheercold").firstOrNull { it in s.learnset }?.let { chompMon.copy(id = s.id, moves = listOf(Share(it, 1.0))) }
+        }
+        val format = format.copy(pokemon = listOf(chompMon) + luckOnly)
+        val slots = roster.mapNotNull { prefillBuild(data, it.id, format)?.first }
+        val threat = threatOf(data, build)!!
+        val wins = judged(data, slots, threat, true, countersAgainst(data, slots, threat, true)).filter { verdictWord(it) == "Wins" }
+        fun lucky(r: CounterRow) = (r.dealt?.move?.accuracy ?: 100) <= 30
+        assertTrue("some Pokémon wins by a one-hit KO move only", wins.any(::lucky))
+        assertTrue(bestCounters(data, build, true, roster, format)!!.rows.none(::lucky))
+    }
+
+    /** The sheet a row opens says the same verdict and numbers as the row. */
+    @Test fun theDetailAgreesWithTheRow() {
+        val s = state(CounterChoice("garchomp", "a"))
+        val row = s.rows.single()
+        val d = counterDetail(data, row, s.team!!.slots[row.index], s.threatSide!!, s.build!!, "Most used set")
+        val word = mapOf(app.pokihelp.feature.dex.Edge.PAGE to "Wins", app.pokihelp.feature.dex.Edge.OTHER to "Loses").getOrDefault(d.edge, null)
+        assertEquals(verdictWord(row), word ?: verdictWord(row).takeIf { it == "Speed tie" || it == "Draw" })
+        assertEquals("${row.speed} vs ${row.threatSpeed}", d.speeds)
+        assertEquals(row.dealt!!.damage.maxPercent, d.best.single().maxPercent, 0.0)
+        assertEquals(row.taken!!.damage.maxPercent, d.reply!!.maxPercent, 0.0)
+        assertFalse('%' in d.verdict)
+    }
+
+    @Test fun rankedThreatsShowSharesOnlyFromSmogon() {
+        val r = rankedThreats(usage.asBest(true), roster)
+        assertEquals(listOf(Triple("garchomp", 1, 0.4)), r.map { Triple(it.species.id, it.rank, it.share) })
+        assertNull(rankedThreats(usage.asBest(true).copy(format = format.copy(rankOnly = true), updated = "2026-12-22"), roster).single().share)
+        assertTrue(rankedThreats(null, roster).isEmpty())
     }
 
     @Test fun aRowOpensTheCalcWithBothSides() {
@@ -162,8 +271,7 @@ class CounterScreenTest {
         assertNull(row.dealt)
         assertTrue(isDraw(row))
         assertFalse(isDraw(state(CounterChoice("garchomp", "a")).rows.single()))
-        assertEquals(StatusTone.GOOD, takenTone(null))
-        assertEquals(StatusTone.BAD, dealtTone(null))
+        assertEquals("Draw", verdictWord(row)); assertEquals(StatusTone.NEUTRAL, verdictTone(row))
     }
 
     @Test fun theItemListStaysTheThreatsOwnWhenItsStoneChanges() {

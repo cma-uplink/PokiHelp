@@ -1,5 +1,9 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.components.TopBarEnd
+import app.pokihelp.core.designsystem.components.LocalTopBarEnd
+import app.pokihelp.feature.teams.page.TeamSlotRequest
+import app.pokihelp.feature.dex.AddedToTeam
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
@@ -595,16 +599,26 @@ fun PokiHelpAppUi(
     }
 
     // The Pokémon page and the team page, each as its own route and, on a wide window, beside the list that opened it (item 12).
+    // "Added Garchomp to Rain Balance": Open goes to the team, on the new slot.
+    val onAdded: (AddedToTeam) -> Unit = { a ->
+        scope.launch {
+            if (snackbar.showSnackbar(a.message, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                TeamSlotRequest.request(a.teamId, a.slot)
+                nav.navigate(Routes.team(a.teamId)) { launchSingleTop = true }
+            }
+        }
+    }
     val pokemonPage: @Composable (NavBackStackEntry, GameData, String, () -> Unit) -> Unit = { entry, d, id, onBack ->
         DetailScreen(
             d, id, onBack = onBack,
             // Pushes Calc on top; Back returns to this page. handoff's RESUMED guard stops a double tap.
             onOpenInCalc = { sid -> handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } },
             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            onAdded = onAdded,
             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
             onOpenAbility = { aid -> open(entry, Routes.ability(aid)) },
-            onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
+            onBuildAround = { sid -> open(entry, Routes.guided(sid)) },
             onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
         )
     }
@@ -662,11 +676,12 @@ fun PokiHelpAppUi(
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
+    val topBarEnd = remember { TopBarEnd() }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarEnd provides topBarEnd,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
@@ -675,7 +690,7 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
-          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             DontSuggestHost(dontSuggest, blocks)
             if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
@@ -700,8 +715,8 @@ fun PokiHelpAppUi(
                 ) {
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
-                // a page beside its list (item 12), and Home its two panes, so they take the whole width; each pane caps its own.
-                modifier = if (detail || ((opensBeside(route) || route == Routes.HOME || route == Routes.MATCHES || route == Routes.TRACKER || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                // a page beside its list (item 12), and Home, My Pokémon and others their two panes, so they take the whole width.
+                modifier = if (fillsWindow(route, widthClass, LocalWindowHeight.current)) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -732,7 +747,6 @@ fun PokiHelpAppUi(
                             Routes.COMPARE -> "Compare"
                             Routes.COLLECTION -> "My Pokémon"
                             Routes.COLLECTION_ADD -> "Add Pokémon"
-                            Routes.OWNED_BUILD -> "Build"
                             // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
                             Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
                             Routes.GUIDED -> STEP_BY_STEP
@@ -762,7 +776,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> topBarTitle.current ?: "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, topBarHelp.current, onBack = { backDispatcher?.onBackPressed() ?: nav.popBackStack() })
+                        SubTopBar(subTitle, topBarHelp.current, actions = { topBarEnd.current?.invoke() }) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -1128,7 +1142,7 @@ fun PokiHelpAppUi(
 }
 
 /** Pushed pages that draw their own top bar. */
-internal fun drawsOwnBar(route: String?): Boolean = route in Routes.SETTINGS_PAGES || route in setOf(Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS)
+internal fun drawsOwnBar(route: String?): Boolean = route in Routes.SETTINGS_PAGES || route in setOf(Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS, Routes.OWNED_BUILD)
 
 /** Keeps the notes of a newer version over a rotation, as the changelog text they came from. */
 private val ReleaseSaver = Saver<Release?, List<String>>(

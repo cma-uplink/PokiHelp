@@ -43,13 +43,6 @@ fun rankChartPoints(t: RankTrend): List<Float> {
     return t.points.map { 0.1f + 0.8f * (worst - it.rank).toFloat() / (worst - best) }
 }
 
-/** The line under the chart: "#12 on 1 Dec to #8 on 26 Dec · best #6". */
-fun rankTrendLine(t: RankTrend): String {
-    val first = t.points.first()
-    val last = t.points.last()
-    return "#${first.rank} on ${dayShort(first.day)} to #${last.rank} on ${dayShort(last.day)} · best #${t.best}"
-}
-
 /** What TalkBack hears for the chart. */
 fun rankTrendSpoken(t: RankTrend, formatName: String): String {
     val first = t.points.first()
@@ -58,10 +51,4 @@ fun rankTrendSpoken(t: RankTrend, formatName: String): String {
 }
 
 /** "26 Dec" from "2026-12-26" (the year is left out: the history is at most 30 days). */
-private fun dayShort(day: String): String = dateText(day).substringBeforeLast(' ').takeIf { it.isNotBlank() && it != day } ?: dateText(day)
-
-/** The rank trend's header tag: what it is and where from, "ladder rank · live 26 Dec". */
-fun rankTrendTag(shortSource: String): String = "ladder rank" + shortSource.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-
-/** The Smogon usage trend's header tag (A10): the percents are a share of all teams that month, "share of all teams · Smogon Nov 2026". */
-fun usageTrendTag(shortSource: String): String = "share of all teams" + shortSource.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+internal fun dayShort(day: String): String = dateText(day).substringBeforeLast(' ').takeIf { it.isNotBlank() && it != day } ?: dateText(day)

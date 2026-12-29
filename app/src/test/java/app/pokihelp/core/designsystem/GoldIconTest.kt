@@ -35,6 +35,6 @@ class GoldIconTest {
         // The full header's chip is the selection ink when on (A1), and so is My Pokémon's toggle. (Wave 3: the compact header
         // no longer has a Shiny toggle; it waits at the top.)
         assertEquals(1, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onSelection = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
-        assertTrue("appIconVector(IconMeaning.Shiny, onSelection = entry.shiny)" in src("feature/collection/CollectionScreen.kt"))
+        assertTrue("appIconVector(IconMeaning.Shiny, onSelection = on)" in src("feature/collection/CollectionScreen.kt"))
     }
 }

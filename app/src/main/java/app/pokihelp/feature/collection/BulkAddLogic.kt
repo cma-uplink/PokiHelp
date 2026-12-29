@@ -32,3 +32,6 @@ fun changesLabel(n: Int): String = when (n) { 0 -> "No changes"; 1 -> "Save 1 ch
 /** The tick list's rows: species with every chosen type, then the name search (as the team species picker ranks it). */
 fun bulkRows(roster: List<Species>, query: String, types: List<String>): List<Species> =
     filterByName(roster.filter { s -> types.all { it in s.types } }, query) { it.name }
+
+/** What leaving with changes says: "14 changes are not saved." */
+fun unsavedText(n: Int): String = if (n == 1) "1 change is not saved." else "$n changes are not saved."
