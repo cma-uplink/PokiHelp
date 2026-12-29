@@ -146,7 +146,7 @@ class TypographyTest {
     }
 
     @Test fun longLabelsUseInter() {
-        assertTrue(fitsPixelLabel("Best 6"))
+        assertTrue(fitsPixelLabel("Build"))
         assertTrue(fitsPixelLabel("Check data"))
         assertFalse(fitsPixelLabel("Check for data update"))
         assertFalse(fitsPixelLabel("Charizard-Mega-Y")) // 16 characters

@@ -13,11 +13,11 @@ class TeamsEverythingPlacedTest {
 
     @Test fun everythingIsPlaced() {
         for (s in listOf(
-            "\"New team\"", "\"New\"", "\"Best 6\"", "\"Paste\"", "\"Paste team\"", "\"More: \"", "\"Rename\"", "\"Duplicate\"", "\"Move to folder\"",
+            "\"New team\"", "\"New\"", "\"Build\"", "\"Paste\"", "\"Paste team\"", "\"More: \"", "\"Rename\"", "\"Duplicate\"", "\"Move to folder\"",
             "\"Delete\"", "actionLabel = \"Undo\"", "Rename folder", "\"Delete folder\"",
             "\"Its team stays\"", "teams stay\"", "couldn't be read. They're kept as is.", 
             "\"Build a team of six, or paste one from Showdown, and see its weak spots.\"", "Takes the team out", "\"1 team\"", " teams\"",
-            "\"Options for ", "\"Folder options\"", "\"Untitled team\"", "\"Teams couldn't be read\"", "shortenKeepingTail(", "\"Build the best 6\"",
+            "\"Options for ", "\"Folder options\"", "\"Untitled team\"", "\"Teams couldn't be read\"", "shortenKeepingTail(", "\"Build a team\"",
             "EMPTY_SLOT_NAME",
         )) assertTrue(s, s in all)
         assertFalse("PixelShapes.c6" in card)

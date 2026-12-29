@@ -87,7 +87,7 @@ class TeamsBoardsTest(look: String) : BoardTest(look) {
     private val f = TeamFixtures
 
     @Composable private fun TeamList(items: List<TeamListItem> = f.list, unreadable: Int = 0) = TeamsContent(
-        items, unreadable, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onOpenBestSix = {}, battleActions = { battleActions(it, {}, {}, {}) },
+        items, unreadable, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onBuild = {}, battleActions = { battleActions(it, {}, {}, {}) },
     )
     @Composable private fun Teams(items: List<TeamListItem> = f.list, unreadable: Int = 0, bars: Boolean = true, over: @Composable () -> Unit = {}) =
         TabPage(BarTab.Teams, bars = bars, more = MoreAction("More") {}) { Box(Modifier.fillMaxSize()) { TeamList(items, unreadable); over() } }

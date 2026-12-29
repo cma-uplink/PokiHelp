@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -61,7 +60,6 @@ import app.pokihelp.feature.teams.weakness.PickBasis
 import app.pokihelp.feature.teams.weakness.WeaknessContent
 import app.pokihelp.feature.teams.weakness.WeaknessUi
 import app.pokihelp.feature.teams.weakness.FoeFacts
-import app.pokihelp.feature.teams.weakness.findFixes
 import app.pokihelp.feature.teams.weakness.foeSet
 import app.pokihelp.feature.teams.weakness.knockOuts
 import app.pokihelp.feature.teams.weakness.mainAttackType
@@ -73,7 +71,6 @@ import app.pokihelp.feature.typechart.TypeChartContent
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.Routes
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 /** Batch 10: All tools, Stat tiers, Type chart, Find by matchup, the weakness page, Regulation, Rules guide and Train, drawn with the bundled game data. */
@@ -161,11 +158,10 @@ class ToolsBoardsTest(look: String) : BoardTest(look) {
         val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList(), foes))
         val detail = brain.weakness(team.slots, type)
         val ui = WeaknessUi.Ready(team, detail, chipTypes(detail, type, type), true, foes)
-        val found = runBlocking { findFixes(brain, data, team, detail) }
-        page("Weakness", tab = 3) { WeaknessContent(data, ui, found, best, {}, {}, {}, {}) }
+        page("Weakness", tab = 3) { WeaknessContent(data, ui, best, {}, {}, {}, {}) }
     }
     @Test @Board("X5-weakness-page") fun weakness() { weaknessPage(rain, "Ground"); save() }
-    /** The fixes further down the page: with the last place free there are swaps in, too. */
+    /** The end of the page. */
     @Test @Board("X5-weakness-page", extra = "none") fun weaknessNone() {
         weaknessPage(rain.copy(slots = rain.slots.dropLast(1) + TeamSlot()), "Ground")
         compose.onNode(hasText("All Pokémon that resist", substring = true)).performScrollTo(); save()

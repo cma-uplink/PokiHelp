@@ -248,6 +248,48 @@ class BuilderViewModelTest {
         assertNotNull(second.done().score)
     }
 
+    @Test fun `an empty place gets the choice for that place and nothing else`() = scope.runTest {
+        val five = BuilderSamples.put(2, TeamSlot())
+        val saved = SavedStateHandle()
+        val vm = vm(saved)
+        vm.start(request.copy(slots = five), place = 2)
+        advanceUntilIdle()
+        assertEquals(listOf("check", "choose 2", "score"), fake.calls)
+        assertEquals(2, vm.done().place)
+        assertEquals("swampert", vm.done().choice!!.best!!.speciesId)
+        assertTrue("nothing to tick", vm.done().rows.isEmpty())
+        vm.keepLooking()
+        advanceUntilIdle()
+        assertEquals("still that place", 2, vm.done().place)
+        val again = vm(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+        advanceUntilIdle()
+        assertEquals("and after the end of the process", 2, again.done().place)
+        // Filled in the meantime: the question for that place is gone.
+        vm.again(team)
+        advanceUntilIdle()
+        assertNull(vm.done().place)
+    }
+
+    @Test fun `a cancelled question about one place or one Pokémon leaves no pop-up`() = scope.runTest {
+        val vm = vm()
+        vm.start(request.copy(slots = BuilderSamples.put(2, TeamSlot())), place = 2)
+        vm.cancel()
+        assertEquals(BuilderUi.Ask(), vm.ui.value)
+        vm.start(request.copy(task = BuilderTask.TUNE, onlySlot = 1))
+        vm.cancel()
+        assertEquals(BuilderUi.Ask(), vm.ui.value)
+    }
+
+    @Test fun `closing forgets the answer for good`() = scope.runTest {
+        val saved = SavedStateHandle()
+        val vm = vm(saved)
+        vm.start(request)
+        advanceUntilIdle()
+        vm.close()
+        assertEquals(BuilderUi.Ask(), vm.ui.value)
+        assertTrue(vm(saved).ui.value is BuilderUi.Ask)
+    }
+
     @Test fun `every kind of problem survives saving`() {
         listOf(null, BuilderProblem.Foe("tyranitar"), BuilderProblem.Type("Rock"), BuilderProblem.Style(BuilderStyle.TRICK_ROOM), BuilderProblem.LostMatch(emptyList())).forEach {
             val r = request.copy(problem = it, foes = setOf("garchomp"), ownedOnly = true, onlySlot = 2)

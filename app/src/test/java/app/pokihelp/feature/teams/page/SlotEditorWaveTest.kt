@@ -37,7 +37,7 @@ class SlotEditorWaveTest {
         assertEquals(2, moveColumns(303.dp, 1f, listOf("Collision Course"), 14f, 11f))
     }
 
-    @Test fun lockSaysWhatItDoes() = assertEquals("Lock Fake Out: Fit team won't change it", lockSpoken("Fake Out"))
+    @Test fun lockSaysWhatItDoes() = assertEquals("Lock Fake Out: it always stays on this set", lockSpoken("Fake Out"))
 
     // Wave 4: the held item is pinned over the list (with its ×), so the top group is the three most used others, and the rest lead their own group.
     @Test fun itemPickerTopGroupIsTheMostUsedItems() {

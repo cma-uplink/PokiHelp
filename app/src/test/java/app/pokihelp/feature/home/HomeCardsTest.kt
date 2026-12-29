@@ -27,14 +27,14 @@ class HomeCardsTest {
         assertFalse("SourceLine" in body)
         assertTrue(body.trimEnd().lines().last().trim().startsWith("if (credits.isNotEmpty()) item(key = \"credit\") { HomeCreditFooter(credits, data.regulation, h.then(section)) }"))
     }
-    @Test fun theTeamCardHasOneGoldActionAndNoBestSix() {
+    @Test fun theTeamCardHasOneGoldActionAndNoBuilder() {
         val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
         val card = cards.substringAfter("private fun YourTeamCard(").substringBefore("\n}\n")
         assertEquals(1, Regex("PixelButton\\(").findAll(card).count())
         assertTrue("PixelButton(\"Open team\"" in card)
-        assertFalse("Best 6" in card || "BEST_SIX" in card)
-        // With no team, Best 6 is a real starting point, so the first-team card keeps it.
-        assertTrue("PixelButton(\"Best 6\"" in cards.substringAfter("fun FirstTeamCard(").substringBefore("\n}\n"))
+        assertFalse("Build a team" in card || "onBuild" in card)
+        // With no team, building one is a real starting point, so the first-team card keeps it.
+        assertTrue("PixelButton(\"Build a team\"" in cards.substringAfter("fun FirstTeamCard(").substringBefore("\n}\n"))
     }
     @Test fun theUpdateCardOpensTheDialogNotGitHub() {
         val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")

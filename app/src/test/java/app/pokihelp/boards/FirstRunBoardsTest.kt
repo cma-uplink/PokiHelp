@@ -67,9 +67,9 @@ class FirstRunBoardsTest(look: String) : BoardTest(look) {
     }
     private val noTeam: @Composable () -> Unit = { TabPage(BarTab.Home) { HomeContent(f.data, HomeUiState(), HomePage(HomeTeams.Loaded(emptyList())), {}, onOpenUpdate = {}) } }
 
-    @Test @Board("H6a-tour-best-6") fun tourBestSix() = tour(0, noTeam)
-    @Test @Board("H6a-tour-best-6", extra = "with-team") fun tourBestSixWithATeam() = tour(0) { TabPage(BarTab.Home) { HomeContent(f.data, HomeUiState(), f.oneTeam, {}, onOpenUpdate = {}) } }
-    @Test @Board("H6b-tour-check-gaps") fun tourCheckGaps() {
+    @Test @Board("H6a-tour-build-a-team") fun tourBuildATeam() = tour(0, noTeam)
+    @Test @Board("H6a-tour-build-a-team", extra = "with-team") fun tourBuildATeamWithATeam() = tour(0) { TabPage(BarTab.Home) { HomeContent(f.data, HomeUiState(), f.oneTeam, {}, onOpenUpdate = {}) } }
+    @Test @Board("H6b-tour-improve") fun tourImprove() {
         val team = Team("rain", "Rain Balance", f.teams[0].slots)
         val input = AnalysisInput(f.data, setOf("garchomp", "incineroar"), team.slots, true, DefaultTeamBrain(BrainContext(f.data, true, emptyList(), emptyList())), Foes.Top(listOf("garchomp", "incineroar")))
         val analysis = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input, AnalysisCache()) {}) }

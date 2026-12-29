@@ -115,7 +115,7 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
 
     @Composable private fun Import(state: IncomingState) = TabPage(BarTab.Teams, bars = false, more = MoreAction("More") {}) {
         Box(Modifier.fillMaxSize()) {
-            TeamsContent(f.list, 0, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onOpenBestSix = {}, battleActions = { emptyList() })
+            TeamsContent(f.list, 0, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onBuild = {}, battleActions = { emptyList() })
             IncomingSheet(state, "Import this team?", "Import", {}, {}, {}, {}, {})
         }
     }

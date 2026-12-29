@@ -6,7 +6,6 @@ import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.UpdateResult
-import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -17,7 +16,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.awt.Font
@@ -169,8 +167,8 @@ class LiveUsageScreensTest {
         // Check now under live ranks also asks for them again, within Task 1's limits.
         val refreshed = mutableListOf<Boolean>()
         val vm = MetaViewModel(
-            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
-            { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
+            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()),
+            { UpdateResult.UP_TO_DATE }, { true }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = { flowOf(live) }, refreshLive = { refreshed += it; true },
         )
         val collecting = launch(Dispatchers.Unconfined) { vm.state.collect { } }
@@ -300,8 +298,8 @@ class LiveUsageScreensTest {
         ).apply { load() }
         assertFalse(r.refreshLive(true)) // offline first launch: Smogon shows, and the 1h back-off starts
         val vm = MetaViewModel(
-            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
-            { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
+            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()),
+            { UpdateResult.UP_TO_DATE }, { true }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = r::shownUsage, refreshLive = r::refreshLive,
         )
         val collecting = launch(Dispatchers.Unconfined) { vm.state.collect { } }
@@ -354,8 +352,8 @@ class LiveUsageScreensTest {
         suspend fun visit(vararg steps: BestUsage): WatchUi.Ready {
             val best = MutableStateFlow(steps.first())
             val vm = MetaViewModel(
-                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), { emptyFlow() },
-                { UpdateResult.UP_TO_DATE }, { true }, { }, { store[it] }, { k, v -> store[k] = v }, { "id" }, work = Dispatchers.Unconfined,
+                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()),
+                { UpdateResult.UP_TO_DATE }, { true }, { store[it] }, { k, v -> store[k] = v }, { "id" }, work = Dispatchers.Unconfined,
                 watchUsage = { best },
             )
             var last: WatchUi.Ready? = null

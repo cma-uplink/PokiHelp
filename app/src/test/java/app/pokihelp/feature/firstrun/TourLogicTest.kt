@@ -31,7 +31,7 @@ class TourLogicTest {
     }
 
     @Test fun threeCardsInOrder() {
-        assertEquals(listOf("Best 6", "Check gaps", "Calc"), TOUR_CARDS.map { it.title })
+        assertEquals(listOf("Build a team", "Improve this team", "Calc"), TOUR_CARDS.map { it.title })
         assertEquals(listOf("1 of 3", "2 of 3", "3 of 3"), TOUR_CARDS.indices.map { tourStepText(it) })
         assertEquals(listOf("Next", "Next", "Done"), TOUR_CARDS.indices.map { tourNextLabel(it) })
     }
@@ -51,12 +51,12 @@ class TourLogicTest {
         assertTrue("prefs.setTourSeen(false)" in java.io.File("src/main/java/app/pokihelp/feature/settings/SettingsViewModel.kt").readText())
     }
 
-    /** Each card points at its own spot: Best 6 on Home (with a team saved: All tools), Check gaps on a team (without one: the Teams tab), the Calc tab. */
+    /** Each card points at its own spot: Build a team on Home (with a team saved: All tools), Improve this team on a team (without one: the Teams tab), the Calc tab. */
     @Test fun eachCardHasItsSpot() {
-        assertEquals(listOf(TourSpot.BestSix, TourSpot.CheckGaps, TourSpot.Calc), TOUR_CARDS.map { it.spot })
+        assertEquals(listOf(TourSpot.BestSix, TourSpot.Improve, TourSpot.Calc), TOUR_CARDS.map { it.spot })
         assertEquals(listOf(TourSpot.AllTools, TourSpot.Teams, null), TOUR_CARDS.map { it.instead })
-        assertTrue("TourSpot.CheckGaps" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/SummaryTab.kt").readText())
-        // The nav bar and rail mark their Teams and Calc keys; Home's first-team card marks its Best 6 button.
+        assertTrue("TourSpot.Improve" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/SummaryTab.kt").readText())
+        // The nav bar and rail mark their Teams and Calc keys; Home's first-team card marks its Build a team button.
         assertEquals(TourSpot.Teams, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Teams))
         assertEquals(TourSpot.Calc, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Calc))
         assertNull(app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Home))
@@ -74,7 +74,7 @@ class TourLogicTest {
     }
 
     @Test fun aTargetHighUpGetsTheCardBelowIt() {
-        val p = place(intArrayOf(20, 100, 180, 148)) // Home's Best 6 button
+        val p = place(intArrayOf(20, 100, 180, 148)) // Home's Build a team button
         assertTrue(p.below)
         assertEquals(148, p.cardY)
         assertEquals(100, p.pointerX) // the button's centre

@@ -8,14 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,10 +29,7 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.domain.brain.BrainFixtures
-import app.pokihelp.core.domain.brain.Change
-import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.LossReport
-import app.pokihelp.core.domain.brain.MatchupFix
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.feature.ranked.AFTER_LOSS
@@ -111,17 +104,16 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
     @Composable
     private fun Fix(read: LossRead) = PushedPage {
         Log()
-        PixelBottomSheet({}, title = AFTER_LOSS) { AfterLossBody(read, false, data, rain.slots, record = versionRecord(log, log[1])) }
+        PixelBottomSheet({}, title = AFTER_LOSS) { AfterLossBody(read, false, record = versionRecord(log, log[1])) }
     }
-    private val fix = MatchupFix(Change(1, ChangeKind.SET, "Archaludon", "Leftovers", "Chople Berry", "") { it }, "Lives through both hits", "You lose Leftovers", 82.0, 82.4)
-    @Test @Board("R2-fix-what-beat-you") fun fix() = board { Fix(LossRead(LossReport(sneasler, 3, 4, fix), searching = false)) }
+    @Test @Board("R2-fix-what-beat-you") fun fix() = board { Fix(LossRead(LossReport(sneasler, 3, 4, null), searching = false)) }
     @Test @Board("R2a-fix-what-beat-you-working") fun fixWorking() {
         compose.mainClock.autoAdvance = false
-        show { Fix(LossRead(LossReport(sneasler, 3, 4, null))) }
+        show { Fix(LossRead()) }
         compose.mainClock.advanceTimeBy(1_500)
         save()
     }
-    @Test @Board("R2b-fix-what-beat-you-none") fun fixNone() = board { Fix(LossRead(LossReport(sneasler, 3, 4, null), searching = false)) }
+    @Test @Board("R2b-fix-what-beat-you-none") fun fixNone() = board { Fix(LossRead(LossReport(null, 0, 4, null), searching = false)) }
 
     @Composable
     private fun Edit() = PushedPage { MatchEditContent(data, log[1], teams, existing = true, resultChosen = true, {}, {}, {}, {}, today = today) }

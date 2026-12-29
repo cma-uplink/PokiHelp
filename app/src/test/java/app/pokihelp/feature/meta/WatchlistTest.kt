@@ -11,10 +11,6 @@ import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.core.domain.brain.BrainContext
-import app.pokihelp.core.domain.brain.StubTeamBrain
-import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.core.designsystem.components.StatusTone
 import org.junit.Assert.assertEquals
@@ -91,33 +87,6 @@ class WatchlistTest {
         val threat = topSet(chomp(), data)!!
         val weak = TeamSlot("pikachu", "static", null, Nature.HARDY, Stats.ZERO, listOf("thunderbolt", null, null, null))
         assertTrue(answersTo(data, listOf(weak), threat, doubles = true).isEmpty()) // Ground immunity to its only move; dies to Earthquake
-    }
-
-    @Test fun stabTypesComeFromTheTopTwoDamagingMoves() {
-        val threat = ThreatSet(chomp(), topSet(chomp(), data)!!, "Garchomp")
-        assertEquals(listOf("Ground", "Dragon"), stabTypes(data, threat))
-    }
-
-    /** Counts weakness calls; the team is weak to Dragon only. */
-    private class CountingBrain(base: TeamBrain, val weak: List<String>) : TeamBrain by base {
-        val calls = mutableListOf<String>()
-        override fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit): WeaknessDetail {
-            calls += type
-            return WeaknessDetail(type, weak, emptyList(), emptyList(), app.pokihelp.core.domain.brain.WeaknessFixes(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))
-        }
-    }
-
-    @Test fun fixesAskTheBrainOnlyForWeakStabTypes() {
-        val threat = ThreatSet(chomp(), topSet(chomp(), data)!!, "Garchomp")
-        val stub = StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))
-        val dragonOnly = CountingBrain(stub, listOf("Dragon"))
-        val groups = watchFixes(dragonOnly, data, List(6) { TeamSlot() }, threat)
-        assertEquals(listOf("Dragon"), groups.map { it.type })
-        assertEquals(listOf("Ground", "Dragon"), dragonOnly.calls) // the first call says which types are weak
-
-        val neither = CountingBrain(stub, listOf("Ice"))
-        assertTrue(watchFixes(neither, data, List(6) { TeamSlot() }, threat).isEmpty())
-        assertEquals(listOf("Ground"), neither.calls) // Dragon is not weak, so it is never asked
     }
 
     @Test fun rowsAreNewOnlyWhenANewerFileBroughtThem() {

@@ -29,15 +29,11 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.PageTabs
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.domain.brain.BrainFixtures
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.DetailActions
 import app.pokihelp.feature.dex.DetailContent
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.previewDetailState
-import app.pokihelp.feature.meta.FixOption
-import app.pokihelp.feature.meta.FixesSheet
-import app.pokihelp.feature.meta.FixesUi
 import app.pokihelp.feature.meta.META_TABS
 import app.pokihelp.feature.meta.MetaLoadProblem
 import app.pokihelp.feature.meta.MetaState
@@ -154,23 +150,6 @@ class MetaBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("M6-watchlist") fun watchlist() = board { Watch() }
     @Test @Board("M6a-watchlist-none") fun watchlistNone() = board { Watch(emptyList()) }
-    @Test @Board("M6b-watchlist-fixes") fun watchlistFixes() = board {
-        Watch()
-        val foe = watched.firstOrNull { it.candidate.id == "salamencemega" } ?: watched.first()
-        fun fix(id: String, before: String?, after: String, gain: Double, cost: String, button: String) =
-            FixOption(id, displayName(data, id), before, after, gain, cost, button, "$button $after") { null }
-        FixesSheet(
-            FixesUi(
-                foe, team.id,
-                listOf(
-                    fix("pelipper", "Protect", "Ice Beam", 0.9, "You lose Protect", "Add"),
-                    fix("froslassmega", "Rillaboom", "Mega Froslass", 0.6, "You lose Grassy Terrain", "Swap in"),
-                    fix("garchomp", "Choice Scarf", "Focus Sash", 0.3, "Slower than Sneasler", "Give"),
-                ),
-            ),
-            data, {}, {}, {},
-        )
-    }
     @Test @Board("M6c-watchlist-no-team") fun watchlistNoTeam() = board {
         Meta(3) { WatchlistContent(WatchUi.NoTeams, smogon, data, emptyList(), rememberLazyListState(), false, false, {}, {}, { _, _ -> }, {}, {}, {}, {}) }
     }

@@ -92,8 +92,8 @@ class TeamPageLogicTest {
     /** Spec section 7: nothing the old editor held may become unreachable. The tabs hold the rest. */
     @Test fun everythingTheOldEditorHeldIsInAMenu() {
         val opened = mutableListOf<String>()
-        val menu = teamMenu(canRedo = true, canImprove = true) { opened += it.name }
-        assertEquals(listOf("Redo", "Improve team", "Rename", "Share", "Notes", "History", "Tools", "Move to folder", "Print", "Delete"), menu.map { it.label })
+        val menu = teamMenu(canRedo = true, build = IMPROVE_TEAM) { opened += it.name }
+        assertEquals(listOf("Redo", "Improve this team", "Rename", "Share", "Notes", "History", "Tools", "Move to folder", "Print", "Delete"), menu.map { it.label })
         menu.forEach { it.onClick() }
         assertEquals(TeamMenuPick.entries.map { it.name }, opened)
         assertEquals("Rename", teamMenu(canRedo = false) {}.first().label)
@@ -112,7 +112,7 @@ class TeamPageLogicTest {
             .flatMap { f -> f.readLines().map { it.trim() } }.filterNot { it.startsWith("import ") || it.startsWith("*") || it.startsWith("/") || "fun " in it.substringBefore("(") }
         val pieces = listOf(
             "ItemSheet(", "NatureSheet(", "MoveSheet(", "StatPointsGrid(", "SlotTipsBody(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
-            "GradeRow(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
+            "GradeRow(", "Fixes(", "BuilderButtons(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
             "toolsMenu(", "TeamNotesSheet(", "RenameDialog(", "MoveToFolderSheet(", "shareActions", "actions::onUndo", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })

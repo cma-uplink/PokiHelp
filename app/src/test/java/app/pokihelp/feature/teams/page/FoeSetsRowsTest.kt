@@ -94,6 +94,5 @@ class FoeSetsRowsTest {
         val rows = FoeSetsFixture.threats.rows
         rows.zipWithNext { a, b -> assertTrue("${a.foe}, ${b.foe}", a.level < b.level || a.level == b.level && a.trouble >= b.trouble) }
         assertTrue(rows.filter { it.level == app.pokihelp.feature.teams.ThreatLevel.DANGER }.all { it.trouble > 0 })
-        assertEquals("88.1 → 90.0", "${oneDecimal(88.12)} → ${oneDecimal(90.04)}")
     }
 }

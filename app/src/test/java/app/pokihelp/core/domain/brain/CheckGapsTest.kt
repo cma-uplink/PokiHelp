@@ -9,9 +9,6 @@ import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.multiplier
-import app.pokihelp.feature.teams.page.GAPS_NO_FIX
-import app.pokihelp.feature.teams.page.GAPS_OUT_OF_TIME
-import app.pokihelp.feature.teams.page.gapLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -130,8 +127,6 @@ class CheckGapsTest {
         r.gaps.forEach { g ->
             assertEquals(g.title, GapStage.OWN, g.stage)
             assertNull(g.title, g.why)
-            assertEquals(g.title, GAPS_OUT_OF_TIME, gapLine(g, running = false))
-            assertTrue(g.title, gapLine(g, running = false) != GAPS_NO_FIX)
         }
     }
 
@@ -144,7 +139,7 @@ class CheckGapsTest {
         // A gap that may still get a swap is told so, never "no fix".
         val pending = own.gaps.filter { it.stage == GapStage.SWAPS }
         assertTrue(pending.isNotEmpty())
-        pending.forEach { g -> assertNull(g.why); assertTrue(g.title, gapLine(g, running = true) != GAPS_NO_FIX) }
+        pending.forEach { g -> assertNull(g.why) }
         val all = check.swaps(budgetMs = 60_000)
         assertFalse(all.searching)
         assertTrue(all.gaps.flatMap { it.fixes }.any { it.kind == FixKind.SWAP })
@@ -194,7 +189,7 @@ class CheckGapsTest {
         // In the report: the phone team's redirection gap, done with no fix, says it.
         val r = checkGaps(brain, phone, anchor = "garchomp", budgetMs = 60_000)
         r.gaps.filter { it.key == "redirect" && it.fixes.isEmpty() }.forEach { assertEquals("None of your six learns Follow Me or Rage Powder.", it.why) }
-        r.gaps.filter { it.fixes.isEmpty() }.forEach { assertTrue(it.title, it.why != null || gapLine(it, running = false) == GAPS_NO_FIX) }
+        r.gaps.filter { it.fixes.isEmpty() }.forEach { assertTrue(it.title, it.why != null || it.stage == GapStage.DONE) }
     }
 
     @Test fun `e - a team with no big gap gets none`() {
