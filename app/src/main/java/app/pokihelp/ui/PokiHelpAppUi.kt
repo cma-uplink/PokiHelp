@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
@@ -593,7 +594,7 @@ fun PokiHelpAppUi(
         onOpenPage = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id)) }, // a double tap must not push two
         onKeepPage = { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } },
         empty = { NothingSelected("Pick a Pokémon. Its page opens here.") },
-        page = { id, close -> pokemonPage(entry, d, id, close) },
+        page = { id, close -> if (d === NO_DATA) LoadingSkeleton() else pokemonPage(entry, d, id, close) },
         list = list,
     )
 
@@ -751,16 +752,15 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.DEX) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                                    data?.let {
-                                        PokemonBeside("dex", entry, it) { openPokemon ->
-                                            DexScreen(it, onOpenPokemon = openPokemon, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
-                                                onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                                onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
-                                                onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
-                                                onOpenMove = { id -> open(entry, Routes.move(id)) },
-                                                scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
-                                        }
-                                    } ?: DexScreen(null, onOpenPokemon = {})
+                                    // One call, with and without the data: the search, the keyboard and an open sheet stay when it lands.
+                                    PokemonBeside("dex", entry, data ?: NO_DATA) { openPokemon ->
+                                        DexScreen(data, onOpenPokemon = openPokemon, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
+                                            onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
+                                            onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
+                                            onOpenMove = { id -> open(entry, Routes.move(id)) },
+                                            scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
+                                    }
                                 }
                             } }
                             composable(Routes.CALC) { entry -> Dissolving {

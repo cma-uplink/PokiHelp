@@ -169,13 +169,51 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
 val DEX_HELP = HelpTopic(
     "Dex filters",
     listOf(
-        "Sort changes the order: number, name, a base stat, the total or usage. The column at the end of the rows shows the last value you sorted by.",
+        "Sort changes the order: number, name, a base stat, the total or usage. The column at the end of the rows shows the last value you sorted by; Shown value in the Sort pop-up picks another.",
         "Filters adds a type, a stat, a move or an ability, or shows only your Pokémon or favourites. With two types, a Pokémon has both. What is on shows as chips under the search box; tap a chip to remove it.",
         "Forms gives every Mega and other form its own row.",
         "You can type filters too, like spe>100 or move:trick room.",
     ),
     "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
 )
+
+private val MOVES_HELP = HelpTopic(
+    "Moves",
+    listOf(
+        "BP is the move's power, Acc its accuracy in percent and PP how often it can be used. A dash means it has none.",
+        "Category, Type and Kind each open the filters. Picks of one part widen the list, picks of another part narrow it.",
+        "Kind sorts moves by what they do, such as Priority, Spread or Speed control. A kind in grey has no move with the other filters on.",
+        "Tap a move for its description and who learns it.",
+    ),
+    "Type Fire and Water, Kind Spread: every Fire or Water move that hits more than one Pokémon.",
+)
+
+private val ABILITIES_HELP = HelpTopic(
+    "Abilities",
+    listOf(
+        "Holders is how many Pokémon in Champions can have the ability. Megas count on their own.",
+        "Abilities that are not in Champions yet stand last and say so.",
+        "Tap an ability for its description and its holders.",
+    ),
+)
+
+private val ITEMS_HELP = HelpTopic(
+    "Items",
+    listOf(
+        "Popular shows the $POPULAR_ITEMS most held items, the most held first. The other chips show one kind of item each; tap the chosen one again for every item.",
+        "While you type a name, Popular does not count: the search looks through all items.",
+        "Usage is the share of all sets that hold the item. Rank is its place, which is what live data gives. The source is named under the list.",
+        "Tap an item for its description and the Pokémon that hold it most.",
+    ),
+)
+
+/** What the "?" explains on each tab. */
+internal fun dexHelp(tab: DexTab): HelpTopic = when (tab) {
+    DexTab.POKEMON -> DEX_HELP
+    DexTab.MOVES -> MOVES_HELP
+    DexTab.ABILITIES -> ABILITIES_HELP
+    DexTab.ITEMS -> ITEMS_HELP
+}
 
 /** The filters of one kind that are on, as chips a tap removes, over the pop-up that adds another. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -245,13 +283,19 @@ fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> = when {
     else -> liveOrder(f) { if (abilities) it.abilities else it.moves }
 }
 
-/** One move or ability a filter pop-up can add: a move has its [type] and [category], an ability its [caption]; [share]: how much of all Pokémon run it (Smogon only). */
-data class NameOption(val id: String, val name: String, val type: String? = null, val category: String? = null, val caption: String? = null, val share: Double? = null)
+/** One move or ability a filter pop-up can add: a move has its [type] and [category], an ability its [caption]; [share]: how much of all Pokémon run it (Smogon only); [place]: its place from 0 (live data only). */
+data class NameOption(val id: String, val name: String, val type: String? = null, val category: String? = null, val caption: String? = null, val share: Double? = null, val place: Int? = null) {
+    /** "31%" from Smogon, "#4" from live data, which has places only; null for one nobody runs. */
+    val usageText: String? get() = share?.let(::shareText) ?: place?.let(::placeText)
+}
 
-/** Every move or ability of [data], with its share in [f] where the source has one. */
-fun nameOptions(data: GameData, group: FilterGroup, f: UsageFormat?): List<NameOption> =
-    if (group == FilterGroup.MOVE) f?.moveUsage.orEmpty().associate { it.id to it.pct }.let { p -> data.moves.map { NameOption(it.id, it.name, it.type, it.category, share = p[it.id]) } }
-    else f?.abilityUsage.orEmpty().associate { it.id to it.pct }.let { p -> data.abilities.map { NameOption(it.id, it.name, caption = shortDesc(it.desc), share = p[it.id]) } }
+/** Every move or ability of [data], with its share in [f], or with live data its place in [popular] ([popularIds]). */
+fun nameOptions(data: GameData, group: FilterGroup, f: UsageFormat?, popular: List<String> = popularIds(f, group == FilterGroup.ABILITY)): List<NameOption> {
+    val place = if (f?.rankOnly == true) popular.withIndex().associate { it.value to it.index } else emptyMap()
+    val share = (if (group == FilterGroup.MOVE) f?.moveUsage else f?.abilityUsage).orEmpty().takeIf { place.isEmpty() }.orEmpty().associate { it.id to it.pct }
+    return if (group == FilterGroup.MOVE) data.moves.map { NameOption(it.id, it.name, it.type, it.category, share = share[it.id], place = place[it.id]) }
+    else data.abilities.map { NameOption(it.id, it.name, caption = shortDesc(it.desc), share = share[it.id], place = place[it.id]) }
+}
 
 /**
  * What a name pop-up lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
@@ -275,14 +319,15 @@ fun rememberShownUsage(data: GameData): UsageFormat? {
 /**
  * A move or ability filter ([group]): a search field over the most used ones (A to Z without usage), which the best name matches replace.
  * A tap adds "move:id" and closes. [on]: the filters of this kind set now, each removable ([onRemove]). [usage] gives the order and, from
- * Smogon, the shares.
+ * Smogon, the shares; live data gives places. [mostUsed]: [popularIds] when the caller has them already.
  */
 @Composable
 fun NameFilterSheet(
     group: FilterGroup, data: GameData, usage: UsageFormat?, onAdd: (String) -> Unit, onDismiss: () -> Unit, on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {},
+    mostUsed: List<String>? = null,
 ) = PickerDialog(if (group == FilterGroup.MOVE) "Filter by move" else "Filter by ability", onDismiss) {
-    val options = remember(data, group, usage) { nameOptions(data, group, usage) }
-    val popular = remember(usage, group) { popularIds(usage, abilities = group == FilterGroup.ABILITY) }
+    val popular = mostUsed ?: remember(usage, group) { popularIds(usage, abilities = group == FilterGroup.ABILITY) }
+    val options = remember(data, group, usage, popular) { nameOptions(data, group, usage, popular) }
     var query by rememberSaveable { mutableStateOf("") }
     val typed = normalizeForSearch(query).isNotEmpty()
     val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
@@ -302,17 +347,17 @@ fun NameFilterSheet(
             val add = { onAdd("${if (group == FilterGroup.MOVE) "move" else "ability"}:${o.id}") }
             val last = i == matches.lastIndex
             if (o.type != null && o.category != null) Column {
-                MoveRow(o.name, o.type, o.category, 0, null, 0, onClick = add, columns = 0, used = o.share?.let(::shareText), typeSize = DEX_TYPE_ICON)
+                MoveRow(o.name, o.type, o.category, 0, null, 0, onClick = add, columns = 0, used = o.usageText, typeSize = DEX_TYPE_ICON)
                 if (!last) PixelDivider()
-            } else NameCaptionRow(o.name, o.caption, add, divider = !last, trailing = o.share?.let { { ShareText(shareText(it)) } })
+            } else NameCaptionRow(o.name, o.caption, add, divider = !last, trailing = o.usageText?.let { { ShareText(it) } })
         }
     }
 }
 
-/** A share of sets or teams at the end of a row, in the value colour. */
+/** A share of sets or teams, or a place ("#4"), at the end of a row, in the value colour. */
 @Composable
 internal fun ShareText(text: String) =
-    Text(text, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+    Text(text, if (text.startsWith("#")) Modifier.semantics { contentDescription = "Usage rank ${text.drop(1)}" } else Modifier, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f)
 @Composable

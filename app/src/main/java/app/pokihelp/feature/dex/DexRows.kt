@@ -70,7 +70,7 @@ internal fun DexPokemonRow(
 ) {
     val value = dexColumnValue(s, column, ranks)
     DexRow(
-        displayName(s), s.types, s.spriteId, modifier, number = s.num, tag = if (hidden == 0) null else if (pro) formsTagShort(hidden) else formsTag(hidden),
+        displayName(s), s.types, s.spriteId, modifier, number = s.num, tag = if (hidden == 0) null else if (pro) formsTagShort(hidden) else formsTag(hidden), shortTag = formsTagShort(hidden),
         value = value, spokenValue = dexColumnSpoken(column, value), stats = if (pro) PRO_STATS.map { dexColumnValue(s, it, ranks).toInt() } else null,
         owned = owned, shiny = shiny, chosen = LocalOpenBeside.current == s.id, onClick = onClick, divider = !last,
     )

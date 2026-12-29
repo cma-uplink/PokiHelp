@@ -52,6 +52,11 @@ fun spreadNote(target: String): String? = when (target) {
     else -> null
 }
 
+/** [spreadNote] for [move]: a status move has no power to lose, and Expanding Force hits both foes only on Psychic Terrain. */
+fun spreadNote(move: Move): String? =
+    if (move.id in TERRAIN_SPREAD_MOVES) "Spread move on Psychic Terrain: there, in Doubles, it hits both foes at 75% power."
+    else spreadNote(move.target)?.let { if (move.power == 0 && move.category == "Status") it.replace(", its ally too, at 75% power", ", its ally too").replace(" at 75% power", "") else it }
+
 /** Reuses the calc's own move rules, so this sheet and the calc never disagree. */
 fun calcSupportNote(data: GameData, species: Species, move: Move): String? {
     val option = moveOptions(data, species).firstOrNull { it.move.id == move.id } ?: return null
