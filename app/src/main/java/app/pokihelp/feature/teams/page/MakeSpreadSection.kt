@@ -470,10 +470,10 @@ internal fun makeSpreadSource(b: TeamBrain, top: Int = TEAM_FOE_COUNT_DEFAULT): 
 
 /** "Top 20 ▾": the shared Top 10–50 choice as one compact button, its options in the centred pop-up. */
 @Composable
-internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
+internal fun TopCountButton(count: Int, onCount: (Int) -> Unit, prefix: String = "Top") {
     var open by remember { mutableStateOf(false) }
     PixelButton(
-        "Top $count ▾", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1,
+        "$prefix $count", { open = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, opensList = true, pad = 8.dp,
         spokenText = "Against the top $count. Change",
     )
     if (open) app.pokihelp.core.designsystem.components.OptionsDialog("Top foes", app.pokihelp.core.data.TEAM_FOE_COUNTS.map { n ->

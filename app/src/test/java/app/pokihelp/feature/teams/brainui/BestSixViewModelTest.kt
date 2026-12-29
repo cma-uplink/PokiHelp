@@ -29,7 +29,9 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.validateTeam
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -62,9 +64,9 @@ class BestSixViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
     // Every view model made here: their work is cancelled before Main is reset, so none resumes on Main while it is set
     // ("Dispatchers.Main is used concurrently with setting it" failed tests at random once Best 6 got slower).
-    private val made = mutableListOf<BestSixViewModel>()
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     @After fun tearDown() {
-        made.forEach { it.viewModelScope.cancel() }
+        scope.cancel()
         Thread.sleep(50)
         releaseMain()
     }
@@ -82,8 +84,12 @@ class BestSixViewModelTest {
         }
     }
 
-    private fun vm(brain: TeamBrain, store: TeamsStore = TeamsStore(MemoryPrefsStore())) =
-        BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new" }).also { made += it }
+    private fun vm(brain: TeamBrain, store: TeamsStore = TeamsStore(MemoryPrefsStore())) = session(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new" })
+
+    private fun session(
+        brains: Flow<TeamBrain>, collection: Flow<CollectionState>, store: TeamsStore, newId: () -> String = { "new" }, initialAnchor: String? = null,
+        nameOf: (String) -> String = { it }, usageIds: Flow<List<String>> = flowOf(emptyList()),
+    ) = BestSixSession(scope, brains, collection, store, newId = newId, initialAnchor = initialAnchor, nameOf = nameOf, usageIds = usageIds)
 
     @Test fun idleThenRunningWithProgressThenDone() = runBlocking {
         val slow = Slow(stub)
@@ -123,6 +129,9 @@ class BestSixViewModelTest {
         vm.rebuildKeeping(setOf("incineroar", "garchomp"))
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         assertEquals(BestSixOptions(ownedOnly = false, mustInclude = setOf("incineroar", "garchomp")), slow.options)
+        // The setup shows what the rebuilds asked for: a kept Pokémon leaves Leave out again.
+        assertEquals(emptyList<String>(), vm.leaveOut.value)
+        assertEquals(setOf("incineroar", "garchomp"), vm.mustHave.value.toSet())
     }
 
     @Test fun saveWritesAValidNewTeamAndOpensIt() = runBlocking {
@@ -146,7 +155,7 @@ class BestSixViewModelTest {
     @Test fun aSecondSaveOpensTheSavedTeamWithoutACopyAndABuildClearsIt() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
         var n = 0
-        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "t${++n}" }).also { made += it }
+        val vm = session(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         val opened = java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -236,7 +245,7 @@ class BestSixViewModelTest {
         var next = 0
         val store = TeamsStore(MemoryPrefsStore())
         val brain = object : TeamBrain by stub { override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit) = three }
-        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new${next++}" }).also { made += it }
+        val vm = session(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new${next++}" })
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         fun shown() = (vm.state.value as BestSixState.Done).team
@@ -259,7 +268,7 @@ class BestSixViewModelTest {
 
     @Test fun savedNameSaysBuiltAround() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
-        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) }).also { made += it }
+        val vm = session(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) })
         assertEquals("garchomp", vm.anchor.value)
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
@@ -271,7 +280,7 @@ class BestSixViewModelTest {
     @Test fun clearingTheAnchorGoesBackToBestSix() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
         val slow = Slow(stub).apply { release.countDown() }
-        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) }).also { made += it }
+        val vm = session(flowOf(slow), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) })
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         vm.setAnchor(null)
@@ -299,7 +308,7 @@ class BestSixViewModelTest {
 
     @Test fun buildPassesLeaveOutTopTenAndMustHave() = runBlocking {
         val slow = Slow(stub).apply { release.countDown() }
-        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12), initialAnchor = "garchomp").also { made += it }
+        val vm = session(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12), initialAnchor = "garchomp")
         vm.toggleLeaveOut("tyranitar")
         vm.toggleLeaveOut("rillaboom")
         vm.toggleMustHave("amoonguss")
@@ -328,7 +337,7 @@ class BestSixViewModelTest {
     }
 
     @Test fun mustHaveCapsAtFiveAndNeverTheAnchor() = runBlocking {
-        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp").also { made += it }
+        val vm = session(flowOf(stub), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp")
         vm.toggleMustHave("garchomp")
         assertEquals(emptyList<String>(), vm.mustHave.value)
         top12.filter { it != "garchomp" }.take(7).forEach(vm::toggleMustHave)
@@ -363,7 +372,7 @@ class BestSixViewModelTest {
 
     @Test fun rebuildsAddToTheChoices() = runBlocking {
         val slow = Slow(stub).apply { release.countDown() }
-        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12)).also { made += it }
+        val vm = session(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12))
         vm.toggleLeaveOut("tyranitar")
         vm.toggleMustHave("amoonguss")
         vm.build()
@@ -419,37 +428,37 @@ class BestSixViewModelTest {
         }
     }
 
-    private suspend fun picksFor(vm: BestSixViewModel, slot: Int): List<OtherPick> =
+    private suspend fun picksFor(vm: BestSixSession, slot: Int): List<OtherPick> =
         (withTimeout(5_000) { vm.alternatives(slot).first { it !is Load.Loading } } as Load.Ready).value
 
     @Test fun otherPicksLeaveOutTheSixLeftOutSpeciesAndASecondMega() = runBlocking {
         val brain = Fixed()
-        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
+        val vm = session(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
         vm.toggleLeaveOut("tyranitar")
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         val picks = picksFor(vm, 1)
         val ids = picks.map { it.speciesId }
         // Garchomp is in the team, Tyranitar is left out, Gengar's stone would be a second Mega next to Charizard.
-        assertEquals(setOf("whimsicott", "sneasler", "dragonite", "pelipper"), ids.toSet())
+        assertTrue(ids.toString(), setOf("whimsicott", "sneasler", "dragonite", "pelipper").containsAll(ids))
         assertEquals(OTHER_PICKS_MAX, picks.size)
         // Only my Pokémon: owned picks first.
-        assertEquals(listOf(true, true, false, false), picks.map { it.candidate.owned })
+        assertEquals(listOf(true, true, false), picks.map { it.candidate.owned })
         // The engine judged the slot emptied: what the other five need.
         assertEquals(null, brain.asked.last()[1].speciesId)
         // Item Clause: Garchomp holds Life Orb, so Whimsicott never brings a second one.
         assertTrue(picks.first { it.speciesId == "whimsicott" }.candidate.slot.item != "lifeorb")
         // The Mega's own slot can take another Mega.
         assertTrue("gengar" in picksFor(vm, 4).map { it.speciesId })
-        assertEquals("+2", changeWord(2))
-        assertEquals("−1", changeWord(-1))
-        assertEquals("same", changeWord(0))
+        // The change is the whole team's score with the pick in, not a rounded one.
+        val sneasler = picks.first { it.speciesId == "sneasler" }
+        assertEquals(brain.score(six.mapIndexed { i, s -> if (i == 1) sneasler.candidate.slot else s }).total - brain.score(six).total, sneasler.change, 1e-9)
     }
 
     @Test fun swapInNeverTouchesTheAnchorAndRecomputesTheTeam() = runBlocking {
         val brain = Fixed()
-        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp").also { made += it }
-        vm.toggleLeaveOut("tyranitar") // four picks left, so the not-owned Dragonite is one
+        val vm = session(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp")
+        listOf("tyranitar", "pelipper").forEach(vm::toggleLeaveOut) // three picks left, so the not-owned Dragonite is one
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         // The anchor has no other picks, and a swap on its slot does nothing.
@@ -473,7 +482,7 @@ class BestSixViewModelTest {
     @Test fun saveSavesTheSwappedTeam() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
         var n = 0
-        val vm = BestSixViewModel(flowOf(Fixed()), flowOf(CollectionState(owned)), store, newId = { "t${++n}" }).also { made += it }
+        val vm = session(flowOf(Fixed()), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         vm.save { }
@@ -489,8 +498,28 @@ class BestSixViewModelTest {
         assertEquals((vm.state.value as BestSixState.Done).team.slots, saved.slots)
     }
 
+    @Test fun aSwapWhileTheTeamIsWrittenIsNotSaved() = runBlocking {
+        val go = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val real = MemoryPrefsStore()
+        val held = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by real {
+            override suspend fun updateData(transform: suspend (t: androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences) = run { go.await(); real.updateData(transform) }
+        }
+        val vm = session(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(held), newId = { "new" })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        var written: String? = null
+        vm.save { written = it }
+        vm.swapIn(2, picksFor(vm, 2).first { it.speciesId == "sneasler" })
+        withTimeout(5_000) { vm.swapped.first { 2 in it } }
+        go.complete(Unit)
+        withTimeout(5_000) { while (written == null) delay(5) }
+        assertEquals("the edited six is not the saved one", null, vm.savedId.value)
+        vm.undoSwap(vm.undo.value!!)
+        assertEquals("the one that was saved is", "new", vm.savedId.value)
+    }
+
     @Test fun aSwapCanBeTakenBack() = runBlocking {
-        val vm = BestSixViewModel(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
+        val vm = session(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
         vm.build()
         val built = withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         vm.save { }
@@ -513,7 +542,7 @@ class BestSixViewModelTest {
 
     @Test fun buildAgainClearsTheSwaps() = runBlocking {
         val brain = Fixed()
-        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
+        val vm = session(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         vm.swapIn(3, picksFor(vm, 3).first { it.speciesId == "sneasler" })
@@ -548,5 +577,37 @@ class BestSixViewModelTest {
             }
             assertEquals(picks.sortedByDescending { it.change + it.rank }, picks) // the change moved by the pick's fit with the team
         }
+    }
+
+    @Test fun aSecondTeamGetsANumberInItsName() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        var n = 0
+        val vm = session(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
+        repeat(2) { i ->
+            vm.build()
+            withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+            vm.save()
+            withTimeout(5_000) { vm.savedId.first { it == "t${i + 1}" } }
+        }
+        assertEquals(setOf("Best 6", "Best 6 (2)"), store.teams.first().teams.mapTo(HashSet()) { it.name })
+        assertEquals("Best 6 (2)", vm.savedName("t2"))
+        assertTrue("the result stays after saving", vm.state.value is BestSixState.Done)
+    }
+
+    @Test fun freeNameSkipsTheTakenOnes() {
+        assertEquals("Best 6", freeTeamName("Best 6", listOf("Rain")))
+        assertEquals("Best 6 (3)", freeTeamName("Best 6", listOf("Best 6", "Best 6 (2)", "Best 6 (4)")))
+    }
+
+    @Test fun theChoicesComeBackWithoutWhatTheDataNoLongerKnows() = runBlocking {
+        val first = vm(stub).apply { toggleMustHave("incineroar"); toggleLeaveOut("garchomp"); setSkipTop(true); setOwnedOnly(false) }
+        val kept = first.choices.first().copy(leaveOut = listOf("garchomp", "gonemon"))
+        val again = BestSixSession(scope, flowOf(stub), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), known = { it in data.speciesById })
+        again.restore(kept)
+        assertEquals(listOf("incineroar"), again.mustHave.value)
+        assertEquals(listOf("garchomp"), again.leaveOut.value)
+        assertEquals(true, again.skipTop.value)
+        assertEquals(false, again.ownedOnly.value)
+        assertEquals(BestSixState.Idle, again.state.value)
     }
 }

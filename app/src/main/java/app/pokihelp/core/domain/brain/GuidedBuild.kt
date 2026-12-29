@@ -32,8 +32,8 @@ enum class GuidedLane(val label: String) {
     PULL_AWAY("Pull it away"), SWITCH_IN("Switch in"), SPEED("Speed mode"), SUPPORT("Support"), FILL("Fill the rest"),
 }
 
-/** The anchor's best attack into one foe: [percent] mean damage in % of HP (0 when immune), [hits] expected uses to KO (null above the calc's limit). */
-data class AnchorHit(val foe: Member, val move: Move, val percent: Double, val hits: Int?, val effectiveness: Double)
+/** The anchor's best attack into one foe: [percent] mean damage in % of HP (0 when immune), [hits] expected uses to KO (null above the calc's limit); [low] to [top]: its rolls in %. */
+data class AnchorHit(val foe: Member, val move: Move, val percent: Double, val hits: Int?, val effectiveness: Double, val low: Double = percent, val top: Double = percent)
 
 /** Step 2. [attacks]: each attacking type with its moves; [hits]: its best attack into each Top N foe, most used foe first. */
 data class AnchorCover(val attacks: List<Pair<String, List<Move>>>, val hits: List<AnchorHit>) {
@@ -45,8 +45,8 @@ data class AnchorCover(val attacks: List<Pair<String, List<Move>>>, val hits: Li
     val walls: List<AnchorHit> get() = hits.filter { it.percent < WALL_PERCENT }
 }
 
-/** A foe's live attack into the anchor of a type it is weak to. [type]: after the foe's ability; [spread]: hits both (redirection can't pull it). */
-data class WeakHit(val threat: SwitchThreat, val attack: Move, val type: String, val percent: Double, val hits: Int?, val spread: Boolean) {
+/** A foe's live attack into the anchor of a type it is weak to. [type]: after the foe's ability; [spread]: hits both (redirection can't pull it); [low] to [top]: its rolls in %. */
+data class WeakHit(val threat: SwitchThreat, val attack: Move, val type: String, val percent: Double, val hits: Int?, val spread: Boolean, val low: Double = percent, val top: Double = percent, val effectiveness: Double = 2.0) {
     /** It OHKOs or 2HKOs the anchor: the attacks a switch-in or a redirector is for. */
     val threatens: Boolean get() = (hits ?: Int.MAX_VALUE) <= 2
 }
@@ -172,7 +172,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             if (moves.isEmpty()) return@mapNotNull null
             moves.map { mv ->
                 val h = model.hit(anchor, th.member, mv)
-                AnchorHit(th.member, mv, if (h.immunity != null) 0.0 else h.mean, h.uses, h.effectiveness)
+                AnchorHit(th.member, mv, if (h.immunity != null) 0.0 else h.mean, h.uses, h.effectiveness, h.low, h.top)
             }.minWithOrNull(compareBy({ it.hits ?: Int.MAX_VALUE }, { -it.percent }))
         }
         return AnchorCover(attacks, hits)
@@ -188,7 +188,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             if (type !in weak) continue
             val h = model.hit(th.member, anchor, atk)
             if (h.immunity != null || h.effectiveness <= 1.0) continue
-            hits += WeakHit(th, atk, type, h.mean, h.uses, atk.target in SPREAD_TARGETS)
+            hits += WeakHit(th, atk, type, h.mean, h.uses, atk.target in SPREAD_TARGETS, h.low, h.top, h.effectiveness)
         }
         return weak.map { t ->
             val each = hits.filter { it.type == t }.groupBy { it.threat }.map { (_, l) -> l.maxBy { it.percent } }.sortedByDescending { it.threat.weight }
@@ -208,10 +208,17 @@ class GuidedBuild(val b: DefaultTeamBrain) {
                 val type = attackType(th.member, anchor, atk)
                 if (type !in weak) return@mapNotNull null
                 val h = model.hit(th.member, anchor, atk)
-                if (h.immunity != null || h.effectiveness <= 1.0) null else WeakHit(th, atk, type, h.mean, h.uses, atk.target in SPREAD_TARGETS)
+                if (h.immunity != null || h.effectiveness <= 1.0) null else WeakHit(th, atk, type, h.mean, h.uses, atk.target in SPREAD_TARGETS, h.low, h.top)
             }
         }
         return all.filter { it.threatens }.ifEmpty { all }
+    }
+
+    /** [th]'s usable live attacks into [m] that do anything, whatever their type. */
+    internal fun attacksInto(th: SwitchThreat, m: Member): List<WeakHit> = model.usableAttacks(th.attacks).mapNotNull { atk ->
+        val h = model.hit(th.member, m, atk)
+        if (h.immunity != null || h.mean <= 0.0) null
+        else WeakHit(th, atk, attackType(th.member, m, atk), h.mean, h.uses, atk.target in SPREAD_TARGETS, h.low, h.top, h.effectiveness)
     }
 
     /** Step 5: attacks on the team with no switch-in or cover, and foes nothing on it answers. */
@@ -224,15 +231,17 @@ class GuidedBuild(val b: DefaultTeamBrain) {
 
     /**
      * Up to [limit] picks for [lane] in the first empty place of [team] (the anchor in place 0), the lane's own order first, each with its
-     * battle-term reasons. Empty with no empty place or no anchor.
+     * battle-term reasons. Empty with no empty place or no anchor. [asPlan]: the speed plan to pick for, the anchor's own by default.
      */
-    fun picks(team: List<TeamSlot>, lane: GuidedLane, limit: Int = GUIDED_PICKS, role: AnchorRole = AnchorRole.AUTO, checkCancel: () -> Unit = {}): List<GuidedPick> {
+    fun picks(
+        team: List<TeamSlot>, lane: GuidedLane, limit: Int = GUIDED_PICKS, role: AnchorRole = AnchorRole.AUTO, checkCancel: () -> Unit = {}, asPlan: SpeedPlan? = null,
+    ): List<GuidedPick> {
         val slots = (team + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
         val target = slots.indexOfFirst { it.speciesId == null }
         if (target < 0) return emptyList()
         val anchor = b.member(slots[0]) ?: return emptyList()
         val others = b.membersOf(slots.filterIndexed { i, s -> i != target && s.speciesId != null })
-        val plan = guidedPlan(anchor)
+        val plan = asPlan ?: guidedPlan(anchor)
         val lanes = Lanes(anchor, others, plan)
         val keep: (Member) -> Boolean = when (lane) {
             GuidedLane.SWITCH_IN -> lanes::switchesIn

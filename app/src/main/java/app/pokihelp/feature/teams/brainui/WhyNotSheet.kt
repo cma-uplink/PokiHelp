@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,39 +14,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.LeadRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.midTitle
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
-import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.WhyNot
 import app.pokihelp.core.domain.brain.whyNot
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.page.improveHeadline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -57,32 +64,36 @@ internal const val WHY_USE = "Use it anyway"
 internal const val WHY_USE_BETTER = "Use it"
 
 /**
- * "Why not this one?": one row that opens the Pokémon picker, then the sheet with the best team that holds the pick. [slot]: the place it is
+ * "Why not this one?": one row that opens the list of Pokémon, then the sheet with the best team that holds the pick. [slot]: the place it is
  * for; null tries every place not in [locked]. [strong]: the row's words in the weight of a foldable row beside it. [onUse] gets the result to put in; the caller gives the Undo. Nothing without the real engine.
  */
 @Composable
-internal fun WhyNotRow(brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, slot: Int?, locked: Set<Int>, modifier: Modifier = Modifier, strong: Boolean = false, onUse: (WhyNot) -> Unit) {
+internal fun WhyNotRow(
+    brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, slot: Int?, locked: Set<Int>, modifier: Modifier = Modifier, strong: Boolean = false,
+    usage: @Composable () -> BestUsage? = { appUsage(data) }, onUse: (WhyNot) -> Unit,
+) {
     val engine = brain as? DefaultTeamBrain ?: return
     var choosing by rememberSaveable { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
     if (strong) LeadRow(WHY_NOT, { choosing = true }, modifier) else WhyNotLine(modifier) { choosing = true }
-    if (choosing) {
-        val roster = remember(data) { calcRoster(data) }
-        SpeciesPickerSheet(roster, { id -> choosing = false; asked = id }, { choosing = false })
+    if (choosing) PickerDialog(WHY_NOT, { choosing = false }) { SpeciesChoice(data, usage(), { id -> choosing = false; asked = id }, blocked = blockedPokemon(engine)) }
+    asked?.takeIf { it in data.speciesById }?.let { id ->
+        WhyNotSheet(engine, data, slots, id, slot, locked, { asked = null; onUse(it) }, { asked = null; choosing = true }, { asked = null })
     }
-    asked?.let { id -> WhyNotSheet(engine, data, slots, id, slot, locked, { asked = null; onUse(it) }, { asked = null }) }
 }
 
-/** The row itself: 48 dp, a chevron at the end. */
+/** The row itself: 48 dp, an arrow at the end. */
 @Composable
 internal fun WhyNotLine(modifier: Modifier = Modifier, onClick: () -> Unit) = EngineLinkRow(WHY_NOT, null, onClick, modifier, clickLabel = "Choose a Pokémon")
 
 /** Works out [whyNot] for [speciesId] while the sheet is open; closing it, or a change of team, stops the work. */
 @Composable
 private fun WhyNotSheet(
-    brain: DefaultTeamBrain, data: GameData, slots: List<TeamSlot>, speciesId: String, slot: Int?, locked: Set<Int>, onUse: (WhyNot) -> Unit, onDismiss: () -> Unit,
+    brain: DefaultTeamBrain, data: GameData, slots: List<TeamSlot>, speciesId: String, slot: Int?, locked: Set<Int>,
+    onUse: (WhyNot) -> Unit, onAnother: () -> Unit, onDismiss: () -> Unit,
 ) {
-    val load by produceState<Load<WhyNot>>(Load.Loading, brain, slots, speciesId, slot, locked) {
+    var tries by rememberSaveable { mutableStateOf(0) }
+    val load by produceState<Load<WhyNot>>(Load.Loading, brain, slots, speciesId, slot, locked, tries) {
         value = Load.Loading
         value = try {
             Load.Ready(withContext(Dispatchers.Default) { whyNot(brain, slots, speciesId, slot, locked) { ensureActive() } })
@@ -92,44 +103,80 @@ private fun WhyNotSheet(
             Load.Failed
         }
     }
-    PixelBottomSheet(onDismiss, title = "Why not ${displayName(data, speciesId)}?") {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            when (val l = load) {
-                Load.Loading -> {
-                    Text("Trying it on your team…", style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    PixelProgressBar(null)
-                }
-                Load.Failed -> BrainUnavailable()
-                is Load.Ready -> WhyNotBody(l.value, slots, data) { onUse(l.value) }
-            }
+    PixelBottomSheet(onDismiss, title = WHY_NOT) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) {
+            WhyNotContent(load, slots, data, speciesId, slot, { onUse(it) }, onAnother) { tries++ }
         }
     }
 }
 
-/** The answer: the score with it, the first rule it breaks, the set it plays and for whom, what it wins and what it loses, then "Use it anyway". */
+/** The sheet's content in each state: trying, the answer, or what went wrong with the way on. */
+@Composable
+internal fun WhyNotContent(load: Load<WhyNot>, slots: List<TeamSlot>, data: GameData, speciesId: String, slot: Int?, onUse: (WhyNot) -> Unit, onAnother: () -> Unit, onRetry: () -> Unit) {
+    when (load) {
+        Load.Loading -> {
+            WhyNotTitle(data, TeamSlot(speciesId), slot?.let(slots::getOrNull), speciesId)
+            EngineProgress("Trying it on your team…", null, null, null)
+        }
+        Load.Failed -> {
+            WhyNotTitle(data, TeamSlot(speciesId), slot?.let(slots::getOrNull), speciesId)
+            EngineFailed("Couldn't work this out. Your team is not changed.", onRetry, Modifier.padding(top = Spacing.sm))
+        }
+        is Load.Ready -> if (load.value.replaced == null || load.value.slots == null) {
+            WhyNotTitle(data, TeamSlot(speciesId), slot?.let(slots::getOrNull), speciesId)
+            load.value.rule?.let { RuleLine(it, Modifier.padding(top = 4.dp)) }
+            EngineWayOn("Choose another", onAnother, modifier = Modifier.padding(top = Spacing.sm))
+        } else WhyNotBody(load.value, slots, data) { onUse(load.value) }
+    }
+}
+
+/** "Heatran for Pelipper" between their two sprites: the new one large, the one it would replace small. [chosen]: the form asked for. */
+@Composable
+private fun WhyNotTitle(data: GameData, into: TeamSlot, out: TeamSlot?, chosen: String? = null) {
+    val form = chosen?.let(data.speciesById::get) ?: battleSpecies(data, into) ?: return
+    val old = out?.let { battleSpecies(data, it) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SpriteSlot(form.spriteId, form.types.first(), Sprites.row, contentDescription = null)
+        Text(if (old == null) displayName(form) else "${displayName(form)} for ${displayName(old)}", Modifier.weight(1f), style = MaterialTheme.pokiType.midTitle)
+        if (old != null) SpriteSlot(old.spriteId, old.types.first(), Sprites.inline, contentDescription = null)
+    }
+    PixelDivider()
+}
+
+/** The rule the change breaks ("Second Mega"), beside a "!": it can be made all the same. */
+@Composable
+internal fun RuleLine(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+) {
+    PixelGlyph(Glyphs.watch, height = 10.dp, tint = statusInk(StatusTone.WARN))
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+}
+
+/** The answer: the score with it, what it wins and what it loses, the set it plays, the first rule it breaks, then "Use it anyway". */
 @Composable
 internal fun WhyNotBody(why: WhyNot, before: List<TeamSlot>, data: GameData, onUse: () -> Unit) {
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val after = why.after
-    if (after != null) Text(improveHeadline(why.before, after), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    why.rule?.let { ReasonLine(Reason("why:rule", it, 0.0, Tone.WARN)) }
     val at = why.replaced
-    val slot = at?.let { why.slots?.getOrNull(it) } ?: return
-    val form = battleSpecies(data, slot) ?: return
-    val out = before.getOrNull(at)?.let { battleSpecies(data, it) }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        SpriteSlot(form.spriteId, form.types.first(), Sprites.row, contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            Text(if (out == null) displayName(form) else "${displayName(form)} for ${displayName(out)}", style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(buildSummary(slot, data), style = t.body, color = muted)
+    val slot = at?.let { why.slots?.getOrNull(it) }
+    if (slot != null) WhyNotTitle(data, slot, before.getOrNull(at))
+    if (after != null) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        val words = buildAnnotatedString {
+            append("Score ")
+            withStyle(SpanStyle(color = soft, fontWeight = FontWeight.Normal)) { append(oneDecimal(why.before)) }
+            append(" → ${oneDecimal(after)}")
         }
+        Text(words, Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Score ${oneDecimal(why.before)} to ${oneDecimal(after)}" }, style = t.numberMid)
+        EngineGain(after - why.before)
     }
-    if (why.wins.isNotEmpty()) { SectionLabel("What it wins"); ReasonList(why.wins) }
-    if (why.loses.isNotEmpty()) { SectionLabel("What it loses"); ReasonList(why.loses) }
+    if (why.wins.isNotEmpty()) { SectionLabel("What it wins"); why.wins.forEach { MarkedLine(it.text, StatusTone.GOOD) } }
+    if (why.loses.isNotEmpty()) { SectionLabel("What it loses", Modifier.padding(top = 12.dp)); why.loses.forEach { MarkedLine(it.text, StatusTone.BAD) } }
+    if (slot == null) { why.rule?.let { RuleLine(it) }; return }
+    Text(buildSummary(slot, data), Modifier.padding(top = 12.dp), style = t.caption, color = soft)
+    why.rule?.let { RuleLine(it, Modifier.padding(top = Spacing.sm)) }
     // Never the gold action: the screen behind it keeps its own.
-    PixelButton(if (after != null && after > why.before) WHY_USE_BETTER else WHY_USE, onUse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
+    PixelButton(if (after != null && after > why.before) WHY_USE_BETTER else WHY_USE, onUse, Modifier.fillMaxWidth().padding(top = 12.dp), style = PixelButtonStyle.Secondary)
 }
+
+private fun oneDecimal(x: Double) = "%.1f".format(java.util.Locale.ROOT, x)

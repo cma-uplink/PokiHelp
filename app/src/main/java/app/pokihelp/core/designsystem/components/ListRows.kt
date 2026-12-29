@@ -80,11 +80,11 @@ fun listRowHeight(): Dp = (if (isLargeText()) 64.dp else Dense.spriteRowMin) - 1
  * One Pokémon in a ranking (A9-12): its rank and places moved, sprite, name with its types over one caption, the value with its
  * change, and the arrow. The row opens the Pokémon (or what [clickLabel] says) and is read as [spoken]. [captionType]: the type of the move the
  * caption names, as its icon. [frameType]: the sprite's
- * frame where [types] are not drawn. [arrow] false: the row picks the Pokémon, it opens nothing.
+ * frame where [types] are not drawn. [arrow] false: the row picks the Pokémon, it opens nothing. A Pokémon no source ranks has a null [rank].
  */
 @Composable
 fun RankedPokemonRow(
-    rank: Int, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    rank: Int?, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     caption: String? = null, captionType: String? = null, frameType: String? = null, clickLabel: String = "Open $name", arrow: Boolean = true, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, value: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
@@ -95,7 +95,7 @@ fun RankedPokemonRow(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.widthIn(min = if (isLargeText()) 28.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("$rank", style = t.label, maxLines = 1, softWrap = false)
+            Text(rank?.toString().orEmpty(), style = t.label, maxLines = 1, softWrap = false)
             rankMove?.invoke()
         }
         SpriteSlot(spriteId, frameType ?: types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)

@@ -115,6 +115,7 @@ internal fun SpeciesPickerSheet(
     roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit,
     fromTeams: List<TeamPick> = emptyList(), onPickTeam: (TeamPick) -> Unit = {}, // "From your teams" lists first, until a search starts
     title: String = "Choose Pokémon", usage: UsageFormat? = null, source: String? = null,
+    noteOf: (Species) -> (@Composable () -> Unit)? = { null }, // a line under a name
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val ranked = remember(roster, usage) { byUsage(roster, usage) }
@@ -139,7 +140,7 @@ internal fun SpeciesPickerSheet(
                 SectionLabel(if (query.isBlank()) "All Pokémon" else "Found", Modifier.padding(top = 12.dp), trailing = if (shares) ({ ShareCaption(teamShareLabel(source)) }) else null)
             }
             itemsIndexed(shown, key = { _, r -> r.species.id }) { i, r ->
-                SpeciesPickRow(r, numbered = usage != null) { onPick(r.species.id) }
+                SpeciesPickRow(r, numbered = usage != null, note = noteOf(r.species)) { onPick(r.species.id) }
                 if (i < shown.lastIndex) PixelDivider()
             }
             // Said, not blank: a search can match nothing, or Species Clause can hide every form (Rotom-Wash picked hides all Rotom).
@@ -173,7 +174,7 @@ private fun TeamPickRow(t: TeamPick, onPick: () -> Unit) {
 
 /** One Pokémon: its place ([numbered]: the list is in usage order), sprite, name with its types, and its share of teams. */
 @Composable
-private fun SpeciesPickRow(r: RankedPick, numbered: Boolean, onPick: () -> Unit) {
+private fun SpeciesPickRow(r: RankedPick, numbered: Boolean, note: (@Composable () -> Unit)?, onPick: () -> Unit) {
     val type = MaterialTheme.pokiType
     val name = displayName(r.species)
     Row(
@@ -191,7 +192,7 @@ private fun SpeciesPickRow(r: RankedPick, numbered: Boolean, onPick: () -> Unit)
                 Text(name, Modifier.weight(1f, fill = false), style = type.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 r.species.types.forEach { TypeIcon(it) }
             }
-            if (r.species.isUpcoming) NotInChampionsNote() // Compare lists upcoming forms
+            if (r.species.isUpcoming) NotInChampionsNote() else note?.invoke() // Compare lists upcoming forms
         }
         r.share?.let { Text(formatShare(it), style = type.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }
     }

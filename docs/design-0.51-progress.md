@@ -574,36 +574,36 @@ Not checked: a real phone or emulator, TalkBack by ear, and the second Mega mess
 | B4a | B4a-optimize-role | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | restyle | Built. | yes |
 | B5 | B5-optimize-preview | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Built. Stat Points show the whole spread. The second count line is behind the details. | yes |
 | B5a | B5a-optimize-preview-survives | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Built. As B5. | yes |
-| B6 | B6-best6-setup | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Chips become sprite rows. Must have max 5 matches; Leave out has no limit in app, design says up to five each. | no |
-| B6 | B6-best6-setup-font-1.3 | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | As B6, larger text. | no |
-| B6a | B6a-best6-setup-none-owned | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | App still builds from all Pokémon when none is marked; design disables Build team. App rule wins. | no |
-| B7 | B7-best6-working | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | Only a percent exists: current candidate, slots filling and running on after leaving the page (with message) are missing. | no |
-| B8 | B8-best6-result | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | Style, lead and back only exist with a role chosen; team-level "What it brings" and "Watch out for" missing; Share only with an anchor. | no |
-| B8 | B8-best6-result-font-1.3 | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | As B8. | no |
-| B8 | B8-best6-result-tablet | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | As B8, plus a new two-pane layout. | no |
-| B8a | B8a-best6-result-safest | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | restyle | Kind exists; follows B8. | no |
-| B8b | B8b-best6-result-same | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | restyle | "Same as Strongest" exists as a disabled cell. | no |
-| B8c | B8c-best6-result-saved | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | App opens the team at once, always names it "Best 6"; design stays, says saved, numbers the name. | no |
-| B8d | B8d-best6-result-other-picks | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | App up to 4 picks, whole-point change, row tap swaps; design 3, decimals, "Swap in" button. Undo exists. | no |
-| B9 | B9-best6-without | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Chips become checkbox rows; the anchor cannot be left out in the app. | no |
-| B9a | B9a-best6-keep | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Chips become checkbox rows; button must also disable when all six are ticked. | no |
-| B10 | B10-build-around | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BuildAroundParts.kt, core/domain/brain/AnchorRoles.kt | needs logic | One reason per need missing (needs are plain words). Threats exist in GuidedBuild.weakSpots, not on this page. "What it brings" and "Watch out for" dropped. | no |
-| B11 | B11-why-not | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | App headline whole points "82 → 77" and set summary; design decimals with loss. Replace anyway exists. | no |
-| B11a | B11a-why-not-choose | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | App opens a separate picker dialog; design has search and list inside the sheet. | no |
-| B11b | B11b-why-not-working | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | restyle | Working state exists. | no |
-| B11c | B11c-why-not-taken | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | "Already on the team" exists; "Choose another" button is new. | no |
-| B11d | B11d-why-not-better | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | restyle | Better pick with "Use it" exists. | no |
-| B11e | B11e-why-not-rules | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | Engine has more rule answers: all places kept, not in format, no Mega left, no legal set, crowded job. Keep all. | no |
-| B12a | B12a-steps-start | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | App: empty state plus picker dialog; design: list on the page. | no |
-| B12b | B12b-steps-anchor | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | "Edit its set" missing: setAnchor always resets the set. Role meaning line missing. | no |
-| B12c | B12c-steps-covers | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Damage range and single "Beats N" count missing (AnchorHit.percent is a mean). "Walls it" line dropped. | no |
-| B12d | B12d-steps-weak | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | "Switch loop" pick group missing (loop is only a reason line); threat damage ranges missing. | no |
-| B12e | B12e-steps-mode | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Second speed plan group "Fast instead" missing; app has lanes Speed mode and Support, Support not drawn. | no |
-| B12e | B12e-steps-mode-font-1.3 | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | As B12e: second speed plan group "Fast instead" missing; app's Support lane not drawn. | no |
-| B12f | B12f-steps-fill | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Needs like "Only one Fake Out" missing: engine needs only cover switch holes and super-effective gaps. App up to 5 lines, design 3. | no |
-| B12g | B12g-steps-complete | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | Grade and Save exist; "Still open", "Improve team" link and "Start over" with confirm are new. | no |
-| B12h | B12h-steps-added | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | "Added" is disabled today; design second tap removes. App removes from the team strip. | no |
-| B12i | B12i-steps-filling | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | restyle | Exists as "Filling the rest… 60%"; button Cancel becomes Stop, picks kept. | no |
+| B6 | B6-best6-setup | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Only data differs. | yes |
+| B6 | B6-best6-setup-font-1.3 | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Only data differs. | yes |
+| B6a | B6a-best6-setup-none-owned | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Build team stays gold and the line says that the team then comes from all Pokémon: the app builds without a mark, and that rule wins. | yes |
+| B7 | B7-best6-working | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | The places show who is in for sure, not the team that is tried right now: the search only reports how far it is. The line names a Pokémon only when one is fixed. | yes |
+| B8 | B8-best6-result | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | The three teams are put together in the test, see the note below. That test engine also hides Why not this one? in the picture. | yes |
+| B8 | B8-best6-result-font-1.3 | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | As B8. | yes |
+| B8 | B8-best6-result-tablet | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | needs logic | As B8. No Other picks are open in the picture; the bar at the bottom stands 4dp lower. | yes |
+| B8a | B8a-best6-result-safest | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | restyle | As B8. The board is a cut-out; the app picture is the whole page. | yes |
+| B8b | B8b-best6-result-same | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | restyle | As B8a. | yes |
+| B8c | B8c-best6-result-saved | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | The worst matchup moves into Watch out for once the team is saved. The team is named after what is free. | yes |
+| B8d | B8d-best6-result-other-picks | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Only data differs. | yes |
+| B9 | B9-best6-without | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Only data differs. | yes |
+| B9a | B9a-best6-keep | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Only data differs. | yes |
+| B10 | B10-build-around | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BuildAroundParts.kt, core/domain/brain/AnchorRoles.kt | needs logic | More needs than on the board. Strengths and limits and More choices stand above Build team (features kept). | yes |
+| B11 | B11-why-not | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | Longer win and loss lines: they name the attack and the hits it needs. The set that is tried stands under them (feature kept). | yes |
+| B11a | B11a-why-not-choose | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | A line names Smogon as the source of the shares. | yes |
+| B11b | B11b-why-not-working | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | restyle | The bar runs without a share: the engine does not report how far this check is. | yes |
+| B11c | B11c-why-not-taken | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | Only data differs. | yes |
+| B11d | B11d-why-not-better | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | restyle | Longer win and loss lines and the set, as B11. In this low cut-out Use it is therefore reached by scrolling. | yes |
+| B11e | B11e-why-not-rules | feature/teams/brainui/WhyNotSheet.kt, core/domain/brain/WhyNot.kt | change | Only data differs. | yes |
+| B12a | B12a-steps-start | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | Auto the rest is dimmed until a Pokémon is chosen: it keeps your picks, and Best 6 is the page that chooses all six. A line names Smogon as the source of the shares. | yes |
+| B12b | B12b-steps-anchor | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Only data differs. | yes |
+| B12c | B12c-steps-covers | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | "One against one" under the title says how it is counted. Rows of 48dp. | yes |
+| B12d | B12d-steps-weak | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | All its weak spots folds under the threats (feature kept). Longer reasons, with the damage they come from. | yes |
+| B12e | B12e-steps-mode | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Longer reasons, as B12d. | yes |
+| B12e | B12e-steps-mode-font-1.3 | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Longer reasons, as B12d. The plus is a 48dp tile. | yes |
+| B12f | B12f-steps-fill | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | needs logic | Next is dimmed until all six are chosen. More than three open points fold behind "+N more". | yes |
+| B12g | B12g-steps-complete | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | Only data differs. | yes |
+| B12h | B12h-steps-added | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | The board is a cut-out; the app picture is the whole page. | yes |
+| B12i | B12i-steps-filling | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | restyle | Only data differs. | yes |
 | B13 | B13-score-details | feature/teams/brainui/EditorBrainOverview.kt, feature/teams/page/SummaryTab.kt | change | Built. The engine's own reasons are longer than the samples and wrap. "Not final" line, all reasons, Fit whole team and the tournament team row kept. | yes |
 | B14 | B14-suggest | feature/teams/brainui/SuggestPokemon.kt | change | Built. "Why not this one?" row kept under "Show all". | yes |
 | B15 | B15-proven-cores | feature/teams/page/ProvenCoresSection.kt, core/domain/brain/ProvenCores.kt | change | Built. Source line kept. | yes |
@@ -639,6 +639,44 @@ What works differently now:
 Texts not on a board: "Stopped before every change was tried.", "Stopping…", "No change closes this gap without costing team score.", "No Pokémon raises the score of this team.", "The team changed meanwhile. Run it again.", "Auto chose …", "Fit again", "Every reason", "Changed N Pokémon", "Optimized N Pokémon" and the gap badges Missing, Thin, 1 answer, Speed plan, Tie, No strong hit and Few.
 
 Shared parts: `EngineParts.kt` is new and shared with part two. In `PixelButton` with `opensList`, words that wrap leave the arrow its room.
+
+### Batch 7b: differences and notes
+
+Differences on several boards
+- Numbers, names, sprites and items are the app's own. Reasons are the engine's own words, so they run longer than on the boards.
+- What can be tapped is 48dp high where a board draws 36, 40 or 44dp. On Step by step the row of six therefore starts 4dp lower.
+- The title starts 8dp further right, as on every sub page of the shell.
+- The folded rows (What it brings, Watch out for, Show all, More choices) use the calc's ExpandRow. Batch 4 gives it the heavier title and the small arrow; this branch still has the old one.
+- On the sheets and pop-ups the page behind is left empty in the app pictures.
+- "Can OHKO" stands where only the higher rolls knock out.
+
+Controls left out
+- The team that is tried right now, while Best 6 works (B7): the search does not report it.
+
+Features no board shows, and where they are
+- Strengths and limits of the Pokémon you build around, and Must have, Leave out and the switches for it: folded rows on Build around.
+- A member's whole set and its other reasons: a tap on the member. How many teams were checked, and how many you own: under What it brings.
+- What its attacks do, All its weak spots: folded rows on steps 2 and 3. A partner goes out with a tap in the row of six, not on the finished team.
+- The Support picks on step 4 of Step by step. The note about a long Don't suggest list: on the setup and on the steps.
+
+Best 6 chooser
+- With the bundled usage data the engine finds no second team close enough to Strongest, so Safest and Different say "Same as Strongest" (BestThreeTest says the same). For B8, B8a and B8b the test therefore shows three real engine teams, each built without the picks of the others, in the order of their scores. The labels Safest and Different are the test's there.
+- "Same as Strongest" also stands where the search ran out of time before it found another team. The engine does not say which of the two it was.
+
+New logic
+- A Best 6 search lives in the app, one at a time. It goes on after leaving the page and through a rotation; Cancel ends it. A message says when it is ready, and Open shows that team, also from a Best 6 around another Pokémon (BestSixSearch.kt).
+- Step by step keeps a draft in the preferences (key guided_draft). It is checked against the game data when it is read, and Save or Start over removes it (GuidedDraft.kt).
+- Edit its set opens the slot editor on the first Pokémon, in a window of its own because the shell draws this page's top bar. "Play it as" gives the Pokémon the set of that role; going back to a role brings back the set you left there. A Mega Stone put on or taken off changes the Pokémon named at the top.
+- A team that was changed while it was being written is not shown as saved.
+- What to watch out for, the reasons of each need, the "Fast instead" and "Switch loop" picks and the damage ranges come from the engine's own duels and damage calcs.
+- Lists to choose from say "On your Don't suggest list" at such a Pokémon. It can still be chosen. The team's own picker uses the same words (ON_DONT_SUGGEST).
+
+Notes for the merge
+- usesWholeWidth in ui/Panes.kt also names BEST_SIX here; other branches name CALC in the same function. Both belong in it.
+- SlotEditorPage is called with the parameters that this branch and batch 6 share.
+
+Not checked
+- Nothing was run on a phone or an emulator. The slot editor opened from Step by step has tests for its edits but was not looked at as a picture.
 
 ## 8. Battle prep, board, sharing (28)
 

@@ -86,17 +86,30 @@ fun RadioMark(chosen: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Where a run of steps stands: 4dp bars, ink for the step at hand, value for the ones done, the track for the rest. [labels] stand under them. */
+/**
+ * Where a run of steps stands: 4dp bars, ink for the step at hand, value for the ones done, the track for the rest. [labels] stand under them.
+ * [current] may be [count]: every step is done. With [onStep] a tap opens a step up to [reached], each a 48dp target.
+ */
 @Composable
-fun StepBar(count: Int, current: Int, modifier: Modifier = Modifier, labels: List<String> = emptyList()) {
+fun StepBar(count: Int, current: Int, modifier: Modifier = Modifier, labels: List<String> = emptyList(), reached: Int = current, onStep: ((Int) -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.pokiColors
     Row(
-        modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${current + 1} of $count" + (labels.getOrNull(current)?.let { ": $it" } ?: "") },
+        modifier.fillMaxWidth().then(
+            if (onStep != null) Modifier
+            else Modifier.clearAndSetSemantics { contentDescription = "Step ${current + 1} of $count" + (labels.getOrNull(current)?.let { ": $it" } ?: "") },
+        ),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         repeat(count) { i ->
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val tap = if (onStep == null) Modifier else Modifier.heightIn(min = 48.dp)
+                .then(if (i <= reached && i != current) Modifier.pixelClickable(role = Role.Tab) { onStep(i) } else Modifier)
+                .semantics(mergeDescendants = true) {
+                    selected = i == current
+                    contentDescription = "Step ${i + 1} of $count" + (labels.getOrNull(i)?.let { ": ${it.substringAfter(' ')}" } ?: "")
+                    stateDescription = if (i == current) "Open" else if (i < current) "Done" else "Not done"
+                }
+            Column(Modifier.weight(1f).then(tap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.fillMaxWidth().height(4.dp).background(if (i == current) c.onSurface else if (i < current) x.value else x.track))
                 labels.getOrNull(i)?.let {
                     Text(

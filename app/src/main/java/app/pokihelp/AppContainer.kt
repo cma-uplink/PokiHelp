@@ -22,6 +22,14 @@ import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.domain.brain.UsageInputs
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.brainui.BestSixSearch
+import app.pokihelp.feature.teams.brainui.BestSixSession
+import app.pokihelp.feature.teams.brainui.GuidedDrafts
+import app.pokihelp.feature.teams.brainui.decodeDraft
+import app.pokihelp.feature.teams.brainui.encodeDraft
+import app.pokihelp.feature.teams.brainui.teamSpeciesOf
+import app.pokihelp.feature.teams.brainui.topUsageIds
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.feature.tracker.TrackerStore
@@ -52,6 +60,7 @@ import app.pokihelp.feature.teams.BackupStores
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -59,6 +68,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,6 +95,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 const val HOUSEKEEPING_WAIT_MS = 5_000L
 
 /** Manual dependency wiring for the whole app. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext ?: context
 
@@ -166,6 +177,14 @@ class AppContainer(context: Context) {
     val teamSaver = TeamSaver(teams, appScope)
     /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
     val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
+    /** Step by step's one writer, as the Board's; blank forgets the draft. */
+    private val guidedSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setGuidedDraft(it) } }
+    val guidedDrafts by lazy {
+        GuidedDrafts(
+            read = { decodeDraft(guidedSaver.pending ?: preferences.guidedDraft.catch { emit(null) }.first(), repository.data.filterNotNull().first()) },
+            save = { guidedSaver.save(it?.let(::encodeDraft).orEmpty()) },
+        )
+    }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
     /** Whether older matches got their team version ([linkVersions]). The versions of deleted teams stay until then: they name some of them. */
@@ -249,6 +268,22 @@ class AppContainer(context: Context) {
             blocks = blocks.state.map { it.blocks.toSet() },
             library = { meta.tournaments.value },
         )
+    }
+    /** The Best 6 searches: they go on when their page is left, so they live here. */
+    val bestSixSearch by lazy {
+        val data = repository.data
+        fun team(id: String) = data.value?.let { teamSpeciesOf(it, id) } ?: id
+        BestSixSearch(appScope) { around, scope, onStart, onEnd ->
+            BestSixSession(
+                scope, data.filterNotNull().flatMapLatest { brainHub.brains(it) }, collection.state, teams,
+                initialAnchor = around?.takeIf { data.value?.speciesById?.containsKey(it) != false }, nameOf = { id -> data.value?.let { displayName(it, id) } ?: id },
+                // "Skip the 10 most used": the usage the other screens read, for the format in Settings, Megas as their team species.
+                usageIds = data.filterNotNull().flatMapLatest { d ->
+                    combine(meta.bestUsageFlow(d), preferences.format) { pair, f -> topUsageIds(pair.of(f == BattleFormat.DOUBLES).format, { teamSpeciesOf(d, it) }) }
+                },
+                baseOf = ::team, known = { data.value?.speciesById?.containsKey(it) != false }, onStart = onStart, onEnd = onEnd,
+            )
+        }
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)

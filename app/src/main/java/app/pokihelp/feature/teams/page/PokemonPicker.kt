@@ -101,6 +101,7 @@ import app.pokihelp.feature.dex.rememberShownUsage
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.brainui.Load
+import app.pokihelp.feature.teams.brainui.ON_DONT_SUGGEST
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import app.pokihelp.feature.teams.brainui.WhyNotRow
@@ -360,7 +361,7 @@ internal fun fitNumberFor(id: String, shown: Map<String, PickNumber>?, latest: M
  * suggest" list says that: it is marked, never hidden (owner, 2026-12-28).
  */
 internal fun reasonFor(order: PickSort, fit: PickNumber?, number: PickNumber?, sources: PickerSources, id: String, missing: Boolean, blocked: Boolean, why: String? = fit?.let { rowReason(it.notes)?.text }): String? = when {
-    blocked -> "On your Don't suggest list"
+    blocked -> ON_DONT_SUGGEST
     missing -> if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
     order == PickSort.USED || order == PickSort.RANK -> usageCaption(sources.usageFormat, id)
     (order == PickSort.WITH_THESE || order == PickSort.WIN_RATE) && number != null -> (listOf(number.value) + number.notes.map { it.text }).joinToString(" \u00b7 ")
