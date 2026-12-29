@@ -35,9 +35,8 @@ class IconXmlTest {
     }
 
     @Test fun generatedFilesNameTheirSourceAndTheRegenCommand() {
-        val icon = listOf(IconXml.foreground(), IconXml.background(), IconXml.monochrome())
+        val icon = listOf(IconXml.foreground(), IconXml.background(), IconXml.monochrome(), IconXml.splash())
         for (xml in icon) assertEquals(IconXml.header("the Data orb icon"), xml.lines()[1].removePrefix("<!-- ").removeSuffix(" -->"))
-        for (xml in listOf(IconXml.splash(), IconXml.splash(dark = true))) assertTrue(xml.lines()[1], "from Jushi's idle pose" in xml.lines()[1])
         assertTrue("from the Data orb mark" in IconXml.statusMark().lines()[1])
         assertTrue(IconXml.header("x").contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
     }
@@ -125,33 +124,22 @@ class IconXmlTest {
         }
     }
 
-    /** The splash is Jushi's idle pose; on a dark page only his outline changes, to charcoal. */
-    @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(
-        res, mapOf("drawable/splash_bitto.xml" to IconXml.splash(), "drawable-night/splash_bitto.xml" to IconXml.splash(dark = true)),
-    )
+    /** H9a: the splash is the app icon's own ball. */
+    @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_orb.xml" to IconXml.splash()))
 
-    @Test fun darkSplashChangesOnlyTheOutline() {
-        val light = IconXml.idle()
-        val dark = IconXml.idle(dark = true)
-        for (y in light.indices) for (x in light[y].indices) {
-            val c = JushiSprite.IDLE[y][x]
-            assertEquals("($x, $y)", if (c == 'o') JushiSprite.INK_DARK else light[y][x], dark[y][x])
-        }
-        assertTrue(light.any { row -> row.any { it == JushiSprite.INK } })
-    }
-
-    /** Jushi at 4.5dp a pixel on the 288dp canvas, centred, inside the 192dp circle. */
-    @Test fun splashStaysInsideItsCircle() {
+    /** 128dp in the middle of the 288dp canvas, inside the 192dp circle, whole and alone. */
+    @Test fun splashOrbIsCentredInsideItsCircle() {
         val unitDp = IconXml.SPLASH_DP / IconXml.SPLASH_VIEWPORT.toDouble()
-        assertEquals(0.75, unitDp, 0.0)
-        val art = IconXml.idle().scaled(IconXml.SPLASH_CELL)
+        val art = IconXml.ball().scaled(IconXml.SPLASH_CELL)
         val (ox, oy) = IconXml.splashOrigin
         val b = art.bounds()!!
+        assertEquals(128.0, (b[2] - b[0] + 1) * unitDp, 0.01)
+        assertEquals(128.0, (b[3] - b[1] + 1) * unitDp, 0.01)
         assertEquals(IconXml.SPLASH_VIEWPORT, ox + b[0] + ox + b[2] + 1)
-        assertTrue(kotlin.math.abs(IconXml.SPLASH_VIEWPORT - (oy + b[1] + oy + b[3] + 1)) <= IconXml.SPLASH_CELL)
-        val far = unitDp * farthest(art, ox, oy, IconXml.SPLASH_VIEWPORT) { _, _ -> true }
-        assertTrue("farthest splash corner is ${far}dp from the centre", far <= 96.0)
-        assertTrue("splash Jushi is only ${(b[3] - b[1] + 1) * unitDp}dp tall", (b[3] - b[1] + 1) * unitDp >= 120.0)
+        assertEquals(IconXml.SPLASH_VIEWPORT, oy + b[1] + oy + b[3] + 1)
+        assertTrue(unitDp * farthest(art, ox, oy, IconXml.SPLASH_VIEWPORT) { _, _ -> true } <= 96.0)
+        val metal = { g: List<String> -> g.sumOf { r -> r.count { it in DataOrbIcon.METAL } } }
+        assertTrue(IconXml.ball().sumOf { r -> r.count { it != 0 } } >= metal(IconXml.FG))
     }
 
     /** The status-bar mark: 24dp, white, with a clear 1dp edge. */

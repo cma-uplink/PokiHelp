@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
- * Writes the launcher icon from the Data orb icon ([DataOrbIcon]), the splash from the mascot's idle pose ([JushiSprite.IDLE]) and
+ * Writes the launcher icon from the Data orb icon ([DataOrbIcon]), the splash from the same ball without its floating digits and
  * the alerts' status-bar mark from the Data orb ([STAT]), so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
@@ -21,13 +21,10 @@ internal object IconXml {
     const val SAFE_MIN = 21
     const val SAFE_MAX = 87
 
-    /**
-     * 288dp Android 12 splash canvas at 0.75dp per unit, inside the 192dp circle; Jushi sits centred at [SPLASH_CELL] units
-     * (4.5dp) a pixel. The even cell keeps the centring exact.
-     */
-    const val SPLASH_VIEWPORT = 384
+    /** 288dp Android 12 splash canvas; the orb's ball, 24 cells, sits in its middle at [SPLASH_CELL] units a cell: 128dp, inside the 192dp circle. */
+    const val SPLASH_VIEWPORT = 216
     const val SPLASH_DP = 288
-    const val SPLASH_CELL = 6
+    const val SPLASH_CELL = 4
 
     /** The alerts' status-bar mark: 24dp, one unit a cell. */
     const val STAT_DP = 24
@@ -68,18 +65,24 @@ internal object IconXml {
     fun cells(grid: List<String>, palette: Map<Char, Int> = DataOrbIcon.PALETTE): Pixels =
         Array(grid.size) { y -> IntArray(grid[y].length) { x -> palette[grid[y][x]] ?: 0 } }
 
-    /** Jushi's idle pose; on a dark page the outline turns charcoal, as the app draws him there. */
-    fun idle(dark: Boolean = false): Pixels = cells(JushiSprite.IDLE, if (dark) JushiSprite.palette + ('o' to JushiSprite.INK_DARK) else JushiSprite.palette)
+    /** The icon's ball alone: every cell from one side of its outline to the other, without the rings and digits round it. */
+    fun ball(): Pixels {
+        val px = cells(FG)
+        FG.forEachIndexed { y, row ->
+            val from = row.indexOf('o'); val to = row.lastIndexOf('o')
+            for (x in row.indices) if (from < 0 || x !in from..to) px[y][x] = 0
+        }
+        return px
+    }
 
-    /** Where the splash Jushi goes: his drawn cells centred on the canvas. */
+    /** Where the splash ball goes: its drawn cells centred on the canvas. */
     val splashOrigin: Pair<Int, Int> by lazy {
-        val b = idle().bounds()!!
+        val b = ball().bounds()!!
         val c = SPLASH_VIEWPORT / 2
         (c - (b[0] + b[2] + 1) * SPLASH_CELL / 2) to (c - (b[1] + b[3] + 1) * SPLASH_CELL / 2)
     }
 
     private const val ICON = "the Data orb icon"
-    private const val SPLASH = "Jushi's idle pose"
     private const val MARK = "the Data orb mark"
 
     /** The second line of every generated file: where it comes from and how to remake it. */
@@ -97,9 +100,10 @@ internal object IconXml {
     /** White only, as Android wants a notification's small icon. */
     fun statusMark(): String = vector(MARK, STAT_DP, STAT_DP, listOf(P("#FFFFFF", runs(cells(STAT, mapOf('M' to WHITE)), 1, 0, 0) { it != 0 })))
 
-    fun splash(dark: Boolean = false): String {
+    /** The same in light and dark: only the page colour behind it changes. */
+    fun splash(): String {
         val (ox, oy) = splashOrigin
-        return vector(SPLASH, SPLASH_DP, SPLASH_VIEWPORT, paths(idle(dark), SPLASH_CELL, ox, oy))
+        return vector(ICON, SPLASH_DP, SPLASH_VIEWPORT, paths(ball(), SPLASH_CELL, ox, oy))
     }
 
     private const val WHITE = 0xFFFFFFFF.toInt()
