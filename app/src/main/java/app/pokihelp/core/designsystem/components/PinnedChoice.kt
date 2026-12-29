@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -42,16 +43,19 @@ const val CHOSEN_EYEBROW = "Chosen"
 
 /**
  * A picker's current choice (wave 4, pattern 1): the [CHOSEN_EYEBROW] eyebrow, then its [SelectedRow] with [leading] art, the choice
- * in [content] (given the muted colour that reads on the ink), its number in [trailing], and a bare × that calls [onClear]
- * (TalkBack: [clearSpoken]). No × when [onClear] is null.
+ * in [content] (in the full colour of the ink row), its number in [trailing], and a bare × that calls [onClear]
+ * (TalkBack: [clearSpoken]), [clearEnd] away from the row's end. [note] ends the eyebrow's line (whose numbers these are). No × when [onClear] is null.
  */
 @Composable
 fun PinnedChoice(
     spoken: String, modifier: Modifier = Modifier, onClear: (() -> Unit)? = null, clearSpoken: String = "Clear",
-    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, clearEnd: Dp = 0.dp, note: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) = Column(modifier.fillMaxWidth()) {
-    SectionLabel(CHOSEN_EYEBROW)
-    SelectedRow(spoken, onClear = onClear, clearSpoken = clearSpoken, leading = leading, trailing = trailing, content = content)
+    SectionLabel(CHOSEN_EYEBROW, trailing = note)
+    SelectedRow(
+        spoken, onClear = onClear, clearSpoken = clearSpoken, minHeight = if (onClear != null) 63.dp else 0.dp, clearEnd = clearEnd,
+        padding = PaddingValues(start = OUTSET, top = 7.dp, end = if (onClear != null) 8.dp else 16.dp, bottom = 8.dp), leading = leading, trailing = trailing,
+    ) { content() }
 }
 
 /** How far the chosen row's block reaches past the list on both sides, so its content lines up with the rows. */
@@ -64,7 +68,7 @@ private val OUTSET = 8.dp
 @Composable
 fun SelectedRow(
     spoken: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onClear: (() -> Unit)? = null, clearSpoken: String = "Clear",
-    padding: PaddingValues = PaddingValues(start = OUTSET, top = 8.dp, end = 16.dp, bottom = 8.dp), minHeight: Dp = 0.dp,
+    padding: PaddingValues = PaddingValues(start = OUTSET, top = 8.dp, end = 16.dp, bottom = 8.dp), minHeight: Dp = 0.dp, gap: Dp = 12.dp, lineGap: Dp = 2.dp, clearEnd: Dp = 0.dp,
     leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val pick = MaterialTheme.selection
@@ -79,14 +83,13 @@ fun SelectedRow(
         role = if (onClick != null) Role.Button else null,
     ) {
         SelectedNotch(pick.notch)
-        val gap = Arrangement.spacedBy(12.dp)
-        Row(Modifier.fillMaxWidth().heightIn(min = minHeight), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = minHeight).padding(end = clearEnd), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).then(if (onClick == null) read else Modifier.clearAndSetSemantics {}).padding(padding),
-                horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
             ) {
                 leading?.invoke()
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { content(pick.content.copy(alpha = 0.8f)) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(lineGap)) { content(pick.content.copy(alpha = 0.8f)) }
                 trailing?.invoke()
             }
             if (onClear != null) PixelIconButton(PixelIcons.close, clearSpoken, onClear, boxed = false, iconSize = Dense.glyph)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
@@ -158,6 +160,11 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("T9-damage") fun damage() = board {
         val input = f.full.input.copy(pair = pair)
         TeamPageBoard(TeamTab.DAMAGE, f.full.with(TeamTab.DAMAGE, damagePart(input) {}), pair = pair)
+    }
+    @Test @Board("T18b-options-conditions") fun conditions() {
+        show { TeamPageBoard(TeamTab.DAMAGE, f.full.with(TeamTab.DAMAGE, damagePart(f.full.input.copy(pair = pair)) {}), pair = pair) }
+        compose.onNodeWithContentDescription("more Conditions options", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        save()
     }
     /** The end of the page: the field's chips. */
     @Test @Board("T9-damage", extra = "scrolled", height = 700) fun damageEnd() {

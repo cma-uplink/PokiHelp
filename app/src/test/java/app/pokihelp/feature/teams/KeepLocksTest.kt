@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.brainui.EditorBrainViewModel
@@ -19,10 +20,10 @@ import app.pokihelp.feature.teams.brainui.Load
 import app.pokihelp.feature.teams.brainui.STALE_FIX
 import app.pokihelp.feature.teams.brainui.applyFix
 import app.pokihelp.feature.teams.brainui.moveTarget
-import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.feature.teams.weakness.applyFix as applyWeaknessFix
 import app.pokihelp.feature.teams.page.AnalysisRunner
+import app.pokihelp.feature.teams.weakness.applyFix as applyWeaknessFix
 import app.pokihelp.releaseMain
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +39,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 /** Plan 2 Task 6: Keep locks on move places, saved with the team, and every tip, fix and "Use all" leaves them alone. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -114,7 +114,7 @@ class KeepLocksTest {
         assertNotNull(applyWeaknessFix(data, Team("a", "A", slots), fix.copy(replaceIndex = 1)))
     }
 
-    @Test fun useAllGetsTheSlotsLocks() = assertTrue(Regex("""useAll\([^)]*keep\s*=\s*(slot|now)\.keep""").containsMatchIn(File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipsCard.kt").readText()))
+    @Test fun useAllGetsTheSlotsLocks() = assertTrue(Regex("""useAll\([^\n]*keep\s*=\s*slot\.keep""").containsMatchIn(File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipRows.kt").readText()))
 
     // Carry-over from plan 1 Task 3's review: the checklist's and the weakness view's teach fixes skip kept places too.
 

@@ -74,13 +74,13 @@ import app.pokihelp.feature.teams.valueInk
  * A long press shows what a nature does to this Pokémon under its row ("Spe 154 → 169 · SpA 90 → 81"), and TalkBack reads the same
  * numbers in the cell's one sentence. [effect] gives those numbers: null where the caller has no Pokémon stats, and then the lines say
  * what the nature is for instead. The search reads stat words too ("+spe", "-atk", "speed"). [repeatChosen]: the chosen nature also
- * keeps its place, and its share, under [FOR_THIS_SLOT] (the calc). The share header names its source; the credit sits at the list's end.
+ * keeps its place, and its share, under [FOR_THIS_SLOT] (the calc). [onClear]: the cross on it, back to a neutral nature. The line of "Chosen" names the shares' source; the credit sits at the list's end.
  */
 @Composable
 internal fun SetNatureSheet(
     current: Nature, recommended: List<Nature>, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit, onDismiss: () -> Unit,
-    first: Stat? = null, repeatChosen: Boolean = false,
-) = PickerDialog("Choose nature", onDismiss) { SetNatureBody(current, recommended, usage, effect, onPick, first, repeatChosen) }
+    first: Stat? = null, repeatChosen: Boolean = false, onClear: (() -> Unit)? = null,
+) = PickerDialog("Choose nature", onDismiss) { SetNatureBody(current, recommended, usage, effect, onPick, first, repeatChosen, onClear) }
 
 /** What a nature's long press is called in TalkBack. */
 internal const val SHOW_NATURE_EFFECT = "Show the stat changes"
@@ -88,7 +88,7 @@ internal const val SHOW_NATURE_EFFECT = "Show the stat changes"
 @Composable
 internal fun ColumnScope.SetNatureBody(
     current: Nature, recommended: List<Nature>, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit,
-    first: Stat? = null, repeatChosen: Boolean = false,
+    first: Stat? = null, repeatChosen: Boolean = false, onClear: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -103,23 +103,18 @@ internal fun ColumnScope.SetNatureBody(
     val effects = remember(effect) { if (effect == null) emptyMap() else PICKER_NATURES.associateWith(effect) }
     Column(Modifier.padding(horizontal = 16.dp)) {
         PixelSearchBar(query, { query = it }, "Search natures")
-        ChosenNature(current, effects[current], share[current].takeIf { !repeatChosen }, Modifier.padding(top = 12.dp))
+        ChosenNature(current, effects[current], share[current].takeIf { !repeatChosen }, Modifier.padding(top = 12.dp), onClear.takeIf { current.plus != null }, usage?.takeIf { share.isNotEmpty() }?.let { u -> { ShareCaption(shareLabel(u.live, u.source, atLeast = !u.live)) } })
     }
     val list = rememberLazyListState()
     val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
     // Once the list moves under what is pinned, a line says so.
     val line = Modifier.drawWithContent { drawContent(); if (scrolled) drawRect(c.outline, size = Size(size.width, 1.dp.toPx())) }
     LazyColumn(Modifier.fillMaxWidth().then(line).hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        sections.forEachIndexed { at, (header, natures) ->
+        sections.forEach { (header, natures) ->
             val name = header ?: "found"
             fun press(n: Nature): () -> Unit = { "$name:${n.name}".let { peek = if (peek == it) null else it } }
             if (header != null) item(key = "header:$header") {
-                Column {
-                    if (at > 0 && sections[at - 1].first != FOR_THIS_SLOT) PixelDivider()
-                    SectionLabel(header, Modifier.padding(top = 12.dp), trailing = {
-                        if (header == FOR_THIS_SLOT && usage != null && natures.any { it in share }) ShareCaption(shareLabel(usage.live, usage.source, atLeast = !usage.live))
-                    })
-                }
+                SectionLabel(header, Modifier.padding(top = 12.dp))
             }
             if (header == FOR_THIS_SLOT) itemsIndexed(natures, key = { _, n -> "$name:${n.name}" }) { i, n ->
                 NatureRow(n, n == current, share[n], effects[n], { onPick(n) }, press(n))
@@ -157,7 +152,7 @@ private fun Modifier.natureChoice(n: Nature, chosen: Boolean, spoken: String, on
 internal fun NatureRow(n: Nature, chosen: Boolean, share: Double?, effect: List<StatDelta>?, onPick: () -> Unit, onPeek: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 47.dp).natureChoice(n, chosen, natureTileSpoken(n, effect, share, suggested = true), onPick, onPeek),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).natureChoice(n, chosen, natureTileSpoken(n, effect, share, suggested = true), onPick, onPeek),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(n.displayName, Modifier.widthIn(min = 64.dp), style = t.cardTitle, maxLines = 1, softWrap = false)
@@ -190,11 +185,11 @@ private fun NaturePeekLine(n: Nature, effect: List<StatDelta>?) =
 
 /** The slot's nature, pinned over the groups: the name, then its effect for this Pokémon on one line ([natureEffectLine]), and its [share]. */
 @Composable
-internal fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Double?, modifier: Modifier = Modifier) {
+internal fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Double?, modifier: Modifier = Modifier, onClear: (() -> Unit)? = null, note: (@Composable () -> Unit)? = null) {
     val t = MaterialTheme.pokiType
-    PinnedChoice("Chosen: " + natureTileSpoken(current, effect, share), modifier, trailing = share?.let { { ChosenShare(it) } }) { muted ->
+    PinnedChoice("Chosen: " + natureTileSpoken(current, effect, share), modifier, onClear, clearSpoken = "Remove ${current.displayName}", trailing = share?.let { { ChosenShare(it) } }, note = note) {
         Text(current.displayName, style = t.cardTitle, maxLines = 1, softWrap = false)
-        Text(natureEffectLine(current, effect), style = t.caption, color = muted, maxLines = 2)
+        Text(natureEffectLine(current, effect), style = t.caption, maxLines = 2)
     }
 }
 

@@ -37,7 +37,6 @@ import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SelectValue
-import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.screenPadding
@@ -47,8 +46,8 @@ import app.pokihelp.core.domain.brain.roleOf
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.itemName
 import app.pokihelp.feature.calc.withSp
-import app.pokihelp.feature.dex.statRows
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.StatPointsGrid
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.itemsForSlot
@@ -142,22 +141,19 @@ internal fun FoeSetPage(
             { natureEffect(form.baseStats, legalSp(data, set.sp), it, state.rules.maxSpPerStat) }, { edit(set.copy(nature = it)); close() }, close,
         )
         FoePick.POINTS -> PixelBottomSheet(close, title = "Stat Points") {
-            var stat by rememberSaveable { mutableStateOf(Stat.HP) }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    StatPointsTrailing(set.sp.total, state.rules.maxSpTotal, state.rules.maxSpPerStat)
+                    PointsSpent(set.sp, state.rules.maxSpTotal, state.rules.maxSpPerStat)
                 }
-                SlotStatBlock(statRows(form, set.sp, set.nature.plus, set.nature.minus, state.rules.maxSpPerStat), set.sp, stat, { stat = it }) { s ->
-                    SpSlider(
-                        "${s.short} SP", set.sp[s], { edit(set.copy(sp = withSp(set.sp, s, it, state.rules.maxSpPerStat, state.rules.maxSpTotal))) },
-                        max = state.rules.maxSpPerStat, compact = true, canRaise = set.sp.total < state.rules.maxSpTotal,
-                    )
-                }
+                StatPointsGrid(
+                    form, set.sp, set.nature, state.rules.maxSpPerStat, { s, n -> edit(set.copy(sp = withSp(set.sp, s, n, state.rules.maxSpPerStat, state.rules.maxSpTotal))) },
+                    canRaise = set.sp.total < state.rules.maxSpTotal,
+                )
             }
         }
         FoePick.MOVE -> SetMoveSheet(
             view.learnable, MovePickContext(form, battleAbility(set, form), view.stats?.atk ?: form.baseStats.atk, view.stats?.spa ?: form.baseStats.spa, view.moves, move, emptyList(), usage, data.typeChart),
-            { edit(slotWithMove(set, move, it)); close() }, close, true, data,
+            { edit(slotWithMove(set, move, it)); close() }, close, true, data, onSwap = { from -> edit(set.copy(moves = swapped(set.moves, from, move))); close() },
         )
         null -> {}
     }

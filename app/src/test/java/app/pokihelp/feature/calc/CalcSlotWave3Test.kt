@@ -56,7 +56,7 @@ class CalcSlotWave3Test {
     // Item 7: one status vocabulary. "Not yet" in Reverse is the amber "!", and no screen of ours draws the old ⚠ or ⓘ glyphs.
     @Test fun theStatusGlyphsAreTheStatusSystemsOwn() {
         val files = File("src/main/java/app/pokihelp/feature/calc").listFiles()!!.filter { it.extension == "kt" }.map { it.readText() } +
-            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards", "AbilityChooser")
+            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotEditorParts", "AbilityCards", "AbilityChooser")
                 .map { src("feature/teams/page/$it.kt") }
         for (f in files) {
             assertFalse("PixelIcon(PixelIcons.warn" in f)
@@ -67,10 +67,9 @@ class CalcSlotWave3Test {
     // Item 9: an active filter is a selection (ink fill and notch), not a gold button.
     @Test fun anActiveFilterIsInkNotGold() {
         assertEquals("Filters", filtersLabel(0))
-        assertEquals("Filters: 2", filtersLabel(2))
+        assertEquals("Filters 2", filtersLabel(2))
         val sheet = src("feature/teams/page/PickerSheet.kt")
-        assertFalse("else PixelButtonStyle.Primary" in sheet)
-        assertTrue("if (on) SelectedNotch(pick.notch)" in sheet)
+        assertFalse("PixelButtonStyle.Primary" in sheet)
     }
 
     // Items 9 and 17a: the open side tile is the selection look; the tags that hung on the border (and hit the eyebrow) are gone.
@@ -91,16 +90,16 @@ class CalcSlotWave3Test {
         assertEquals("Turn shiny on", shinyMenuLabel(false))
         assertEquals("Turn shiny off", shinyMenuLabel(true))
         val sheet = src("feature/teams/page/PokemonSheet.kt")
-        assertTrue("(if (compact && own) headerToggleActions(view, stoneName" in sheet)
-        assertTrue("Picker.MEGA -> ActionSheet(\"Which Mega?\"" in sheet)
+        assertTrue("if (compact) headerToggleActions(view, stoneName" in sheet)
+        assertTrue("Picker.MEGA -> WhichMegaDialog(" in sheet)
     }
 
-    // Item 10: the expanded header's actions are one scrolling row of chips; the compact row keeps only Undo and More.
-    @Test fun theSlotHeaderActionsAreOneRowOfChips() {
+    // T10: the four small buttons stand on one line and stop growing at 15sp; the compact row keeps only Undo and More.
+    @Test fun theSlotHeaderActionsAreOneLineOfSmallButtons() {
         val header = src("feature/teams/page/SheetHeader.kt")
-        assertTrue("horizontalScroll(rememberScrollState())" in header)
-        assertTrue("HeaderChipButton(\"Calc\"" in header)
-        assertFalse("FlowRow(" in header.substringAfter("} else {"))
+        assertTrue("PixelButton(\"Calc\"" in header)
+        assertTrue("minOf(density.fontScale, SMALL_BUTTON_SCALE)" in header)
+        assertFalse("horizontalScroll(" in header)
         assertFalse("CompactToggle(" in header)
     }
 

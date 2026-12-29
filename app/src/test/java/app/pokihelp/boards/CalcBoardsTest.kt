@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -102,6 +103,10 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C1f-damage-multi-hit") fun damageMultiHit() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null))); save() }
     @Test @Board("C1g-damage-other-ways") fun damageOtherWays() { calc(open = setOf(CalcPart.OtherWays), scrollTo = "Other ways"); save() }
     @Test @Board("C2-field") fun field() { calc(fieldOpen = true, scrollTo = "Field"); save() }
+    @Test @Board("T18c-options-screens") fun screens() {
+        calc(fieldOpen = true, bars = true)
+        compose.onNodeWithContentDescription("Screens", substring = true).performSemanticsAction(SemanticsActions.OnClick); save()
+    }
     @Test @Board("C3-more-conditions") fun moreConditions() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null)), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save() }
     @Test @Board("C3a-more-conditions-special", height = 520) fun moreConditionsSpecial() {
         // Last Respects counts fainted allies and Stakeout has its switch: both of the board's rows at once.

@@ -31,7 +31,7 @@ fun SpSlider(
     label: String, value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, max: Int = 32, compact: Boolean = false, canRaise: Boolean = true,
     boxWidth: Dp = 56.dp, spoken: String = label, end: (@Composable () -> Unit)? = null,
 ) {
-    val box: @Composable () -> Unit = { NumberBox(value, max, onValueChange, "$spoken Stat Points, $value of $max. Type a number", width = boxWidth) }
+    val box: @Composable () -> Unit = { NumberBox(value, max, onValueChange, "$spoken Stat Points, $value of $max. Type a number", width = boxWidth, hint = if (compact) "0 to $max" else null) }
     val slider: @Composable (Modifier) -> Unit = { m -> PixelSlider(value, onValueChange, max, spoken, "$value of $max SP", m) }
     if (compact) Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         StepButton(false, "Lower $label", { onValueChange(value - 1) }, enabled = value > 0, raised = false)

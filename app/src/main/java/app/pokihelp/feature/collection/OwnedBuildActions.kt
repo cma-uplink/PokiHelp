@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
@@ -31,12 +32,12 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -61,16 +62,18 @@ internal fun ownedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlo
         onMessage("Used your ${buildName(data, builds[i], i)}")
     }) { picking = false }
     return listOfNotNull(
-        SheetAction("Save as my build", PixelIcons.plus, "Keep this set in My Pokémon") {
+        SheetAction("Save as my build", Glyphs.folder.icon) {
             if (hasBuild(s.entries, key, slot)) onMessage("This build is already in My Pokémon")
             else scope.launch {
                 val ok = writer.write { if (hasBuild(it, key, slot)) it else upsertBuild(it, key, OwnedBuild(UUID.randomUUID().toString(), slot = slot), writer.now) }
                 onMessage(if (ok) "Saved to My Pokémon" else COLLECTION_SAVE_FAILED)
             }
         },
-        if (builds.isNotEmpty()) SheetAction("Use my build", PixelIcons.dex, "Replace this set with one you saved") { picking = true } else null,
+        if (builds.isNotEmpty()) SheetAction(USE_MY_BUILD, IconMeaning.Collection) { picking = true } else null,
     )
 }
+
+internal const val USE_MY_BUILD = "Use my build"
 
 /** The Pokémon's builds, one row each; tapping one picks it. */
 @Composable

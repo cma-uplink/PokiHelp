@@ -49,7 +49,7 @@ class CompactFiltersScanTest {
         // The Damage tab's conditions are a filter row, and its sprite rows show what fits.
         val damage = src("feature/teams/page/DamageTab.kt")
         assertFalse("horizontalScroll" in damage)
-        assertTrue("CompactFilterRow(null, options, title = CONDITIONS)" in damage)
+        assertTrue("CompactFilterRow(null, options, title = CONDITIONS, onClear = {" in damage)
         assertTrue("CompactFilterRow(" in src("feature/teams/page/SpeedTab.kt"))
     }
 

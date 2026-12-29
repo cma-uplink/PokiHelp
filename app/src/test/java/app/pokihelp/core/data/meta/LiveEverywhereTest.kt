@@ -1,11 +1,14 @@
 package app.pokihelp.core.data.meta
 
+import androidx.lifecycle.ViewModelStore
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.domain.MetaSpeed
@@ -15,6 +18,7 @@ import app.pokihelp.core.domain.drills.drillSet
 import app.pokihelp.core.domain.pro.StubBattleEngine
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
 import app.pokihelp.core.domain.pro.prep.MassCalcs
+import app.pokihelp.core.domain.pro.prep.StubMassCalc
 import app.pokihelp.feature.calc.CalcViewModel
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.buildState
@@ -22,24 +26,25 @@ import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.newSpeciesSide
 import app.pokihelp.feature.dex.itemUsers
+import app.pokihelp.feature.export.calcNote
 import app.pokihelp.feature.export.sheetContent
 import app.pokihelp.feature.home.metaNow
 import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.meta.buildMetaState
 import app.pokihelp.feature.meta.watchCandidates
 import app.pokihelp.feature.teams.CounterChoice
-import app.pokihelp.feature.teams.buildCounterState
-import app.pokihelp.releaseMain
-import androidx.lifecycle.ViewModelStore
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.TeamsState
-import app.pokihelp.feature.export.calcNote
 import app.pokihelp.feature.teams.CounterViewModel
 import app.pokihelp.feature.teams.MOST_USED_SET
+import app.pokihelp.feature.teams.buildCounterState
 import app.pokihelp.feature.teams.counterSetLoader
 import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
 import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
-import app.pokihelp.core.domain.pro.prep.StubMassCalc
+import app.pokihelp.releaseMain
+import java.io.File
+import java.io.FileNotFoundException
+import java.time.Instant
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,11 +53,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,11 +67,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.FileNotFoundException
-import java.time.Instant
-import java.time.LocalDate
-import java.util.concurrent.CopyOnWriteArrayList
 
 /** Phase 2: every feature that reads usage takes live battle data when it is usable, and the Smogon file only as the fallback. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -391,7 +391,7 @@ class LiveEverywhereTest {
         // The one Team page fetcher (set builder plan 2, owner decision): a member's sheet asks for its own species' sets when it opens.
         val page = File("src/main/java/app/pokihelp/feature/teams/page").listFiles()!!.filter { it.extension == "kt" }
         assertEquals(listOf("SheetLiveSets.kt"), page.filter { Regex("""loadLiveSets|loadWhenRanked""").containsMatchIn(it.readText()) }.map { it.name })
-        assertTrue("LoadSheetSets(" in src("feature/teams/page/PokemonSheet.kt"))
+        assertTrue("sources.LoadSets(" in src("feature/teams/page/PokemonSheet.kt") && "LoadSheetSets(" in src("feature/teams/page/SlotSources.kt"))
         assertFalse(Regex("""loadLiveSetsOf|loadWhenRanked""").containsMatchIn(src("feature/teams/TeamEditorScreen.kt")))
         // The guard itself: it sees a call across lines, and any fetch argument but the literal false.
         assertEquals(listOf("rememberBestUsage(a,\n b, fetch = flag)"), callsOf("x rememberBestUsage(a,\n b, fetch = flag) y", "rememberBestUsage"))

@@ -124,7 +124,7 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
     LabelGroup(options.map { enumLabel(it) }) {
         CompactFilterRow(
             title, options.map { o -> FilterOption(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it, inBox = true) } }) },
-            labelWidth = labelWidth, single = true, chipPad = FIELD_CHIP_PAD, pickedFirst = true,
+            labelWidth = labelWidth, single = true, chipPad = FIELD_CHIP_PAD, pickedFirst = true, onClear = { onSelect(none) },
         )
     }
 }

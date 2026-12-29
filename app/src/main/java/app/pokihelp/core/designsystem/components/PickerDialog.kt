@@ -78,7 +78,7 @@ val PickerDialogMaxWidth = 560.dp
 val PickerDialogMargin = 16.dp
 
 /** The tallest the card gets, as a share of the window; past it the list scrolls inside the card. */
-internal const val PICKER_DIALOG_MAX_SHARE = 0.85f
+internal const val PICKER_DIALOG_MAX_SHARE = 0.94f
 
 /** How long the card takes to fade and grow in (and out): three steps. Reduced motion: no animation. */
 internal const val PICKER_DIALOG_MS = 150

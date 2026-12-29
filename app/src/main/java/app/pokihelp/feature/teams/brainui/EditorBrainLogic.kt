@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.compose.ui.semantics.error
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -13,6 +14,7 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.gradeCue
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.ASSAULT_VEST
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Fix
@@ -28,7 +30,9 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.label
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm
@@ -261,20 +265,21 @@ data class SlotTips(val moves: List<MoveSuggestion>, val ability: String?, val n
     val count: Int get() = moves.size + listOfNotNull(ability, nature, sp).size
 }
 
-fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
-    moves = advice.changes.filter { it.moveId !in slot.moves },
+fun slotTips(advice: BuildAdvice, slot: TeamSlot, data: GameData): SlotTips = SlotTips(
+    moves = advice.changes.filter { it.moveId !in slot.moves && itemAllows(slot.item, it.moveId, data) },
     ability = advice.ability?.takeIf { it != slot.ability },
     nature = advice.nature.takeIf { it != slot.nature },
     sp = advice.sp.takeIf { it != slot.sp },
 )
 
-/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
-fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
+/** Moves that hand a Choice item over, so they belong on its holder. */
+private val ITEM_TRADES = setOf("trick", "switcheroo")
 
-fun tipsHeadline(count: Int, name: String): String = when (count) {
-    0 -> "$name's build already fits its job"
-    1 -> "1 tip for $name's job on this team"
-    else -> "$count tips for $name's job on this team"
+/** Whether a holder of [item] can use [moveId] well: Assault Vest stops every status move, and a Choice item would lock its holder into one. */
+internal fun itemAllows(item: String?, moveId: String, data: GameData): Boolean = when {
+    data.movesById[moveId]?.category != "Status" -> true
+    item == ASSAULT_VEST -> false
+    else -> item !in CHOICE_ITEMS || moveId in ITEM_TRADES
 }
 
 /** "62%": a share of sets, whole percent. */
@@ -294,9 +299,6 @@ fun popularSpread(p: PopularSet): String? = p.spread?.let { (n, sp) ->
 
 /** "Rare on this Pokémon: Foul Play, Earthquake"; null when the set has no rare move. */
 fun rareLine(p: PopularSet): String? = p.rare.takeIf { it.isNotEmpty() }?.let { r -> "Rare on this Pokémon: ${r.joinToString(", ") { it.first.name }}" }
-
-/** "Popular, not in your set: Trick Room 98%, Helping Hand 62%"; null when the set lacks none. */
-fun missingLine(p: PopularSet): String? = p.missing.takeIf { it.isNotEmpty() }?.let { m -> "Popular, not in your set: ${m.joinToString(", ") { "${it.first.name} ${shareText(it.second)}" }}" }
 
 /** "STAB · Mega Launcher ×1.5 · On 62% of sets": the pieces that added to an option's score. */
 fun partsLine(parts: List<ScorePart>): String = parts.filter { it.points > 0 }.joinToString(" · ") { it.label }

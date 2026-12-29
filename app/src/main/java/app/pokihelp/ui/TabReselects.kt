@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import app.pokihelp.ui.LocalPageBeside
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,6 +46,18 @@ internal fun showsTabs(route: String?): Boolean = route !in NO_BOTTOM_BAR
  */
 internal fun litTab(route: String?, last: String?, stack: Collection<String>): String =
     route?.takeIf { it in tabRoutes } ?: last?.takeIf { it in stack } ?: stack.lastOrNull { it != Routes.HOME } ?: Routes.HOME
+
+/** Counts the screens that take the whole window while they are open (see [TakeWholeWindow]). */
+class WholeWindow { internal var by by mutableIntStateOf(0) }
+
+val LocalWholeWindow = staticCompositionLocalOf<WholeWindow?> { null }
+
+/** The page has the window to itself while this is on screen: no bar, no rail, no list beside it and no width cap (the slot editor). */
+@Composable
+fun TakeWholeWindow() {
+    val window = LocalWholeWindow.current ?: return
+    DisposableEffect(window) { window.by++; onDispose { window.by-- } }
+}
 
 /** Counts the screens that hide the bottom bar while they are open (see [HideBottomBar]). */
 class BottomBarHidden { internal var by by mutableIntStateOf(0) }

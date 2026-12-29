@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -144,16 +145,23 @@ private val OPEN_MARK_BAR = 4.dp
  */
 @Composable
 fun ListDetailPanes(layout: PaneLayout, totalWidth: Dp, list: @Composable () -> Unit, detail: @Composable () -> Unit) {
+    // A detail that takes the whole window (the slot editor) stands alone; the list keeps its state and its scroll for when it is back.
+    val alone = (LocalWholeWindow.current?.by ?: 0) > 0
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.width(layout.listWidth).fillMaxHeight()) {
-            CompositionLocalProvider(LocalWidthClass provides widthClassFor(layout.listWidth)) { list() }
+        Row(if (alone) Modifier.outOfSight() else Modifier) {
+            Box(Modifier.width(layout.listWidth).fillMaxHeight()) {
+                CompositionLocalProvider(LocalWidthClass provides widthClassFor(layout.listWidth)) { list() }
+            }
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            CompositionLocalProvider(LocalWidthClass provides widthClassFor(totalWidth - layout.listWidth)) { detail() }
+            CompositionLocalProvider(LocalWidthClass provides widthClassFor(if (alone) totalWidth else totalWidth - layout.listWidth)) { detail() }
         }
     }
 }
+
+/** Measured as it was, but takes no room and is not drawn. */
+private fun Modifier.outOfSight(): Modifier = layout { m, k -> m.measure(k); layout(0, 0) {} }
 
 /**
  * The view models of what one pane shows. Showing another key clears the last one's, so tapping down a list never piles them

@@ -69,8 +69,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +108,6 @@ import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.parseReleaseNotes
 import app.pokihelp.core.data.whatsNewDot
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
@@ -156,7 +157,6 @@ import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
 import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
@@ -674,6 +674,7 @@ fun PokiHelpAppUi(
 
     val topBarHelp = remember { TopBarHelp() }
     val barHidden = remember { BottomBarHidden() }
+    val wholeWindow = remember { WholeWindow() }
     val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) { nav.navigate(Routes.DONT_SUGGEST) { launchSingleTop = true } } }
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
@@ -687,7 +688,7 @@ fun PokiHelpAppUi(
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
-        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden,
+        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden, LocalWholeWindow provides wholeWindow,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
@@ -698,7 +699,7 @@ fun PokiHelpAppUi(
             if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
-            val bar = !firstRun && showsTabs(route) && barHidden.by == 0
+            val bar = !firstRun && showsTabs(route) && barHidden.by == 0 && wholeWindow.by == 0
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = bar && widthClass != WidthClass.Compact
@@ -718,7 +719,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), and Home, My Pokémon and others their two panes, so they take the whole width.
-                modifier = if (fillsWindow(route, widthClass, LocalWindowHeight.current)) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (wholeWindow.by > 0 || fillsWindow(route, widthClass, LocalWindowHeight.current)) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,

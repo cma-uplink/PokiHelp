@@ -26,13 +26,15 @@ class FitAndGapsUiTest {
         assertFalse(fitTeamShown(listOf(TeamSlot(), TeamSlot("incineroar")), 0))
     }
 
-    @Test fun fitTeamIsGoldBesideASecondaryAutofill() {
+    @Test fun fitTeamIsGoldAndAnUntouchedSetStartsWithAutofill() {
         val sheet = source("PokemonSheet.kt")
         assertEquals("Fill this Pokémon for your team", FIT_SPOKEN)
-        assertTrue(sheet.contains("style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary"))
-        assertTrue(sheet.contains("spokenText = FIT_SPOKEN"))
+        assertTrue(sheet.contains("val gold = if (fill != null && (untouched(slot) || fitting == null)) fill else fitting"))
         assertTrue(sheet.contains("actions.onApplySlot(index, p.result.slot)")) // one Undo step, from the preview's Apply changes
         assertFalse(sheet.contains("IntrinsicSize.Min"))
+        assertTrue(untouched(TeamSlot("garchomp", ability = "roughskin")))
+        assertFalse(untouched(TeamSlot("garchomp", item = "lifeorb")))
+        assertFalse(untouched(TeamSlot("garchomp", moves = listOf(null, "earthquake", null, null))))
     }
 
     @Test fun checkGapsShowsFromThreeMembers() {

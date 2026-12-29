@@ -9,7 +9,7 @@ import app.pokihelp.core.designsystem.art.ItemIcons
  * [POPULAR] is the live or Smogon top items for this Pokémon, by rank.
  */
 enum class ItemCategory(val label: String) {
-    POPULAR("Popular"), MEGA_STONE("Mega Stone"), CHOICE("Choice"), BERRIES("Berries"), BOOSTING("Boosting"), DEFENSIVE("Defensive"),
+    POPULAR("Popular"), CHOICE("Choice"), BERRIES("Berries"), DEFENSIVE("Defensive"), BOOSTING("Boosting"), MEGA_STONE("Mega Stones"),
     SPEED("Speed"), FIELD("Weather/Terrain"), OTHER("Other"),
 }
 

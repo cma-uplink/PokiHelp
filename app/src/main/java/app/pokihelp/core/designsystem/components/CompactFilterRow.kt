@@ -15,13 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
@@ -29,9 +30,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.selection
 
 /** A leading icon's size in a chip (type, field and category glyphs). */
 val SmallChipIcon = 16.dp
@@ -62,12 +63,12 @@ class FilterOption(
  * option of the row ([title], the label by default, heads it). Which show: see [filterRowFit] (picked ones first, then the rest in
  * order); a picked one from behind "+N" stands at the front. "+N ▾" is in the selection ink while a hidden option is picked. [single]: one choice (a
  * selectable group). [onClear]: the dialog's "Clear" for a several-choice row. TalkBack reads the label, then the row's chips, then
- * "N more Type options, opens list". [chipPad] is the chips' side padding; [pickedFirst] puts what is picked at the front of the line.
+ * "N more Type options, opens list". [chipPad] is the chips' side padding, [chipGap] the room between them; [pickedFirst] puts what is picked at the front of the line.
  */
 @Composable
 fun CompactFilterRow(
     label: String?, options: List<FilterOption>, modifier: Modifier = Modifier, labelWidth: Dp? = null, single: Boolean = false,
-    title: String? = label, onClear: (() -> Unit)? = null, chipPad: Dp = CHIP_PAD, pickedFirst: Boolean = false,
+    title: String? = label, onClear: (() -> Unit)? = null, chipPad: Dp = CHIP_PAD, pickedFirst: Boolean = false, chipGap: Dp = CHIP_GAP,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(FILTER_ROW_TAG).semantics { isTraversalGroup = true }, verticalAlignment = Alignment.CenterVertically) {
@@ -75,7 +76,7 @@ fun CompactFilterRow(
             label, (if (labelWidth != null) Modifier.width(labelWidth) else Modifier).padding(end = 8.dp).semantics { heading() },
             style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        FittedChips(if (pickedFirst) options.sortedBy { !it.selected } else options, single, title, Modifier.weight(1f), chipPad) { open = true }
+        FittedChips(if (pickedFirst) options.sortedBy { !it.selected } else options, single, title, Modifier.weight(1f), chipPad, chipGap) { open = true }
     }
     if (open) OptionsDialog(title ?: label ?: "Options", options, single, { open = false }, onClear)
 }
@@ -92,13 +93,13 @@ internal fun moreOptionsSpoken(hidden: Int, title: String?, hiddenPicked: Int): 
  * carry no semantics and are never placed, so TalkBack and tests see only the chips on the line.
  */
 @Composable
-private fun FittedChips(options: List<FilterOption>, single: Boolean, title: String?, modifier: Modifier, pad: Dp, onMore: () -> Unit) {
+private fun FittedChips(options: List<FilterOption>, single: Boolean, title: String?, modifier: Modifier, pad: Dp, between: Dp, onMore: () -> Unit) {
     val defaultRole = if (single) Role.RadioButton else Role.Checkbox
     @Composable
     fun Chip(o: FilterOption) = PixelFilterChip(o.label, o.selected, o.onClick, o.onHold?.let { Modifier.longPressAction(o.holdLabel, it) } ?: Modifier, enabled = o.enabled, leading = o.leading, role = o.role ?: defaultRole, spoken = o.spoken, maxLines = 1, pad = pad)
     SubcomposeLayout(modifier.then(if (single) Modifier.selectableGroup() else Modifier)) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val gap = CHIP_GAP.roundToPx()
+        val gap = between.roundToPx()
         val sizes = subcompose(Slot.Measure) {
             options.forEach { o -> Box(Modifier.clearAndSetSemantics {}) { Chip(o) } }
             Box(Modifier.clearAndSetSemantics {}) { MoreChip("+${options.size}", false, "", pad = pad) {} }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
@@ -25,6 +26,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LeadRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -56,14 +58,14 @@ internal const val WHY_USE_BETTER = "Use it"
 
 /**
  * "Why not this one?": one row that opens the Pokémon picker, then the sheet with the best team that holds the pick. [slot]: the place it is
- * for; null tries every place not in [locked]. [onUse] gets the result to put in; the caller gives the Undo. Nothing without the real engine.
+ * for; null tries every place not in [locked]. [strong]: the row's words in the weight of a foldable row beside it. [onUse] gets the result to put in; the caller gives the Undo. Nothing without the real engine.
  */
 @Composable
-internal fun WhyNotRow(brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, slot: Int?, locked: Set<Int>, modifier: Modifier = Modifier, onUse: (WhyNot) -> Unit) {
+internal fun WhyNotRow(brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, slot: Int?, locked: Set<Int>, modifier: Modifier = Modifier, strong: Boolean = false, onUse: (WhyNot) -> Unit) {
     val engine = brain as? DefaultTeamBrain ?: return
     var choosing by rememberSaveable { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
-    WhyNotLine(modifier) { choosing = true }
+    if (strong) LeadRow(WHY_NOT, { choosing = true }, modifier) else WhyNotLine(modifier) { choosing = true }
     if (choosing) {
         val roster = remember(data) { calcRoster(data) }
         SpeciesPickerSheet(roster, { id -> choosing = false; asked = id }, { choosing = false })

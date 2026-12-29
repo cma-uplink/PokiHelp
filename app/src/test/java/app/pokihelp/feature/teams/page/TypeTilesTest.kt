@@ -29,6 +29,12 @@ class TypeTilesTest {
         assertEquals(2, at("fakeout", "protect", "fakeout", null))
         assertEquals(3, at("fakeout", "protect", "woodhammer", null))
         assertEquals(0, at("fakeout", "protect", "woodhammer", "uturn"))
+        // A locked place is passed over, unless it is the wrong one or all are locked.
+        fun kept(vararg m: String?, keep: Set<Int>) = moveToFix(TeamSlot("rillaboom", moves = m.toList(), keep = keep), rillaboom)
+        assertEquals(1, kept("fakeout", "protect", "woodhammer", "uturn", keep = setOf(0)))
+        assertEquals(3, kept("fakeout", "icebeam", "woodhammer", "icebeam", keep = setOf(1)))
+        assertEquals(1, kept("fakeout", "icebeam", "woodhammer", null, keep = setOf(1)))
+        assertEquals(0, kept("fakeout", "protect", "woodhammer", "uturn", keep = setOf(0, 1, 2, 3)))
     }
 
     @Test fun offenseWordsSayGuesses() {

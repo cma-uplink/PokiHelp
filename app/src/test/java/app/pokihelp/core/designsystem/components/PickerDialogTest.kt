@@ -131,7 +131,7 @@ class PickerDialogTest {
     }
 
     @Test fun theCapIsTheShareOfTheWindowOrTheRoomBesideTheKeyboard() {
-        assertEquals(629f, pickerCardMaxHeight(740.dp, 708.dp).value, 0.01f)
+        assertEquals(695.6f, pickerCardMaxHeight(740.dp, 708.dp).value, 0.01f)
         assertEquals(388f, pickerCardMaxHeight(740.dp, 388.dp).value, 0.01f)
     }
 

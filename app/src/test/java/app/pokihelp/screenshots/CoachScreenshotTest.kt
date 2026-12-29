@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.Spacing
@@ -45,9 +46,10 @@ import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.ProvenCoresBody
 import app.pokihelp.feature.teams.page.SetCheckBody
 import app.pokihelp.feature.teams.page.ShiftShown
+import app.pokihelp.feature.teams.page.SlotCheck
+import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.coresSource
 import app.pokihelp.feature.teams.page.gamePlanSource
-import app.pokihelp.feature.teams.page.makeSpreadSource
 import app.pokihelp.feature.teams.page.setCheckSource
 import app.pokihelp.feature.teams.page.styleCores
 import app.pokihelp.feature.teams.teamRoster
@@ -74,7 +76,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun metaCheck() = snap("coach_meta_check") { MetaCheckContent(CoachFixtures.data, CoachFixtures.metaCheck) {} }
 
-    @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(CoachFixtures.flags, setCheckSource(CoachFixtures.brain), startOpen = true) {} } }
+    @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(SlotCheck(CoachFixtures.flags, emptyList(), setCheckSource(CoachFixtures.brain))) {} } }
 
     @Test fun improveSetFixes() = snap("coach_improve_set_fixes") {
         Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, { _, _ -> }, { _, _ -> }, {}) }
@@ -83,7 +85,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun makeSpread() = snap("coach_make_spread") {
         PickerDialogPreview(MAKE_SPREAD, look.dark) {
             val s = CoachFixtures.spread
-            MakeSpreadBody(s.options, s.chosen, s.made, CoachFixtures.owner[s.slot].sp, makeSpreadSource(CoachFixtures.brain), {}, {})
+            Column(Modifier.padding(16.dp)) { MakeSpreadBody(CoachFixtures.brain, CoachFixtures.owner, s.slot, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {}) }
         }
     }
 

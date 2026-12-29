@@ -42,11 +42,15 @@ class PixelFontTest {
     private fun isEmojiOrInvisible(cp: Int) =
         cp == 0x200B || cp == 0x2060 || cp == 0xFE0F || cp >= 0x1F000
 
+    /** "Settings › Suggestions" stands in a note, which is always drawn in the body font. */
+    private val bodyFontOnly = setOf(0x203A to "PokemonPicker.kt")
+
     @Test fun pixelFontCoversEveryUiCharacter() {
         val root = File("src/main/java")
         assertTrue("wrong working directory", root.isDirectory)
         val missing = root.walkTopDown().filter { it.extension == "kt" }
             .flatMap { f -> literalChars(f.readText()).map { it to f.name } }
+            .filter { it !in bodyFontOnly }
             .filter { (cp, _) -> !isEmojiOrInvisible(cp) && !font.canDisplay(cp) }
             .map { (cp, name) -> "U+%04X in %s".format(cp, name) }.toList()
         assertTrue("characters missing from app_pixel.ttf: $missing", missing.isEmpty())

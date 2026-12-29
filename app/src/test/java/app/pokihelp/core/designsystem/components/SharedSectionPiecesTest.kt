@@ -12,9 +12,8 @@ class SharedSectionPiecesTest {
 
     @Test fun theEditorUsesTheSharedPieces() {
         val sheet = src("feature/teams/page/PokemonSheet.kt")
-        assertEquals(5, Regex("""SectionLabel\("(Ability|Item|Nature|Moves|Stat Points)"\)""").findAll(sheet).count())
-        assertTrue("OneRowChips(" in sheet)
-        assertTrue("MoreChip(null, true," in sheet)
+        assertEquals(5, Regex("""SetSection\(\s*"(Ability|Item|Nature|Moves|Stat points)"""").findAll(sheet).count())
+        assertTrue("SetMoveRows(" in sheet && "StatPointsGrid(" in sheet)
         for (gone in listOf("fun SheetLabel(", "fun OneLineChips(", "fun MoreChip(")) assertFalse(gone, gone in sheet)
         assertFalse("fun chipsThatFit(" in src("feature/teams/page/MostUsed.kt"))
     }

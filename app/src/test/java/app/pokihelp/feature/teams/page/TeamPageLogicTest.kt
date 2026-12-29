@@ -111,10 +111,11 @@ class TeamPageLogicTest {
         val sources = File("src/main/java/app/pokihelp/feature/teams/page").listFiles()!!.filter { it.extension == "kt" }
             .flatMap { f -> f.readLines().map { it.trim() } }.filterNot { it.startsWith("import ") || it.startsWith("*") || it.startsWith("/") || "fun " in it.substringBefore("(") }
         val pieces = listOf(
-            "ItemSheet(", "NatureSheet(", "MoveSheet(", "SpSlider(", "StatGrid(", "SlotTipsCard(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
+            "ItemSheet(", "NatureSheet(", "MoveSheet(", "StatPointsGrid(", "SlotTipsBody(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
             "GradeRow(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
             "toolsMenu(", "TeamNotesSheet(", "RenameDialog(", "MoveToFolderSheet(", "shareActions", "actions::onUndo", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
+        assertTrue("SpSlider(" in File("src/main/java/app/pokihelp/feature/teams/SetParts.kt").readText()) // the slider of [StatPointsGrid]
     }
 }

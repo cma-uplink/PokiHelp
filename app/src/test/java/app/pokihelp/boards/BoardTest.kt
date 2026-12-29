@@ -7,13 +7,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.installFakeSprites
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.RuleChain
@@ -25,7 +33,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * The design board a test draws, by its file name without the ending ("H1-home"). [height] in dp replaces the board's own height.
@@ -78,6 +85,14 @@ abstract class BoardTest(private val look: String) {
                 PokiHelpTheme(darkTheme = dark) { Surface(Modifier.fillMaxSize()) { content() } }
             }
         }
+    }
+
+    /** Scrolls the page until [text] stands at its top, for a board that starts in the middle of a page. Twice, as a page's header may shrink. */
+    fun bringUp(text: String) = repeat(2) {
+        val page = compose.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+        val top = compose.onAllNodes(hasText(text, ignoreCase = true)).onFirst().fetchSemanticsNode().positionInRoot.y
+        page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, top - page.fetchSemanticsNode().positionInRoot.y) }
+        compose.waitForIdle()
     }
 
     /** Saves everything on the screen, pop-ups and sheets too. After [show] and any taps. [name]: for a picture beside the board's own. */

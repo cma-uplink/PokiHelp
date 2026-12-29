@@ -47,9 +47,12 @@ private val GROUP_ORDER = listOf(Stat.ATK, Stat.SPA, Stat.DEF, Stat.SPD, Stat.SP
 /** Every nature for the pickers: the 21 Champions has, then the four it lacks (listed greyed, can't be picked; [inChampions]). */
 internal val PICKER_NATURES: List<Nature> = CHAMPIONS_NATURES + NOT_IN_CHAMPIONS_NATURES
 
+/** Inside a group: what most sets give up first (an attack they do not use), then the defenses, then Speed; Timid ends the Speed group. */
+private fun lowersOrder(n: Nature): Int = if (n == Nature.TIMID) 5 else listOf(Stat.ATK, Stat.SPA, Stat.DEF, Stat.SPD, Stat.SPE).indexOf(n.minus)
+
 /** Natures grouped by the stat they raise, [first]'s group before the others, then "Neutral": Serious, then the greyed ones Champions lacks. */
 internal fun natureGroups(first: Stat? = null): List<Pair<String, List<Nature>>> =
-    GROUP_ORDER.sortedBy { it != first }.map { s -> statName(s) to PICKER_NATURES.filter { it.plus == s } } + ("Neutral" to PICKER_NATURES.filter { it.plus == null })
+    GROUP_ORDER.sortedBy { it != first }.map { s -> statName(s) to PICKER_NATURES.filter { it.plus == s }.sortedBy(::lowersOrder) } + ("Neutral" to PICKER_NATURES.filter { it.plus == null })
 
 /** What the raised stat is for. */
 private val ROLE = mapOf(
