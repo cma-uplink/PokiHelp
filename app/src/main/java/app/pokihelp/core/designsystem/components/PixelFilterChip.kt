@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalDenseTokens
@@ -71,7 +72,7 @@ fun PixelFilterChip(
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(horizontal = pad, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.
@@ -90,7 +91,7 @@ internal val CHIP_PAD = 12.dp
  * option is chosen, so it wears the selection ink. [up]: the rest is open and a tap closes it.
  */
 @Composable
-fun MoreChip(label: String?, up: Boolean, spoken: String, picked: Boolean = false, onClick: () -> Unit) {
+fun MoreChip(label: String?, up: Boolean, spoken: String, picked: Boolean = false, pad: Dp = CHIP_PAD, onClick: () -> Unit) {
     val pick = MaterialTheme.selection
     PixelSurface(
         Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c4, color = if (picked) pick.fill else MaterialTheme.pokiColors.raisedFill,
@@ -98,7 +99,7 @@ fun MoreChip(label: String?, up: Boolean, spoken: String, picked: Boolean = fals
         shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
         if (picked) SelectedNotch(pick.notch)
-        Row(Modifier.align(Alignment.Center).padding(horizontal = CHIP_PAD, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = pad, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (label != null) Text(label, style = MaterialTheme.pokiType.tag, maxLines = 1, softWrap = false)
             PixelGlyph(if (up) Glyphs.chevronUp else Glyphs.chevronDown)
         }

@@ -25,8 +25,7 @@ fun moveLine(move: Move, supported: Boolean = move.power > 0, doubles: Boolean =
     else "${move.power} BP" + if (doubles && move.target in SPREAD_TARGETS) " · spread" else ""
 
 /** B15: the spread with the zeros dropped, then the stat it makes: "HP 2 · Atk 32 · Spe 32 → Atk 200" ("No SP → Atk 200" with none). */
-fun spreadLine(sp: Stats, stats: String): String =
-    (Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }) + " → " + stats
+fun spOnly(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }
 
 fun spSpoken(sp: Stats): String = "HP ${sp.hp}, Atk ${sp.atk}, Def ${sp.def}, SpA ${sp.spa}, SpD ${sp.spd}, Spe ${sp.spe}"
 
@@ -68,14 +67,17 @@ fun withFieldAbility(field: Field, id: String, on: Boolean): Field =
     field.copy(fieldAbilities = if (on) field.fieldAbilities + id else field.fieldAbilities - id)
 
 /** The attacker stepper's label: the stat the move attacks with (Body Press: Defense; Foul Play: the target's Attack). */
-fun boostLabel(move: Move): String = when {
-    move.id in TARGET_ATTACK -> "Target's Attack boost"
-    else -> when (offenseStat(move)) {
-        Stat.DEF -> "Defense boost"
-        Stat.SPA -> "Sp. Atk boost"
-        else -> "Attack boost"
-    }
+fun boostLabel(move: Move): String = if (move.id in TARGET_ATTACK) "Target's Attack boost" else stageLabel(offenseStat(move))
+/** "Defense boost": the stepper of one stat's stage. */
+fun stageLabel(stat: Stat): String = when (stat) {
+    Stat.DEF -> "Defense boost"
+    Stat.SPA -> "Sp. Atk boost"
+    Stat.SPD -> "Sp. Def boost"
+    Stat.SPE -> "Speed boost"
+    else -> "Attack boost"
 }
+/** "+1", "0" or "\u22122": a stage as the steppers write it. */
+fun stageText(n: Int): String = if (n > 0) "+$n" else if (n < 0) "\u2212${-n}" else "0"
 
 /** One line of the rolls panel: [label] null for a one-hit move. */
 data class RollGroup(val label: String?, val rolls: List<Int>)
@@ -92,11 +94,11 @@ const val FOOTNOTE_TITLE = "What the calc doesn't count"
 
 /** What the calc still does not model, one help line each (the Damage tab's [CALC_FOOTNOTE_HELP]). */
 val CALC_FOOTNOTE_LINES = listOf(
-    "Not counted yet: Speed, accuracy and evasion stages, and the defender's stat stages.",
+    "Not counted yet: accuracy and evasion stages.",
     "Also not counted yet: ally abilities other than the ones under Field (Friend Guard, Battery, Power Spot, Steely Spirit), " +
         "moves that depend on the last turn (Stomping Tantrum, Lash Out, Assurance), and Rivalry.",
     "Counter, Mirror Coat, Metal Burst, Comeuppance, Spit Up and Beat Up are not supported.",
 )
 
 /** Under the rolls, with the speed line's details. */
-const val SPEED_FOOTNOTE = "Speed counts Choice Scarf, paralysis and Tailwind, not Speed stages."
+const val SPEED_FOOTNOTE = "Speed counts Choice Scarf, paralysis, Tailwind and Speed stages."

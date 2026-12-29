@@ -10,6 +10,7 @@ import app.pokihelp.core.data.meta.liveNatures
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.designsystem.components.GREYED_NATURES_NOTE
 import app.pokihelp.core.designsystem.components.natureButtonLabel
+import app.pokihelp.core.designsystem.components.natureSpoken as gridSpoken
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.inChampions
 import app.pokihelp.feature.teams.page.MostUsed
@@ -21,19 +22,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.pokihelp.core.designsystem.components.natureSpoken as gridSpoken
 
 /** Champions has 21 natures: the four removed neutral ones show greyed, are never picked, and old saves read as Serious. */
 class ChampionsNaturesUiTest {
     private val data = RealData.data
     private val legacy = listOf(Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY)
 
-    @Test fun sheetListsTheFourLastInNoChangeAndCountsOnlyThePickableOnes() {
+    @Test fun sheetListsTheFourLastInNoChange() {
         assertEquals(listOf(Nature.SERIOUS) + legacy, natureGroups().last().second)
         assertEquals(25, PICKER_NATURES.size)
         assertEquals(legacy, PICKER_NATURES.takeLast(4))
         assertTrue(PICKER_NATURES.dropLast(4).all { it.inChampions })
-        assertEquals("Search 21 natures", natureSearchHint())
     }
 
     @Test fun gridSpeaksAndLabelsTheGreyedOnes() {

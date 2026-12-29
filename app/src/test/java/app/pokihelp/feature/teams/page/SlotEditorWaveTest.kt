@@ -39,11 +39,12 @@ class SlotEditorWaveTest {
 
     @Test fun lockSaysWhatItDoes() = assertEquals("Lock Fake Out: Fit team won't change it", lockSpoken("Fake Out"))
 
-    // Wave 4: the held item is pinned over the list (with its ×), so the top group is every used item by share, without it.
-    @Test fun itemPickerTopGroupIsEveryUsedItemByShare() {
+    // Wave 4: the held item is pinned over the list (with its ×), so the top group is the three most used others, and the rest lead their own group.
+    @Test fun itemPickerTopGroupIsTheMostUsedItems() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2, "lifeorb" to 0.1, "assaultvest" to 0.08, "leftovers" to 0.05).map { i(it.first) to it.second }
         val s = itemSectionsFor(data.items.filter { it.id !in stones }, used, stones, emptySet(), current = "choicescarf")
-        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb"), i("assaultvest"), i("leftovers")), s[0])
+        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb")), s[0])
+        assertEquals(listOf(i("assaultvest"), i("leftovers")), s.first { it.first == "Defensive" }.second.take(2))
         // Every item once, and the held one in no group.
         val all = s.flatMap { it.second.map { x -> x.id } }
         assertEquals(all.size, all.toSet().size)

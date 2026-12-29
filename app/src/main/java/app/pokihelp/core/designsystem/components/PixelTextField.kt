@@ -33,11 +33,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -104,7 +108,7 @@ fun PixelTextField(
 @Composable
 fun DigitsBox(
     text: String, onText: (String) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null,
-    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null, suffix: String = "",
 ) {
     val c = MaterialTheme.colorScheme
     val requester = remember { FocusRequester() }
@@ -139,6 +143,7 @@ fun DigitsBox(
                         .semantics { contentDescription = spoken },
                     textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
                     singleLine = true, cursorBrush = SolidColor(c.onSurface),
+                    visualTransformation = if (suffix.isEmpty()) VisualTransformation.None else SuffixText(suffix),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focusManager.clearFocus() }),
                 )
@@ -152,7 +157,7 @@ internal fun spTyped(text: String, max: Int): Int? = text.filter(Char::isDigit).
 
 /** [DigitsBox] for a whole number 0..[max]: past the most it takes, the box says the most at once (32, not 99); left empty it shows the value again. */
 @Composable
-fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, onLeave: () -> Unit = {}) {
+fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, onLeave: () -> Unit = {}, suffix: String = "") {
     var text by remember { mutableStateOf(value.toString()) }
     var focused by remember { mutableStateOf(false) }
     // The value shows here when it changes from outside; an emptied box stays empty while it is being typed in.
@@ -164,6 +169,17 @@ fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String
             text = n?.toString() ?: digits
             if (n != null && n != value) onValueChange(n)
         },
-        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() },
+        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() }, suffix = suffix,
+    )
+}
+
+/** The digits with [suffix] ("%") after them; only drawn, never part of the number. */
+private class SuffixText(private val suffix: String) : VisualTransformation {
+    override fun filter(text: AnnotatedString) = TransformedText(
+        AnnotatedString(if (text.isEmpty()) "" else text.text + suffix),
+        object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset
+            override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(text.length)
+        },
     )
 }

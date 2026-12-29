@@ -6,14 +6,13 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SURE_KO
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import org.junit.Test
-import kotlin.coroutines.cancellation.CancellationException
 
 class ReverseCalcTest {
     private val data = RealData.data
@@ -128,28 +127,35 @@ class ReverseCalcTest {
         // A rules update can raise the per-stat cap above 32: the line follows the rules instead of throwing.
         assertTrue(planLine(SpPlan(Nature.ADAMANT, Stats(0, 40, 0, 0, 0, 0)), Stat.ATK, ReverseGoal.KO, species("garchomp").baseStats, maxSpPerStat = 40).startsWith("Adamant: 40 Atk SP → "))
         val none = ReverseResult(ReverseGoal.SURVIVE, 1, Stat.DEF, emptyList(), alreadyMet = false, immune = false)
-        assertEquals("Not possible within 32 SP per stat and 66 in total.", reverseStatus(none, "Earthquake", 32, 66))
-        assertEquals("Foul Play uses the target's Attack: your SP can't change it.", reverseStatus(none.copy(goal = ReverseGoal.KO, stat = null), "Foul Play", 32, 66))
-        assertEquals("No effect.", reverseStatus(none.copy(stat = null, immune = true), "Earthquake", 32, 66))
-        assertEquals("Survives already with this spread. Fewest SP that still survive:", reverseStatus(none.copy(alreadyMet = true), "Earthquake", 32, 66))
-        assertEquals("KOs already with this spread. Fewest SP that still KO:", reverseStatus(none.copy(goal = ReverseGoal.KO, alreadyMet = true), "Earthquake", 32, 66))
-        assertEquals("Fewest SP to KO:", reverseStatus(none.copy(goal = ReverseGoal.KO, plans = listOf(SpPlan(Nature.ADAMANT, Stats.ZERO))), "Earthquake", 32, 66))
+        assertNull(reverseNote(none, "Earthquake"))
+        assertEquals("Foul Play uses the target's Attack: your SP can't change it", reverseNote(none.copy(goal = ReverseGoal.KO, stat = null), "Foul Play"))
+        assertEquals("Earthquake has no effect", reverseNote(none.copy(stat = null, immune = true), "Earthquake"))
+        assertEquals("Survives already with this spread", reverseNote(none.copy(alreadyMet = true), "Earthquake"))
+        assertEquals("KOs already with this spread", reverseNote(none.copy(goal = ReverseGoal.KO, alreadyMet = true), "Earthquake"))
+        assertEquals("1 HP 12 Def", spNeeds(Stats(1, 32, 12, 0, 0, 0), searchedStats(ReverseGoal.SURVIVE, Stat.DEF)))
+        assertEquals("None", spNeeds(Stats(0, 32, 0, 0, 0, 0), searchedStats(ReverseGoal.SURVIVE, Stat.DEF)))
     }
 
-    @Test fun reverseBadgesSayMetNotYetOrNotPossible() {
-        val base = ReverseResult(ReverseGoal.SURVIVE, 1, Stat.DEF, emptyList(), alreadyMet = false, immune = false)
-        assertEquals(ReverseBadge.SURVIVES, reverseBadge(base.copy(alreadyMet = true)))
-        assertEquals(ReverseBadge.KOS, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = Stat.ATK, alreadyMet = true)))
-        assertEquals(ReverseBadge.NOT_YET, reverseBadge(base.copy(plans = listOf(SpPlan(Nature.IMPISH, Stats.ZERO)))))
-        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base))
-        assertEquals(ReverseBadge.SURVIVES, reverseBadge(base.copy(stat = null, immune = true)))
-        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = null, immune = true)))
-        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = null)))
-        assertEquals(listOf("Survives", "KOs", "Not yet", "Not possible"), ReverseBadge.entries.map { it.text })
+    @Test fun theTableComparesThreeNaturesFewestSpFirst() {
+        val chomp = species("garchomp").baseStats
+        assertEquals(listOf(Nature.ADAMANT, Nature.IMPISH, Nature.JOLLY), reverseNatures(chomp, Nature.ADAMANT, Stat.DEF))
+        assertEquals(listOf(Nature.JOLLY, Nature.IMPISH, Nature.ADAMANT), reverseNatures(chomp, Nature.JOLLY, Stat.DEF))
+        assertEquals(listOf(Nature.ADAMANT, Nature.JOLLY), reverseNatures(chomp, Nature.ADAMANT, Stat.ATK))
+        // Three hits of a weak move: every nature gets there, and the boosted one needs the fewest points.
+        val three = hard.copy(attacker = hard.attacker.copy(moveId = "rockslide"))
+        val r = reverseCalc(data, three, ReverseGoal.SURVIVE, 2)
+        assertEquals(3, r.rows.size)
+        val cost = r.rows.map { it.plan.sp.hp + it.plan.sp.def }
+        assertEquals(cost.sorted(), cost)
+        assertEquals(listOf(100, 100, 100), r.rows.map { it.share })
+        for (row in r.rows) assertEquals(0.0, koWithin(data, three.copy(defender = three.defender.copy(nature = row.plan.nature, sp = row.plan.sp)), 2), 0.0)
     }
 
-    @Test fun onlyTheFirstPlanIsGold() {
-        assertEquals(PixelButtonStyle.Primary, planUseStyle(0))
-        assertEquals(PixelButtonStyle.Secondary, planUseStyle(1))
+    @Test fun theShareIsExactOnlyAtItsEnds() {
+        // The bundled calc: Earthquake 2HKOs in 7.8% of all roll pairs, so the set lives the other 92%.
+        val now = SpPlan(base.defender.nature, base.defender.sp)
+        assertEquals(92, goalShare(data, base, ReverseGoal.SURVIVE, 2, now))
+        assertEquals(100, goalShare(data, base, ReverseGoal.SURVIVE, 1, now))
+        assertEquals(8, goalShare(data, base, ReverseGoal.KO, 2, SpPlan(base.attacker.nature, base.attacker.sp)))
     }
 }

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +27,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * The one select row (A9-07): the label in soft ink, a small picture ([leading], in a 20dp column), the value, and the arrow; the whole
+ * The one select row (A9-07): the label in soft ink, a small picture ([leading], in a column of at least 20dp), the value, and the arrow; the whole
  * 48dp row opens its pop-up. [value] draws the value in the colour it is given. [labelShown] false: a section label above already
  * names the row, so the label is only spoken. Not [enabled] it shows its value, without the arrow, and does not open.
  */
@@ -46,7 +46,7 @@ fun SelectRow(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (labelShown) Text(label, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-            leading?.let { Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { it() } }
+            leading?.let { Box(Modifier.widthIn(min = 20.dp), contentAlignment = Alignment.Center) { it() } }
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelGlyph(Glyphs.chevronDown, tint = c.onSurface)
         }

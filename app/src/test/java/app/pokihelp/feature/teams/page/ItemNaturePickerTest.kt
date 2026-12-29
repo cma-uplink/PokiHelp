@@ -40,7 +40,7 @@ class ItemNaturePickerTest {
         assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosting", "Defensive", "Speed", "Weather/Terrain", "Other"), s.map { it.first })
     }
 
-    @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(data.items, emptyList(), stones, emptySet()).any { it.first == FOR_THIS_SLOT })
+    @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(plain, emptyList(), stones, emptySet()).any { it.first == FOR_THIS_SLOT })
 
     @Test fun notInChampionsComeLast() {
         val s = itemSectionsFor(data.items, emptyList(), stones, setOf("lifeorb"))

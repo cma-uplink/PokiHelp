@@ -1,16 +1,22 @@
 package app.pokihelp.feature.calc
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +27,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,99 +43,218 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.HpBar
 import app.pokihelp.core.designsystem.components.HpBarHeight
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.bandRect
+import app.pokihelp.core.designsystem.components.drawnHeight
+import app.pokihelp.core.designsystem.components.koBadgeBand
+import app.pokihelp.core.designsystem.components.toneColors
 import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.sharedPath
 import app.pokihelp.core.domain.damage.MoveDamage
-import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.damage.koWord
 import app.pokihelp.core.domain.displayName
 
-
-
-
-
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The answer (C1): who hits whom, the percent with its KO word, the bar, the HP numbers that open the 16 rolls, one sentence, the near
+ * miss, what was applied and who moves first. An immune target ([ImmuneCard]) and a set without an attack ([NoMoveCard]) have their own.
+ */
 @Composable
-internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
+internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier, rollsOpen: Boolean = false, onNumberPlaced: (LayoutCoordinates) -> Unit = {}) {
+    if (state.noMove) return NoMoveCard(modifier)
+    if (state.immune) return ImmuneCard(state, modifier, onNumberPlaced)
     val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
     val r = state.result
-    var showRolls by rememberSaveable { mutableStateOf(false) }
+    var showRolls by rememberSaveable { mutableStateOf(rollsOpen) }
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
-    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
-    // No credit here: the Damage tab says it once, in its footer (HeroSource at the end of the tab).
-    PixelCard(modifier, kind = CardKind.Hero, band = band) {
-        val compact = LocalWidthClass.current == WidthClass.Compact
-        // The toggle row's own 48dp touch height supplies the bottom space.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // B16: the title in sentence case and ink, and no mascot in the result card (A8: the numbers speak for themselves).
-            Text(
-                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
-                Modifier.fillMaxWidth().semantics { heading() },
-                style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, color = c.onSurface, // a sentence with Pokémon names: Inter, not the pixel font
-            )
-            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
-            HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
-            // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
-                Row(
-                    Modifier.heightIn(min = 48.dp)
-                        .pixelClickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
-                        .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, color = c.onSurface)
-                    PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+    CalcKeyCard(MaterialTheme.scales.ko.getValue(koBadgeBand(state.verdict.kind, state.ko?.hits)).band, modifier, Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 8.dp)) {
+        ResultTitle(state)
+        HeroLine(formatRange(min, max), "${formatRange(r.minPercent, r.maxPercent)} of HP", onNumberPlaced) {
+            KoVerdictBadge(koWord(state.ko, uses = r.hits.size > 1), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
+        }
+        HpRollBar(r, state.sitrus, labels = false, shownMin = min, shownMax = max)
+        // Over the sentence below, or its text would take the lower part of the 48dp target away from TalkBack.
+        Row(Modifier.zIndex(1f).fillMaxWidth().drawnHeight(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (state.sitrus) "Sitrus at 50%" else "", Modifier.weight(1f), style = t.caption, color = c.onSurfaceVariant)
+            Row(
+                Modifier.heightIn(min = 48.dp)
+                    .pixelClickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
+                    .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" }.padding(start = 24.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = t.numberDense, color = c.onSurface)
+                PixelGlyph(if (showRolls) Glyphs.chevronUp else Glyphs.chevronDown, tint = c.onSurface)
+            }
+        }
+        AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollTable(rollGroups(r), r) }
+        Text(state.sentence, style = t.body, fontWeight = FontWeight.Medium)
+        // One line each; with the rolls open they show whole.
+        val lines = if (showRolls) Int.MAX_VALUE else 1
+        @Composable
+        fun Note(text: String, top: Dp) = Text(text, Modifier.padding(top = top), style = t.caption, color = c.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
+        state.accuracyLine?.let { Note(it, 4.dp) }
+        state.nearMiss?.let { Note(it, 4.dp) }
+        state.applied?.let { Note(it, 2.dp) }
+        state.setterNote?.let { Note(it, 2.dp) }
+        // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
+        state.warning?.let { w ->
+            Row(Modifier.padding(top = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                StatusMark(StatusTone.WARN)
+                Text(w, style = t.body, fontWeight = FontWeight.Medium)
+            }
+        }
+        ResultSpeed(state)
+    }
+}
+
+/** The result's key card: container mid, c6, the ink edge and [band] along its start edge. */
+@Composable
+internal fun CalcKeyCard(band: Color, modifier: Modifier = Modifier, inner: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    PixelSurface(modifier.fillMaxWidth(), shape = PixelShapes.c6, color = c.surfaceContainer, contentColor = c.onSurface, border = c.outline) {
+        Column(
+            Modifier.fillMaxWidth().drawBehind {
+                val w = BAND.toPx()
+                val b = PixelLines.outline.toPx()
+                clipPath(PixelShapes.c6.sharedPath(size, density, inset = b)) {
+                    val r = bandRect(size, w, b, layoutDirection == LayoutDirection.Rtl)
+                    drawRect(band, topLeft = r.topLeft, size = r.size)
+                }
+            }.then(inner),
+            content = content,
+        )
+    }
+}
+private val BAND = 5.dp
+
+/** "Garchomp Earthquake → Incineroar": the defender's name is cut first. */
+@Composable
+private fun ResultTitle(state: CalcUiState) {
+    val t = MaterialTheme.pokiType
+    val spoken = headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species))
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken; heading() }) {
+        val first = maxWidth * 0.75f
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${displayName(state.attacker.species)} ${state.move.name}", Modifier.widthIn(max = first), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(displayName(state.defender.species), Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The percent and its badge; a badge that does not fit beside it goes under it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeroLine(shown: String, spoken: String, onPlaced: (LayoutCoordinates) -> Unit, badge: @Composable () -> Unit) = FlowRow(
+    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Text(shown, Modifier.onGloballyPositioned(onPlaced).semantics { contentDescription = spoken }, style = MaterialTheme.pokiType.numberHero, maxLines = 1, softWrap = false)
+    badge()
+}
+
+/** Who moves first, under a line. A tap opens the list behind "Outspeeds 62% of the top 50" when there is usage. */
+@Composable
+private fun ResultSpeed(state: CalcUiState) {
+    val c = MaterialTheme.colorScheme
+    val m = state.metaSpeed
+    var open by rememberSaveable { mutableStateOf(false) }
+    val lines = heroSpeedLines(state)
+    PixelDivider(Modifier.padding(top = 8.dp))
+    Box(Modifier.fillMaxWidth().padding(top = 7.dp).drawnHeight(15.dp * LocalDensity.current.fontScale)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .then(if (m != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Show the list") { open = true } else Modifier)
+                .semantics(mergeDescendants = true) { contentDescription = "Speed: ${lines.first}." + lines.second?.let { " $it." }.orEmpty() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(lines.first, Modifier.weight(1f), style = MaterialTheme.pokiType.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (m != null) PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
+        }
+    }
+    if (open && m != null) MetaSpeedSheet(state, m) { open = false }
+}
+
+/** C1c: nothing gets through. The bar stays full; rolls, near miss and applied would say nothing. */
+@Composable
+private fun ImmuneCard(state: CalcUiState, modifier: Modifier, onNumberPlaced: (LayoutCoordinates) -> Unit) {
+    CalcKeyCard(MaterialTheme.scales.ko.getValue(KoBand.SURVIVES).band, modifier, Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 8.dp)) {
+        ResultTitle(state)
+        HeroLine("0%", "0% of HP", onNumberPlaced) { KoVerdictBadge("Immune", VerdictKind.SURVIVES) }
+        HpBar(state.result.startHp.toFloat() / state.result.defenderHp, 0f, false, "HP left after the hit: all of it")
+        // The move is in the title, so the sentence only says who is immune, or what makes it so.
+        Text(state.sentence.removeSuffix(" to ${state.move.name}."), Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+        state.setterNote?.let { Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        ResultSpeed(state)
+    }
+}
+
+/** C1d: the set has no attack, so there is nothing to work out yet. */
+@Composable
+internal fun NoMoveCard(modifier: Modifier = Modifier) {
+    CalcKeyCard(MaterialTheme.colorScheme.outlineVariant, modifier, Modifier.padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        Text("No attacking move", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        Text("Choose one to see damage", Modifier.padding(top = 2.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** True for a roll that KOs from the target's current HP on its own; a hit held at 1 HP never does. */
+internal fun rollKos(roll: Int, r: MoveDamage): Boolean = roll >= r.startHp && !(r.holdsOn && r.hits.size == 1)
+
+/** All 16 rolls in order, eight to a line in 24dp cells; a roll that KOs has the problem fill and its mark. A move with several hits has one table per hit. */
+@Composable
+internal fun RollTable(groups: List<RollGroup>, r: MoveDamage) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    val bad = toneColors(StatusTone.BAD)
+    Column(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        groups.forEach { g ->
+            g.label?.let { Text(it, style = t.caption, color = c.onSurfaceVariant) }
+            Column(Modifier.fillMaxWidth().border(1.dp, c.outlineVariant).clearAndSetSemantics { contentDescription = g.rolls.joinToString(", ") { if (rollKos(it, r)) "$it KOs" else "$it" } }) {
+                g.rolls.chunked(8).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        row.forEach { roll ->
+                            val ko = groups.size == 1 && g.label == null && rollKos(roll, r)
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 24.dp).then(if (ko) Modifier.background(bad.fill) else Modifier),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (ko) PixelGlyph(Glyphs.problem, 8.dp, tint = bad.ink)
+                                Text("$roll", style = t.numberDense, color = if (ko) bad.ink else c.onSurface, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
                 }
             }
-            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    RollsList(rollGroups(r))
-                    Text(SPEED_FOOTNOTE, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                }
-            }
-            Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
-            state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-            state.nearMiss?.let { Text(it, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
-            // Wave 3, item 8: a secondary line keeps one line (shrinks to the floor, then "…"); with the rolls open it shows whole.
-            state.applied?.let {
-                if (showRolls) Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                else FitText(it, MaterialTheme.pokiType.body, Modifier.semantics { contentDescription = it }, color = c.onSurfaceVariant)
-            }
-            state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
-            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
-            state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    StatusMark(StatusTone.WARN)
-                    Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
-                }
-            }
-            PixelDivider()
-            HeroSpeedRow(state)
         }
     }
 }

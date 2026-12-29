@@ -65,6 +65,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.feature.teams.page.NatureChange
@@ -122,17 +123,18 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
 
 /**
  * The item picker outside a team slot (the calc, My Pokémon builds, the counter and optimizer screens): the team editor's own frame
- * ([SetItemSheet]: search, the current item pinned with its ×, rows with a one-line effect) without usage numbers or teammates.
+ * ([SetItemSheet]: search, the current item pinned with its ×, rows with a one-line effect) without teammates; [usage] gives the
+ * shares where the caller has them (the calc).
  * [megaTypes] colours the Mega Stones and groups them ([items] should hold only the Pokémon's own: [itemsForSlot]); [notInChampions]
- * items are listed last, greyed out and can't be picked. [popular]: its top items by rank (the Popular section and chip).
+ * items are listed last, greyed out and can't be picked. [popular]: its top items by rank (the Popular chip and the first rows).
  */
 @Composable
 internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
     notInChampions: Set<String> = emptySet(),
     suggested: @Composable ColumnScope.() -> Unit = {}, // the team brain's picks (H9), above the list while the search is empty
-    popular: List<String> = emptyList(),
-) = SetItemSheet(items, current, megaTypes, null, { null }, notInChampions, megaTypes.keys, onPick, onDismiss, suggested, popular)
+    popular: List<String> = emptyList(), usage: SlotUsage? = null,
+) = SetItemSheet(items, current, megaTypes, usage, { null }, notInChampions, megaTypes.keys, onPick, onDismiss, suggested, popular)
 
 /** Abilities in [abilities] first, then the rest by name, with the ones Champions lacks last of all. */
 internal fun abilitySections(all: List<Ability>, own: List<Ability>): List<Pair<String, List<Ability>>> {
@@ -180,7 +182,7 @@ internal fun AbilityField(ability: Ability, onClick: () -> Unit, modifier: Modif
 
 /**
  * The nature picker outside a team slot (the calc and other screens): the team editor's grid ([SetNatureSheet]: the current nature
- * pinned with its ×, tiles by the stat they raise, the four Champions lacks greyed) without usage numbers or stat numbers.
+ * pinned, the others by the stat they raise) without usage numbers or stat numbers.
  */
 @Composable
 internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =

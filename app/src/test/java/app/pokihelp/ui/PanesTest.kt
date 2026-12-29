@@ -41,6 +41,8 @@ class PanesTest {
         assertEquals(setOf(Routes.DEX, Routes.TEAMS, Routes.META), tabRoutes.filter(::opensBeside).toSet())
         assertFalse(opensBeside(Routes.POKEMON))
         assertFalse(opensBeside(null))
+        assertTrue(usesWholeWidth(Routes.CALC)) // its two panes
+        assertTrue(usesWholeWidth(Routes.HOME)) // its two panes too
     }
 
     private class Probe : ViewModel() { var cleared = false; override fun onCleared() { cleared = true } }

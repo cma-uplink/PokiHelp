@@ -1,12 +1,14 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.RESIST_BERRY
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SURE_KO
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.defenseStat
 import app.pokihelp.core.domain.damage.isPriorityBlock
@@ -41,7 +43,12 @@ data class TradeResult(
     val order: OrderCheck, val defStat: Stat, val offStat: Stat?, val now: TradePlan, val plan: TradePlan?, val alreadyMet: Boolean,
     val closest: TradePlan?, val reason: String?, val options: List<String>, val hint: String?, val line: String, val multiHit: Boolean,
     val foeName: String, val foeMove: String, val myName: String, val myMove: String,
+    /** The hit back as the set is now, "69.3–82.2%"; null when it has no effect. */
+    val backRange: String? = null, val step: TradeStep? = null,
 )
+
+/** What gets the trade done or nearer, with its Use: a build ([plan]) or a held item ([item]). "Closest" · "Choice Band · 80.2–95.0%". */
+data class TradeStep(val label: String, val title: String, val plan: SpPlan? = null, val item: String? = null)
 
 private fun name(data: GameData, side: Side) = displayName(data.speciesById.getValue(side.speciesId))
 
@@ -198,20 +205,60 @@ fun liveThenKo(data: GameData, inputs: CalcInputs, myTailwind: Boolean = false, 
         if (now.kos < 16) nearMissKo(data, backInputs(inputs, myTailwind), 1, checkCancel = checkCancel)?.let { "To KO back: $it" } else null,
     ).joinToString(" · ").ifEmpty { null }
     val foeName = name(data, inputs.attacker)
-    val shown = plan ?: closest ?: now
+    val back = damageOf(data, backInputs(inputs, myTailwind))
     return TradeResult(
         order, s.defStat, s.offStat, now, plan, met, closest, reason, options, hint,
-        tradeLine(shown, mustLive, foeName, s.foeMove.name, s.myMove.name, multi), multi, foeName, s.foeMove.name, name(data, me), s.myMove.name,
+        tradeLine(now, mustLive, s.foeMove.name, multi), multi, foeName, s.foeMove.name, name(data, me), s.myMove.name,
+        if (back.effectiveness == 0.0) null else formatRange(back.minPercent, back.maxPercent), if (met) null else tradeStep(s, now, plan, closest, mustLive, back.maxPercent),
     )
 }
 
-/** "Lives Kingambit's Kowtow Cleave (14 of 16 rolls), then OHKOs it with Close Combat (16 of 16)"; moving first, only the hit. */
-fun tradeLine(p: TradePlan, mustLive: Boolean, foe: String, foeMove: String, myMove: String, multi: Boolean): String {
+/** The build that does both; else, while the hit back is short, the item that hits hardest and lives as often as now; else the closest build. */
+private fun tradeStep(s: Search, now: TradePlan, plan: TradePlan?, closest: TradePlan?, mustLive: Boolean, backMax: Double): TradeStep? {
+    val stats = listOfNotNull(Stat.HP, s.defStat, s.offStat)
+    fun title(p: TradePlan) = "${p.nature.displayName} \u00b7 ${spNeeds(p.sp, stats)}"
+    if (plan != null) return TradeStep("Does both", title(plan), SpPlan(plan.nature, plan.sp))
+    val species = s.data.speciesById.getValue(s.me.speciesId)
+    if (now.kos < 16 && backMax > 0.0 && !species.isMega && !isOwnMegaStone(s.data, s.me.item, species)) {
+        listOf("lifeorb", if (s.myMove.category == "Physical") "choiceband" else "choicespecs").filter { it != s.me.item && it in s.data.itemsById }.mapNotNull { id ->
+            val trial = s.inputs.copy(defender = s.me.copy(item = id))
+            if (mustLive && 16 - of16(koWithin(s.data, trial, 1)) < now.lives) return@mapNotNull null
+            damageOf(s.data, backInputs(trial, s.myTailwind)).takeIf { it.maxPercent > backMax }?.let { id to it }
+        }.maxByOrNull { it.second.maxPercent }?.let { (id, d) -> return TradeStep("Closest", "${itemName(s.data, id)} \u00b7 ${formatRange(d.minPercent, d.maxPercent)}", item = id) }
+    }
+    return closest?.takeIf { it.nature != s.me.nature || it.sp != s.me.sp }?.let { TradeStep("Closest", title(it), SpPlan(it.nature, it.sp)) }
+}
+
+/** "Lives Kowtow Cleave (14 of 16 rolls), then OHKOs it (16 of 16)"; moving first: "Moves first, then never OHKOs it". */
+fun tradeLine(p: TradePlan, mustLive: Boolean, foeMove: String, multi: Boolean): String {
     fun word(n: Int) = if (multi) "${(n * 100 / 16.0).roundToInt()}%" else "$n of 16"
-    val hit = if (p.kos == 0) "never OHKOs it with $myMove" else "OHKOs it with $myMove (${word(p.kos)})"
-    if (!mustLive) return hit.replaceFirstChar(Char::uppercaseChar)
-    val live = if (p.lives == 0) "Never lives $foe's $foeMove" else "Lives $foe's $foeMove (${word(p.lives)}${if (multi) "" else " rolls"})"
+    val hit = if (p.kos == 0) "never OHKOs it" else "OHKOs it (${word(p.kos)})"
+    val live = if (!mustLive) "Moves first" else if (p.lives == 0) "Never lives $foeMove" else "Lives $foeMove (${word(p.lives)}${if (multi) "" else " rolls"})"
     return "$live, then $hit"
+}
+
+/**
+ * When my Pokémon (the defender) moves against the attacker and [second], by priority then Speed: "Garchomp moves before both", "... after
+ * both", or "... before Incineroar, after Basculegion-M". A Speed tie counts as after. Null when it has no attack.
+ */
+fun turnOrder(data: GameData, inputs: CalcInputs, second: Side, myTailwind: Boolean): String? {
+    val me = inputs.defender
+    val myMove = me.moveId?.let(data.movesById::get) ?: return null
+    val foes = listOf(inputs.attacker, second)
+    val first = foes.filter { foe ->
+        val at = inputs.copy(attacker = foe)
+        val fp = calcPriority(data, at, foe, data.movesById.getValue(foe.moveId!!))
+        val mp = calcPriority(data, backInputs(at, myTailwind), me, myMove)
+        val fs = sideSpeed(data, at, foe, inputs.tailwind, foe)
+        val ms = sideSpeed(data, at, me, myTailwind, foe)
+        if (mp != fp) mp > fp else ms != fs && (ms > fs) != inputs.trickRoom
+    }
+    val mine = name(data, me)
+    return when (first.size) {
+        0 -> "$mine moves after both"
+        foes.size -> "$mine moves before both"
+        else -> "$mine moves before ${name(data, first.single())}, after ${name(data, foes.first { it !== first.single() })}"
+    }
 }
 
 /** Why no build does both: the hit back can't OHKO, no spread lives the hit, or the two need more points than the budget leaves. */
@@ -420,7 +467,7 @@ internal fun of256(p: Double): Int = when {
 
 /**
  * S2 on [me]: the fewest HP + Def + Sp. Def SP (the other SP stay) to live [a]'s and [b]'s moves together every time; ties keep more HP.
- * "Lives Garchomp's Earthquake + Charizard's Heat Wave together (256 of 256 roll pairs) with HP 20 · Def 6 · SpD 4 SP".
+ * "Lives Earthquake and Heat Wave together every time with 20 HP 6 Def 4 SpD".
  */
 fun twoHitSurvive(data: GameData, me: Side, a: Side, b: Side, field: Field, intimidate: Boolean = false, checkCancel: () -> Unit = {}): TwoHitResult {
     val r = data.rules
@@ -450,12 +497,12 @@ fun twoHitSurvive(data: GameData, me: Side, a: Side, b: Side, field: Field, inti
             if (hp + d + v < bestCost) { bestCost = hp + d + v; best = statsWith(sp1, Stat.SPD, v) }
         }
     }
-    val names = "${name(data, a)}'s ${ma.name} + ${name(data, b)}'s ${mb.name}"
+    val names = "${ma.name} and ${mb.name} together"
     val found = best
     val line = when {
-        now == 256 -> "Lives $names together already (256 of 256 roll pairs)"
-        found != null -> "Lives $names together (256 of 256 roll pairs) with ${spWords(Stats(found.hp, 0, if (Stat.DEF in stats) found.def else 0, 0, if (Stat.SPD in stats) found.spd else 0, 0))} SP; now $now of 256"
-        else -> "No spread lives $names together; now $now of 256 roll pairs" + if (closest > now) ", at most $closest" else ""
+        now == 256 -> "Lives $names (256 of 256 roll pairs)"
+        found != null -> "Lives $names every time with ${spNeeds(found, listOf(Stat.HP) + stats)}"
+        else -> "No spread lives $names" + if (closest > now) ", at most $closest of 256 roll pairs" else ""
     }
     val hint = if (now == 256 || found != null) null else twoHitHint(data, me, a, b, field, intimidate, checkCancel)
     // The build to apply spends the freed points on bulk again (HP, then the defences), so nothing is left unused.
@@ -499,4 +546,18 @@ fun secondFoes(data: GameData, inputs: CalcInputs, format: app.pokihelp.core.dat
         val move = live.maxByOrNull { id -> runCatching { damageOf(data, CalcInputs(side.copy(moveId = id), inputs.defender, field)).max }.getOrDefault(0) } ?: return@mapNotNull null
         Triple(side.copy(moveId = move), mates.indexOf(t.mon.id).let { if (it < 0) Int.MAX_VALUE else it }, t.mon.rank)
     }.sortedWith(compareBy({ it.second }, { it.third })).map { it.first }
+}
+
+/**
+ * A second foe the player chose instead: [species] with its most used set in [format] (a plain one without data) and [moveId], or
+ * without one the set's hardest hit into the defender. Null when it has no attack.
+ */
+fun chosenFoe(data: GameData, inputs: CalcInputs, format: app.pokihelp.core.data.meta.UsageFormat?, species: Species, moveId: String? = null): Side? {
+    val plain = withSpecies(inputs.attacker, species, data).copy(boost = 0, stages = emptyMap(), status = Status.NONE, hpPercent = 100, intimidated = 0)
+    val side = format?.let { metaSet(data, it, plain) } ?: plain
+    if (moveId != null) return withMove(data, side, moveId)
+    val all = moveOptions(data, data.speciesById.getValue(side.speciesId)).filter { it.supported }.map { it.move.id }
+    val field = inputs.field.copy(spreadHitsMultiple = true)
+    val best = all.filter { it in side.setMoves }.ifEmpty { all }.maxByOrNull { id -> runCatching { damageOf(data, CalcInputs(side.copy(moveId = id), inputs.defender, field)).max }.getOrDefault(0) }
+    return best?.let { side.copy(moveId = it) }
 }

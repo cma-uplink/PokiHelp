@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -112,6 +111,7 @@ import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.intoPadding
 import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.LocalProMode
@@ -132,6 +132,7 @@ import app.pokihelp.core.designsystem.components.BottomBarRoom
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
 import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.LocalTopBarActions
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
@@ -147,9 +148,12 @@ import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SelectPill
 import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.TopBarActions
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
@@ -628,11 +632,12 @@ fun PokiHelpAppUi(
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
+    val topBarActions = remember { TopBarActions() }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarActions provides topBarActions,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
@@ -665,8 +670,8 @@ fun PokiHelpAppUi(
                 ) {
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
-                // a page beside its list (item 12), and Home its two panes, so they take the whole width.
-                modifier = if (detail || ((opensBeside(route) || route == Routes.HOME) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                // a page beside its list (item 12), and Home, the calc and Vs the meta their two panes, so they take the whole width.
+                modifier = if (detail || (usesWholeWidth(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -714,8 +719,8 @@ fun PokiHelpAppUi(
                             Routes.TEAM_DIFF -> if (currentEntry?.arguments?.getString("b") == "now") "Compare with now" else "Compare versions"
                             Routes.PRO -> "All tools"
                             Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
-                            Routes.OPTIMIZER -> "Spread optimizer"
-                            Routes.MASS_CALC -> "Vs the meta"
+                            Routes.OPTIMIZER -> "Optimize SP"
+                            Routes.MASS_CALC -> topBarTitle.current ?: "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
                             Routes.RULES -> "Rules guide"
                             Routes.BOARD -> "Board"
@@ -731,7 +736,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> topBarTitle.current ?: "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, topBarHelp.current, topBarActions.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -991,7 +996,9 @@ fun PokiHelpAppUi(
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) { message, undo ->
+                                scope.launch { if (snackbar.showResult(message, null, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo() }
+                            } } ?: LoadingSkeleton() } }
                             composable(Routes.BOARD) { Dissolving { data?.let { BoardScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.RULES) { entry -> Dissolving { data?.let { RulesScreen(it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
@@ -1301,8 +1308,8 @@ private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: Remove
 }
 
 @Composable
-internal fun SubTopBar(title: String, help: HelpTopic?, onBack: () -> Unit) {
-    PixelTopAppBar(title, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
+internal fun SubTopBar(title: String, help: HelpTopic?, actions: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
+    PixelTopAppBar(title, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }, actions = { actions?.invoke() })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

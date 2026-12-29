@@ -7,10 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.GoalState
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.SpreadGoal
@@ -19,10 +21,7 @@ import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
-import app.pokihelp.core.data.Stats
-import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.calc.MaxDamageCard
-import app.pokihelp.feature.calc.VS_META_TITLE
+import app.pokihelp.feature.calc.IntoDefenderBody
 import app.pokihelp.feature.calc.VsMetaBody
 import app.pokihelp.feature.calc.maxDamageView
 import app.pokihelp.feature.calc.vsMetaView
@@ -47,14 +46,12 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
         // Scrolling, as on the real surfaces: the segmented controls fill a bounded height.
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { content() }
 
-    @Test fun maxDamage() = snap("optimize_max_damage") { Body { MaxDamageCard(OptimizeFixtures2.maxEruption, {}, onVsMeta = {}) } }
+    @Test fun maxDamage() = snap("optimize_max_damage") { Body { IntoDefenderBody(OptimizeFixtures2.maxEruption) {} } }
 
-    @Test fun maxDamageRows() = snap("optimize_max_damage_rows") { Body { MaxDamageCard(OptimizeFixtures2.maxRockSlide, {}, onVsMeta = {}) } }
+    @Test fun maxDamageRows() = snap("optimize_max_damage_rows") { Body { IntoDefenderBody(OptimizeFixtures2.maxRockSlide) {} } }
 
     private fun vsMeta(name: String, mode: Int, open: Boolean = false) = snap(name) {
-        PickerDialogPreview(VS_META_TITLE, look.dark) {
-            VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), 1f, 20, {}, mode, {}, open, {}, onUse = {})
-        }
+        Body { VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), { 1f }, 20, {}, mode, {}, foesOpen = open) {} }
     }
 
     @Test fun vsMetaAttack() = vsMeta("optimize_vs_meta_attack", 0)

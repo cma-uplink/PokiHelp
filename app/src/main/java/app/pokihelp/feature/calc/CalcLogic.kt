@@ -1,61 +1,60 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.domain.MetaSpeed
+import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Effect
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.HitRange
 import app.pokihelp.core.domain.damage.KoResult
-import app.pokihelp.core.domain.damage.MULTI_HIT
-import app.pokihelp.core.domain.damage.MoveDamage
-import app.pokihelp.core.domain.damage.SPECIAL_MOVES
-import app.pokihelp.core.domain.damage.TARGET_ATTACK
-import app.pokihelp.core.domain.damage.VerdictKind
-import app.pokihelp.core.domain.damage.badgeText
-import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.damage.MULTI_ACCURACY
-import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.MULTI_HIT
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
+import app.pokihelp.core.domain.damage.SPECIAL_MOVES
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.StatDrop
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.allyBlocker
+import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.effectivePriority
+import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.core.domain.damage.isPriorityBlock
-import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
-import app.pokihelp.core.domain.damage.WEATHER_SETTERS
-import app.pokihelp.core.domain.damage.finalSpeed
-import app.pokihelp.core.domain.damage.intimidateBoosts
-import app.pokihelp.core.domain.damage.StatDrop
-import app.pokihelp.core.domain.damage.statDropBoosts
-import app.pokihelp.core.domain.damage.weatherFor
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
 import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.resolveMove
+import app.pokihelp.core.domain.damage.statDropBoosts
 import app.pokihelp.core.domain.damage.verdict
 import app.pokihelp.core.domain.damage.verdictKind
+import app.pokihelp.core.domain.damage.weatherFor
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
-import app.pokihelp.core.domain.MetaSpeed
-import app.pokihelp.core.domain.MetaSpeedShare
-import app.pokihelp.core.domain.StatusRules
-import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.core.data.meta.BestUsagePair
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.usageMon
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import java.util.Locale
 
 /** Mega Stones: the calc gives each Mega its own stone and offers no stone otherwise. */
 fun megaStones(data: GameData): Set<String> = data.species.mapNotNullTo(HashSet()) { it.megaItem }
@@ -140,12 +139,37 @@ data class Side(
     val shiny: Boolean = false,      // only the user's own Pokémon from a team slot; shown on the attacker card alone
     val setMoves: List<String> = emptyList(), // the team slot's moves, listed first in the move picker
     val snarled: Int = 0,            // Vs the meta: Snarl drops this Pokémon took (Sp. Atk −1 each, as its ability takes it); the calc page leaves it 0
+    // The stages of the stats [boost] does not hold: Def, Sp. Def and Speed, and for a defender Attack and Sp. Atk too (see [stageOf]).
+    val stages: Map<Stat, Int> = emptyMap(),
     // Doubles: the partner's ability where it guards this one (Armor Tail and the like). Never saved: the calc page uses its Defender's ally chip.
     @Transient val allyAbility: String? = null,
+    // Vs the meta: Icy Wind and Parting Shot drops this Pokémon took. Never saved: the calc page gets them as stages.
+    @Transient val icyWinds: Int = 0,
+    @Transient val partingShots: Int = 0,
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
 val Side.effectiveStatus: Status get() = if (status == Status.NONE && burned) Status.BURN else status
+
+/** The stage that [Side.boost] holds while [side] attacks: its move's attack stat, or none for Foul Play, whose boost is the target's Attack. */
+private fun boostStat(data: GameData, side: Side): Stat? = side.moveId?.let(data.movesById::get)?.takeIf { it.id !in TARGET_ATTACK }?.let(::offenseStat)
+/** [side]'s stage in [stat], -6..6. An attacker keeps its move's attack stat in [Side.boost], every other stage is in [Side.stages]. */
+fun stageOf(data: GameData, side: Side, stat: Stat, attacker: Boolean): Int =
+    if (attacker && stat == boostStat(data, side)) side.boost else side.stages[stat] ?: 0
+/** [side] with its stage in [stat] set to [value] (kept in -6..6); a stage of 0 is not written. */
+fun withStage(data: GameData, side: Side, stat: Stat, value: Int, attacker: Boolean): Side {
+    val v = value.coerceIn(-6, 6)
+    return if (attacker && stat == boostStat(data, side)) side.copy(boost = v)
+    else side.copy(stages = if (v == 0) side.stages - stat else side.stages + (stat to v))
+}
+/** [side] with another move: the stage of the stat it now attacks with comes to the stepper, and the old one stays with its own stat. */
+fun withMove(data: GameData, side: Side, moveId: String): Side {
+    val from = boostStat(data, side)
+    val next = side.copy(moveId = moveId, hits = null)
+    val to = boostStat(data, next)
+    if (from == to || from == null || to == null) return next
+    return withStage(data, next.copy(boost = next.stages[to] ?: 0, stages = next.stages - to), from, side.boost, attacker = false)
+}
 
 /** The field A was pinned on in Compare. Its Doubles flag is ignored: the format is app-wide. */
 @Serializable
@@ -171,7 +195,7 @@ data class SideView(
     val stones: List<Item> = emptyList(), val megaTypes: Map<String, List<String>> = emptyMap(), val popular: List<String> = emptyList(),
 )
 data class MoveOption(val move: Move, val supported: Boolean)
-data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
+data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String, val ko: KoResult? = null)
 data class Verdict(val text: String, val kind: VerdictKind)
 
 /** A doubles spread move's hit on the other foe or on the ally. */
@@ -227,8 +251,12 @@ data class CalcUiState(
     val usage: BestUsage? = null,         // this format's usage (live or Smogon), for the source line
     val metaSpeedNote: String? = null,    // how the meta speed list reads each Speed (metaSpeedSetsNote); null without it
     val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
+    val noMove: Boolean = false,          // the attacker's set has no attack: [move] and [result] are a stand-in and are not shown
     val nearMiss: String? = null,         // S3: "Near miss: +4 Atk SP → OHKO 16 of 16 · Incineroar: +3 HP SP → survives 16 of 16"
 )
+
+/** The move does nothing to this defender: its type, an ability or an item stops it. */
+val CalcUiState.immune: Boolean get() = result.effectiveness == 0.0
 
 /** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
 enum class Counter(val label: String, val max: Int) {
@@ -275,6 +303,7 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
         else -> null // leaving a Mega: its stone does not carry over
     },
     boost = 0,
+    stages = emptyMap(),
     hits = null,
     intimidate = with(species.abilities) { "intimidate" in listOf(slot0, slot1, hidden) },
     ability = null,
@@ -312,7 +341,9 @@ fun battleField(data: GameData, inputs: CalcInputs, attacker: Side = inputs.atta
 
 /** [side]'s Speed this turn ([finalSpeed]: Tailwind, weather abilities, Scarf, paralysis...). Tailwind is the attacker's side only. */
 fun sideSpeed(data: GameData, inputs: CalcInputs, side: Side, tailwind: Boolean, attacker: Side = inputs.attacker): Int =
-    finalSpeed(battlerOf(data, side).copy(abilityOn = side.abilityOn), tailwind, battleField(data, inputs, attacker))
+    finalSpeed(
+        battlerOf(data, side).copy(abilityOn = side.abilityOn, boosts = side.stages.filterKeys { it == Stat.SPE }), tailwind, battleField(data, inputs, attacker),
+    )
 
 /** Whether the attacker acts after the defender this turn: priority, then Speed (Trick Room reverses; a tie counts as last, as Showdown's calc). */
 fun attackerMovesLast(inputs: CalcInputs, data: GameData, attacker: Side = inputs.attacker): Boolean {
@@ -404,7 +435,7 @@ private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
 fun attackerBattler(
     data: GameData, side: Side, move: Move, opponentIntimidate: Boolean, speed: Int? = null, movesLast: Boolean = false,
 ): Battler {
-    val boosts = HashMap<Stat, Int>()
+    val boosts = HashMap(if (move.id in TARGET_ATTACK) side.stages else side.stages - offenseStat(move))
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
     if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
     // The tracker's drops already taken count like the defender's Intimidate, each through the attacker's ability.
@@ -415,17 +446,19 @@ fun attackerBattler(
     )
 }
 
-fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = battlerOf(data, side, speed)
+fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = battlerOf(data, side, speed).copy(boosts = side.stages)
 
 /**
  * The stages [side]'s drops leave on it, each through its ability ([statDropBoosts]): [Side.intimidated] plus [moreIntimidate]
- * Intimidate drops, and [Side.snarled] Snarl drops. Not yet clamped to -6..6.
+ * Intimidate drops, [Side.snarled] Snarl drops, [Side.icyWinds] and [Side.partingShots]. Not yet clamped to -6..6.
  */
 fun dropBoosts(data: GameData, side: Side, moreIntimidate: Int = 0): Map<Stat, Int> {
     val ability = abilityOf(side, data.speciesById.getValue(side.speciesId))
     val out = HashMap<Stat, Int>()
     repeat(moreIntimidate + side.intimidated.coerceAtLeast(0)) { statDropBoosts(StatDrop.INTIMIDATE, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
     repeat(side.snarled.coerceAtLeast(0)) { statDropBoosts(StatDrop.SNARL, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    repeat(side.icyWinds.coerceAtLeast(0)) { statDropBoosts(StatDrop.ICY_WIND, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    repeat(side.partingShots.coerceAtLeast(0)) { statDropBoosts(StatDrop.PARTING_SHOT, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
     return out
 }
 
@@ -459,13 +492,13 @@ fun withOneTarget(inputs: CalcInputs, on: Boolean): CalcInputs = inputs.copy(fie
 fun damageOf(
     data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker,
     intimidated: Boolean = intimidates(data, inputs.defender), // spread rows pass the main defender's Intimidate: it lowers Atk for every target
-    defenderBoosts: Map<Stat, Int> = emptyMap(), // Reverse calc's setup rows: the defender's own raised stages (the calc has no control for them)
+    defenderBoosts: Map<Stat, Int> = emptyMap(), // Reverse calc's setup rows: stages on top of the defender's own
 ): MoveDamage {
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
-    if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
-    if (defenderBoosts.isNotEmpty()) defender = defender.copy(boosts = defender.boosts + defenderBoosts.mapValues { it.value.coerceIn(-6, 6) })
+    if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = defender.boosts + (Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    if (defenderBoosts.isNotEmpty()) defender = defender.copy(boosts = defender.boosts + defenderBoosts.mapValues { (stat, n) -> (n + (defender.boosts[stat] ?: 0)).coerceIn(-6, 6) })
     val atk = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
@@ -534,20 +567,29 @@ private fun pct(chance: Double) = String.format(Locale.ROOT, "%.1f%%", (chance *
  * The plain-English line under the HP bar. [blocked]: what stops the move ("Levitate"; "fails" when the move itself fails).
  * [priorityBlocked]: [blocked] stops it for its priority ("Armor Tail (ally)", "Psychic Terrain").
  */
-fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean, blocked: String? = null, priorityBlocked: Boolean = false): String {
+fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean, blocked: String? = null, priorityBlocked: Boolean = false, uses: Boolean = false): String {
     val berry = if (sitrus) ", counting Sitrus Berry" else ""
     if (blocked == "fails") return "$move fails here."
     if (priorityBlocked && blocked != null) return "$move is blocked by $blocked: it can't hit $defender first."
     if (immune && blocked != null) return "$blocked makes $defender immune to $move."
     if (immune) return "$defender is immune to $move."
-    if (ko == null) return "$defender survives ${WORDS[MAX_HITS]} hits$berry."
+    val unit = if (uses) "use" else "hit" // a move that hits more than once: the count is of uses
+    if (ko == null) return "$defender survives ${WORDS[MAX_HITS]} ${unit}s$berry."
     if (ko.hits == 1) {
+        if (uses) return if (ko.chance >= 1.0) "One use always KOs $defender." else "One use KOs $defender ${pct(ko.chance)} of the time."
         return if (ko.chance >= 1.0) "One hit always KOs $defender." else "One hit KOs $defender ${pct(ko.chance)} of the time."
     }
     val before = ko.hits - 1
-    val survives = "$defender always survives ${WORDS[before]} hit${if (before > 1) "s" else ""}."
+    val survives = "$defender always survives ${WORDS[before]} $unit${if (before > 1) "s" else ""}."
     val n = WORDS[ko.hits].replaceFirstChar { it.uppercase() }
-    return if (ko.chance >= 1.0) "$survives $n hits always KO$berry." else "$survives $n hits KO ${pct(ko.chance)} of the time$berry."
+    return if (ko.chance >= 1.0) "$survives $n ${unit}s always KO$berry." else "$survives $n ${unit}s KO ${pct(ko.chance)} of the time$berry."
+}
+
+/** "Three hits of 17–21 HP each.": what one use of a move with a known number of equal hits does; null for any other move. */
+fun hitsSentence(r: MoveDamage): String? {
+    val n = r.hits.size
+    if (n < 2 || !r.sameHits || r.counts.size > 1) return null
+    return "${(if (n < WORDS.size) WORDS[n] else "$n").replaceFirstChar { it.uppercase() }} hits of ${r.rolls.min()}–${r.rolls.max()} HP each."
 }
 
 /**
@@ -581,8 +623,14 @@ fun defaultInputs(data: GameData): CalcInputs {
 }
 
 /** Compare is closed: its pinned attacker was set up against the old defender. */
-fun swapSides(inputs: CalcInputs): CalcInputs = if (inputs.defender.moveId == null) inputs
-    else inputs.copy(attacker = inputs.defender, defender = inputs.attacker, compare = null, compareField = null, foe2 = inputs.ally, ally = inputs.foe2)
+fun swapSides(inputs: CalcInputs, data: GameData): CalcInputs = if (inputs.defender.moveId == null) inputs
+    else inputs.copy(attacker = asAttacker(data, inputs.defender), defender = asDefender(data, inputs.attacker), compare = null, compareField = null, foe2 = inputs.ally, ally = inputs.foe2)
+
+/** A swap keeps every stage with its stat: the new attacker's stepper takes its attack stat's stage, the new defender's goes back to its stages. */
+private fun asAttacker(data: GameData, side: Side): Side =
+    boostStat(data, side)?.let { stat -> side.copy(boost = side.stages[stat] ?: side.boost, stages = side.stages - stat) } ?: side
+private fun asDefender(data: GameData, side: Side): Side =
+    boostStat(data, side)?.takeIf { side.boost != 0 }?.let { stat -> side.copy(boost = 0, stages = side.stages + (stat to side.boost)) } ?: side
 
 /** [side] with no status the game blocks for its types and ability (a Fire type can't stay burned). */
 fun withLegalStatus(side: Side, data: GameData): Side {
@@ -610,6 +658,11 @@ fun buildState(
     attackers: List<Species> = attackerRoster(data, roster),
     usage: BestUsagePair? = null,
 ): CalcUiState {
+    // No attack chosen (a team set of status moves): the screen is built on the species' own first choice, and shows none of its numbers.
+    if (inputs.attacker.moveId == null) {
+        val stand = data.speciesById.getValue(inputs.attacker.speciesId).let { defaultMoveId(data, it) } ?: data.moves.first { calcSupports(it) }.id
+        return buildState(inputs.copy(attacker = inputs.attacker.copy(moveId = stand)), data, roster, attackers, usage).copy(inputs = inputs, noMove = true)
+    }
     val a = inputs.attacker
     val d = inputs.defender
     val aSpecies = data.speciesById.getValue(a.speciesId)
@@ -632,7 +685,7 @@ fun buildState(
             ?: return@mapNotNull null
         val r = damageOf(data, inputs, side)
         val k = koOf(r, sitrus)
-        ItemOption(id, itemName(data, id), r.minPercent, r.maxPercent, shortVerdict(k, immune))
+        ItemOption(id, itemName(data, id), r.minPercent, r.maxPercent, shortVerdict(k, immune), k)
     }
     // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
     val move = resolveMove(raw, attackerBattler(data, a, raw, intimidates(data, d)), defender, battleField(data, inputs))
@@ -680,7 +733,10 @@ fun buildState(
         result = result,
         ko = ko,
         verdict = verdictOf(ko, immune),
-        sentence = koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result), isPriorityBlock(result.hits.first().blockedBy)),
+        sentence = listOfNotNull(
+            hitsSentence(result).takeIf { !immune },
+            koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result), isPriorityBlock(result.hits.first().blockedBy), uses = result.hits.size > 1),
+        ).joinToString(" "),
         sitrus = sitrus,
         itemStrip = strip,
         items = calcItems(data),
