@@ -16,7 +16,7 @@ import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.MainTopBar
 
-private val NAV = listOf(
+internal val NAV = listOf(
     PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
     PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
 )

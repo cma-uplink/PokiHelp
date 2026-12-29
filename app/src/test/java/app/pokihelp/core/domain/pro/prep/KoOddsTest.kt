@@ -9,6 +9,7 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.calc.defenderBattler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +74,32 @@ class KoOddsTest {
         assertEquals(0.0, odds(EndOfTurn(leftovers = true, grassyHeal = true, sandChip = false), chipPercent), 0.0)
         val rock = Side("tyranitar", Nature.HARDY, Stats.ZERO, null, null)
         assertEquals(0.0, koOdds(data, OddsInput(rock, 1.0, listOf(OddsTurn(emptyList(), EndOfTurn(false, false, true))), false, false)).byTurn.single(), 0.0)
+    }
+
+    @Test fun theEndOfTurnRunsInOrderAndSkipsWhatDoesNothing() {
+        fun battler(id: String, ability: String? = null) = defenderBattler(data, Side(id, Nature.HARDY, Stats.ZERO, null, null, ability = ability))
+        val inc = battler("incineroar", "intimidate")
+        val max = inc.stats.hp
+        val all = EndOfTurn(leftovers = true, grassyHeal = true, sandChip = true, leechSeed = true, poison = true, burn = true)
+        assertEquals(listOf(-(max / 16), max / 16, max / 16, -(max / 8), -(max / 8)), endOfTurnSteps(inc, all, 0)) // Fire: no burn
+        assertEquals(listOf(-(max / 16) * 2), endOfTurnSteps(inc, none.copy(badPoison = true), 1))
+        assertEquals(emptyList<Int>(), endOfTurnSteps(battler("rillaboom"), none.copy(leechSeed = true), 0))
+        assertEquals(emptyList<Int>(), endOfTurnSteps(battler("kingambit"), none.copy(poison = true, sandChip = true), 0)) // Steel
+        val clef = battler("clefable", "magicguard")
+        assertEquals(emptyList<Int>(), endOfTurnSteps(clef, none.copy(leechSeed = true, poison = true, burn = true, sandChip = true), 0))
+        val heal = battler("garchomp", "poisonheal")
+        assertEquals(listOf(heal.stats.hp / 8), endOfTurnSteps(heal, none.copy(poison = true), 0))
+        val chomp = battler("garchomp")
+        assertEquals(listOf(-(chomp.stats.hp / 16)), endOfTurnSteps(chomp, none.copy(burn = true), 0))
+    }
+
+    @Test fun poisonCanBringTheSitrusAndThenTheKo() {
+        val d = base.defender.copy(item = "sitrusberry")
+        val max = damageOf(data, base).defenderHp
+        fun odds(hp: Double, turns: Int) = koOdds(data, OddsInput(d, hp, List(turns) { OddsTurn(emptyList(), none.copy(poison = true)) }, false, false)).byTurn.last()
+        assertEquals(1.0, odds((max / 8 - 0.5) * 100.0 / max, 1), 0.0) // exactly one hit of poison left
+        assertEquals(0.0, odds(55.0, 4), 0.0) // the berry is eaten on the way down
+        assertEquals(1.0, odds(45.0, 4), 0.0) // half or less at the start: the berry is long gone
     }
 
     @Test fun endOfTurnHealingKeepsATargetAlive() {

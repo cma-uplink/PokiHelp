@@ -89,7 +89,7 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
 /** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
-internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.CALC
+internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.CALC || route == Routes.MASS_CALC
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }

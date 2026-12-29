@@ -1,106 +1,110 @@
 package app.pokihelp.feature.prep
 
+import androidx.compose.runtime.saveable.SaverScope
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.threatSets
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.pro.prep.CalcCell
+import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
+import app.pokihelp.core.domain.pro.prep.MassOptions
+import app.pokihelp.core.domain.pro.prep.MassRow
+import app.pokihelp.core.domain.pro.prep.SpeedCompare
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.speed.Order
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
+/** Vs the meta (C14): the setup and its one line, the words of a row, and which sources are named. */
 class VsMetaTest {
-    private val src = File("src/main/java/app/pokihelp/feature/prep/MassCalcScreen.kt").readText()
-
     @Test fun smogonKeepsItsShareLiveShowsTheRank() {
         val m = mon("garchomp", 1, 0.414)
         assertEquals("#1 · 41.4%", vsMetaRankText(m, rankOnly = false))
         assertEquals("#1", vsMetaRankText(m, rankOnly = true))
     }
 
-    @Test fun everythingVsTheMetaShowedIsStillPlaced() {
-        // 0.21 Part 1: both sides in every row (no My hits / Their hits switch), plain KO and speed words, settings before the rows.
-        for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "Test against", "Top \$it", "Their top 3 spreads",
-            "Stat drops", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "spokenSide(", "speedWords(", "Opens in the calc.",
-            "massThreatsNote(", "onChange = { choosing = true }", "vsTopTitle(", "SpeciesPickerSheet(", "matchupVerdict(", "verdictCounts(",
-            "orderRows(", "filterByVerdict(", "VsMetaGuideSheet(", "VS_META_NOTE_SHORT", "Attacks to test", "Tap one to leave it out. Status moves like Protect aren't tested.",
-            "testAgainstSummary(", "TestAgainstSheet(", "rowRange(", "koShort(", "verdictStep(verdict)"))
-            assertTrue("MassCalcScreen lost $piece", piece in src)
-        for (gone in listOf("My hits", "Their hits", "KoVerdictBadge(", "speedWord(it", "speedWord(row", "Count Intimidate", "Moves to test"))
-            assertTrue("MassCalcScreen still has $gone", gone !in src)
+    @Test fun theSetupIsOneLine() {
+        val s = VsMetaSetup()
+        assertEquals("Top 20 · 1 spread · 4 attacks", setupLine(s, 4, 4))
+        assertEquals("Top 10 · 3 spreads · 3 of 4 attacks", setupLine(s.copy(top = 10, topSpreads = true), 3, 4))
+        assertEquals("Top 20 · 1 spread · 1 attack", setupLine(s, 1, 1))
+        assertEquals("Top 20 · 1 spread · No attacks", setupLine(s, 0, 0))
+        assertEquals("Top 20 · 1 spread · 4 attacks · Intimidate, Parting Shot", setupLine(s.copy(intimidate = true, partingShot = true), 4, 4))
+        assertEquals("Top 20 · 1 spread · 4 attacks · Icy Wind, Snarl on them", setupLine(s.copy(icyWind = true, snarl = true, dropsOn = DropsOn.THEM), 4, 4))
     }
 
-    // 0.23: four plain drop switches under a "Stat drops" eyebrow, all off by default (the plain matchup), saved like the rest.
-    @Test fun statDropsAreFourPlainSwitchesOffByDefault() {
-        for (piece in listOf("SectionLabel(\"Stat drops\")", "\"Your Attack −1 (Intimidate)\"", "\"Their Attack −1 (Intimidate)\"",
-            "\"Your Sp. Atk −1 (Snarl)\"", "\"Their Sp. Atk −1 (Snarl)\"", "\"Intimidate lowers Attack by 1 stage.\"",
-            "\"Snarl lowers Sp. Atk by 1 stage.\"", "\"Abilities like Defiant or Clear Body still react.\"", "testAgainstSpoken("))
-            assertTrue("MassCalcScreen lacks $piece", piece in src)
-        for (v in listOf("myAtkDrop", "theirAtkDrop", "mySpaDrop", "theirSpaDrop"))
-            assertTrue("$v is not saved off by default", "var $v by rememberSaveable { mutableStateOf(false) }" in src)
+    @Test fun thePlainMatchupIsTheDefaultAndEachDropReachesItsSide() {
+        assertEquals(MassOptions(doubles = true), VsMetaSetup().options(true))
+        val all = VsMetaSetup(topSpreads = true, intimidate = true, icyWind = true, snarl = true, partingShot = true)
+        assertEquals(MassOptions(false, 3, true, true, true, true, false, true, true, true, true), all.options(false))
+        assertEquals(MassOptions(true, 3, myAtkDrop = true, mySpaDrop = true, myIcyWind = true, myPartingShot = true), all.copy(dropsOn = DropsOn.YOU).options(true))
+        assertEquals(MassOptions(true, 3, theirAtkDrop = true, theirSpaDrop = true, theirIcyWind = true, theirPartingShot = true), all.copy(dropsOn = DropsOn.THEM).options(true))
     }
 
-    // 0.22 wave 1, Part A2: the settings fold into one row of the answer card (under the counts), before the rows.
-    @Test fun theAnswerAndSettingsComeBeforeTheRows() {
-        val body = src.substringAfter("fun MassCalcScreen(")
-        val summary = body.indexOf("vsTopTitle(")
-        val counts = body.indexOf("VerdictCount(")
-        val settings = body.indexOf("TestAgainstRow(")
-        val list = body.indexOf("items(rowPairs")
-        assertTrue(summary in 0 until counts && counts < settings && settings < list)
-        assertTrue("SectionCard(\"Test against\")" !in src) // no card of its own any more
-        assertTrue("PixelIcons.settings" in src)
+    @Test fun theSetupSurvivesProcessDeath() {
+        val s = VsMetaSetup(30, true, true, intimidate = true, icyWind = false, snarl = true, partingShot = true, dropsOn = DropsOn.YOU)
+        val saved = with(VsMetaSetup.Saver) { SaverScope { true }.save(s) }!!
+        assertEquals(s, VsMetaSetup.Saver.restore(saved))
     }
 
-    // Part A1: the guide is behind a "?" on the answer card's title row and opens in a sheet; nothing to close, nothing saved.
-    @Test fun theGuideOpensFromAQuestionMark() {
-        // The shared no-tile "?" (HelpGlyph.question in a 48 dp target), spoken "How to read this".
-        assertTrue("HelpQuestion(\"How to read this\", onClick)" in src)
-        assertTrue("HelpGlyph.question" in File("src/main/java/app/pokihelp/core/designsystem/components/HelpButton.kt").readText())
-        assertTrue("title = \"How to read this\"" in src)
-        for (gone in listOf("Close the guide", "setVsMetaGuideClosed", "vsMetaGuideClosed", "guideClosed"))
-            assertTrue("MassCalcScreen still has $gone", gone !in src)
+    private fun cell(min: Double, max: Double, hits: Int?, chance: Double = 1.0) = CalcCell("earthquake", min, max, hits?.let { KoResult(it, chance) }, "", VerdictKind.SURVIVES)
+
+    @Test fun aRowCountsTheHitsOfTheLowestRoll() {
+        assertEquals("1 hit", lowRollHits(cell(100.0, 120.0, 1)))
+        assertEquals("2 hits", lowRollHits(cell(90.0, 106.0, 1, 0.4)))
+        assertEquals("3 hits", lowRollHits(cell(45.0, 53.0, 2, 0.6)))
+        assertEquals("2 hits", lowRollHits(cell(45.0, 53.0, 2))) // sure in two with what the calc counts beside the damage
+        assertEquals("5+ hits", lowRollHits(cell(5.0, 6.0, null)))
+        assertEquals("5+ hits", lowRollHits(cell(19.0, 23.0, 5, 0.5)))
     }
 
-    // Part A3: each threat is its own card; the one big card with dividers is gone.
-    @Test fun eachThreatIsItsOwnCard() {
-        val list = src.substringAfter("items(rowPairs").substringBefore("// G.")
-        assertTrue("PixelDivider()" !in list)
-        assertTrue("MassRowCard(" in list)
-        val card = src.substringAfter("private fun MassRowCard(").substringBefore("private fun SideLine(")
-        assertTrue("PixelCard(" in card)
-        assertTrue("spokenSide(" in card) // TalkBack keeps the full range and koWords sentence
+    private fun row(mine: CalcCell?, theirs: CalcCell?, order: Order) = MassRow(ThreatSet(mon("kingambit", 1, 0.3), TeamSlot("kingambit"), "a"), mine, theirs, SpeedCompare(150, 150, order))
+
+    @Test fun theVerdictLineNamesWhoKosFirst() {
+        val one = cell(100.0, 120.0, 1)
+        fun line(r: MassRow, v: Verdict = matchupVerdict(r)) = verdictLine("Garchomp", "Kingambit", r, v)
+        assertEquals("Garchomp gets the KO first", line(row(one, null, Order.LAST)))
+        assertEquals("Kingambit gets the KO first", line(row(null, one, Order.FIRST)))
+        assertEquals("Neither gets a KO", line(row(null, null, Order.FIRST)))
+        assertEquals("A Speed tie decides", line(row(one, one, Order.TIE)))
+        assertEquals("It depends on Kingambit\u2019s set", line(row(one, null, Order.FIRST), Verdict.EVEN))
+        assertEquals(listOf("Garchomp first", "Kingambit first", "Speed tie"), Order.entries.sortedBy { listOf(Order.FIRST, Order.LAST, Order.TIE).indexOf(it) }.map { speedFirst("Garchomp", "Kingambit", SpeedCompare(1, 1, it)) })
     }
 
-    // Part A3: the damage and hits stay beside the move only when the move keeps its full size; else they drop under it.
-    @Test fun theHitsDropRatherThanSqueezeTheMove() {
-        assertFalse(hitsDrop(available = 300, moveWidth = 120, rightWidth = 100, gap = 8))
-        assertFalse(hitsDrop(available = 228, moveWidth = 120, rightWidth = 100, gap = 8)) // exactly fits
-        assertTrue(hitsDrop(available = 227, moveWidth = 120, rightWidth = 100, gap = 8))
-        assertTrue(hitsDrop(available = 200, moveWidth = 40, rightWidth = 190, gap = 8))
+    @Test fun theLineStandsAtTheAverageOfTheChosenSide() {
+        val r = row(cell(40.0, 50.0, 3), cell(0.0, 0.0, null), Order.FIRST)
+        assertEquals(45.0, averageDamage(r, take = false)!!, 1e-9)
+        assertNull(averageDamage(r, take = true)) // no damage: no mark
+        assertEquals(listOf(45.0), lineMarks(data, listOf(r), take = false).map { it.percent })
+        assertTrue(lineMarks(data, listOf(r), take = true).isEmpty())
     }
 
-    @Test fun theTeamSlotNoteIsGone() {
-        assertTrue("Open from a team slot" !in src)
+    @Test fun rowsOfOtherSetsGiveTheVerdictAndTheLine() {
+        val run = DefaultMassCalc
+        val threats = threatSets(garchomp, data, 1)
+        val mine = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+        val perMove = mapOf("earthquake" to run.run(data, mine, threats, MassOptions(true)))
+        val done = doneRows(data, perMove, null, emptyMap(), listOf("earthquake"), setOf("earthquake")) as VsMetaRows.Done
+        assertEquals(matchupVerdict(done.rows.single()), done.verdict(done.rows.single()))
+        assertTrue(doneRows(data, mapOf("earthquake" to emptyList()), null, emptyMap(), listOf("earthquake"), setOf("earthquake")) is VsMetaRows.Note)
     }
 
-    // Gate follow-up: "#1 · 41.4%" wrapped under "Mega Salamence" at 360 dp x 1.3; the header shrinks, then ends in "…".
-    @Test fun theRowHeaderStaysOnOneLine() {
-        val header = src.substringAfter("append(vsMetaRankText(").substringBefore("StatusBadge(verdictTag(")
-        assertTrue("maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in header)
-        assertTrue("TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize" in header)
-    }
-
-    // Final review I3: the threat list always names its source and date, with the regulation check; the set gets its own line only
-    // when its source differs from the threats'.
-    @Test fun theThreatsAlwaysHaveTheirSourceLine() {
-        val body = src.substringAfter("fun MassCalcScreen(").substringBefore("internal fun setLineNeeded(")
-        assertTrue("usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }" in body)
-        assertTrue("setLineNeeded(" in body)
+    @Test fun theSetIsOneLine() {
+        val slot = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, Stats(0, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+        assertEquals("Jolly · Choice Scarf · Rough Skin", vsMetaSetWords(data, slot))
+        assertEquals("Jolly", vsMetaSetWords(data, slot.copy(item = null, ability = null)))
     }
 
     private val data = RealData.data

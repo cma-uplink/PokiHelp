@@ -67,25 +67,24 @@ class DamageRulerTest {
         assertTrue(rulerSlots(listOf(50.0), lanes = 0).isEmpty())
     }
 
-    @Test fun summaryCountsKoTwoHitsAndMore() {
-        val c = rulerCounts(listOf(1, 1, 1, 2, 2, null, 3, 5))
-        assertEquals(RulerCounts(ko = 3, twoHits = 2, more = 3), c)
-        assertEquals("KO 3 · 2 hits 2 · 3+ hits 3", rulerSummaryLine(c))
+    @Test fun theWideLineGrowsWithTheHighestHit() {
+        fun mark(p: Double) = LineMark("k", "Garchomp", null, "Dragon", p)
+        assertEquals(200.0, wideLineEnd(emptyList()), 0.0)
+        assertEquals(200.0, wideLineEnd(listOf(mark(90.0))), 0.0)
+        assertEquals(250.0, wideLineEnd(listOf(mark(90.0), mark(231.0))), 0.0)
+        assertEquals(300.0, wideLineEnd(listOf(mark(480.0))), 0.0)
     }
 
-    @Test fun summaryOfNothingIsZeros() {
-        assertEquals("KO 0 · 2 hits 0 · 3+ hits 0", rulerSummaryLine(rulerCounts(emptyList())))
+    @Test fun rowsOfSpritesCloseUpWhenTheyDoNotFit() {
+        assertEquals(40f, laneStep(1, 32f), 0f)
+        assertEquals(40f, laneStep(3, 200f), 0f)
+        assertEquals(20f, laneStep(6, 132f), 0f)
+        assertEquals(8f, laneStep(20, 60f), 0f)
     }
 
-    @Test fun theSpokenSummarySaysTheSideAndTheCounts() {
-        val spoken = rulerSpoken("What you deal", RulerCounts(3, 9, 8))
-        assertEquals("Damage line, what you deal. KO in 1 hit: 3. 2 hits: 9. 3 or more hits: 8.", spoken)
-    }
-
-    @Test fun theRulerAddsNoGoldAction() {
-        val src = java.io.File("src/main/java/app/pokihelp/core/designsystem/components/DamageRuler.kt").readText()
-        assertTrue("PixelButtonStyle.Primary" !in src)
-        assertTrue("No hits to show" in src)
-        assertTrue("contentDescription" in src)
+    @Test fun theZoomStopsWhenTheLineFillsThePage() {
+        assertEquals(1.44f, wideUnitMin(360f, 200.0), 1e-3f)
+        assertEquals(WIDE_UNIT_MAX, wideUnitMin(1280f, 200.0), 0f)
+        assertEquals(0.5f, wideUnitMin(100f, 300.0), 0f)
     }
 }

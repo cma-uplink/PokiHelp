@@ -60,16 +60,15 @@ class AppIconsTest {
         assertEquals(PixelIcons.restore, AppIcons.get(IconMeaning.Restore, true))
     }
 
-    /** Spec F5: a detail page's title shows no icon. */
-    @Test fun detailScreensHaveNoTitleIcon() = listOf(Routes.ABILITY, Routes.ITEM, Routes.MOVE).forEach { assertNull(it, titleIconFor(it)) }
+    /** Spec F5: a detail page's title shows no icon; nor do Vs the meta, KO odds and Optimize SP (boards C14 to C16). */
+    @Test fun detailScreensHaveNoTitleIcon() = listOf(Routes.ABILITY, Routes.ITEM, Routes.MOVE, Routes.OPTIMIZER, Routes.MASS_CALC, Routes.KO_ODDS).forEach { assertNull(it, titleIconFor(it)) }
 
     /** Spec F5: a tool's title shows that tool's own icon, never its tab's. */
     @Test fun toolScreensShowTheirOwnIcon() {
         mapOf(
             Routes.SPEED to ProTool.SPEED, Routes.TYPE_CHART to ProTool.TYPE_CHART, Routes.COUNTERS to ProTool.COUNTERS,
             Routes.BEST_SIX to ProTool.BEST_SIX, Routes.COLLECTION to ProTool.MY_POKEMON, Routes.MATCH_FINDER to ProTool.MATCHUP,
-            Routes.TRACKER to ProTool.TRACKER, Routes.OPTIMIZER to ProTool.OPTIMIZER,
-            Routes.MASS_CALC to ProTool.MASS_CALC, Routes.KO_ODDS to ProTool.KO_ODDS, Routes.TEAM_SHEET to ProTool.TEAM_SHEET,
+            Routes.TRACKER to ProTool.TRACKER, Routes.TEAM_SHEET to ProTool.TEAM_SHEET,
             Routes.MATCHES to ProTool.MATCH_LOG, Routes.SEASONS to ProTool.SEASONS, Routes.DRILLS to ProTool.DRILLS,
             Routes.RULES to ProTool.RULES, Routes.BOARD to ProTool.BOARD,
         ).forEach { (route, tool) -> assertEquals(route, tool.meaning, titleIconFor(route)) }

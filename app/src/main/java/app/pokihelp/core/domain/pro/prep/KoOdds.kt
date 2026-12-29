@@ -1,9 +1,11 @@
 package app.pokihelp.core.domain.pro.prep
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MOLD_BREAKERS
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
@@ -13,7 +15,11 @@ import app.pokihelp.feature.calc.defenderBattler
 import kotlin.math.ceil
 
 data class OddsHit(val attacker: Side, val field: Field, val accuracy: Double /* 0..1 */, val critRate: Double, val perHitAccuracy: Boolean)
-data class EndOfTurn(val leftovers: Boolean, val grassyHeal: Boolean, val sandChip: Boolean)
+/** What happens at the end of a turn. [badPoison]: Toxic, 1/16 more each turn, counted from the first turn here. */
+data class EndOfTurn(
+    val leftovers: Boolean, val grassyHeal: Boolean, val sandChip: Boolean,
+    val leechSeed: Boolean = false, val poison: Boolean = false, val badPoison: Boolean = false, val burn: Boolean = false,
+)
 data class OddsTurn(val hits: List<OddsHit>, val end: EndOfTurn)
 data class OddsInput(val defender: Side, val startHpPercent: Double, val turns: List<OddsTurn>, val countCrits: Boolean, val countAccuracy: Boolean)
 data class KoOdds(val byTurn: List<Double>, val noCrits: List<Double>, val alwaysHit: List<Double>)
@@ -51,6 +57,35 @@ fun oddsHit(data: GameData, attacker: Side, defender: Side, field: Field): OddsH
 fun takesSandChip(b: Battler): Boolean =
     b.types.none { it.equals("Rock", true) || it.equals("Ground", true) || it.equals("Steel", true) } &&
         b.ability !in setOf("magicguard", "overcoat", "sandforce", "sandrush", "sandveil") && b.item != "safetygoggles"
+
+/** Leech Seed takes HP from [b] unless it is a Grass type or has Magic Guard. */
+fun takesLeechSeed(b: Battler): Boolean = b.types.none { it.equals("Grass", true) } && b.ability != "magicguard"
+
+/** Poison takes HP from [b]: it can be poisoned, and has neither Magic Guard nor Poison Heal. */
+fun takesPoison(b: Battler): Boolean = StatusRules.allowed(Status.POISON, b.types, b.ability) && b.ability != "magicguard" && b.ability != "poisonheal"
+
+/** A burn takes HP from [b]: it can be burned and has no Magic Guard. */
+fun takesBurn(b: Battler): Boolean = StatusRules.allowed(Status.BURN, b.types, b.ability) && b.ability != "magicguard"
+
+/**
+ * The HP changes of one end of turn on [b], in Showdown's order: sand, Grassy Terrain, Leftovers, Leech Seed, poison, burn. Damage is
+ * negative; nothing that has no effect on [b] is listed. [turn] counts from 0 (Toxic grows with it).
+ */
+internal fun endOfTurnSteps(b: Battler, end: EndOfTurn, turn: Int): List<Int> {
+    val max = b.stats.hp
+    val sixteenth = maxOf(1, max / 16)
+    val eighth = maxOf(1, max / 8)
+    val poisoned = end.poison || end.badPoison
+    return buildList {
+        if (end.sandChip && takesSandChip(b)) add(-sixteenth)
+        if (end.grassyHeal && isGrounded(b, b.ability, b.item)) add(sixteenth)
+        if (end.leftovers) add(sixteenth)
+        if (end.leechSeed && takesLeechSeed(b)) add(-eighth)
+        if (poisoned && b.ability == "poisonheal" && StatusRules.allowed(Status.POISON, b.types, b.ability)) add(eighth)
+        if (poisoned && takesPoison(b)) add(if (end.badPoison) -sixteenth * (turn + 1) else -eighth)
+        if (end.burn && takesBurn(b)) add(-if (b.ability == "heatproof") maxOf(1, max / 32) else sixteenth)
+    }
+}
 
 /** Start HP from a percent: ceil(maxHp * percent / 100), at least 1. */
 fun oddsStartHp(maxHp: Int, percent: Double): Int = ceil(maxHp * percent / 100.0).toInt().coerceIn(1, maxHp)
@@ -125,9 +160,6 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
     }
     val sitrus = input.defender.item == "sitrusberry" && startHp > maxHp / 2
     val sash = input.defender.item == "focussash"
-    val chip = maxOf(1, maxHp / 16)
-    val sandImmune = !takesSandChip(defenderBattler)
-    val grounded = isGrounded(defenderBattler, defenderBattler.ability, defenderBattler.item)
 
     fun run(crits: Boolean, accuracy: Boolean): List<Double> {
         var states = hashMapOf(sk.of(startHp, sitrus, sash, fresh = true, landed = 0) to 1.0)
@@ -185,20 +217,18 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                 }
                 states = ended
             }
-            // End of turn, in order: sand chip, Grassy Terrain, Leftovers. Sitrus eats after the chip when it leaves half HP or less.
-            val end = turn.end
-            if (end.sandChip && !sandImmune || end.grassyHeal && grounded || end.leftovers) {
+            // End of turn, in order. Sitrus is eaten after damage that leaves half HP or less.
+            val steps = endOfTurnSteps(defenderBattler, turn.end, t)
+            if (steps.isNotEmpty()) {
                 val after = HashMap<Int, Double>()
-                for ((s, p) in states) {
+                states@ for ((s, p) in states) {
                     var hp = sk.hp(s)
                     var berry = s and 4 != 0
-                    if (end.sandChip && !sandImmune) {
-                        hp -= chip
-                        if (hp <= 0) { ko += p; continue }
-                        if (berry && hp <= maxHp / 2) { hp += maxHp / 4; berry = false }
+                    for (step in steps) {
+                        hp = minOf(maxHp, hp + step)
+                        if (hp <= 0) { ko += p; continue@states }
+                        if (step < 0 && berry && hp <= maxHp / 2) { hp += maxHp / 4; berry = false }
                     }
-                    if (end.grassyHeal && grounded) hp = minOf(maxHp, hp + chip)
-                    if (end.leftovers) hp = minOf(maxHp, hp + chip)
                     after.merge(sk.of(hp, berry, s and 2 != 0, s and 1 != 0, sk.landed(s)), p, Double::plus)
                 }
                 states = after

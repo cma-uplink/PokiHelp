@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -97,7 +96,6 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.sprites.offlinePictureCount
 import app.pokihelp.core.data.whatsNewDot
-import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -123,6 +121,7 @@ import app.pokihelp.core.designsystem.components.BottomBarRoom
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
 import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.LocalTopBarActions
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
@@ -141,9 +140,12 @@ import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SelectPill
 import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.TopBarActions
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
@@ -602,11 +604,12 @@ fun PokiHelpAppUi(
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
+    val topBarActions = remember { TopBarActions() }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarActions provides topBarActions,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
@@ -686,8 +689,8 @@ fun PokiHelpAppUi(
                             Routes.TEAM_DIFF -> "Compare versions"
                             Routes.PRO -> "All tools"
                             Routes.TOURNAMENT -> "Tournament"
-                            Routes.OPTIMIZER -> "Spread optimizer"
-                            Routes.MASS_CALC -> "Vs the meta"
+                            Routes.OPTIMIZER -> "Optimize SP"
+                            Routes.MASS_CALC -> topBarTitle.current ?: "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
                             Routes.RULES -> "Rules guide"
                             Routes.BOARD -> "Board"
@@ -703,7 +706,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, titleIconFor(route), topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, titleIconFor(route), topBarHelp.current, topBarActions.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -953,7 +956,9 @@ fun PokiHelpAppUi(
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) { message, undo ->
+                                scope.launch { if (snackbar.showResult(message, null, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo() }
+                            } } ?: LoadingSkeleton() } }
                             composable(Routes.BOARD) { Dissolving { data?.let { BoardScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.RULES) { entry -> Dissolving { data?.let { RulesScreen(it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
@@ -1254,9 +1259,6 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
     Routes.COLLECTION, Routes.COLLECTION_ADD, Routes.OWNED_BUILD -> IconMeaning.Collection
     Routes.BEST_SIX, Routes.GUIDED -> IconMeaning.BestSix
     Routes.MATCH_FINDER -> IconMeaning.Matchup
-    Routes.OPTIMIZER -> IconMeaning.Optimizer
-    Routes.MASS_CALC -> IconMeaning.VsMeta
-    Routes.KO_ODDS -> IconMeaning.KoOdds
     Routes.RULES -> IconMeaning.Rules
     Routes.BOARD -> IconMeaning.Board
     Routes.TRACKER -> IconMeaning.Tracker
@@ -1269,8 +1271,8 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
 }
 
 @Composable
-private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
-    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
+internal fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, actions: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
+    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }, actions = { actions?.invoke() })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =
