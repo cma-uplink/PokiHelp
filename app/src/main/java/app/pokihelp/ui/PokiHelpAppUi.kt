@@ -1,5 +1,9 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.components.TopBarEnd
+import app.pokihelp.core.designsystem.components.LocalTopBarEnd
+import app.pokihelp.feature.teams.page.TeamSlotRequest
+import app.pokihelp.feature.dex.AddedToTeam
 import android.app.Activity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
@@ -549,16 +553,26 @@ fun PokiHelpAppUi(
     }
 
     // The Pokémon page and the team page, each as its own route and, on a wide window, beside the list that opened it (item 12).
+    // "Added Garchomp to Rain Balance": Open goes to the team, on the new slot.
+    val onAdded: (AddedToTeam) -> Unit = { a ->
+        scope.launch {
+            if (snackbar.showSnackbar(a.message, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                TeamSlotRequest.request(a.teamId, a.slot)
+                nav.navigate(Routes.team(a.teamId)) { launchSingleTop = true }
+            }
+        }
+    }
     val pokemonPage: @Composable (NavBackStackEntry, GameData, String, () -> Unit) -> Unit = { entry, d, id, onBack ->
         DetailScreen(
             d, id, onBack = onBack,
             // Pushes Calc on top; Back returns to this page. handoff's RESUMED guard stops a double tap.
             onOpenInCalc = { sid -> handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } },
             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            onAdded = onAdded,
             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
             onOpenAbility = { aid -> open(entry, Routes.ability(aid)) },
-            onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
+            onBuildAround = { sid -> open(entry, Routes.guided(sid)) },
             onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
         )
     }
@@ -602,11 +616,12 @@ fun PokiHelpAppUi(
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
+    val topBarEnd = remember { TopBarEnd() }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
     val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
     val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle, LocalTopBarEnd provides topBarEnd,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
@@ -615,7 +630,7 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
-          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             DontSuggestHost(dontSuggest, blocks)
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
@@ -661,7 +676,7 @@ fun PokiHelpAppUi(
                         onBack = if (isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
-                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && route != Routes.OWNED_BUILD) { // these draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
@@ -673,7 +688,6 @@ fun PokiHelpAppUi(
                             Routes.COMPARE -> "Compare"
                             Routes.COLLECTION -> "My Pokémon"
                             Routes.COLLECTION_ADD -> "Add Pokémon"
-                            Routes.OWNED_BUILD -> "Build"
                             // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
                             Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
                             Routes.GUIDED -> STEP_BY_STEP
@@ -703,7 +717,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> topBarTitle.current ?: "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, titleIconFor(route), topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, titleIconFor(route), topBarHelp.current, topBarEnd.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -1270,8 +1284,8 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
 }
 
 @Composable
-internal fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
-    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
+internal fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, end: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
+    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }, actions = { end?.invoke() })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

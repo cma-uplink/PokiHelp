@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,17 +73,19 @@ fun listRowHeight(): Dp = (if (isLargeText()) 64.dp else Dense.spriteRowMin) - 1
 
 /**
  * One Pokémon in a ranking (A9-12): its rank and places moved, sprite, name with its types over one caption, the value with its
- * change, and the arrow. The row opens the Pokémon and is read as [spoken].
+ * change, and the arrow. The row opens the Pokémon (or what [clickLabel] says) and is read as [spoken]. [captionType]: the type of the move the
+ * caption names, as its icon. [frameType]: the sprite's
+ * frame where [types] are not drawn. [arrow] false: the row picks the Pokémon, it opens nothing.
  */
 @Composable
 fun RankedPokemonRow(
     rank: Int, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    caption: String? = null, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, value: (@Composable ColumnScope.() -> Unit)? = null,
+    caption: String? = null, captionType: String? = null, frameType: String? = null, clickLabel: String = "Open $name", arrow: Boolean = true, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, value: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(onClickLabel = "Open $name", role = Role.Button, onClick = onClick).peekOnRow(spriteId)
+        modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick).peekOnRow(spriteId)
             .clearAndSetSemantics { contentDescription = spoken }.padding(top = 7.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -89,29 +93,32 @@ fun RankedPokemonRow(
             Text("$rank", style = t.label, maxLines = 1, softWrap = false)
             rankMove?.invoke()
         }
-        SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
+        SpriteSlot(spriteId, frameType ?: types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 types.forEach { TypeIcon(it) }
             }
-            if (caption != null) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (caption != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (captionType != null) TypeIcon(captionType)
+                Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         middle?.invoke()
         if (value != null) Column(horizontalAlignment = Alignment.End, content = value)
-        PixelGlyph(Glyphs.chevronRight, tint = soft)
+        if (arrow) PixelGlyph(Glyphs.chevronRight, tint = soft)
     }
 }
 
 /**
  * One named thing with one line about it: an ability, an item. 48dp, or the sprite row's 56 with a picture ([leading]); [trailing] stands at
  * the end, and [arrow] after it says the row opens a page. [quiet]: the name in soft ink, for something that can't be used yet. With [onClick] the
- * whole row is one button.
+ * whole row is one button. [tag] is a small tag after the name ("Mega").
  */
 @Composable
 fun NameCaptionRow(
     name: String, caption: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, quiet: Boolean = false,
-    arrow: Boolean = false, divider: Boolean = true, trailing: (@Composable () -> Unit)? = null,
+    arrow: Boolean = false, divider: Boolean = true, tag: String? = null, trailing: (@Composable () -> Unit)? = null,
 ) = Column(modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -122,13 +129,37 @@ fun NameCaptionRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(name, style = t.cardTitle, color = if (quiet) soft else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name, Modifier.weight(1f, fill = false), style = t.cardTitle, color = if (quiet) soft else androidx.compose.ui.graphics.Color.Unspecified,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (tag != null) MiniTag(tag)
+            }
             if (!caption.isNullOrEmpty()) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
         if (arrow) PixelGlyph(Glyphs.chevronRight, tint = soft)
     }
     if (divider) PixelDivider()
+}
+
+/**
+ * A 48dp row of the page that leads on: [title] with [value] in soft ink at the end and the arrow. [open] null: it opens another page or sheet;
+ * true or false: what it holds opens under it, in place.
+ */
+@Composable
+fun LeadRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, open: Boolean? = null, leading: (@Composable () -> Unit)? = null, spoken: String? = null, strongValue: Boolean = false) = Row(
+    modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .pixelClickable(role = Role.Button, onClickLabel = when (open) { null -> null; true -> "Close"; false -> "Open" }, onClick = onClick)
+        .semantics(mergeDescendants = true) { if (open != null) stateDescription = if (open) "Open" else "Closed"; if (spoken != null) contentDescription = spoken },
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    leading?.let { Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { it() } }
+    Text(title, Modifier.weight(1f).padding(start = if (leading != null) 4.dp else 0.dp).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier), style = MaterialTheme.pokiType.cardTitle)
+    if (value != null) Text(value, style = if (strongValue) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.body, color = if (strongValue) Color.Unspecified else soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    PixelGlyph(when (open) { null -> Glyphs.chevronRight; true -> Glyphs.chevronUp; false -> Glyphs.chevronDown }, tint = soft)
 }
 
 /** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */

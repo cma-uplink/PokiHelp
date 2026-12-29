@@ -1,7 +1,6 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.rankedThreats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.CollectionState
@@ -12,10 +11,16 @@ import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.RankedThreat
 import app.pokihelp.feature.teams.teamRoster
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -26,13 +31,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 const val COLLECTION_SAVE_FAILED = "Couldn't save My Pokémon. Try again."
 
@@ -61,6 +66,8 @@ class CollectionViewModel(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** The usage the app shows for the format, for "Missing picks". */
+    usage: Flow<BestUsage?> = flowOf(null),
 ) : ViewModel() {
     private val writer = CollectionWriter(store, clock)
     val roster = teamRoster(data)
@@ -73,6 +80,11 @@ class CollectionViewModel(
 
     val progress: StateFlow<CollectionProgress?> = combine(store.state, allTeams) { c, t ->
         if (c.error) null else collectionProgress(data, c.entries, t, roster)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The most used Pokémon the user does not have; null while reading, empty with no usage numbers. */
+    val missing: StateFlow<List<RankedThreat>?> = combine(store.state, usage) { c, u ->
+        missingMostUsed(rankedThreats(u, data.species), c.entries.mapTo(HashSet()) { it.speciesId })
     }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** "Strong picks you don't have": null while working; a failing brain shows none. */

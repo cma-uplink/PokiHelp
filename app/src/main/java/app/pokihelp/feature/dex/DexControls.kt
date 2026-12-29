@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.isLargeText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,8 +55,8 @@ internal fun movePartPicks(part: MovePart, f: DexFilters): List<String> = when (
 internal fun movePartLabel(part: MovePart, f: DexFilters): String =
     movePartPicks(part, f).let { when (it.size) { 0 -> part.label; 1 -> it[0]; else -> "${part.label}: ${it.size}" } }
 
-/** A filter that is on, drawn as a removable chip. [type]: a type filter, with its symbol; [star]: Favourites; [unknown]: typed, but not understood. */
-internal data class ActiveChip(val label: String, val spoken: String, val type: String? = null, val star: Boolean = false, val unknown: Boolean = false, val remove: () -> Unit)
+/** A filter that is on, drawn as a removable chip. [type]: a type filter, with its symbol; [star]: Favourites; [category]: a move category, with its badge; [unknown]: typed, but not understood. */
+internal data class ActiveChip(val label: String, val spoken: String, val type: String? = null, val star: Boolean = false, val unknown: Boolean = false, val category: String? = null, val remove: () -> Unit)
 
 /** The chips under the Pokémon tab's controls: one for every filter that is on, so `activeChips(...).size == dexFilterCount(filters, f)`. */
 internal fun activeChips(
@@ -153,6 +154,7 @@ internal fun ActiveFilterChip(c: ActiveChip) = PixelFilterChip(
     leading = when {
         c.unknown -> ({ StatusMark(StatusTone.WARN) })
         c.type != null -> ({ TypeIcon(c.type, nameOnLongPress = false) })
+        c.category != null -> ({ MoveCategorySymbol(c.category, nameOnLongPress = false) })
         c.star -> ({ PixelGlyph(Glyphs.star, 13.dp) })
         else -> null
     },

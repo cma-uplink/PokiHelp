@@ -95,8 +95,8 @@ val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
 val LocalWindowHeight = staticCompositionLocalOf { Dp.Infinity }
 
 /**
- * True inside the page shown beside a list (wave 3 item 3): that page drops its back arrow (the list is right there, and system
- * back still closes the page) and starts with its header collapsed, so its content shows at once.
+ * True inside the page shown beside a list: that page drops its back arrow (the list is right there, and system back still closes the
+ * page). The Pokémon page has its own wide header there.
  */
 val LocalPageBeside = staticCompositionLocalOf { false }
 

@@ -52,13 +52,14 @@ private val STAT_WORDS = listOf("HP", "Attack", "Defense", "Special Attack", "Sp
  * number ([number] null: no such column), the name with its types and [tag] ("+1 form") on one line, and one value at the end. [share]:
  * the value is a share of sets, in the value colour. [stats]: the Pro row, the number small before the name and the six base stats on a
  * second line. [chosen]: the row whose page is open beside the list, in the selection ink with its notch. A long name ends in "…" before
- * a symbol or the value is touched. TalkBack reads the name first, then number, types, tag, value ([spokenValue]) and "owned".
+ * a symbol or the value is touched. [end]: something else at the end, in the row's own colours (My Pokémon's number of builds and arrow). TalkBack reads the name first, then number, types, tag, value ([spokenValue]) and "owned".
  */
 @Composable
 fun DexRow(
     name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier, number: Int? = null, tag: String? = null,
     value: String? = null, spokenValue: String? = value, share: Boolean = false, stats: List<Int>? = null, owned: Boolean = false, shiny: Boolean = false,
     chosen: Boolean = false, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier, divider: Boolean = true,
+    end: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val pick = MaterialTheme.selection
@@ -99,6 +100,7 @@ fun DexRow(
                         value, Modifier.widthIn(min = VALUE_CELL).clearAndSetSemantics { contentDescription = spokenValue ?: value }, style = t.numberDense, fontWeight = FontWeight.SemiBold,
                         color = if (share && !chosen) MaterialTheme.pokiColors.value else Color.Unspecified, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
                     )
+                    end?.invoke(this)
                 }
                 // Last in the merged row, so TalkBack reads "..., owned".
                 if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })

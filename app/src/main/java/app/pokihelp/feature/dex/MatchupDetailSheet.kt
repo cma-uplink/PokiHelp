@@ -1,5 +1,18 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.components.RollBar
+import app.pokihelp.core.designsystem.components.LeadRow
+import app.pokihelp.core.designsystem.components.KoWord
+import app.pokihelp.core.designsystem.art.CategoryBadge
+import app.pokihelp.core.designsystem.art.TypeIcon
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,14 +34,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -40,11 +51,9 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.ranked.OneLineText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
@@ -96,52 +105,57 @@ private fun MatchupDetailLoading() = Column(verticalArrangement = Arrangement.sp
 }
 
 /**
- * The sheet's body, top to bottom (TalkBack reads it in this order): both sprites and the verdict, the attacker's best hits, the
- * defender's reply, Speed, the two sets, the source and what the numbers assume, then "Open in Calc" ([onOpenCalc] null hides it).
+ * The sheet's body, top to bottom (TalkBack reads it in this order): the verdict from the page's side, each side's best hit (the
+ * page's first), who moves first, then the sets in a row that opens in place, and "Open in Calc" ([onOpenCalc] null hides it). What
+ * else counts (other hits, notes, Trick Room, the source and what the numbers assume) stands with the sets.
  */
 @Composable
 internal fun MatchupDetailBody(d: MatchupDetail, onOpenCalc: (() -> Unit)?) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        // Decorative: the sheet's title already names both.
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SpriteSlot(d.page.species.spriteId, d.page.species.types.first(), Sprites.row, contentDescription = null)
-            Text("vs", style = t.caption, color = muted)
-            SpriteSlot(d.other.species.spriteId, d.other.species.types.first(), Sprites.row, contentDescription = null)
-        }
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    var sets by rememberSaveable { mutableStateOf(false) }
+    val top = d.best.firstOrNull { it.strongest } ?: d.best.firstOrNull()
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             StatusMark(edgeTone(d.edge))
-            Text(d.verdict, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 3)
+            Text(d.verdict, Modifier.weight(1f), style = t.label, maxLines = 3)
         }
-        Column {
-            SectionLabel(possessive(d.attacker.name) + if (d.best.size > 1) " best hits" else " best hit")
-            if (d.best.isEmpty()) NoHit(d.attacker.name)
-            d.best.forEach { MoveLineRow(it); PixelDivider() }
+        val sides = listOf(d.attacker to top, d.defender to d.reply)
+        (if (d.attacker === d.page) sides else sides.reversed()).forEachIndexed { i, (side, hit) ->
+            SectionLabel(possessive(side.name) + " best hit", Modifier.padding(top = if (i == 0) 4.dp else 8.dp))
+            if (hit == null) NoHit(side.name) else BestHitBlock(hit)
+            PixelDivider()
         }
-        Column {
-            SectionLabel(possessive(d.defender.name) + " reply")
-            d.reply?.let { MoveLineRow(it); PixelDivider() } ?: NoHit(d.defender.name)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Speed", Modifier.widthIn(min = 56.dp), style = t.cardTitle, maxLines = 1)
+            Text(d.first, Modifier.weight(1f), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(d.speeds, style = t.numberDense, maxLines = 1, softWrap = false)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("Speed")
-            OneLineText(d.speed, Modifier.fillMaxWidth(), style = t.body)
-            d.trickRoom?.let { OneLineText(it, Modifier.fillMaxWidth(), style = t.body, color = muted) }
-        }
-        Column {
-            SectionLabel("Sets")
+        PixelDivider()
+        LeadRow("Sets", { sets = !sets }, value = setsWord(d), open = sets)
+        if (sets) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SetRow(d.page)
-            PixelDivider()
             SetRow(d.other)
-            PixelDivider()
+            val more = d.best.filter { it !== top }.map { m -> "${m.name}: ${m.range}, ${m.ko}" } +
+                (d.best + listOfNotNull(d.reply)).filter { it.notes.isNotEmpty() }.map { m -> "${m.name}: ${m.notes.joinToString(", ")}" } +
+                listOfNotNull(d.speed.takeIf { d.byPriority }, d.trickRoom, "${d.source} · ${d.field}")
+            more.forEach { Text(it, style = t.caption, color = muted) }
         }
-        // Owner rule (2026-12-26): the source and what the numbers assume share one line (it wraps between words when long).
-        Text("${d.source} · ${d.field}", style = t.caption, color = muted)
         if (onOpenCalc != null) PixelButton(
-            "Open in Calc", onOpenCalc, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc,
+            "Open in Calc", onOpenCalc, Modifier.fillMaxWidth().padding(top = 8.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc,
             spokenText = "Open this matchup in the Damage Calc",
         )
     }
+}
+
+/** What the closed Sets row says: where both sets come from. */
+internal fun setsWord(d: MatchupDetail): String = d.setsAre ?: when {
+    d.page.source != null && d.other.source != null -> "Most used sets"
+    d.page.source == null && d.other.source == null -> "Typical builds"
+    else -> "Most used and typical"
 }
 
 /** The page's view of the verdict: ✓ it comes out ahead, ▲ the other does, ! neither (a speed tie, or no KO either way). */
@@ -155,39 +169,36 @@ internal fun edgeTone(e: Edge): StatusTone = when (e) {
 private fun NoHit(name: String) =
     Text("$name has no damaging move that lands", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
 
-/** One move: its type symbol, name and KO words (one line each, shrinking then "…"), and the damage range in tabular numbers. */
+/** One side's best hit: type, name, category and range over the damage bar, then how it ends and the HP it takes. Read as one line. */
 @Composable
-private fun MoveLineRow(m: MoveLine) {
+private fun BestHitBlock(m: MoveLine) {
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val spoken = moveLineSpoken(m)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TypeChip(m.type, size = ChipSize.Symbol)
-        Column(Modifier.weight(1f)) {
-            OneLineText(m.name, Modifier.fillMaxWidth(), style = t.body.copy(fontWeight = FontWeight.SemiBold))
-            val extra = listOfNotNull(effectivenessWords(m.effectiveness), if (m.strongest) "strongest" else null) + m.notes
-            OneLineText((listOf(m.ko) + extra).joinToString(" · "), Modifier.fillMaxWidth(), style = t.caption, color = muted)
+    val spoken = "${moveLineSpoken(m)}, ${m.hp}"
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TypeIcon(m.type)
+            Text(m.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CategoryBadge(m.category, size = 20.dp)
+            Spacer(Modifier.weight(1f))
+            if (m.effectiveness > 0.0) Text(m.range, style = t.numberDense, maxLines = 1, softWrap = false)
         }
-        if (m.effectiveness > 0.0) Text(m.range, style = t.numberDense, maxLines = 1, softWrap = false)
+        RollBar((m.minPercent / 100).toFloat(), (m.maxPercent / 100).toFloat(), MaterialTheme.scales.ko.getValue(m.band).band)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KoWord(koLabel(m.ko), m.band)
+            Text(m.hp, Modifier.weight(1f), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
-/** One side's set: sprite, name, item and ability on the first line; nature and Stat Points under it. */
+/** One side's set on one line, its sprite before it; a long one ends in an ellipsis and TalkBack reads it whole. */
 @Composable
 private fun SetRow(s: MatchupSet) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val words = "${s.item} · ${s.nature} · ${s.spread.replace(" / ", " ")}"
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${s.name}: ${s.item}, ${s.ability}, ${s.nature}, ${s.spread}" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SpriteSlot(s.species.spriteId, s.species.types.first(), Sprites.inline, contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            OneLineText("${s.name} · ${s.item} · ${s.ability}", Modifier.fillMaxWidth(), style = t.body)
-            OneLineText("${s.nature} · ${s.spread}", Modifier.fillMaxWidth(), style = t.numberDense.copy(fontSize = t.caption.fontSize), color = muted)
-        }
+        Text(words, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

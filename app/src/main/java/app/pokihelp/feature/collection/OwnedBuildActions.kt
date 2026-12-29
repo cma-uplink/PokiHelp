@@ -1,15 +1,14 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,24 +18,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.ownedKey
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.ui.LocalAppContainer
-import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /**
  * H5, the team editor's slot menu (spec 6.6): "Save as my build" for a filled slot (marks the Pokémon owned too), and
@@ -70,16 +73,21 @@ internal fun ownedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlo
 }
 
 /** The Pokémon's builds, one row each; tapping one picks it. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (Int) -> Unit, onDismiss: () -> Unit) = PickerDialog("Use my build", onDismiss) {
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+internal fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (Int) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Use my build") {
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         itemsIndexed(builds, key = { _, b -> b.id }) { i, b ->
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(i) }.padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) { BuildSummary(data, b, i) }
-            PixelDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).pixelClickable(role = Role.Button) { onPick(i) }.semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(buildName(b, i), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BuildLines(data, b)
+                }
+                PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (i < builds.lastIndex) PixelDivider()
         }
     }
 }

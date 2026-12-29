@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,12 +46,13 @@ internal fun sectionLineHeight(): Dp = if (isLargeText()) 28.dp else 24.dp
  * A section's label: the eyebrow style in caps and soft ink, in a 24dp line, 4dp above its content; one TalkBack heading. The space
  * above it ([Rhythm.section]) is the caller's. [icon] is the settings' section icon. [trailing] sits at the end of the line: a count such as
  * "12 of 66 SP", a [TextLink], or the section's "?" ([HelpButton] with `boxed = false`); its 48dp target never makes the line taller.
+ * [caption] follows the label in the caption style: what the numbers below are ("share of its sets").
  * With [onToggle] the whole line opens and closes the section and ends in a chevron, down while it is closed.
  */
 @Composable
 fun SectionLabel(
     text: String, modifier: Modifier = Modifier, icon: IconMeaning? = null, open: Boolean = false, onToggle: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    caption: String? = null, trailing: (@Composable () -> Unit)? = null,
 ) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -61,7 +64,8 @@ fun SectionLabel(
     ) {
         if (icon != null) AppIcon(icon, null, size = AppIconSize.section)
         val caps = text.uppercase()
-        PixelText(caps, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = soft, maxLines = 2, spokenText = text)
+        PixelText(caps, (if (caption == null) Modifier.weight(1f) else Modifier).semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = soft, maxLines = 2, spokenText = text)
+        if (caption != null) Text(caption, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         trailing?.let { Row(Modifier.drawnHeight(sectionLineHeight()), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) { it() } }
         if (onToggle != null) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
     }

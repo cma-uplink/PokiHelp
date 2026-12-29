@@ -1,14 +1,15 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.feature.teams.spOfTotal
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -33,28 +37,25 @@ import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Item
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.MoveRow
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelTextField
-import app.pokihelp.core.designsystem.components.ReorderColumn
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SkeletonCard
-import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.components.TypeChipFlow
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.displayName
@@ -63,6 +64,10 @@ import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.SetMoveHeads
+import app.pokihelp.feature.teams.SetMoveRows
+import app.pokihelp.feature.teams.SetSection
+import app.pokihelp.feature.teams.StatPointsGrid
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.itemsForSlot
@@ -83,7 +88,7 @@ import kotlinx.coroutines.flow.map
 
 private enum class BuildSheet { ITEM, NATURE, MOVE }
 
-/** H3, route OWNED_BUILD (spec 6.6): a one-slot editor from the team editor's pieces, plus a name. Saves on every change. */
+/** H3, route OWNED_BUILD (spec 6.6): a one-slot editor from the team editor's parts, plus a name. Nothing is kept before "Save build". */
 @Composable
 fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone: () -> Unit) {
     val container = LocalAppContainer.current
@@ -95,19 +100,35 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonCard(Modifier.padding(screenPadding()), lines = 4)
-        OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
-        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
-        is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
+        OwnedBuildState.Missing -> BuildNotice(onDone) { EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.") }
+        OwnedBuildState.Unreadable -> BuildNotice(onDone) { EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") }
+        is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm, vm::save, onDone)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The page's own bar over a notice in place of the editor. */
 @Composable
-private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed: Boolean, vm: OwnedBuildViewModel) {
+private fun BuildNotice(onBack: () -> Unit, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+    PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+    content()
+}
+
+/** What the editor changes ([OwnedBuildViewModel]). */
+internal interface BuildActions {
+    fun onLabel(text: String) {}
+    fun onAbility(id: String) {}
+    fun onItem(id: String?) {}
+    fun onNature(n: Nature) {}
+    fun onSp(stat: Stat, value: Int) {}
+    fun onMove(index: Int, id: String?) {}
+    fun onMoveOrder(from: Int, to: Int) {}
+}
+
+/** The bar with the Pokémon, its name field, the set's parts and the fixed "Save build". Back with changes asks first. */
+@Composable
+internal fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed: Boolean, vm: BuildActions, onSave: (then: () -> Unit) -> Unit, onDone: () -> Unit) {
     val slot = state.build.slot
     val species: Species = data.speciesById[slot.speciesId] ?: return
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val abilities = remember(species) { abilityIds(species).map { id -> data.abilitiesById[id] ?: Ability(id, id, "") } }
     val learnable = remember(species) { learnableMoves(data, species) }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
@@ -115,6 +136,49 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     val items = remember(data, species, slot.item) { itemsForSlot(data.items.sortedBy { it.name }, megaTypes.keys, ownStones(data, species), slot.item) }
     var sheet by rememberSaveable { mutableStateOf<BuildSheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = state.changed) { leaving = true }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        BuildBar(species, slot.shiny) { if (state.changed) leaving = true else onDone() }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = screenPadding())) {
+            val item = slot.item?.let { data.itemsById[it]?.name ?: it }
+            PixelTextField(state.build.label, vm::onLabel, "Build name", item ?: "e.g. Scarf set", Modifier.padding(top = 4.dp, bottom = 12.dp))
+            PixelDivider()
+            // The team editor's ability chooser: chips with the chosen one's effect under them (a select row when they don't fit).
+            SetSection("Ability") { AbilityChooser(abilities, slot.ability, emptyMap(), null, vm::onAbility) }
+            SetSection("Item") { ItemField(slot.item, item ?: "No item", slot.item?.let(megaTypes::get), { sheet = BuildSheet.ITEM }, bare = true) }
+            SetSection("Nature") { NatureField(slot.nature, { sheet = BuildSheet.NATURE }, bare = true) }
+            SetSection("Moves", trailing = { SetMoveHeads() }) { SetMoveRows(data, slot.moves, { moveIndex = it; sheet = BuildSheet.MOVE }, vm::onMoveOrder) }
+            SetSection("Stat points", divider = false, trailing = { Text(spOfTotal(slot.sp, data.rules.maxSpTotal), style = MaterialTheme.pokiType.numberDense) }) {
+                StatPointsGrid(species, slot.sp, slot.nature, data.rules.maxSpPerStat, vm::onSp)
+            }
+        }
+        PixelDivider()
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = screenPadding(), end = screenPadding(), top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
+            PixelButton("Save build", { onSave(onDone) }, Modifier.fillMaxWidth())
+        }
+    }
+    if (leaving) LeaveDialog("The changes to this build are not saved.", onDone, { leaving = false; onSave(onDone) }) { leaving = false }
+    BuildSheets(data, slot, species, sheet, moveIndex, items, megaTypes, learnable, vm) { sheet = null }
+}
+
+/** Back, then the Pokémon with its types. */
+@Composable
+private fun BuildBar(s: Species, shiny: Boolean, onBack: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = Dense.topBar), verticalAlignment = Alignment.CenterVertically) {
+    PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = 4.dp), boxed = false)
+    SpriteSlot(s.spriteId, s.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null)
+    Column(Modifier.weight(1f).padding(start = 12.dp, end = screenPadding()).semantics(mergeDescendants = true) { heading() }) {
+        Text(displayName(s), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeIcon(it) } }
+    }
+}
+
+@Composable
+private fun BuildSheets(
+    data: GameData, slot: TeamSlot, species: Species, sheet: BuildSheet?, moveIndex: Int, items: List<Item>, megaTypes: Map<String, List<String>>, learnable: List<Move>, vm: BuildActions, close: () -> Unit,
+) {
+    if (sheet == null) return
     // The move picker's shares: live sets first, Smogon as the fallback, as the team editor reads them (wave 4: one move picker).
     val container = LocalAppContainer.current
     val usageFile by container.meta.usage.collectAsStateWithLifecycle()
@@ -122,57 +186,12 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     val doubles = format == BattleFormat.DOUBLES
     rememberBestUsage(data, doubles, fetch = false) // loads cached live sets into liveNow; fetches nothing
     val live by remember(container, doubles) { container.meta.liveChanges.map { container.meta.liveNow(doubles) } }.collectAsStateWithLifecycle(null)
-    Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) {
-        if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
-        PixelCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, shiny = state.build.slot.shiny, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
-                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
-                }
-            }
-            PixelTextField(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
-            Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
-            PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
-            // The team editor's ability chooser: chips with the chosen one's effect under them (a select row when they don't fit).
-            AbilityChooser(abilities, slot.ability, emptyMap(), null, vm::onAbility)
-            ItemField(slot.item, slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", slot.item?.let(megaTypes::get), { sheet = BuildSheet.ITEM })
-            NatureField(slot.nature, { sheet = BuildSheet.NATURE })
-        }
-        PixelCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                PixelText("Stat Points")
-                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.numberDense)
-            }
-            // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
-            Column { Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat) } }
-        }
-        PixelCard {
-            PixelText("Moves")
-            // Owner, 0.39: long press a move and drag it to reorder (TalkBack: Move up / Move down); empty places stay after them.
-            val chosen = slot.moves.indices.filter { i -> slot.moves[i]?.let(data.movesById::get) != null }
-            val gap = LocalDenseTokens.current.cardGap
-            ReorderColumn(
-                chosen.map { slot.moves[it]!! }, { from, to -> vm.onMoveOrder(chosen[from], chosen[to]) }, { id -> data.movesById[id]?.name ?: id },
-                divider = { Spacer(Modifier.height(gap)) },
-            ) { id, rowModifier, _ ->
-                val i = slot.moves.indexOf(id)
-                val m = data.movesById[id] ?: return@ReorderColumn
-                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, rowModifier, onClick = { moveIndex = i; sheet = BuildSheet.MOVE }, iconTips = false)
-            }
-            slot.moves.indices.filter { it !in chosen }.forEach { i -> SelectRow("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE }, empty = true) }
-        }
-    }
     when (sheet) {
-        BuildSheet.ITEM -> ItemSheet(items, slot.item, megaTypes, { vm.onItem(it); sheet = null }, { sheet = null }, data.notInChampionsItems)
+        BuildSheet.ITEM -> ItemSheet(items, slot.item, megaTypes, { vm.onItem(it); close() }, { close() }, data.notInChampionsItems)
         // The team editor's nature grid, with what each nature does to this build at its Stat Points.
         BuildSheet.NATURE -> SetNatureSheet(
             slot.nature, emptyList(), null, { natureEffect(species.baseStats, legalSp(data, slot.sp), it, data.rules.maxSpPerStat) },
-            { vm.onNature(it); sheet = null }, { sheet = null },
+            { vm.onNature(it); close() }, { close() },
         )
         BuildSheet.MOVE -> {
             val form = battleSpecies(data, slot) ?: species
@@ -182,8 +201,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                 form, battleAbility(slot, form), stats?.atk ?: form.baseStats.atk, stats?.spa ?: form.baseStats.spa, slot.moves.map { it?.let(data.movesById::get) },
                 moveIndex, emptyList(), usage, data.typeChart,
             )
-            SetMoveSheet(learnable, ctx, { vm.onMove(moveIndex, it); sheet = null }, { sheet = null }, doubles, data)
+            SetMoveSheet(learnable, ctx, { vm.onMove(moveIndex, it); close() }, { close() }, doubles, data)
         }
-        null -> {}
     }
 }

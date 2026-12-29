@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.getValue
@@ -56,12 +57,32 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.DexRow
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SelectRow
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.quietInk
@@ -71,8 +92,6 @@ import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.AppIcon
-import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -82,8 +101,6 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberBobUp
@@ -92,7 +109,6 @@ import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.toggleFeedback
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.OwnedToggleButton
-import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.ui.LocalPageBeside
 import app.pokihelp.ui.navEntrySettled
 import app.pokihelp.ui.sharedPokemon
@@ -110,10 +126,6 @@ internal fun heroTitleFit(roomDp: Float, titleDp: Float, cardTitleDp: Float, num
     else -> HeroTitleFit(TitleStyle.TITLE, numberInTitle = false, ownLine = true)
 }
 
-/** True when the form switch, side by side, and the Shiny toggle share one row (Q74). */
-internal fun formsBesideShiny(roomDp: Float, segmentNeedDp: Float, shinyDp: Float, gapDp: Float = 8f): Boolean =
-    segmentNeedDp + gapDp + shinyDp <= roomDp
-
 /** The one-row header shows once the hero's visible part is no taller than that row (D12, Q75). */
 internal fun headerCollapsed(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, heroHeightPx: Int, collapsedHeightPx: Int): Boolean =
     firstVisibleIndex > 0 || firstVisibleOffsetPx >= heroHeightPx - collapsedHeightPx
@@ -129,188 +141,193 @@ internal fun tabTopScroll(heroHeightPx: Int, collapsedHeightPx: Int): Int = (her
 @Composable
 internal fun headerTint(state: DetailUiState): TypeColor = LocalPokiTypeColors.current[state.group.first().types.first()]
 
-private val HERO_SPRITE = 64.dp
 private val COLLAPSED_SPRITE = 32.dp
 private const val ICON_BUTTON_DP = 48f
 private const val ROW_PAD_DP = 4f
-private const val SIDE_PAD_DP = 16f
 
-/** Flat type-tint header (D14, Q76): icon row with the title, sprite with types and legal line, then the forms row. */
+/** From this width the page beside a list draws its header in two rows ([WideHero]); a narrower pane has the phone's header without Back. */
+internal val WIDE_HERO_FROM = 600.dp
+
+/** True where the Pokémon page stands beside a list in a wide pane: its content then keeps 24dp from the edges instead of 16. */
+internal val LocalWideDetail = staticCompositionLocalOf { false }
+
+/** The page's side margin: 16dp, 24 in a wide pane. */
+@Composable
+internal fun detailPad(): Dp = if (LocalWideDetail.current) Spacing.xl else Spacing.lg
+
+/** What the header's rows need besides the state: every tap that leaves the page or opens something over it. */
+internal class HeroTaps(
+    val onBack: () -> Unit = {}, val onOpenInCalc: () -> Unit = {}, val onCompare: () -> Unit = {}, val onMessage: (String) -> Unit = {},
+    val onAddToTeam: () -> Unit = {}, val onViewer: () -> Unit = {},
+)
+
+/**
+ * The page's header in the tint of its first type: Back with the name and number, the sprite with its types and whether Champions has it,
+ * the form with the Shiny button, and the five actions. In a wide pane beside a list it is two rows without Back.
+ */
 @Composable
 internal fun HeroHeader(
-    state: DetailUiState,
-    actions: DetailActions,
-    onBack: () -> Unit,
-    onOpenInCalc: () -> Unit,
-    onCompare: () -> Unit,
-    onMessage: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    onAddToTeam: () -> Unit = {}, // A3: the labelled row's gold "Add" (to a team)
-    canAdd: Boolean = true, // false: no team can hold it (upcoming); "Add" fades and says why
-    onViewer: () -> Unit,
+    state: DetailUiState, actions: DetailActions, taps: HeroTaps, modifier: Modifier = Modifier,
+    canAdd: Boolean = true, // false: no team can hold it (upcoming); "Add" is grey and says why
 ) {
-    val s = state.species
     val tint = headerTint(state)
-    // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
-    val reduced = rememberReducedMotion()
-    val bob = rememberBobUp(!reduced && navEntrySettled())
-    val t = MaterialTheme.pokiType
-    val cardTitle = t.cardTitle.copy(letterSpacing = (-0.02).em)
-    val numberStyle = t.numberDense.copy(fontWeight = FontWeight.Normal)
-    val numberColor = quietInk(tint.onTint, tint.tint) // muted, but 4.5:1 on every type tint (Electric at 70% was 3.2:1)
-    val number = dexNumber(s.num)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    fun widthDp(text: String, style: TextStyle): Float =
-        with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp().value }
     CompositionLocalProvider(LocalContentColor provides tint.onTint) {
         Box(
-            modifier.fillMaxWidth().background(tint.tint)
-                .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            modifier.fillMaxWidth().background(tint.tint).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
             contentAlignment = Alignment.TopCenter,
         ) {
-            BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
-                val width = maxWidth.value
-                // A3: the actions moved to their own labelled row, so the title's row holds only the back arrow.
-                val fit = remember(state.name, number, width, t, measurer) {
-                    heroTitleFit(width - ROW_PAD_DP * 2 - ICON_BUTTON_DP, widthDp(state.name, t.title), widthDp(state.name, cardTitle), widthDp(number, numberStyle))
-                }
-                val forms = state.group.size >= 2
-                val beside = remember(state.group, width, t, measurer) {
-                    if (!forms) return@remember false
-                    val labels = state.group.map { formLabel(it) }
-                    // As drawn: the segments and the Shiny chip use the pixel tag.
-                    val group = labelsFitPixel(labels) // the segments share one face
-                    val widest = labels.maxOf { widthDp(it, t.tag.forLabel(it, group)) }
-                    // The Shiny chip with its icon: padding, glyph, gap, word.
-                    val shiny = widthDp("Shiny", t.tag) + 10f * 2 + Dense.glyph.value + 6f
-                    formsBesideShiny(width - SIDE_PAD_DP * 2, (widest + 8f) * labels.size + 8f, shiny)
-                }
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PageBackArrow(onBack)
-                        if (fit.ownLine) Spacer(Modifier.weight(1f))
-                        else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                state.name, Modifier.weight(1f, fill = false).alignByBaseline().sharedPokemon("name-${state.inputs.openedId}", text = true),
-                                style = if (fit.style == TitleStyle.CARD_TITLE) cardTitle else t.title, color = tint.onTint,
-                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                            )
-                            if (fit.numberInTitle) Text(number, Modifier.padding(start = 8.dp).alignByBaseline(), style = numberStyle, color = numberColor)
-                        }
-                    }
-                    if (fit.ownLine) Text(
-                        breakAfterHyphen(state.name),
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
-                        style = t.title, color = tint.onTint,
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.pixelClickable(role = Role.Button, onClick = onViewer)) {
-                            SpriteSlot(
-                                s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                                shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
-                                contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
-                                bobUp = { bob.value }, peekable = false, // this page is the Pokémon already
-                            )
-                            if (state.inputs.shiny) AppIcon(IconMeaning.Shiny, null, Modifier.align(Alignment.TopEnd), size = Dense.glyph)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TypeChipFlow(gap = 6.dp, lineGap = 6.dp) { s.types.forEach { TypeChip(it, size = ChipSize.Full) } }
-                            LegalLine(s.isUpcoming, if (fit.numberInTitle) null else number, numberStyle, numberColor, tint.onTint)
-                            if (s.isUpcoming) NotInChampionsNote(tint.onTint)
-                        }
-                        // One form (html 54), or forms too wide to share their row: Shiny ends this row.
-                        if (!beside) ShinyToggle(state, actions)
-                    }
-                    if (forms) Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FormControl(state, actions, Modifier.weight(1f))
-                        if (beside) ShinyToggle(state, actions)
-                    }
-                    ActionRow(
-                        state, actions, onAddToTeam, canAdd, onCompare, onOpenInCalc, onMessage, tint.onTint,
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    )
-                }
+            Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
+                if (LocalWideDetail.current) WideHero(state, actions, taps, canAdd) else PhoneHero(state, actions, taps, canAdd)
             }
         }
     }
 }
 
-/**
- * The page's back arrow; beside a list (wave 3 item 3) there is none, as the list is on screen and system back still closes the
- * page, so a 12 dp gap keeps the row's 16 dp start edge.
- */
+@Composable
+private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTaps, canAdd: Boolean) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val tint = headerTint(state)
+    val t = MaterialTheme.pokiType
+    val number = dexNumber(state.species.num)
+    val numberColor = quietInk(tint.onTint, tint.tint) // muted, but 4.5:1 on every type tint (Electric at 70% was 3.2:1)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val width = maxWidth.value
+    fun widthDp(text: String, style: TextStyle): Float = with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp().value }
+    val fit = remember(state.name, number, width, t, measurer) {
+        heroTitleFit(width - ROW_PAD_DP * 2 - ICON_BUTTON_DP, widthDp(state.name, t.title), widthDp(state.name, t.cardTitle), widthDp(number, t.body))
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.block)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PageBackArrow(taps.onBack)
+            if (fit.ownLine) Spacer(Modifier.weight(1f))
+            else NameAndNumber(state, number.takeIf { fit.numberInTitle }, if (fit.style == TitleStyle.CARD_TITLE) t.cardTitle else t.title, numberColor, Modifier.weight(1f))
+        }
+        if (fit.ownLine) Text(
+            breakAfterHyphen(state.name),
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
+            style = t.title, color = tint.onTint,
+        )
+        Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                HeroSprite(state, taps.onViewer)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
+                    LegalLine(state.species.isUpcoming, if (fit.numberInTitle) null else number, numberColor)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (state.group.size > 1) FormControl(state, actions, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                ShinyToggle(state, actions)
+            }
+            ActionRow(state, actions, taps, canAdd, tall = true)
+        }
+    }
+}
+
+/** The header beside a list: the picture, the name over its types, the form and Shiny in one row, the actions as wide buttons under them. */
+@Composable
+private fun WideHero(state: DetailUiState, actions: DetailActions, taps: HeroTaps, canAdd: Boolean) = Column(
+    Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
+) {
+    val tint = headerTint(state)
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeroSprite(state, taps.onViewer)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            NameAndNumber(state, dexNumber(state.species.num), MaterialTheme.pokiType.title, quietInk(tint.onTint, tint.tint))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
+                LegalLine(state.species.isUpcoming, null, tint.onTint)
+            }
+        }
+        if (state.group.size > 1) FormControl(state, actions, Modifier.width(if (state.group.size == 2) 176.dp else 232.dp))
+        ShinyToggle(state, actions)
+    }
+    ActionRow(state, actions, taps, canAdd, tall = false)
+}
+
+@Composable
+private fun NameAndNumber(state: DetailUiState, number: String?, style: TextStyle, numberColor: Color, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(
+        state.name, Modifier.weight(1f, fill = false).alignByBaseline().sharedPokemon("name-${state.inputs.openedId}", text = true),
+        style = style, color = LocalContentColor.current, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+    )
+    if (number != null) Text(number, Modifier.alignByBaseline(), style = MaterialTheme.pokiType.body, color = numberColor, maxLines = 1, softWrap = false)
+}
+
+/** The 56dp picture; a tap opens the picture viewer. */
+@Composable
+private fun HeroSprite(state: DetailUiState, onViewer: () -> Unit) {
+    // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
+    val reduced = rememberReducedMotion()
+    val bob = rememberBobUp(!reduced && navEntrySettled())
+    val s = state.species
+    Box(Modifier.pixelClickable(role = Role.Button, onClick = onViewer)) {
+        SpriteSlot(
+            s.spriteId, s.types.first(), Sprites.hero, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+            shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
+            contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
+            bobUp = { bob.value }, peekable = false, // this page is the Pokémon already
+        )
+        if (state.inputs.shiny) AppIcon(IconMeaning.Shiny, null, Modifier.align(Alignment.TopEnd), size = Dense.glyph)
+    }
+}
+
+/** The page's back arrow; beside a list there is none, as the list is on screen and system back still closes the page, so a 12 dp gap keeps the row's 16 dp start edge. */
 @Composable
 private fun PageBackArrow(onBack: () -> Unit) {
     if (LocalPageBeside.current) Spacer(Modifier.width(12.dp)) else PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
 }
 
-/** The number when the title has no room for it, then a glyph and a word (D15: no chip). */
+/** The number when the title has no room for it, then a mark and the words. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegalLine(upcoming: Boolean, number: String?, numberStyle: TextStyle, numberColor: Color, ink: Color) =
+private fun LegalLine(upcoming: Boolean, number: String?, numberColor: Color) =
     // A flow: in a narrow column (Tatsugiri at 360 dp x 1.3) the number takes its own line instead of squeezing the words letter by letter.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (number != null) Text(number, style = numberStyle, color = numberColor)
+        if (number != null) Text(number, style = MaterialTheme.pokiType.body, color = numberColor)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (upcoming) PixelIcon(PixelIcons.clock, null, tint = ink)
-            else PixelIcon(PixelIcons.check, null, tint = MaterialTheme.pokiColors.success)
-            Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = ink)
+            PixelGlyph(if (upcoming) Glyphs.watch else Glyphs.check, tint = if (upcoming) MaterialTheme.pokiColors.warning else MaterialTheme.pokiColors.success)
+            Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label)
         }
     }
 
 /**
- * A6: one 56 dp row over the list once the hero has left (D12): back, a 32 dp sprite, the name, its type icons and ⋯, which holds
- * the page's actions (Add to team, Save, Compare, Calc). The forms switch and Shiny scroll away with the hero.
+ * One 56 dp row over the list once the header has left: back, a 32 dp sprite, the name, its type icons and ⋯, which holds
+ * the page's actions (Add to team, Save, Compare, Calc). The form and Shiny scroll away with the header.
  */
 @Composable
-internal fun CollapsedHeader(
-    state: DetailUiState,
-    actions: DetailActions,
-    onBack: () -> Unit,
-    onOpenInCalc: () -> Unit,
-    onCompare: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onMessage: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    onAddToTeam: () -> Unit = {},
-) {
+internal fun CollapsedHeader(state: DetailUiState, actions: DetailActions, taps: HeroTaps, modifier: Modifier = Modifier) {
     val s = state.species
     val tint = headerTint(state)
-    val t = MaterialTheme.pokiType
     val number = dexNumber(s.num)
     var menu by rememberSaveable { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides tint.onTint) {
         Box(
-            modifier.fillMaxWidth().background(tint.tint)
-                .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            modifier.fillMaxWidth().background(tint.tint).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
             contentAlignment = Alignment.TopCenter,
         ) {
             Row(
-                Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = if (LocalWideDetail.current) 12.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PageBackArrow(onBack)
-                // No shared-element key: the hero keeps the only ones, so the push from the Dex list lands there.
-                SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
-                Text(
-                    state.name, Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
-                    style = t.cardTitle.copy(letterSpacing = (-0.02).em), color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Row(Modifier.padding(start = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+                PageBackArrow(taps.onBack)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // No shared-element key: the header keeps the only ones, so the push from the Dex list lands there.
+                    SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
+                    Text(
+                        state.name, Modifier.weight(1f, fill = false).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
+                        style = MaterialTheme.pokiType.title, color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    s.types.forEach { TypeIcon(it) }
+                }
                 PixelIconButton(PixelIcons.more, "More actions", { menu = true }, boxed = false)
             }
         }
     }
-    if (menu) ActionSheet(state.name, collapsedMenu(state, onAddToTeam, { actions.onFavorite() }, onCompare, onOpenInCalc)) { menu = false }
+    if (menu) ActionSheet(state.name, collapsedMenu(state, taps.onAddToTeam, { actions.onFavorite() }, taps.onCompare, taps.onOpenInCalc)) { menu = false }
 }
 
-/** A6: what the collapsed bar's ⋯ holds: the labelled row's actions (My Pokémon stays on the row, a scroll up away). */
+/** What the collapsed bar's ⋯ holds: the header's actions (My Pokémon stays in the header, a scroll up away). */
 internal fun collapsedMenu(state: DetailUiState, onAdd: () -> Unit, onFavorite: () -> Unit, onCompare: () -> Unit, onCalc: () -> Unit): List<SheetAction> = listOf(
     SheetAction("Add to team", PixelIcons.plus, "Put ${state.name} on one of your teams", onClick = onAdd),
     SheetAction(if (state.favorite) "Saved" else "Save", if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Tap to unsave" else "Keep it under Favourites in the Dex", onClick = onFavorite),
@@ -319,71 +336,99 @@ internal fun collapsedMenu(state: DetailUiState, onAdd: () -> Unit, onFavorite: 
 )
 
 /**
- * A3: the page's actions as one row of labelled tiles under the hero, icon over a 12 sp body-font label: Add (to a team, the
- * page's one gold action), Save (favourite), Have it (My Pokémon, H4), Compare and Calc. Every tile is a 48 dp target.
+ * The page's five actions as equal buttons: Add (to a team, the page's one gold action), Save (favourite), Have it (My Pokémon), Compare
+ * and Calc. [tall]: 56dp tiles, the icon over the label; else 48dp buttons with the icon beside it.
  */
 @Composable
-private fun ActionRow(
-    state: DetailUiState, actions: DetailActions, onAddToTeam: () -> Unit, canAdd: Boolean, onCompare: () -> Unit, onOpenInCalc: () -> Unit,
-    onMessage: (String) -> Unit, ink: Color, modifier: Modifier = Modifier,
-) {
+private fun ActionRow(state: DetailUiState, actions: DetailActions, taps: HeroTaps, canAdd: Boolean, tall: Boolean) {
     val fire = rememberFeedback()
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tall && isLargeText()) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val cell = Modifier.weight(1f)
-        ActionTile(PixelIcons.plus, "Add", if (canAdd) "Add ${state.name} to a team" else "Add to team, unavailable", onAddToTeam, cell, primary = true, faded = !canAdd)
+        ActionTile(PixelIcons.plus, "Add", if (canAdd) "Add ${state.name} to a team" else "Add to team, unavailable", taps.onAddToTeam, tall, cell, primary = true, faded = !canAdd)
         ActionTile(
-            if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Saved" else "Save",
-            if (state.favorite) "Saved to favourites. Unsave" else "Save to favourites", { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, cell,
-            feedback = null,
+            PixelIcons.starFilled, if (state.favorite) "Saved" else "Save", if (state.favorite) "Saved to favourites. Unsave" else "Save to favourites",
+            { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, tall, cell, on = state.favorite, feedback = null,
         )
-        if (COLLECTION_READY && !state.species.isUpcoming) OwnedToggleButton(state.species, ink, onMessage) { owned, ready, spoken, click -> // H4
-            ActionTile(if (owned) PixelIcons.check else appIconVector(IconMeaning.Collection), if (owned) "Owned" else "Have it", spoken, click, cell, enabled = ready)
+        if (COLLECTION_READY) OwnedToggleButton(state.species, LocalContentColor.current, taps.onMessage) { owned, ready, spoken, click ->
+            ActionTile(appIconVector(IconMeaning.Collection, onSelection = owned), "Have it", spoken, click, tall, cell, on = owned, enabled = ready)
         }
-        ActionTile(PixelIcons.compare, "Compare", "Compare", onCompare, cell)
-        // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
-        ActionTile(PixelIcons.calc, "Calc", if (state.canOpenInCalc) "Open in calc" else "Open in calc, unavailable", onOpenInCalc, cell, faded = !state.canOpenInCalc)
+        ActionTile(PixelIcons.compare, "Compare", "Compare", taps.onCompare, tall, cell)
+        // Stays tappable when the calc can't take this Pokémon, so the message can say why.
+        ActionTile(PixelIcons.calc, "Calc", if (state.canOpenInCalc) "Open in calc" else "Open in calc, unavailable", taps.onOpenInCalc, tall, cell, faded = !state.canOpenInCalc)
     }
 }
 
-/** One labelled action: icon over its one-line label (shrinks to 9 sp, then "…"), in a raised tile; [primary] is the gold one. */
+/** One action: [primary] is the gold one, [on] wears the selection ink. [faded]: grey, but a tap still says why. The label stops growing at 14sp, so "Compare" is never cut. */
 @Composable
 private fun ActionTile(
-    icon: ImageVector, label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    primary: Boolean = false, enabled: Boolean = true, faded: Boolean = false, feedback: Feedback? = Feedback.Tap,
+    icon: ImageVector, label: String, spoken: String, onClick: () -> Unit, tall: Boolean, modifier: Modifier = Modifier,
+    primary: Boolean = false, on: Boolean = false, enabled: Boolean = true, faded: Boolean = false, feedback: Feedback? = Feedback.Tap,
 ) {
-    val colors = buttonColors(if (primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
-    val body = MaterialTheme.pokiType.body
+    val pick = MaterialTheme.selection
+    val colors = buttonColors(if (primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled && !faded, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
+    val scale = LocalDensity.current.fontScale
+    val style = MaterialTheme.pokiType.label.let { if (tall && it.fontSize.value * scale > ACTION_LABEL_MAX) it.copy(fontSize = (ACTION_LABEL_MAX / scale).sp) else it }
     PixelSurface(
-        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken; if (!enabled) disabled() },
-        shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border, shadow = 2.dp,
-        onClick = if (enabled) onClick else null, feedback = feedback,
+        modifier.heightIn(min = if (tall) 56.dp else 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken; if (!enabled) disabled(); if (on) selected = true },
+        shape = PixelShapes.c4, color = if (on) pick.fill else colors.fill, contentColor = if (on) pick.content else colors.ink, border = if (on) pick.fill else colors.border,
+        depth = SlabDepth.Raised, onClick = if (enabled) onClick else null, feedback = feedback,
     ) {
-        Column(
-            Modifier.align(Alignment.Center).padding(horizontal = 2.dp, vertical = 4.dp).clearAndSetSemantics {},
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            val ink = LocalContentColor.current.let { if (faded) it.copy(alpha = 0.38f) else it }
-            PixelIcon(icon, null, size = 20.dp, tint = ink)
+        if (on) SelectedNotch(pick.notch)
+        val text: @Composable () -> Unit = {
             Text(
-                label, style = body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                label, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
             )
+        }
+        if (tall) Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 1.dp).clearAndSetSemantics {},
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) { PixelIcon(icon, null, tint = LocalContentColor.current); text() }
+        else Row(
+            Modifier.align(Alignment.Center).padding(horizontal = 4.dp).clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) { PixelIcon(icon, null, tint = LocalContentColor.current); text() }
+    }
+}
+
+private const val ACTION_LABEL_MAX = 14f
+
+/** The Shiny switch button: ink while every picture on the page is shiny. */
+@Composable
+private fun ShinyToggle(state: DetailUiState, actions: DetailActions) {
+    val on = state.inputs.shiny
+    val pick = MaterialTheme.selection
+    PixelSurface(
+        Modifier.heightIn(min = 48.dp).semantics { selected = on }, shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (on) pick.content else MaterialTheme.colorScheme.onSurface, border = if (on) pick.fill else MaterialTheme.colorScheme.outline,
+        depth = SlabDepth.Raised, onClick = { actions.onShiny(!on) }, role = Role.Switch, toggleState = ToggleableState(on), feedback = Feedback.Select,
+    ) {
+        if (on) SelectedNotch(pick.notch)
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Shiny, null, size = AppIconSize.button, onSelection = on) }
+            PixelText("Shiny")
         }
     }
 }
 
-/** Today's "Shiny" chip (icon and word); gold when on, as it is a selection. */
+/** Which form the page shows: Base and Mega side by side, or with three forms and more a select row that opens the list of them. */
 @Composable
-private fun ShinyToggle(state: DetailUiState, actions: DetailActions) = PixelFilterChip(
-    "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
-    leading = if (state.inputs.shiny) null else ({ AppIcon(IconMeaning.Shiny, null, size = Dense.glyph) }),
-)
+private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) {
+    if (state.group.size == 2) return SegmentedControl(state.group.map { formLabel(it) }, state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier)
+    var open by rememberSaveable { mutableStateOf(false) }
+    SelectRow("Form", displayName(state.species), { open = true }, modifier)
+    if (open) FormDialog(state.group, state.species.id, { actions.onForm(it); open = false }) { open = false }
+}
 
-// The standard selection (gold fill and ink edge), not the type colour: type colours never mean "selected" (F2).
+/** The forms of one Pokémon to pick from: sprite, name and types, the one shown in ink. */
 @Composable
-private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) = SegmentedControl(
-    state.group.map { formLabel(it) }, state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-)
+internal fun FormDialog(group: List<Species>, shown: String, onPick: (String) -> Unit, onDismiss: () -> Unit) = PickerDialog("Form", onDismiss) {
+    LazyColumn(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+        itemsIndexed(group, key = { _, s -> s.id }) { i, s ->
+            DexRow(displayName(s), s.types, s.spriteId, chosen = s.id == shown, onClick = { onPick(s.id) }, divider = i < group.lastIndex)
+        }
+    }
+}
 
 /** A preview page with made-up forms of the sample Pokémon: [formes] null is the base form; [picked] is the form shown. */
 private fun previewForms(name: String, formes: List<String?>, picked: Int = 0): DetailUiState {
@@ -395,8 +440,7 @@ private fun previewForms(name: String, formes: List<String?>, picked: Int = 0): 
 @Composable
 private fun PreviewHeader(dark: Boolean, state: DetailUiState, collapsed: Boolean = false) = PokiHelpTheme(darkTheme = dark) {
     Surface {
-        if (collapsed) CollapsedHeader(state, object : DetailActions {}, {}, {}, {}, {})
-        else HeroHeader(state, object : DetailActions {}, {}, {}, {}, {}) {}
+        if (collapsed) CollapsedHeader(state, object : DetailActions {}, HeroTaps()) else HeroHeader(state, object : DetailActions {}, HeroTaps())
     }
 }
 

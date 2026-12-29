@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 
 /**
  * H4, the Pokémon page's hero icon row, before the star (spec 6.2). Acts on [ownedKey], so a Mega page marks its base.
- * Hidden for upcoming species; disabled while My Pokémon can't be read. Removing a Pokémon with builds asks first.
+ * An upcoming Pokémon can be marked too; disabled while My Pokémon can't be read. Removing a Pokémon with builds asks first.
  */
 @Composable
 fun OwnedToggleButton(
@@ -36,7 +36,6 @@ fun OwnedToggleButton(
     // The Pokémon page's labelled action row draws its own tile: (owned, ready, spoken label, click).
     render: (@Composable (owned: Boolean, ready: Boolean, spoken: String, onClick: () -> Unit) -> Unit)? = null,
 ) {
-    if (species.isUpcoming) return
     if (LocalInspectionMode.current) { // previews and screenshot tests have no app container: the "not owned yet" look
         if (render != null) render(false, true, "Add to My Pokémon", {})
         else CompositionLocalProvider(LocalContentColor provides tint) { PixelIconButton(PixelIcons.plus, "Add to My Pokémon", {}, boxed = false) }
