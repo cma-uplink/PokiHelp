@@ -33,7 +33,9 @@ Everywhere else the app's own rules and limits stay (list below).
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
 | 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
-| 2 to 13 | Batches 1 to 12 | not started |
+| 2 | Batch 1, Home | built, review findings being fixed (branch design-b1) |
+| 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
+| 4 to 13 | Batches 3 to 12 | in work in their own branches design-b3, b4, b5, b9, b11, b12; 6, 7, 8 and 10 not started |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
