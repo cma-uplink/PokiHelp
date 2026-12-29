@@ -43,7 +43,7 @@ Everywhere else the app's own rules and limits stay (list below).
 | 9, 10 | Batch 10, Tools, and batch 5, Teams | done 2026-12-29: reviewed, fixed, merged together; 4,911 logic tests (0 failed, 1 skipped) and 590 picture tests (0 failed) on the merge |
 | 11 | Batch 7a, Check gaps, Improve, Fit, Optimize | merged; 1,109 picture and team page tests (0 failed); logic tests with the next merge |
 | 12 to 14 | Batches 6, 7b, 8 | merged, review findings fixed; 601 picture and board tests (0 failed) on the merge |
-| Last | Whole-app walk-through | not started |
+| Last | Whole-app walk-through | done 2026-12-29 on the release build; what it found is fixed |
 
 ## Shared parts before phase 1
 
@@ -1037,4 +1037,3 @@ Done. Drawn on the real pages by `StatePageBoardsTest` in light and dark, also a
 
 Not checked
 - Nothing was run on a device or emulator: the feel of the pull, a real loss of network, TalkBack.
-- The reference pictures `slot_editor` still show the slot editor from before its batch. They were not recorded again here.

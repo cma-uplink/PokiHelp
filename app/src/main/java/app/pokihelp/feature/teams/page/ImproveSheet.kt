@@ -212,7 +212,7 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
     val clash = remember(next) { improveClash(data, next, slots) }
     PixelBottomSheet(onDismiss, title = IMPROVE_TITLE, titleAction = { HelpButton(IMPROVE_HELP, boxed = false) }) {
         EngineSheetBody(
-            bottom = if (result == null || improveEmpty(result)) null else ({
+            bottom = if (result == null || nothingToTick(result)) null else ({
                 EngineApply({ if (onApply(next)) onDismiss() else refused = true }, blocked = clash ?: TICK_FIRST.takeIf { chosen.isEmpty() })
             }),
         ) {
@@ -242,8 +242,11 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
 internal fun chosenChanges(result: Improvement, off: Set<Int>, on: Set<Int>, fixOn: Set<Int> = emptySet()): List<Change> =
     result.changes.filterIndexed { i, _ -> i !in off } + result.options.filterIndexed { i, _ -> i in on } + offeredFixes(result).filterIndexed { i, _ -> i in fixOn }
 
-/** Nothing at all to say about the team: no change, no option, no fix and nothing that holds it back. */
-internal fun improveEmpty(r: Improvement): Boolean = r.changes.isEmpty() && r.options.isEmpty() && offeredFixes(r).isEmpty() && r.heldBack.isEmpty()
+/** No change, no option and no fix: the sheet has no Apply button, because there is nothing to tick. */
+internal fun nothingToTick(r: Improvement): Boolean = r.changes.isEmpty() && r.options.isEmpty() && offeredFixes(r).isEmpty()
+
+/** Nothing at all to say about the team: nothing to tick and nothing that holds it back. */
+internal fun improveEmpty(r: Improvement): Boolean = nothingToTick(r) && r.heldBack.isEmpty()
 
 /**
  * What Improve team found: the headline with the score of exactly what is ticked ([after]), one row per change (ticked), the options that

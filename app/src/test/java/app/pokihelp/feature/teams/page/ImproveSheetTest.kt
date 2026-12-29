@@ -51,6 +51,7 @@ class ImproveSheetTest {
         assertEquals("No change raises it", IMPROVE_EMPTY)
         val held = Improvement(92.1, 92.1, emptyList(), heldBack = listOf(HeldBack(Part.THREATS, "Their Rillaboom beats 4 of your 6", 3.9, movable = true)))
         assertFalse(improveEmpty(held))
+        assertTrue(nothingToTick(held)) // it says what holds the team back, and has no Apply button
         assertTrue(improveEmpty(Improvement(92.1, 92.1, emptyList())))
     }
 

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.52.0
+
+### 2026-12-29
+
+### New
+
+- A new look for every page, pop-up and message, in light and dark, on phones, tablets and sideways.
+- Best 6 keeps searching when you leave the page. A message says when your team is ready.
+- Step by step keeps your draft, and "Edit its set" opens the full set editor on your first Pokémon.
+- Paste shows the team first, with notes on what was changed, before you save it.
+- Daily quiz: ten questions, one try a day.
+- My Pokémon: builds have a Save button, and leaving with changes asks first.
+- Rank goal: set a number and it ticks itself off with the ranks you log.
+- Battle plan shows their likely lead and why.
+- Meta: pull down to check for new data. Hold a Pokémon on Usage to open it, add it, compare it or stop suggesting it.
+- When you are offline, pages say so and show the date of the saved data.
+- Damaged data: save the damaged file, restore a backup or start fresh.
+
+### Better
+
+- Bigger buttons: everything you can tap is easy to hit, also with large text.
+- Changing a nature or Stat Points no longer starts a new team record.
+- Suggestions that would lower your team score are no longer offered. "Other options" in Improve team still shows them, with the loss.
+- Best 6 members show different reasons why they are in.
+- Turning the phone keeps your place.
+
+### Fixed
+
+- Steel Roller now fails without a terrain, in every damage number and suggestion.
+- No other item is suggested to a Mega that holds its own Mega Stone.
+- "Strongest: Intimidate" no longer shows on a team without Intimidate.
+
 ## 0.51.0
 
 ### 2026-12-28
