@@ -43,7 +43,8 @@ class BuildStepsTest {
         for (m in megas) {
             val base = m.baseSpecies ?: continue
             val s = set(TeamSlot(base, item = m.megaItem, locks = SlotLocks(pokemon = true)))
-            assertTrue("${m.id}: ${s.moves}", s.moves.any { id -> data.movesById[id]?.let { it.type == "Normal" && it.category != "Status" } == true })
+            println("MEGA ${m.id}: ${s.nature} ${s.moves}")
+            assertTrue("${m.id}: ${s.moves}", s.moves.any { id -> data.movesById[id]?.let { it.type == "Normal" && it.power >= 40 && it.category != "Status" } == true })
         }
     }
 
