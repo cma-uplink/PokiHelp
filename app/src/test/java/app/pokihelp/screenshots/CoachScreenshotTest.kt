@@ -20,7 +20,6 @@ import app.pokihelp.core.domain.brain.SpreadGoal
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.makeSpread
 import app.pokihelp.core.domain.brain.metaShiftNote
-import app.pokihelp.core.domain.brain.shiftFix
 import app.pokihelp.core.domain.brain.shiftSnapshot
 import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.brain.teamSetCheck
@@ -42,7 +41,6 @@ import app.pokihelp.feature.teams.page.MetaShiftBlock
 import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.ProvenCoresBody
 import app.pokihelp.feature.teams.page.SetCheckBody
-import app.pokihelp.feature.teams.page.ShiftShown
 import app.pokihelp.feature.teams.page.SlotCheck
 import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.coresSource
@@ -87,7 +85,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun metaShift() = snap("coach_meta_shift") {
-        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true) {} }
+        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true, onFix = {}) }
     }
 }
 
@@ -141,7 +139,6 @@ private object CoachFixtures {
     val shift by lazy {
         val now = shiftSnapshot(brain, owner, "2026-12-27")
         val prev = ShiftSnapshot(now.key, "2026-12-26", now.total + 3.0, now.ranks + ("sneasler" to 9))
-        val note = metaShiftNote(brain, owner, prev, now)!!
-        ShiftShown(note, shiftFix(brain, owner, note, budgetMs = 120_000L), fixing = false)
+        metaShiftNote(brain, owner, prev, now)!!
     }
 }

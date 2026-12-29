@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.brain.ShiftNote
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +76,6 @@ import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.PartScore
 import app.pokihelp.core.domain.brain.SetFlag
@@ -281,7 +281,7 @@ internal fun SmallAction(label: String, spoken: String, onClick: () -> Unit, mod
 
 internal const val FIX_BUTTON = "Fix"
 internal const val FIX_WEAKNESS = "Fix this weakness"
-private const val FIX_WORKING = "Looking for a fix…"
+internal const val FIND_FIX = "Find a fix"
 
 /** "Fix": narrower than its 48dp target, so the target reaches over the page's edge and the button ends on it. */
 @Composable
@@ -359,33 +359,16 @@ private fun CheckRow(c: TeamCheck, slots: List<TeamSlot>, data: GameData, onAppl
     if (f.fix != null) EndButton(SET_FIX, "Apply fix: ${f.fixText}", { onApply(f) }, Modifier.padding(bottom = Spacing.sm))
 }
 
-/** T3 5: "Meta shift: score −1.8 since 20 Dec"; open, the cause in one line and, for a drop, the change that answers it. */
+/** T3 5: "Meta shift: score −1.8 since 20 Dec"; open, the cause in one line and, for a drop, the way to the builder with that cause filled in ([onFix]). */
 @Composable
-internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = false, onApply: (Change) -> Unit) {
+internal fun MetaShiftBlock(note: ShiftNote, source: String, startOpen: Boolean = false, onFix: (() -> Unit)?) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    FoldRow("$META_SHIFT: score ${shiftHead(s.note) { shortDate(it) }}", open, { open = !open }, strong = false)
+    FoldRow("$META_SHIFT: score ${shiftHead(note) { shortDate(it) }}", open, { open = !open }, strong = false)
     if (open) Column(Modifier.padding(bottom = Spacing.sm)) {
-        Text(s.note.cause, style = t.body, color = soft)
-        val fix = s.fix?.takeUnless { lowers(it.gain) }
-        when {
-            s.fixing -> Text(FIX_WORKING, style = t.body, color = soft)
-            fix != null -> {
-                // A fix that names the cause answers it; else it is said plainly that this is only the best change found.
-                val answers = s.note.threatName.isNotEmpty() && s.note.threatName in fix.reason
-                if (!answers) Text("No change answers ${s.note.threatName.ifEmpty { "it" }}. Best change:", style = t.body, color = soft)
-                Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        BeforeAfter(if (fix.from == SET_CHECK) "" else fix.from, fix.to, fix.gain)
-                        Text(fix.who, style = t.caption, color = soft)
-                        if (fix.reason.isNotBlank()) Text(fix.reason.replaceFirstChar(Char::uppercase), style = t.caption, color = soft)
-                    }
-                    SmallAction(SET_FIX, "Apply fix: ${changeLine(fix)}", { onApply(fix) })
-                }
-            }
-            s.note.delta < 0 -> Text("No single change wins the points back.", style = t.body, color = soft)
-        }
+        Text(note.cause, style = t.body, color = soft)
+        if (note.delta < 0 && onFix != null) EndButton(FIND_FIX, listOf(FIND_FIX, note.threatName).filter { it.isNotEmpty() }.joinToString(" for "), onFix)
         if (source.isNotBlank()) Text(source, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
     }
 }

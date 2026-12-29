@@ -118,7 +118,8 @@ internal fun SummaryTab(
         }
         if (shift != null) add(Block(0) {
             Column {
-                MetaShiftBlock(shift, "Live ranks: ${coach?.context?.threatSource()?.line.orEmpty()}", startOpen) { c -> onSlot(c.slot, "Applied: ${changeLine(c)}", c.apply) }
+                MetaShiftBlock(shift, "Live ranks: ${coach?.context?.threatSource()?.line.orEmpty()}", startOpen,
+                    onFix = build?.let { b -> { b.open(BuilderTask.FIX, shift.threatId.takeIf { it.isNotEmpty() }?.let { BuilderProblem.Foe(it) }) } })
             }
         })
         if (checks.isNotEmpty() && data != null) add(Block(0) {
