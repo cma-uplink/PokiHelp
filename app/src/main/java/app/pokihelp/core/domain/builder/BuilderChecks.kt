@@ -10,6 +10,8 @@ import app.pokihelp.core.domain.brain.TAILWIND_FAST
 import app.pokihelp.core.domain.brain.TeamStyle
 import app.pokihelp.core.domain.brain.battleName
 import app.pokihelp.core.domain.brain.isDual
+import app.pokihelp.core.domain.brain.MODE_ATTACKERS
+import app.pokihelp.core.domain.brain.perishNeeds
 import app.pokihelp.core.domain.brain.perishPlan
 import app.pokihelp.core.domain.brain.stylesOf
 import app.pokihelp.core.domain.brain.wordList
@@ -25,8 +27,6 @@ private const val MODE_MEMBERS = 2
 
 /** The one Pokémon that sings and the moves that keep a foe in, for Perish Song. */
 private const val PERISH = "perishsong"
-private val TRAP_MOVES = setOf("meanlook", "block", "spiderweb", "jawlock", "anchorshot", "spiritshackle", "octolock", "thousandwaves", "shadowhold")
-private val TRAP_ABILITIES = setOf("shadowtag", "arenatrap")
 private val WEATHERS = FieldKind.entries.filter { it.weather }
 
 /**
@@ -70,8 +70,9 @@ internal fun styleGap(data: GameData, slots: List<TeamSlot>, style: BuilderStyle
         }
         BuilderStyle.BOTH -> {
             val sets = setter(rooms.isNotEmpty(), "trickroom", "a Pokémon that sets Trick Room") + setter(winds.isNotEmpty(), "tailwind", "a Pokémon that sets Tailwind")
-            val slow = short(MODE_MEMBERS - members { it.slow }, "slow")
-            val fast = short(MODE_MEMBERS - members { it.planSpeed >= TAILWIND_FAST }, "fast")
+            // Those that attack, as a team with both modes is told by ([isDual]): a mode with nobody to use it is a wasted place.
+            val slow = short(MODE_ATTACKERS - members { !it.support && it.slow }, "slow attacking")
+            val fast = short(MODE_ATTACKERS - members { !it.support && it.planSpeed >= TAILWIND_FAST }, "fast attacking")
             StyleGap(words, maxOf(sets, slow + fast), emptySet(), (if (rooms.isEmpty()) 1 else 0) + (if (winds.isEmpty()) 1 else 0) + slow + fast)
         }
         BuilderStyle.HYPER_OFFENSE -> {
@@ -97,10 +98,14 @@ internal fun styleGap(data: GameData, slots: List<TeamSlot>, style: BuilderStyle
             StyleGap(if (lack == 0) emptyList() else listOf(if (setters.isEmpty()) "a Pokémon that sets ${f.label} and one that gains from it" else "a Pokémon that gains from ${f.label}"), lack, emptySet(), lack)
         }.minBy { it.steps }
         BuilderStyle.PERISH_SONG -> {
-            val singer = setter(ms.any { m -> m != null && PERISH in m.moveIds }, PERISH, "a Pokémon that knows Perish Song")
-            val trap = if (ms.any { m -> m != null && (m.ability in TRAP_ABILITIES || m.moveIds.any { it in TRAP_MOVES }) }) 0 else 1
+            val known = ms.filterNotNull()
+            val sings = known.any { Role.PERISH_SONG in it.roles }
+            val singer = setter(sings, PERISH, "a Pokémon that knows Perish Song")
+            val trap = if (known.any { Role.TRAP in it.roles }) 0 else 1
             if (trap > 0) words += "one that stops the foe from switching"
-            StyleGap(words, maxOf(singer, trap), emptySet(), (if (ms.any { m -> m != null && PERISH in m.moveIds }) 0 else 1) + trap)
+            val stall = if (perishPlan(known) != null) 0 else (perishNeeds(known, moveTrap = true) - (if (sings) 0 else 1) - trap).coerceAtLeast(if (sings && trap == 0) 1 else 0)
+            if (stall > 0) words += if (stall == 1) "one more that buys a turn (Protect, Fake Out or redirection)" else "$stall more that buy a turn (Protect, Fake Out or redirection)"
+            StyleGap(words, maxOf(singer, trap) + stall, emptySet(), (if (sings) 0 else 1) + trap + stall)
         }
     }
 }
