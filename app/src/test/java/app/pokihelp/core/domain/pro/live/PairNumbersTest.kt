@@ -52,7 +52,7 @@ class PairNumbersTest {
             val n = pairNumbers(data, low, 0, j)!!
             assertEquals(-1, n.calc.attacker.boost)
             assertEquals(0 to 0, n.calc.attacker.intimidated to n.calc.defender.intimidated)
-            val theirs = damageOf(data, swapSides(n.calc))
+            val theirs = damageOf(data, swapSides(n.calc, data))
             assertEquals("${n.theirForm.name} into me", n.theirs.first().likelyMin to n.theirs.first().likelyMax, theirs.minPercent to theirs.maxPercent)
             val mine = damageOf(data, n.calc)
             assertEquals("me into ${n.theirForm.name}", n.mine.first().likelyMin to n.mine.first().likelyMax, mine.minPercent to mine.maxPercent)

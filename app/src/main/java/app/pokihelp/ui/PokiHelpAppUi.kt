@@ -1,12 +1,12 @@
 package app.pokihelp.ui
 
-import app.pokihelp.core.designsystem.components.TopBarEnd
-import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.feature.teams.page.TeamSlotRequest
 import app.pokihelp.feature.dex.AddedToTeam
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
+import androidx.compose.foundation.layout.widthIn
+import app.pokihelp.core.designsystem.MaxContentWidth
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -33,14 +33,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -122,7 +120,6 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
@@ -138,6 +135,7 @@ import app.pokihelp.core.designsystem.components.BottomBarRoom
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
 import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
@@ -153,9 +151,12 @@ import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SelectPill
 import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.TopBarEnd
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
@@ -760,8 +761,8 @@ fun PokiHelpAppUi(
                             Routes.TEAM_DIFF -> "Compare versions"
                             Routes.PRO -> "All tools"
                             Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
-                            Routes.OPTIMIZER -> "Spread optimizer"
-                            Routes.MASS_CALC -> "Vs the meta"
+                            Routes.OPTIMIZER -> "Optimize SP"
+                            Routes.MASS_CALC -> topBarTitle.current ?: "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
                             Routes.RULES -> "Rules guide"
                             Routes.BOARD -> "Board"
@@ -1040,7 +1041,9 @@ fun PokiHelpAppUi(
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) { message, undo ->
+                                scope.launch { if (snackbar.showResult(message, null, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo() }
+                            } } ?: LoadingSkeleton() } }
                             composable(Routes.BOARD) { Dissolving { data?.let { BoardScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.RULES) { entry -> Dissolving { data?.let { RulesScreen(it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {

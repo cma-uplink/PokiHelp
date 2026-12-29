@@ -1,8 +1,5 @@
 package app.pokihelp.feature.prep
 
-import app.pokihelp.core.domain.brain.FoeSet
-import app.pokihelp.core.domain.brain.foeSets
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -10,36 +7,24 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
-import app.pokihelp.core.data.meta.topSet
-import app.pokihelp.feature.teams.defaultBuild
-import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.foeSets
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.domain.damage.TARGET_ATTACK
-import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
-import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
-import app.pokihelp.core.domain.pro.prep.Goal
-import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.core.domain.pro.prep.applyTo
-import app.pokihelp.core.domain.pro.prep.chanceText
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
@@ -49,14 +34,26 @@ import app.pokihelp.feature.calc.dropBoosts
 import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.liveSpreadGuessed
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.setSummary
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.canLearn
+import app.pokihelp.feature.teams.defaultBuild
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
+import app.pokihelp.feature.teams.usageMon
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The set a prep tool works on: as the calc sees it ([side]) and as a team slot ([slot]); [team]/[index] when it came from a team. */
 data class PrepSet(
@@ -126,7 +123,7 @@ fun sideToSlot(data: GameData, side: Side): TeamSlot {
 }
 
 /** The calc's attacker at full HP, healthy, with no boost or ability switch: a build, not a battle moment. */
-fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, abilityOn = false)
+fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, stages = emptyMap(), abilityOn = false)
 
 /**
  * The calc's attacker as a prep set: its build, with its whole set's moves rather than only the calc's one (the move the calc
@@ -202,26 +199,12 @@ fun spLine(sp: Stats, maxTotal: Int): String {
     return "$parts (${sp.total} of $maxTotal)"
 }
 
-/** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
-private fun fieldWords(f: Field): String =
-    listOfNotNull(f.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), f.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString("") { " · $it" }
+/** A set under its name on a prep page: "Life Orb · Adamant · 32 Atk 32 Spe", with the two highest Stat Points; without an item or points those parts are left out. */
+internal fun setCaption(data: GameData, side: Side): String = setSummary(side.item?.let { data.itemsById[it]?.name ?: it }, side.nature, side.sp)
 
-/** The goal before it is checked: "Survive Garchomp Earthquake · 2 hits · always". */
-fun goalLabel(data: GameData, goal: Goal): String {
-    fun name(id: String) = displayName(data, id)
-    fun move(id: String?) = id?.let { data.movesById[it]?.name ?: it } ?: "?"
-    fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
-    return when (goal) {
-        is Goal.Survive -> "Survive ${name(goal.attacker.speciesId)} ${move(goal.attacker.moveId)} · ${hits(goal.hits)} · " +
-            (if (goal.maxKoChance <= 0.0) "always" else "15 of 16 rolls") + fieldWords(goal.field)
-        is Goal.Ko -> "KO ${name(goal.defender.speciesId)} with ${move(goal.moveId)} · ${hits(goal.hits)} · " +
-            (if (goal.minKoChance >= 1.0) "guaranteed" else "50% or more") + fieldWords(goal.field)
-        is Goal.Outspeed -> {
-            val mods = listOfNotNull("Tailwind".takeIf { goal.mods.tailwind }, "Scarf".takeIf { goal.mods.scarf }).joinToString("") { " · $it" }
-            (if (goal.under) "Slower than ${goal.label} (${goal.target}) · Trick Room" else "Outspeed ${goal.label} (${goal.target})") + mods
-        }
-    }
-}
+/** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
+internal fun fieldWords(f: Field): String =
+    listOfNotNull(f.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), f.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString("") { " · $it" }
 
 /** A threat's Speed from its top set: Scarf counted when it is the top item. */
 fun threatSpeed(data: GameData, threat: ThreatSet): Int? {
@@ -265,37 +248,18 @@ fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Bo
  */
 internal fun dropsOnStepper(data: GameData, side: Side, moveId: String?): Side {
     val move = moveId?.let(data.movesById::get)
-    val stage = if (move == null || move.id in TARGET_ATTACK) 0 else dropBoosts(data, side)[offenseStat(move)] ?: 0
-    return side.copy(boost = (side.boost + stage).coerceIn(-6, 6), atkOnly = false, intimidated = 0, snarled = 0)
+    val drops = dropBoosts(data, side)
+    val stage = if (move == null || move.id in TARGET_ATTACK) 0 else drops[offenseStat(move)] ?: 0
+    val speed = drops[Stat.SPE] ?: 0
+    return side.copy(
+        boost = (side.boost + stage).coerceIn(-6, 6), atkOnly = false, intimidated = 0, snarled = 0, icyWinds = 0, partingShots = 0,
+        stages = if (speed == 0) side.stages else side.stages + (Stat.SPE to ((side.stages[Stat.SPE] ?: 0) + speed).coerceIn(-6, 6)),
+    )
 }
 
 /** A Doubles spread move among [hits]: only then does KO odds offer "hits one target" (Singles never cuts spread damage). */
 fun hasSpreadHit(data: GameData, field: Field, hits: List<OddsHit>): Boolean =
     field.doubles && hits.any { h -> h.attacker.moveId?.let(data.movesById::get)?.target in SPREAD_TARGETS }
-
-/** "KO by end of turn 1": the label half of a result line; the screen draws it beside the chance. */
-fun turnLabel(turn: Int): String = "KO by end of turn ${turn + 1}"
-
-/** "KO by end of turn 1: 12.5%". */
-fun turnLine(turn: Int, p: Double): String = "${turnLabel(turn)}: ${chanceText(p)}"
-
-/** The result stays above the scrolling page only where the screen leaves room for the rest (height / text scale of 560 dp or more). */
-internal fun koResultPinned(windowHeightDp: Float, fontScale: Float): Boolean = windowHeightDp / fontScale >= 560f
-
-/** "Crits add 4.1%" and "Misses cost 9.8% (Rock Slide, 90% accuracy)", at the last turn; only the effects that are counted and change it. */
-fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boolean, countAccuracy: Boolean): List<String> {
-    val last = odds.byTurn.lastOrNull() ?: return emptyList()
-    val out = ArrayList<String>()
-    val crits = last - odds.noCrits.last()
-    if (countCrits && crits > 1e-9) out += "Crits add ${chanceText(crits)}"
-    val misses = odds.alwaysHit.last() - last
-    if (countAccuracy && misses > 1e-9) {
-        val which = hits.filter { it.accuracy < 1.0 }.distinctBy { it.attacker.moveId }
-            .joinToString("; ") { "${data.movesById[it.attacker.moveId]?.name ?: it.attacker.moveId} at ${Math.round(it.accuracy * 100)}%" }
-        out += "Misses cost ${chanceText(misses)}" + if (which.isNotEmpty()) " ($which)" else ""
-    }
-    return out
-}
 
 /**
  * MassCalc's note on its threats ([ids]): Smogon's most used set and spreads, or the ladder's most common choices when [best] is

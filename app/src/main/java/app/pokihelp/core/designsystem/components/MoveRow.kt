@@ -63,8 +63,8 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
  * speaks the type itself, after the move's name ([moveSpoken]).
  */
 @Composable
-fun MoveTypeTile(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph, nameOnLongPress: Boolean = true) {
-    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { TypeIcon(type, size = size, nameOnLongPress = nameOnLongPress) }
+fun MoveTypeTile(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph, nameOnLongPress: Boolean = true, inBox: Boolean = false) {
+    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { TypeIcon(type, size = size, nameOnLongPress = nameOnLongPress, inBox = inBox) }
 }
 
 /** The small category badge's size after a move's name: the 16dp a type symbol had there. */

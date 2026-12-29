@@ -177,7 +177,7 @@ internal fun ColumnScope.AbilityPickBody(abilities: List<Ability>, selected: Str
         { it.id }, noMatchText("ability", false),
         pinned = {
             chosen?.let { a ->
-                PinnedChoice("Chosen: " + abilityLineSpoken(a, share[a.id]), Modifier.padding(top = 4.dp, bottom = 8.dp)) { muted ->
+                PinnedChoice("Chosen: " + abilityLineSpoken(a, share[a.id]), Modifier.padding(top = 12.dp)) { muted ->
                     AbilityRowText(a, share[a.id], a.id == recommended, muted, onSelection = true)
                 }
             }

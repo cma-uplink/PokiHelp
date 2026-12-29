@@ -13,9 +13,6 @@ enum class ItemCategory(val label: String) {
     SPEED("Speed"), FIELD("Weather/Terrain"), OTHER("Other"),
 }
 
-/** The section that lists the top items when there are no shares to show (the calc): the [ItemCategory.POPULAR] chip's own name. */
-internal val POPULAR_SECTION = ItemCategory.POPULAR.label
-
 /** Items that raise damage: the 18 type boosters, the plain boosts, and the accuracy and critical-hit items. */
 internal val BOOST_ITEMS: Set<String> = ItemIcons.BOOSTER_IDS + setOf(
     "lifeorb", "expertbelt", "muscleband", "wiseglasses", "normalgem", "metronome", "scopelens", "widelens", "zoomlens", "lightball", "leek",

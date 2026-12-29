@@ -45,11 +45,10 @@ class ItemPickerFiltersTest {
         assertTrue(items.any { it.id == "cameruptite" })
         assertFalse(items.any { it.id == "charizarditex" })
         val s = itemSectionsFor(items, emptyList(), stones, data.notInChampionsItems)
-        assertEquals(ItemCategory.MEGA_STONE.label to listOf(i("cameruptite")), s.first())
-        // With usage, the stone stays in its own section at the top, not under the usage one.
-        val used = itemSectionsFor(items, listOf(i("cameruptite") to 0.8, i("charcoal") to 0.1), stones, data.notInChampionsItems)
-        assertEquals(listOf(ItemCategory.MEGA_STONE.label, FOR_THIS_SLOT), used.take(2).map { it.first })
-        assertEquals(listOf(i("charcoal")), used[1].second)
+        assertEquals(FOR_THIS_SLOT to listOf(i("cameruptite")), s.first())
+        // With usage, the stone still comes first, whatever its share.
+        val used = itemSectionsFor(items, listOf(i("cameruptite") to 0.1, i("charcoal") to 0.8), stones, data.notInChampionsItems)
+        assertEquals(FOR_THIS_SLOT to listOf(i("cameruptite"), i("charcoal")), used.first())
     }
 
     @Test fun charizardsSectionHasBothStones() {
@@ -92,14 +91,14 @@ class ItemPickerFiltersTest {
         assertTrue("assaultvest" in defensive && "sitrusberry" in defensive && "occaberry" in defensive)
         assertFalse("lifeorb" in defensive || "lumberry" in defensive)
         val mega = itemSectionsFor(items, emptyList(), stones, data.notInChampionsItems, filter = ItemCategory.MEGA_STONE)
-        assertEquals(listOf(ItemCategory.MEGA_STONE.label to listOf(i("cameruptite"))), mega)
+        assertEquals(listOf(FOR_THIS_SLOT to listOf(i("cameruptite"))), mega)
     }
 
     @Test fun popularIsTheTopItemsByRank() {
         val items = itemsForSlot(data.items, stones, ownStones(data, sp("camerupt")), held = null)
         val top = listOf(i("cameruptite") to 0.0, i("charcoal") to -1.0, i("sitrusberry") to -2.0)
-        val s = itemSectionsFor(items, top, stones, emptySet(), filter = ItemCategory.POPULAR, topHeader = POPULAR_SECTION)
-        assertEquals(listOf(ItemCategory.MEGA_STONE.label to listOf(i("cameruptite")), POPULAR_SECTION to listOf(i("charcoal"), i("sitrusberry"))), s)
+        val s = itemSectionsFor(items, top, stones, emptySet(), filter = ItemCategory.POPULAR)
+        assertEquals(listOf(FOR_THIS_SLOT to listOf(i("cameruptite"), i("charcoal"), i("sitrusberry"))), s)
     }
 
     @Test fun searchAndChipCombine() {

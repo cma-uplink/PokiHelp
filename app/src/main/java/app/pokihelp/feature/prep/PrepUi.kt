@@ -1,34 +1,47 @@
 package app.pokihelp.feature.prep
 
-import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.decodeLastCalc
 import app.pokihelp.feature.calc.defaultInputs
-import app.pokihelp.feature.calc.itemName
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -57,19 +70,26 @@ internal fun rememberDoubles(): Boolean? {
     return format?.let { it == BattleFormat.DOUBLES }
 }
 
-/** Sprite, name, build line and where it came from, with an optional "Change" button. */
+/**
+ * The set a prep page works on (C14, C15): 56dp with the sprite and its item, the name, [caption] ("Life Orb · Adamant · 32 Atk 32 Spe")
+ * and a compact "Change".
+ */
 @Composable
-internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (() -> Unit)?) {
+internal fun PrepSetRow(data: GameData, side: Side, onChange: () -> Unit, modifier: Modifier = Modifier, caption: String = setCaption(data, side)) {
     val species = data.speciesById[side.speciesId] ?: return
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
-            Text(
-                setHeaderLine(side.nature.displayName, itemName(data, side.item), source),
-                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val name = displayName(species)
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null, itemId = side.item)
+        Column(Modifier.weight(1f).padding(start = 4.dp).semantics(mergeDescendants = true) {}) {
+            Text(name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(caption, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (onChange != null) PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change ${displayName(species)}")
+        PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Change $name")
     }
+}
+
+/** The small cross at the end of a row on the prep pages: 48dp to touch, reaching 12dp into the page's margin so the cross ends near the edge. */
+@Composable
+internal fun RemoveCross(spoken: String, onClick: () -> Unit) = Box(Modifier.width(36.dp).height(48.dp).wrapContentWidth(Alignment.Start, unbounded = true)) {
+    Box(Modifier.size(48.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }, contentAlignment = Alignment.Center) { PixelGlyph(Glyphs.clear, 12.dp) }
 }

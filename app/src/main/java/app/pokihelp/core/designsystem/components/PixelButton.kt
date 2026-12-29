@@ -225,6 +225,7 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
  * 48dp (Pro 36dp) c4 tile with a 3dp step, or no tile at all ([boxed] false, the design's form for bars). Selected = the selection ink with a corner notch (UI audit A1);
  * the default tile is neutral. A close or dismiss cross ([PixelIcons.cross]) is drawn as the ink [PixelIcons.close] (A7: red
  * is only for destructive actions, which are labelled buttons or sheet rows, never a bare cross).
+ * [iconSize] is the glyph's height without a tile: 24dp in bars, 16dp beside a line of text.
  * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
  */
 @Composable
@@ -289,7 +290,7 @@ private val ON_TILE = 20.dp
 @Composable
 internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
-    if (drawn == null) PixelIcon(icon, null, size = box, tint = tint)
+    if (drawn == null) PixelIcon(icon, null, size = box, tint = tint, fine = box != Dense.glyph) // at 16dp the 16-grid drawing, as the design has it
     else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else minOf(drawn.third, box), tint = tint) }
 }
 

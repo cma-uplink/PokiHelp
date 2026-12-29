@@ -134,6 +134,18 @@ class DefaultMassCalcTest {
         assertTrue(theirMax(defiant, doubles.copy(theirAtkDrop = true)) > theirMax(defiant, doubles)) // Defiant: Atk +1 overall
     }
 
+    @Test fun icyWindSlowsAndPartingShotLowersBothAttacks() {
+        val plain = DefaultMassCalc.run(data, mine, threats, doubles).first()
+        val slow = DefaultMassCalc.run(data, mine, threats, doubles.copy(myIcyWind = true)).first()
+        assertEquals(plain.speed.mine * 2 / 3, slow.speed.mine)
+        assertEquals(plain.speed.theirs, slow.speed.theirs)
+        assertEquals(plain.myHit, slow.myHit)
+        val shot = DefaultMassCalc.run(data, mine, threats, doubles.copy(theirPartingShot = true)).first()
+        val intimidated = DefaultMassCalc.run(data, mine, threats, doubles.copy(theirAtkDrop = true)).first()
+        assertEquals(intimidated.theirHit!!.maxPercent, shot.theirHit!!.maxPercent, 1e-9) // Incineroar only hits physically
+        assertTrue(shot.theirHit!!.maxPercent < plain.theirHit!!.maxPercent)
+    }
+
     @Test fun speedCountsTheirScarf() {
         val chomp = DefaultMassCalc.run(data, mine, threats, doubles)[1]
         assertTrue(chomp.speed.theirs > chomp.speed.mine) // same Jolly 32 Spe, but theirs holds a Scarf

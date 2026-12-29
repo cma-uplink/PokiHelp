@@ -51,4 +51,12 @@ class FieldIconsTest {
             listOf("grass", "electric", "psychic", "fairy", "ice", "water").map { "type $it" to cell(TypeIcons.paint(it, 32)) }
         assertTrue(ArtPreview.sheet("field-icons.png", cells, 0xFF808080.toInt(), columns = 4).exists())
     }
+
+    /** On a chip the picture stays in its 24dp, so the gap beside it stays: a whole-number scale where one fits, else the box. */
+    @Test fun aGlyphInItsBoxIsNeverBigger() {
+        assertEquals(24f, sideInBox(24f, 2f), 0.01f)
+        assertEquals(64 / 2.625f, sideInBox(24f, 2.625f), 0.01f)
+        assertEquals(64 / 3f, sideInBox(24f, 3f), 0.01f)
+        assertEquals(24f, sideInBox(24f, 3.5f), 0.01f)
+    }
 }

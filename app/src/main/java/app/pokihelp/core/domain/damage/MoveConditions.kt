@@ -250,13 +250,15 @@ fun intimidateBoosts(ability: String?): Map<Stat, Int> = when (ability) {
     else -> mapOf(Stat.ATK to -1)
 }
 
-/** A stat drop a foe forces on a Pokémon: Intimidate (Attack −1 as it comes in) or Snarl (Sp. Atk −1). */
-enum class StatDrop { INTIMIDATE, SNARL }
+/** A stat drop a foe forces on a Pokémon: Intimidate (Attack −1 as it comes in), Snarl (Sp. Atk −1), Icy Wind (Speed −1) or Parting Shot (Attack and Sp. Atk −1). */
+enum class StatDrop { INTIMIDATE, SNARL, ICY_WIND, PARTING_SHOT }
 
 /**
  * Showdown: the stage changes a foe's [drop] leaves on a Pokémon with [ability]. Intimidate is [intimidateBoosts]. Snarl is
  * stopped by Clear Body, White Smoke, Full Metal Body and Mirror Armor; Contrary turns it into SpA +1, Simple doubles it, Defiant
- * answers the drop with Atk +2 and Competitive with SpA +2. The Intimidate-only blockers and Guard Dog don't touch it.
+ * answers the drop with Atk +2 and Competitive with SpA +2. The Intimidate-only blockers and Guard Dog don't touch it. Icy Wind
+ * follows the same rules on Speed. Parting Shot lowers two stats, so Defiant and Competitive answer twice; Hyper Cutter keeps the
+ * Attack, and Soundproof and Good as Gold stop the move.
  */
 fun statDropBoosts(drop: StatDrop, ability: String?): Map<Stat, Int> = when (drop) {
     StatDrop.INTIMIDATE -> intimidateBoosts(ability)
@@ -267,6 +269,23 @@ fun statDropBoosts(drop: StatDrop, ability: String?): Map<Stat, Int> = when (dro
         "defiant" -> mapOf(Stat.SPA to -1, Stat.ATK to 2)
         "competitive" -> mapOf(Stat.SPA to 1)
         else -> mapOf(Stat.SPA to -1)
+    }
+    StatDrop.ICY_WIND -> when (ability) {
+        in DROP_BLOCKERS -> emptyMap()
+        "contrary" -> mapOf(Stat.SPE to 1)
+        "simple" -> mapOf(Stat.SPE to -2)
+        "defiant" -> mapOf(Stat.SPE to -1, Stat.ATK to 2)
+        "competitive" -> mapOf(Stat.SPE to -1, Stat.SPA to 2)
+        else -> mapOf(Stat.SPE to -1)
+    }
+    StatDrop.PARTING_SHOT -> when (ability) {
+        in DROP_BLOCKERS, "soundproof", "goodasgold" -> emptyMap()
+        "hypercutter" -> mapOf(Stat.SPA to -1)
+        "contrary" -> mapOf(Stat.ATK to 1, Stat.SPA to 1)
+        "simple" -> mapOf(Stat.ATK to -2, Stat.SPA to -2)
+        "defiant" -> mapOf(Stat.ATK to 3, Stat.SPA to -1)
+        "competitive" -> mapOf(Stat.ATK to -1, Stat.SPA to 3)
+        else -> mapOf(Stat.ATK to -1, Stat.SPA to -1)
     }
 }
 

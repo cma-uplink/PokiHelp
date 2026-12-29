@@ -1,12 +1,9 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.domain.displayName
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.components.SpriteSlot
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,8 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,45 +32,57 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.HelpButton
-import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectedRow
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpriteDisc
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.core.domain.brain.SlotUsage
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.feature.meta.BestSourceLine
-import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.copyText
+import app.pokihelp.feature.teams.page.UsageSourceLine
+import app.pokihelp.feature.teams.page.sharePercent
 import app.pokihelp.feature.teams.share.ShareIcons
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 // ---- Help (J0 HelpButton topics, one per calc tool) ----
 
@@ -79,8 +90,8 @@ val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
         "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP. Scroll and a short version stays pinned; tap it to see it in full.",
-        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. \"Meta set\", when the data has one, fills the most common real build. The Showdown button pastes a set in or copies one out.",
-        "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
+        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. The button beside the spread fills the most used set, pastes or copies a Showdown set, and shares the calc.",
+        "Open Field for weather, screens and ally effects, and More conditions for HP, status and stat stages. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
 )
@@ -118,8 +129,8 @@ val COMPARE_HELP = HelpTopic(
 /** The Damage tab's second topic behind the top bar's "?" (after the tool's and Compare's): what the calc doesn't model. */
 val CALC_FOOTNOTE_HELP = HelpTopic(
     FOOTNOTE_TITLE,
-    CALC_FOOTNOTE_LINES,
-    "Incineroar at +1 Defense from a stat boost: the calc still uses its plain Defense, so the real hit is smaller.",
+    CALC_FOOTNOTE_LINES + SPEED_FOOTNOTE,
+    "Rock Slide has 90% accuracy. The accuracy line counts the misses, but not a target that raised its evasion.",
 )
 
 fun helpFor(tool: CalcTool): HelpTopic = when (tool) {
@@ -138,11 +149,11 @@ fun metaSetReason(meta: MetaSets?, set: Side?, name: String): String? = when {
 }
 
 /**
- * "Meta set" (top real-usage build) and one Showdown button (paste in, copy out) beside a side's numbers. "Meta set" shows only
- * when it can act (no greyed button and no note saying why); the Showdown button always works, so it always shows.
+ * One paste button beside a side's numbers (C1). It opens what works on the whole set: the most used set (only when there is one),
+ * paste and copy as Showdown text, and this calc as text to share.
  */
 @Composable
-internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions) {
+internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions, modifier: Modifier = Modifier) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
     val reason = metaSetReason(state.meta, set, displayName(view.species))
@@ -151,17 +162,11 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        if (reason == null) PixelButton(
-            "Meta set", { actions.onMetaSet(side) },
-            style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle,
-            spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.sourceOf(side)}" } ?: ""),
-        )
-        PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true }, boxed = false)
-    }
+    PixelIconButton(PixelIcons.copy, "Paste, copy or fill the $who's set", { menu = true }, modifier, boxed = false, iconSize = Dense.glyph)
     if (menu) ActionSheet(
-        "Showdown set",
-        listOf(
+        "${displayName(view.species)}'s set",
+        listOfNotNull(
+            if (reason == null) SheetAction("Meta set", PixelIcons.sparkle, "The most used set" + (state.meta?.let { ": ${it.sourceOf(side)}" } ?: "")) { actions.onMetaSet(side) } else null,
             SheetAction("Paste Showdown set", PixelIcons.download, "Copy one set in Showdown or Pokepaste, then tap here.") {
                 scope.launch {
                     // Some systems refuse clipboard reads (SecurityException); say so instead of crashing.
@@ -181,6 +186,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
                     actions.onMessage(if (ok) "Copied ${displayName(view.species)}'s set" else "Couldn't copy to the clipboard")
                 }
             },
+            if (state.noMove) null else SheetAction("Share this calc", ShareIcons.share, "The result as one line of text.") { shareCalc(context, actions) },
         ),
     ) { menu = false }
 }
@@ -192,74 +198,79 @@ internal fun metaSetNote(meta: MetaSets?, side: CalcSide): String? = if (side ==
 @Composable
 internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
     metaSetNote(state.meta, side)?.let {
-        Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** The Android share sheet with the calc as one Smogon-style line. */
-@Composable
-internal fun ShareCalcButton(actions: CalcActions) {
-    val context = LocalContext.current
-    PixelIconButton(ShareIcons.share, "Share this calc as text", {
-        val text = actions.shareText() ?: return@PixelIconButton
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        try { context.startActivity(Intent.createChooser(send, "Share calc")) } catch (e: ActivityNotFoundException) { actions.onMessage("No app can share text") }
-    })
+private fun shareCalc(context: android.content.Context, actions: CalcActions) {
+    val text = actions.shareText() ?: return
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    try { context.startActivity(Intent.createChooser(send, "Share calc")) } catch (e: ActivityNotFoundException) { actions.onMessage("No app can share text") }
 }
 
 // ---- Ability picker (spec 4): own abilities, the rest behind a link ----
 
 /**
- * The species' own abilities; "Show all abilities" reveals every other one, greyed and marked "Not legal on this Pokémon",
- * still selectable so the player can test a what-if.
+ * Choose ability (C6): the chosen one, then the species' other abilities with their share of its sets. "Show all abilities" reveals every
+ * other one, greyed and marked "Not legal on this Pokémon", still selectable so the player can test a what-if.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit, usage: SlotUsage? = null) {
     // A foreign ability already picked opens the full list, so the current choice is in view.
     var showAll by rememberSaveable { mutableStateOf(own.none { it.id == current }) }
     var query by rememberSaveable { mutableStateOf("") }
     val ownIds = remember(own) { own.mapTo(HashSet()) { it.id } }
-    val others = remember(all, ownIds, query) {
-        val rest = all.filter { it.id !in ownIds }.sortedBy { it.name }
+    val share = remember(usage) { usage?.abilities.orEmpty().associate { it.first.id to it.second } }
+    val mine = remember(own, share, current) { own.sortedWith(compareBy({ it.id != current }, { -(share[it.id] ?: 0.0) })) }
+    val others = remember(all, ownIds, query, current) {
+        val rest = all.filter { it.id !in ownIds }.sortedWith(compareBy({ it.id != current }, { it.name }))
         if (normalizeForSearch(query).isEmpty()) rest else rankByName(rest, query, rest.size) { it.name }
     }
     PickerDialog("Choose ability", onDismiss) {
         if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", Modifier.padding(horizontal = 16.dp), onClear = { query = "" })
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
-            items(own, key = { it.id }) { AbilityRow(it, it.id == current, legal = true) { onPick(it.id) }; PixelDivider() }
-            if (!showAll) item(key = "all") {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { showAll = true }.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    PixelIcon(PixelIcons.chevronDown, null)
-                    Text("Show all abilities", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary)
-                }
-            } else {
-                item(key = "header") { SectionLabel("Other abilities", Modifier.padding(top = 16.dp)) }
-                items(others, key = { it.id }) { AbilityRow(it, it.id == current, legal = false) { onPick(it.id) }; PixelDivider() }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            itemsIndexed(mine, key = { _, a -> a.id }) { i, a ->
+                AbilityRow(a, a.id == current, legal = true, share[a.id]) { onPick(a.id) }
+                if (i < mine.lastIndex && a.id != current) PixelDivider()
             }
+            if (!showAll) item(key = "all") {
+                PixelDivider()
+                TextLink("Show all abilities", { showAll = true }, Modifier.drawnHeight(36.dp), atEnd = false)
+            } else {
+                item(key = "header") { SectionLabel("Other abilities", Modifier.padding(top = 12.dp)) }
+                itemsIndexed(others, key = { _, a -> a.id }) { i, a ->
+                    AbilityRow(a, a.id == current, legal = false, null) { onPick(a.id) }
+                    if (i < others.lastIndex && a.id != current) PixelDivider()
+                }
+            }
+            if (usage != null && share.isNotEmpty()) item(key = "source") { UsageSourceLine(usage.live, usage.source, Modifier.drawnHeight(24.dp)) }
         }
     }
 }
 
+/** One ability: its name over what it does, and its [share] of the Pokémon's sets. The [selected] one is the selected row. */
 @Composable
-private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val muted = c.onSurfaceVariant
+private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, share: Double?, onClick: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    val spoken = listOfNotNull(
+        a.name, share?.let { "${sharePercent(it)}% of its sets" }, if (!legal) "not legal on this Pokémon" else if (!a.champions) "not in Champions yet" else null, a.desc.ifEmpty { null },
+    ).joinToString(", ")
+    val words: @Composable (Color) -> Unit = { muted ->
+        Text(a.name, style = t.cardTitle, color = if (selected || legal && a.champions) Color.Unspecified else muted)
+        if (!legal) NotInChampionsNote(muted, text = "Not legal on this Pokémon")
+        else if (!a.champions) NotInChampionsNote(muted)
+        if (a.desc.isNotEmpty()) Text(a.desc, style = t.caption, color = muted)
+    }
+    val number = share?.let { s -> @Composable { Text("${sharePercent(s)}%", style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) } }
+    if (selected) return SelectedRow(spoken, onClick = onClick, trailing = number) { words(it) }
     Row(
-        Modifier.fillMaxWidth().semantics { this.selected = selected }.pixelClickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 47.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = spoken }
+            .padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(a.name, style = MaterialTheme.pokiType.cardTitle, color = if (legal && a.champions) Color.Unspecified else muted)
-            if (!legal) NotInChampionsNote(muted, text = "Not legal on this Pokémon")
-            else if (!a.champions) NotInChampionsNote(muted)
-            if (a.desc.isNotEmpty()) Text(a.desc, style = MaterialTheme.pokiType.body, color = muted)
-        }
-        if (selected) PixelIcon(PixelIcons.check, "Selected")
+        Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) { words(MaterialTheme.colorScheme.onSurfaceVariant) }
+        number?.let { Box(Modifier.clearAndSetSemantics {}) { it() } }
     }
 }
 
@@ -281,7 +292,13 @@ internal fun SpreadCard(
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
     // Wave 3, item 6: the explanations sit behind the section's "?"; the switch's label says what it does on its own.
-    CalcSection({ SectionLabel("Spread hit") { HelpButton(SPREAD_HELP, boxed = false) } }, modifier) {
+    var open by rememberSection("spread", false)
+    Column(modifier) {
+        ExpandRow(
+            "Spread hit", open, { open = !open }, "spread hit", trailing = if (oneTarget) "One target" else lines.joinToString(" · ") { it.role }.ifEmpty { null },
+            action = if (open) ({ HelpButton(SPREAD_HELP, boxed = false) }) else null,
+        )
+        if (!open) return@Column
         // B17: the label says what it does; the switch is the shared new style.
         SwitchRow(ONE_TARGET_LABEL, null, oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })

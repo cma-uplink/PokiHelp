@@ -162,7 +162,7 @@ private fun SourceLineBody(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Wave 3 item 7: the status set's amber "!" for a warning, a muted info glyph otherwise (never the gold triangle or the blue circle).
-                app.pokihelp.core.designsystem.art.PixelImage(if (warn) Glyphs.watch.icon else PixelIcons.info, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
+                app.pokihelp.core.designsystem.art.PixelImage(if (warn) Glyphs.watch.icon else Glyphs.info.icon, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
                 Text(
                     if (open) text else shown, Modifier.weight(1f, fill = false),
                     style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,

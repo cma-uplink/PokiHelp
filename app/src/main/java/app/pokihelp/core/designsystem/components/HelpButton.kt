@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -30,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Spacing
@@ -116,7 +116,7 @@ fun TitleInTopBar(title: String) {
     }
 }
 
-/** A control at the end of a sub-screen's top bar (My Pokémon's gold "Add"): set by that screen, drawn by the shell. */
+/** A control at the end of a sub-screen's top bar (My Pokémon's gold "Add", the damage line's zoom): set by that screen, drawn by the shell. */
 class TopBarEnd {
     var current: (@Composable () -> Unit)? by mutableStateOf(null)
         internal set
