@@ -9,17 +9,16 @@ import org.junit.Test
 class IconXmlTest {
     private val res = File("src/main/res")
 
-    /** Farthest corner of any pixel of [px] that [take] accepts from the middle of [viewport], in units, with the art at ([ox], [oy]). */
-    private fun farthest(px: Pixels, ox: Int, oy: Int, viewport: Int, take: (x: Int, y: Int) -> Boolean): Double {
-        val c = viewport / 2.0
+    /** Farthest corner of any cell that [take] accepts from the ball's middle, in cells. */
+    private fun farthest(take: (x: Int, y: Int) -> Boolean): Double {
+        val c = DataOrbIcon.SIZE / 2.0
         var far = 0.0
-        px.forEachIndexed { y, row ->
-            row.forEachIndexed { x, argb ->
-                if (argb != 0 && take(x, y)) for (dx in 0..1) for (dy in 0..1) far = maxOf(far, hypot(ox + x + dx - c, oy + y + dy - c))
-            }
-        }
+        for (y in 0 until DataOrbIcon.SIZE) for (x in 0 until DataOrbIcon.SIZE) if (take(x, y)) for (dx in 0..1) for (dy in 0..1) far = maxOf(far, hypot(x + dx - c, y + dy - c))
         return far
     }
+
+    /** An ink cell well inside the ball belongs to a digit, not to the edge. */
+    private fun digit(x: Int, y: Int) = IconXml.FG[y][x] == 'o' && x in 12..36 && y in 10..37
 
     /** The icon, splash and status mark can never drift from their grids. */
     @Test fun checkedInIconMatchesTheGenerator() {
@@ -41,75 +40,53 @@ class IconXmlTest {
         assertTrue(IconXml.header("x").contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
     }
 
-    /** The sphere's metal, the part that says what the icon is, lies inside the 66dp circle no mask cuts. */
-    @Test fun sphereStaysInsideTheSafeCircle() {
-        val px = IconXml.cells(IconXml.FG)
-        assertTrue(IconXml.FG.sumOf { row -> row.count { it in DataOrbIcon.METAL } } > 200)
-        val far = farthest(px, DataOrbIcon.FG_AT, DataOrbIcon.FG_AT, DataOrbIcon.BG_CELLS) { x, y -> IconXml.FG[y][x] in DataOrbIcon.METAL }
-        assertTrue("farthest metal corner is ${far * IconXml.CELL}dp from the centre", far * IconXml.CELL <= 33.0)
+    /** The ball fills the 72dp a launcher shows and the digits, the part that must be read, lie inside the 66dp circle no mask cuts. */
+    @Test fun ballFillsTheIconAndDigitsStayInTheSafeCircle() {
+        val dp = IconXml.ICON_DP / IconXml.ICON_VIEWPORT.toDouble()
+        assertEquals(72.0, DataOrbIcon.SIZE * dp, 0.01)
+        assertTrue(farthest { x, y -> IconXml.FG[y][x] != '.' } * dp <= 36.0)
+        val far = farthest(::digit) * dp
+        assertTrue("farthest digit corner is ${far}dp from the centre", far in 10.0..33.0)
     }
 
-    /** Every cell of the orb layer and of the themed layer lies in the 66dp safe square (21..87 of the 108 viewport). */
-    @Test fun orbKeepsToTheSafeSquare() {
-        for (grid in listOf(IconXml.FG, IconXml.MONO)) grid.forEachIndexed { y, row ->
-            row.forEachIndexed { x, c ->
-                if (c == '.') return@forEachIndexed
-                for (u in listOf(IconXml.FG_ORIGIN + x * IconXml.CELL, IconXml.FG_ORIGIN + y * IconXml.CELL)) {
-                    assertTrue("cell ($x, $y) is outside the safe zone", u >= IconXml.SAFE_MIN && u + IconXml.CELL <= IconXml.SAFE_MAX)
-                }
-            }
-        }
-    }
-
-    /**
-     * Never a Poke Ball: no arc runs across the ball (the meridian arcs are tilted, so a row only ever crosses a short piece of
-     * one, far from a band through the middle), and no colour is red.
-     */
+    /** Never a Poke Ball: no seam runs far across the ball, none comes near its middle, and no colour is red. */
     @Test fun neverReadsAsAPokeBall() {
-        val sphere = IconXml.FG.map { row -> row.indexOfFirst { it == 'o' } to row.indexOfLast { it == 'o' } }
         for ((y, row) in IconXml.FG.withIndex()) {
-            val (l, r) = sphere[y]
-            if (l < 0 || r - l < 10) continue
-            val longest = row.substring(l, r + 1).split(Regex("[^${DataOrbIcon.SEAMS}]")).maxOf { it.length }
-            assertTrue("row $y has an arc $longest cells long across a ${r - l + 1}-cell sphere", longest * 2 < r - l + 1)
+            val ball = row.trim('.').length
+            if (ball < 10) continue
+            val longest = row.split(Regex("[^${DataOrbIcon.SEAMS}]")).maxOf { it.length }
+            assertTrue("row $y has a seam $longest cells long across a $ball-cell ball", longest * 4 < ball)
+            row.forEachIndexed { x, c -> if (c in DataOrbIcon.SEAMS) assertTrue("seam at ($x, $y)", hypot(x + 0.5 - 24, y + 0.5 - 24) > 12) }
         }
-        for ((key, argb) in DataOrbIcon.PALETTE.filterKeys { k -> IconXml.FG.any { k in it } }) {
+        for ((key, argb) in DataOrbIcon.PALETTE) {
             val red = argb shr 16 and 0xFF; val green = argb shr 8 and 0xFF
             assertTrue("'$key' is red", red - green < 90)
         }
     }
 
-    /** The themed layer is the orb's own silhouette: it never draws outside the art and keeps most of the sphere. */
-    @Test fun themedIconIsTheOrbSilhouette() {
-        var fg = 0
-        var mono = 0
-        for (y in 0 until DataOrbIcon.FG_CELLS) for (x in 0 until DataOrbIcon.FG_CELLS) {
-            val m = IconXml.MONO[y][x] != '.'
-            if (m) assertTrue("themed cell ($x, $y) lies outside the art", IconXml.FG[y][x] != '.')
-            if (IconXml.FG[y][x] in DataOrbIcon.METAL) fg++
-            if (m && IconXml.FG[y][x] in DataOrbIcon.METAL) mono++
+    /** The themed layer is one shape: the ball with exactly its digits and the seams' dark green cut out. */
+    @Test fun themedIconIsTheBallWithSeamsAndDigitsCutOut() {
+        for (y in 0 until DataOrbIcon.SIZE) for (x in 0 until DataOrbIcon.SIZE) {
+            val c = IconXml.FG[y][x]
+            assertEquals("cell ($x, $y)", if (c == '.' || c == 's' || digit(x, y)) '.' else 'M', IconXml.MONO[y][x])
         }
-        assertEquals("the themed layer keeps all the metal", fg, mono)
-        assertTrue(IconXml.MONO.all { row -> row.all { it == '.' || it == 'M' } })
+        assertEquals(1, IconXml.monochrome().lines().count { "fillColor" in it })
     }
 
-    @Test fun iconGridsCoverTheCanvas() {
-        assertEquals(108, IconXml.ICON_VIEWPORT * IconXml.ICON_UNIT_DP)
-        assertEquals(108, IconXml.BG.size * IconXml.CELL)
-        assertTrue(IconXml.BG.size == DataOrbIcon.BG_CELLS && IconXml.BG.all { it.length == DataOrbIcon.BG_CELLS })
-        assertTrue(listOf(IconXml.FG, IconXml.MONO).all { g -> g.size == DataOrbIcon.FG_CELLS && g.all { it.length == DataOrbIcon.FG_CELLS } })
-        assertTrue(IconXml.BG.all { row -> row.all { it in DataOrbIcon.BG_PALETTE } })
+    @Test fun iconGridsAreWhole() {
+        assertTrue(listOf(IconXml.FG, IconXml.MONO).all { g -> g.size == DataOrbIcon.SIZE && g.all { it.length == DataOrbIcon.SIZE } })
         assertTrue(IconXml.FG.all { row -> row.all { it == '.' || it in DataOrbIcon.PALETTE } })
+        assertTrue(IconXml.FG.sumOf { row -> row.count { it in DataOrbIcon.GOLD } } > 1000)
+        assertTrue("android:fillColor=\"#1A1D40\"" in IconXml.background())
     }
 
-    /** The share cards' copy is the visible 72dp of the same grids: the glow at a corner, the glint on the sphere. */
+    /** The share cards' copy is the visible 72dp: the background at a corner, the light gold on the ball. */
     @Test fun shareCardPictureIsTheVisibleIcon() {
         val px = DataOrbIcon.pixels
         assertEquals(DataOrbIcon.SIZE * DataOrbIcon.SIZE, px.size)
-        assertEquals(DataOrbIcon.BG_PALETTE.getValue(IconXml.BG[9][9]), px[0])
-        val (fx, fy) = IconXml.FG.withIndex().firstNotNullOf { (y, row) -> row.indexOf('w').takeIf { it >= 0 }?.let { it to y } }
-        val at = DataOrbIcon.FG_AT - 9
-        assertEquals(DataOrbIcon.PALETTE.getValue('w'), px[(fy + at) * DataOrbIcon.SIZE + fx + at])
+        assertEquals(DataOrbIcon.BACKGROUND, px[0])
+        val (x, y) = IconXml.FG.withIndex().firstNotNullOf { (y, row) -> row.indexOf('i').takeIf { it >= 0 }?.let { it to y } }
+        assertEquals(DataOrbIcon.PALETTE.getValue('i'), px[y * DataOrbIcon.SIZE + x])
     }
 
     @Test fun manifestUsesTheAdaptiveIcon() {
@@ -124,22 +101,15 @@ class IconXmlTest {
         }
     }
 
-    /** H9a: the splash is the app icon's own ball. */
+    /** H9a: the splash is the app icon's own ball, with its seams and digits. */
     @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_orb.xml" to IconXml.splash()))
 
     /** 128dp in the middle of the 288dp canvas, inside the 192dp circle, whole and alone. */
     @Test fun splashOrbIsCentredInsideItsCircle() {
-        val unitDp = IconXml.SPLASH_DP / IconXml.SPLASH_VIEWPORT.toDouble()
-        val art = IconXml.ball().scaled(IconXml.SPLASH_CELL)
-        val (ox, oy) = IconXml.splashOrigin
-        val b = art.bounds()!!
-        assertEquals(128.0, (b[2] - b[0] + 1) * unitDp, 0.01)
-        assertEquals(128.0, (b[3] - b[1] + 1) * unitDp, 0.01)
-        assertEquals(IconXml.SPLASH_VIEWPORT, ox + b[0] + ox + b[2] + 1)
-        assertEquals(IconXml.SPLASH_VIEWPORT, oy + b[1] + oy + b[3] + 1)
-        assertTrue(unitDp * farthest(art, ox, oy, IconXml.SPLASH_VIEWPORT) { _, _ -> true } <= 96.0)
-        val metal = { g: List<String> -> g.sumOf { r -> r.count { it in DataOrbIcon.METAL } } }
-        assertTrue(IconXml.ball().sumOf { r -> r.count { it != 0 } } >= metal(IconXml.FG))
+        val dp = IconXml.SPLASH_DP / IconXml.SPLASH_VIEWPORT.toDouble()
+        assertEquals(128.0, DataOrbIcon.SIZE * dp, 0.01)
+        assertEquals(IconXml.SPLASH_VIEWPORT, 2 * IconXml.SPLASH_ORIGIN + DataOrbIcon.SIZE)
+        assertTrue(farthest { x, y -> IconXml.FG[y][x] != '.' } * dp <= 96.0)
     }
 
     /** The status-bar mark: 24dp, white, with a clear 1dp edge. */

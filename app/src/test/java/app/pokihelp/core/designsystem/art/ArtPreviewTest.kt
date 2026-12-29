@@ -132,18 +132,17 @@ class ArtPreviewTest {
         assertTrue(ArtPreview.sheet("walk-frames.png", cells, themes[0].second, columns = shown.size).exists())
     }
 
-    /** The launcher foreground on its background with the 66dp safe zone in red, at 1dp per unit, x4. */
+    /** The launcher foreground on its background with the 66dp safe circle in red, x4. */
     @Test fun launcherSheet() {
-        val red = 0xFFFF0000.toInt()
-        val bg = IconXml.cells(IconXml.BG, DataOrbIcon.BG_PALETTE).scaled(IconXml.CELL); val o = IconXml.FG_ORIGIN
-        val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL).let { px -> Array(108) { y -> IntArray(108) { x -> px.getOrNull(y - o)?.getOrNull(x - o) ?: 0 } } }
-        val canvas = Array(108) { y ->
-            IntArray(108) { x ->
-                val edge = (x == IconXml.SAFE_MIN || x == IconXml.SAFE_MAX) && y in IconXml.SAFE_MIN..IconXml.SAFE_MAX ||
-                    (y == IconXml.SAFE_MIN || y == IconXml.SAFE_MAX) && x in IconXml.SAFE_MIN..IconXml.SAFE_MAX
-                if (fg[y][x] != 0) fg[y][x] else if (edge) red else bg[y][x]
+        val red = 0xFFFF0000.toInt(); val bg = DataOrbIcon.BACKGROUND
+        val n = IconXml.ICON_VIEWPORT; val o = IconXml.FG_ORIGIN
+        val fg = IconXml.cells(IconXml.FG)
+        val canvas = Array(n) { y ->
+            IntArray(n) { x ->
+                val safe = kotlin.math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) in 21.5..22.5 // 33dp at 1.5dp a cell
+                fg.getOrNull(y - o)?.getOrNull(x - o)?.takeIf { it != 0 } ?: if (safe) red else bg
             }
         }
-        assertTrue(ArtPreview.sheet("launcher-x4.png", listOf("foreground, 66dp safe zone" to canvas.scaled(4)), bg[0][0], columns = 1).exists())
+        assertTrue(ArtPreview.sheet("launcher-x4.png", listOf("foreground, 66dp safe circle" to canvas.scaled(4)), bg, columns = 1).exists())
     }
 }
