@@ -57,6 +57,7 @@ import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.wider
@@ -167,10 +168,10 @@ internal fun speedHelp(foesNote: String): HelpTopic = HelpTopic(
     ),
 )
 
-/** T8a: what is on for yours, for the foes and on the field; every switch changes the line behind the sheet at once. */
+/** T8a: what is on for yours, for the foes and on the field; every switch changes the line behind the sheet at once. Clear goes back to what turn 1 sets. */
 @Composable
 private fun SpeedConditionsSheet(s: SpeedSwitches, turn: TurnOne, foesNote: String, onChange: (SpeedSwitches) -> Unit, against: @Composable () -> Unit, onDismiss: () -> Unit) =
-    PixelBottomSheet(onDismiss, title = "Conditions", titleAction = { SheetClearAction("Clear", { onChange(SpeedSwitches(weather = Weather.NONE, terrain = Terrain.NONE)) }) }) {
+    PixelBottomSheet(onDismiss, title = "Conditions", titleAction = { TextLink("Clear", { onChange(SpeedSwitches()) }, Modifier.padding(horizontal = 12.dp), spoken = "Clear the conditions") }) {
         SpeedConditions(s, turn, foesNote, onChange, against)
     }
 
@@ -227,7 +228,7 @@ private fun SwitchPairs(all: List<OneSwitch>) = Column {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
             pair.forEach { one ->
                 Row(
-                    Modifier.weight(1f).drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics { contentDescription = one.spoken }
+                    Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = one.spoken }
                         .toggleable(one.on, role = Role.Switch, onValueChange = one.onChange),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                 ) {

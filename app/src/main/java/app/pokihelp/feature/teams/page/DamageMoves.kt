@@ -70,7 +70,7 @@ internal fun MoveSection(from: Species, to: Species, lines: List<DamageLine>, on
     var notes by remember { mutableStateOf<DamageLine?>(null) }
     val names = displayName(from) to displayName(to)
     Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.sm).height(32.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).clearAndSetSemantics { contentDescription = "${names.first} attacks ${names.second}"; heading() },
+        Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xs).height(24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).clearAndSetSemantics { contentDescription = "${names.first} attacks ${names.second}"; heading() },
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(names.first.uppercase(), Modifier.weight(1f, fill = false), style = t.eyebrow, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)

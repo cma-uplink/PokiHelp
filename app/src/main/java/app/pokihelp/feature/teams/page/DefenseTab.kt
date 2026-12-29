@@ -1,13 +1,16 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,10 +43,10 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.weakness.timesText
 
-/** A Defense tile's edge (B20): open when two or more are weak, solid when two or more resist (and fewer than two are weak), else plain. */
+/** A Defense tile's edge (B20): open for a type the team is open to, as the line above the grid counts it; solid when two or more resist and fewer than two are weak; else plain. */
 internal fun tileEdge(tile: DefenseTile): TileEdge = when {
-    tile.counts.weak >= 2 -> TileEdge.OPEN
-    tile.resists >= 2 -> TileEdge.SOLID
+    tile.open -> TileEdge.OPEN
+    tile.resists >= 2 && tile.counts.weak < 2 -> TileEdge.SOLID
     else -> TileEdge.PLAIN
 }
 
@@ -52,8 +55,8 @@ internal val DEFENSE_HELP = HelpTopic(
     "Defense",
     listOf(
         "Each tile is an attacking type. The number is how many of your team are weak to it.",
-        "Red edge: two or more are weak. Teal edge: two or more resist it.",
-        "Open to (at the top): two or more are weak and fewer resist.",
+        "Red edge: your team is open to it, as at the top. Two or more are weak and fewer resist.",
+        "Teal edge: two or more resist it and fewer than two are weak.",
         "Abilities and held items count. Tap a type to see who is weak, neutral or resists it, and to find fixes.",
     ),
 )
@@ -64,7 +67,7 @@ internal fun gridTiles(part: DefensePart): List<DefenseTile> = ALL_TYPES.mapNotN
 /** A Defense tile as the shared grid shows it: how many are weak, its edge, and the counts in words for TalkBack. */
 internal fun defenseCell(tile: DefenseTile): GridCell {
     val edge = tileEdge(tile)
-    val spoken = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.OPEN -> ". Two or more weak"; TileEdge.SOLID -> ". Two or more resist"; TileEdge.PLAIN -> "" }
+    val spoken = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.OPEN -> ". Your team is open to it"; TileEdge.SOLID -> ". Two or more resist"; TileEdge.PLAIN -> "" }
     return GridCell(tile.type, tile.counts.weak, "weak", edge, spoken)
 }
 
@@ -117,14 +120,14 @@ internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (In
                     statusGlyph(tone)?.let { PixelGlyph(it, height = 9.dp, tint = statusInk(tone)) }
                     Text(word, style = MaterialTheme.pokiType.label, color = if (tone == StatusTone.NEUTRAL) MaterialTheme.colorScheme.onSurfaceVariant else statusInk(tone))
                 }
-                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                // The 48dp targets touch, so the 40dp sprites stand 8dp apart; the first target reaches 4dp out to the left.
+                FlowRow(Modifier.weight(1f).offset(x = -Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     hits.forEach { h ->
-                        SpriteSlot(
-                            h.form.spriteId, h.form.types.first(), Sprites.row,
-                            Modifier.drawnHeight(Sprites.row).heightIn(min = 48.dp).semantics { contentDescription = listOfNotNull(displayName(h.form), exposureWord(h.multiplier), h.note).joinToString(", ") }
+                        Box(
+                            Modifier.drawnHeight(Sprites.row).size(48.dp).semantics { contentDescription = listOfNotNull(displayName(h.form), exposureWord(h.multiplier), h.note).joinToString(", ") }
                                 .pixelClickable(role = Role.Button, onClickLabel = "Open its set") { onEdit(h.slot) },
-                            shiny = LocalSlotShiny.current(h.slot), contentDescription = null, peekable = false,
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) { SpriteSlot(h.form.spriteId, h.form.types.first(), Sprites.row, shiny = LocalSlotShiny.current(h.slot), contentDescription = null, peekable = false) }
                     }
                 }
                 Text("${hits.size}", style = MaterialTheme.pokiType.numberMid)

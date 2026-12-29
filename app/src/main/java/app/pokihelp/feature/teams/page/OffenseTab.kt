@@ -51,11 +51,11 @@ import kotlinx.coroutines.withContext
 /**
  * Offense (T5): "Not hit hard" and its types, then the 18 defending types as tiles with how many of the six hit each super
  * effectively: a red edge for a gap, a teal one for two or more. A tile opens each one's best move against it and, where the team
- * learns some, the moves that would hit it hard ([hard], worked out when a tile opens); a tap there opens that Pokémon's moves
- * ([onEdit]).
+ * learns some, the moves that would hit it hard ([hard], worked out when a tile opens). A tap on a Pokémon opens its moves ([onEdit]),
+ * a tap on such a move opens it with that move ready to go in ([onMove]).
  */
 @Composable
-internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: String) -> List<HardMove> = { emptyList() }, onEdit: (slot: Int) -> Unit = {}) {
+internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, onEdit: (slot: Int) -> Unit = {}) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (!part.attacks) {
         Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.", Modifier.padding(top = Spacing.lg))
@@ -71,13 +71,13 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: Strin
     TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type }
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
-        ReachSheet(tile, moves, { opened = null }) { opened = null; onEdit(it) }
+        ReachSheet(tile, moves, { opened = null }, { i, id -> opened = null; onMove(i, id) }) { opened = null; onEdit(it) }
     }
 }
 
 /** T5a: each one's best move against the type, then the moves that hit it hard. */
 @Composable
-internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () -> Unit, onEdit: (slot: Int) -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
+internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onEdit: (slot: Int) -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     SectionLabel("Best move of each")
@@ -106,7 +106,7 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
         moves.forEachIndexed { i, m ->
             if (i > 0) PixelDivider()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = "Open its moves") { onEdit(m.slot) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = "Choose its place") { onMove(m.slot, m.move.id) },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 TypeIcon(m.move.type, size = 20.dp)

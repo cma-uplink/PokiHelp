@@ -7,12 +7,16 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.HP_COST
 import app.pokihelp.core.domain.brain.Member
+import app.pokihelp.core.domain.brain.SELF_KO_MOVES
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.damage.ATE
 import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.NO_TYPE_CHANGE
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
@@ -94,6 +98,16 @@ private class Attacker(private val data: GameData, private val slot: Int, val m:
     }
 }
 
+/** A stat this close to the better one still counts as its attacking stat. */
+private const val SAME_STAT = 0.9
+
+/** [move] hits with the better of the two attacking stats, or one nearly as good. Moves that use another stat (Body Press, Foul Play) pass. */
+internal fun onItsStat(move: Move, stats: Stats): Boolean {
+    if (move.id in DEF_AS_ATTACK || move.id in TARGET_ATTACK) return true
+    val own = if (move.category == "Physical") stats.atk else stats.spa
+    return own >= SAME_STAT * maxOf(stats.atk, stats.spa)
+}
+
 /** A move [form] in [slot] can learn that hits a type super effectively. */
 data class HardMove(val slot: Int, val form: Species, val move: Move)
 
@@ -102,13 +116,16 @@ private const val HARD_MOVES = 6
 
 /**
  * Each member's strongest learnable attack that hits [type] super effectively, by the build advisor's damage value (as the checklist's
- * own coverage fixes), the strongest first. Never a move it has, one the player asked not to see, or one with no free place in the set.
+ * own coverage fixes), the strongest first. Nobody whose best move already hits it super effectively. Never a move it has, one the player
+ * asked not to see, one with no free place in the set, one that costs its user a big part of its HP or faints it, or one on the weaker of
+ * its two attacking stats.
  */
 internal fun hardMoves(b: DefaultTeamBrain, slots: List<TeamSlot>, type: String): List<HardMove> {
     val members = slots.mapIndexedNotNull { i, s -> b.member(s)?.let { i to it } }
     return members.mapNotNull { (i, m) ->
+        if (Attacker(b.data, i, m, b.doubles).reach(type).let { it.hard && !it.guess }) return@mapNotNull null
         val needs = b.builds.needs(members.map { it.second }.filter { it !== m })
-        b.builds.learnable(m.species).filter { it.category != "Status" && it.power > 0 && it.id !in m.moveIds && b.mult(it.type, listOf(type)) > 1.0 }
+        b.builds.learnable(m.species).filter { it.category != "Status" && it.power > 0 && it.id !in m.moveIds && it.id !in SELF_KO_MOVES && it.id !in HP_COST && onItsStat(it, m.stats) && b.mult(it.type, listOf(type)) > 1.0 }
             .map { it to b.builds.damageUtility(it, emptyList(), m.form, m.ability, needs, false).value }
             .minWithOrNull(compareBy({ -it.second }, { it.first.id }))
             ?.takeIf { (move, _) -> m.slot.moves.any { it == null } || b.builds.replaceIndices(m.slot, listOf(move.id), emptySet(), needs, locked = m.slot.keep)[move.id] != null }
