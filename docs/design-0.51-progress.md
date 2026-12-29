@@ -39,7 +39,9 @@ Everywhere else the app's own rules and limits stay (list below).
 | 5 | Batch 9, Meta | done 2026-12-29: 4,785 logic tests on the merge (1 failed: two tests set the main dispatcher at the same time; repeated on its own) and 566 picture tests (3 failed, one row too low, fixed, repeated: 999 tests, 0 failed) |
 | 6 | Batch 11, Tracker | done 2026-12-29: 4,812 logic tests on the merge (1 failed: a time-limited Best 6 search on the busy machine, passed when repeated alone) and 590 picture tests (0 failed). To watch: the board test of K4l timed out once and then passed four times |
 | 7 | Batch 3, Pokémon page | done 2026-12-29: reviewed, fixed, merged; 4,830 logic tests (0 failed, 1 skipped) and 590 picture tests (0 failed) on the merge |
-| 8 to 13 | Batches 4 to 8, 10 | in work in their own branches: b4, b5, b10 fixing review findings; b6, b7 (two builders), b8 being built |
+| 8 | Batch 4, Calc | done 2026-12-29: reviewed, fixed, merged; 4,846 logic tests (0 failed, 1 skipped) and 590 picture tests (0 failed) on the merge |
+| 9, 10 | Batch 10, Tools, and batch 5, Teams | merged together; 590 picture tests (0 failed), logic tests running |
+| 11 to 13 | Batches 6, 7, 8 | built and reviewed; review findings being fixed in b6, b7, b7b, b8 |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
