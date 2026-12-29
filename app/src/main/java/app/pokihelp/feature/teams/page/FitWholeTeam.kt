@@ -124,7 +124,7 @@ internal class WholeFitRun(
             else -> {
                 open = false
                 val all = chosen.containsAll(p.slots) && r != null
-                message = if (all) wholeFitLine(r!!) else fitAppliedLine(chosen.size, p.filled)
+                message = if (all) wholeFitLine(r!!.copy(changed = p.members.size)) else fitAppliedLine(chosen.size, p.filled)
                 apply(p.team(chosen))
                 message
             }
@@ -157,7 +157,7 @@ internal fun WholeFitSheet(run: WholeFitRun, data: GameData, brain: TeamBrain?, 
             var stopping by remember(run, at == null) { mutableStateOf(false) }
             when {
                 at != null -> EngineProgress(
-                    if (stopping) "Stopping…" else fitAllProgress(at.first.coerceAtLeast(1), at.second), null, (at.first - 1).coerceAtLeast(0) / at.second.coerceAtLeast(1).toFloat(),
+                    if (stopping) "Stopping…" else fitAllProgress(at.first.coerceAtLeast(1), at.second), null, at.first / at.second.coerceAtLeast(1).toFloat(),
                     if (stopping) null else ({ stopping = true; run.stop() }), stopSpoken = "Stop fitting and show what is ready",
                 )
                 said == FIT_ALL_FAILED -> EngineFailed(said, onAgain)

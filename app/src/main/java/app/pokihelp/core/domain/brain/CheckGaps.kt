@@ -48,6 +48,8 @@ data class TeamGap(
     val stage: GapStage = GapStage.DONE, val why: String? = null, val fixedAbove: String? = null,
     /** What the gap's own score part got, "1 of 4", for a gap that is one part's points; null for the others. */
     val points: String? = null,
+    /** For the Switch-ins gap, whose [title] names only the worst attack: how many attacks have no safe switch-in; 0 for the others. */
+    val open: Int = 0,
 )
 
 /**
@@ -658,6 +660,8 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     /** "1 of 4": the points of the Switch-ins part, whose gap names only its worst attack. */
     private fun pointsOf(key: String): String? = if (key != "switch") null else "${part(score, Part.SWITCH_INS).roundToInt()} of ${b.scorer.max(Part.SWITCH_INS).roundToInt()}"
 
+    private fun openOf(key: String): Int = if (key != "switch") 0 else score.parts.firstOrNull { it.part == Part.SWITCH_INS }?.reasons.orEmpty().count { it.points < 0 }
+
     /** No fix of its own: the one above that helps here too ("Baxcalibur → Tinkaton above also helps here."), else the gap's own words. */
     fun noFixWhy(g: Gap): String? = shownAbove[g.key]?.let { "$it above also helps here." } ?: g.explain(g)
 
@@ -698,7 +702,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 g.key in swapsDone || !g.swaps || rows.size >= FIXES_PER_GAP -> GapStage.DONE
                 else -> GapStage.SWAPS
             }
-            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key], pointsOf(g.key))
+            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key], pointsOf(g.key), openOf(g.key))
         }, timedOut, cover, score.grade, orders.orEmpty())
     }
 }

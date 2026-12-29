@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -137,7 +139,7 @@ internal fun gapWords(gap: TeamGap): GapWords {
         key.startsWith("weak:") -> gap.title.substringAfter(": ", "").substringBefore(" of ").toIntOrNull()
             ?.let { watch("Open to ${key.removePrefix("weak:")}", "$it weak") } ?: watch(gap.title, "Weak")
         key == "offense" -> watch(gap.title, "No strong hit")
-        key == "switch" -> watch(gap.title, gap.points ?: "Open")
+        key == "switch" -> watch(if (gap.open > 0) "${gap.open} switch-in${if (gap.open == 1) "" else "s"} open" else gap.title, gap.points ?: "Open")
         key.startsWith("plan:") || key == "unslowed" -> watch(gap.title, "Speed plan")
         key.startsWith("order:") -> watch(gap.title, "Tie")
         gap.title.startsWith("No ") -> watch(gap.title, "Missing")
@@ -239,7 +241,7 @@ internal fun GapsSheet(
                             GapRow(g, done.running, report, brain as? DefaultTeamBrain, data, slots, openKey == g.key, { openKey = if (openKey == g.key) null else g.key }, onImprove) { fix ->
                                 if (onApply(fix)) openKey = null else refused = true
                             }
-                            PixelDivider()
+                            if (shown.size > 1) PixelDivider()
                         }
                     }
                     if (done.running) GapsProgress(step) else if (checkAgainShown(report, false)) EngineTimeout(GAPS_AGAIN, onAgain, spoken = GAPS_AGAIN_SPOKEN)
@@ -302,8 +304,12 @@ private fun GapRow(
         }
     }
     if (open && canOpen) Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp)) {
+        // The row counts the open switch-ins; here the worst one by name.
+        if (gap.open > 0) Text(gap.title, Modifier.padding(bottom = Spacing.sm), style = t.body)
         if (best == null) {
             gap.why?.let { Text(it, Modifier.padding(bottom = Spacing.sm), style = t.body) }
+            PixelDivider()
+            Spacer(Modifier.height(12.dp))
             EngineWayOn(IMPROVE_TITLE, onImprove)
         } else GapFixes(gap, fixes, running, report, brain, data, slots, onApply)
     }
@@ -321,7 +327,7 @@ private fun GapFixes(gap: TeamGap, fixes: List<GapFix>, running: Boolean, report
     }
     Column(Modifier.selectableGroup()) {
         fixes.groupBy { if (it.kind == FixKind.SWAP) FixKind.SWAP.label else "Fixes for ${it.change.who}" }.forEach { (caption, rows) ->
-            Text(caption, style = t.caption)
+            Text(caption, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             rows.forEach { f ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(f.line == fix.line, role = Role.RadioButton) { picked = f.line },

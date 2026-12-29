@@ -40,7 +40,6 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.withBlock
 import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.art.Glyphs
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.ActionSheet
@@ -186,7 +185,7 @@ internal fun DontSuggestHost(dont: DontSuggest, state: BlocksState) {
         else ActionSheet(if (isBlocked(state.blocks, one, team)) one.name else "$DONT_SUGGEST ${one.name}", blockChoices(state.blocks, one, team).mapIndexed { i, choice ->
             val pick = { dont.choose(one, choice, team) }
             val row = when (choice) {
-                THIS_TEAM -> SheetAction(choice, IconMeaning.TeamSheet, onClick = pick)
+                THIS_TEAM -> SheetAction(choice, Glyphs.note.icon, onClick = pick)
                 EVERY_TEAM -> SheetAction(choice, Glyphs.ban.icon, onClick = pick)
                 else -> SheetAction(choice, PixelIcons.restore, onClick = pick)
             }

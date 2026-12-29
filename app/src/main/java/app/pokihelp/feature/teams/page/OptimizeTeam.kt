@@ -3,7 +3,9 @@ package app.pokihelp.feature.teams.page
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +78,9 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -101,6 +106,7 @@ import app.pokihelp.core.domain.pro.prep.optimizeTeam
 import app.pokihelp.feature.calc.TopCountRow
 import app.pokihelp.feature.dex.possessive
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.brainui.ArrowLine
 import app.pokihelp.feature.teams.brainui.EngineApply
 import app.pokihelp.feature.teams.brainui.EngineCheckbox
 import app.pokihelp.feature.teams.brainui.EngineLinkRow
@@ -141,6 +147,8 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
     var progress by mutableStateOf<Pair<String, Float>?>(null)
     var preview by mutableStateOf<TeamOptimize?>(null)
     var message by mutableStateOf<String?>(null)
+    /** The team the run works on: what it finds is for this team alone. */
+    private var team: List<TeamSlot> = emptyList()
     private var job: Job? = null
     val running: Boolean get() = progress != null
 
@@ -153,6 +161,7 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
         keepMoves: Set<Int> = emptySet(), brain: app.pokihelp.core.domain.brain.TeamBrain? = null,
     ) {
         job?.cancel()
+        team = slots
         setup = false
         message = null
         val names = chosen.keys.sorted().map { i -> slots[i].speciesId?.let { battleSpecies(data, slots[i]) }?.let { displayName(it) } ?: "" }
@@ -180,6 +189,14 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
     }
 
     fun stop() { job?.cancel(); progress = null }
+
+    /** [now] is the team on the page: with another one the search stops and its preview goes, as its score is no longer this team's. */
+    fun follow(now: List<TeamSlot>) {
+        if (now == team || !running && preview == null) return
+        stop()
+        preview = null
+        message = TEAM_CHANGED
+    }
 }
 
 @Composable
@@ -203,8 +220,10 @@ internal fun OptimizeSetupDialog(
     var picking by rememberSaveable(slots, only) { mutableStateOf<Int?>(null) }
     val all = autos.keys.filter { only == null || it == only }.associateWith { RoleChoice.valueOf(roles.getOrElse(it) { RoleChoice.AUTO.name }) }
     val chosen = all - off.toSet()
-    PickerDialog(OPTIMIZE_TEAM, onDismiss) {
-        OptimizeSetupBody(data, slots, autos, all, off.toSet(), count, onCount, { i, on -> off = if (on) off - i else off + i }, { picking = it }) { onPreview(chosen, keep.toSet() intersect chosen.keys) }
+    val scroll = rememberScrollState()
+    // One pop-up at a time: the role's stands in place of the setup, which comes back as it was.
+    if (picking?.let { autos[it] } == null) PickerDialog(OPTIMIZE_TEAM, onDismiss) {
+        OptimizeSetupBody(data, slots, autos, all, off.toSet(), count, onCount, { i, on -> off = if (on) off - i else off + i }, { picking = it }, scroll) { onPreview(chosen, keep.toSet() intersect chosen.keys) }
     }
     picking?.let { i ->
         val auto = autos[i] ?: return@let
@@ -223,8 +242,8 @@ internal fun roleWords(choice: RoleChoice, auto: AutoRole): String = if (choice 
 @Composable
 internal fun ColumnScope.OptimizeSetupBody(
     data: GameData, slots: List<TeamSlot>, autos: Map<Int, AutoRole>, roles: Map<Int, RoleChoice>, off: Set<Int>, count: Int, onCount: (Int) -> Unit,
-    onTick: (Int, Boolean) -> Unit, onRole: (Int) -> Unit, onPreview: () -> Unit,
-) = Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+    onTick: (Int, Boolean) -> Unit, onRole: (Int) -> Unit, scroll: ScrollState = rememberScrollState(), onPreview: () -> Unit,
+) = Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
     val t = MaterialTheme.pokiType
     TopCountRow(count, onCount)
     Spacer(Modifier.height(4.dp))
@@ -233,20 +252,29 @@ internal fun ColumnScope.OptimizeSetupBody(
         val species = battleSpecies(data, slots[i]) ?: return@forEach
         val name = displayName(species)
         val on = i !in off
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val member: @Composable (Modifier) -> Unit = { m ->
             Row(
-                Modifier.weight(1f).heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { onTick(i, it) }.semantics { contentDescription = "Optimize $name" },
+                m.heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { onTick(i, it) }.semantics { contentDescription = "Optimize $name" },
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 PixelCheckbox(on, null)
                 SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, shiny = slots[i].shiny, contentDescription = null)
-                Text(name, Modifier.weight(1f), style = t.label)
+                Text(breakAfterHyphen(name), Modifier.weight(1f).realName(name), style = t.label)
             }
+        }
+        val role: @Composable (Modifier) -> Unit = { m ->
             val words = roleWords(choice, auto)
             PixelButton(
-                "$words ▾", { onRole(i) }, Modifier.widthIn(min = 124.dp), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact,
-                maxLines = 1, enabled = on, spokenText = "${possessive(name)} role: $words. Change", disabledReason = "Tick $name first",
+                words, { onRole(i) }, m, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact,
+                maxLines = 2, enabled = on, opensList = true, tight = true,
+                // A reason of the button's own would make it as wide as the row.
+                spokenText = "${possessive(name)} role: $words. ${if (on) "Change" else "Tick $name first"}",
             )
+        }
+        // The role stands under the name where both would not fit on a line.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (isLargeText() || maxWidth < 280.dp) Column { member(Modifier.fillMaxWidth()); role(Modifier.fillMaxWidth().padding(start = 32.dp, bottom = 8.dp)) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { member(Modifier.weight(1f)); role(Modifier.width(124.dp)) }
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -284,7 +312,8 @@ private fun RoleRow(label: String, caption: String?, chosen: Boolean, onClick: (
         shape = PixelShapes.c4, color = if (chosen) pick.fill else Color.Transparent, contentColor = if (chosen) pick.content else LocalContentColor.current,
         border = if (chosen) pick.fill else Color.Transparent, onClick = onClick, role = Role.RadioButton,
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (chosen) SelectedNotch(pick.notch)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 8.dp, end = if (chosen) 12.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = t.cardTitle)
             if (caption != null) Text(caption, style = t.caption, color = if (chosen) pick.content else MaterialTheme.colorScheme.onSurfaceVariant)
             if (chosen) PixelGlyph(Glyphs.check, tint = pick.content)
@@ -292,8 +321,8 @@ private fun RoleRow(label: String, caption: String?, chosen: Boolean, onClick: (
     }
 }
 
-/** The members ticked at the start: all that change but one whose picked role lowers the team score. */
-internal fun optimizeUnticked(p: TeamOptimize): Set<Int> = p.members.filter { m -> m.changed && m.teamScore?.let { (was, now) -> now < was - 1e-6 } == true }.mapTo(HashSet()) { it.slot }
+/** The members not ticked at the start: those whose picked role lowers the team score. None when only one changes: it has no box, and the headline states the drop. */
+internal fun optimizeUnticked(p: TeamOptimize): Set<Int> = if (p.members.count { it.changed } < 2) emptySet() else p.members.filter { m -> m.changed && m.teamScore?.let { (was, now) -> now < was - 1e-6 } == true }.mapTo(HashSet()) { it.slot }
 
 /** What is ticked in a preview, which side its tables show and the team score of exactly the ticked changes. */
 private class OptimizeChoice(val off: Set<Int>, val onToggle: (Int, Boolean) -> Unit, val view: Int, val onView: (Int) -> Unit, val chosen: Set<Int>, val scores: Pair<Double, Double>?, val blocked: String?)
@@ -333,7 +362,6 @@ internal fun OptimizePage(preview: TeamOptimize, data: GameData, scoreOf: ((List
             preview, data, choice.off, choice.onToggle, choice.view, choice.onView, Modifier.weight(1f).fillMaxWidth(), choice.scores,
             PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.lg),
         )
-        choice.blocked?.takeIf { it != FIT_NONE_CHOSEN }?.let { MarkedLine(it, StatusTone.WARN, Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm)) }
         BottomActionBar { EngineApply({ onApply(choice.chosen) }, Modifier.weight(1f), blocked = choice.blocked) }
     }
 }
@@ -349,7 +377,6 @@ internal fun OptimizePreviewSheet(
     PixelBottomSheet(onCancel, title = OPTIMIZE_TEAM, titleAction = { HelpButton(OPTIMIZE_HELP, boxed = false) }) {
         OptimizePreviewList(preview, data, choice.off, choice.onToggle, choice.view, choice.onView, Modifier.weight(1f, fill = false).fillMaxWidth(), choice.scores, PaddingValues(horizontal = screenPadding()))
         Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()).padding(top = 12.dp, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            choice.blocked?.takeIf { it != FIT_NONE_CHOSEN }?.let { MarkedLine(it, StatusTone.WARN) }
             EngineApply({ onApply(choice.chosen) }, blocked = choice.blocked)
         }
     }
@@ -425,10 +452,10 @@ private fun MemberPlan(
         FieldRow(if (place >= 0) "Move ${place + 1}" else "Move", c.from.orEmpty(), c.to ?: "None")
         if (details) MarkedLine(c.reason, StatusTone.GOOD)
     }
-    Text(countWords(m, view, preview.top), Modifier.heightIn(min = 24.dp).padding(top = 2.dp), style = t.label.copy(fontFeatureSettings = "tnum"))
+    ArrowLine(countWords(m, view, preview.top), modifier = Modifier.heightIn(min = 24.dp).padding(top = 2.dp), style = t.label.copy(fontFeatureSettings = "tnum"))
     val costs = optimizeCosts(m)
     if (details) {
-        Text(countWords(m, 1 - view, preview.top), style = t.body)
+        ArrowLine(countWords(m, 1 - view, preview.top), style = t.body)
         (if (m.role == SpreadRole.SUPPORT) supportLine(m, preview.top) else metaSecondLine(m.after))?.let { Text(it, style = t.body) }
         costs.forEach { MarkedLine(it, StatusTone.BAD) }
         m.notes.forEach { Text(it, style = t.caption, color = soft) }

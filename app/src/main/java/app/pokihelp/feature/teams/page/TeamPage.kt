@@ -207,6 +207,8 @@ fun TeamPage(
         true
     }
     val optimize = rememberTeamOptimizeRun() // above the tabs, so its preview can stand in the page's place
+    LaunchedEffect(optimize, state.team.slots) { optimize.follow(state.team.slots) }
+    LaunchedEffect(optimize, tab) { if (tab != TeamTab.SUMMARY) optimize.stop() } // its progress and Stop show on Summary alone
     val fitAll = rememberWholeFitRun()
     var details by rememberSaveable { mutableStateOf(false) } // the score details, a page of their own (B13)
     val plan = optimize.preview?.takeIf { data != null && sheet == null && tab == TeamTab.SUMMARY }

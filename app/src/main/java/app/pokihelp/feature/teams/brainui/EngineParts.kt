@@ -27,7 +27,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -61,8 +64,8 @@ import kotlin.math.roundToInt
  * two reason lines, costs as clear as gains, the progress with Stop, and how a search ends. Every score is the brain's team score.
  */
 
-/** One line under a change: what it wins ([good]) or what it costs. */
-data class EngineReason(val text: String, val good: Boolean)
+/** One line under a change: what it wins ([good]) or what it costs, with the mark of its [tone]. */
+data class EngineReason(val text: String, val good: Boolean, val tone: StatusTone = if (good) StatusTone.GOOD else StatusTone.BAD)
 
 /** The reasons a row shows: the first [gains] wins, then the first cost. */
 fun shownReasons(all: List<EngineReason>, gains: Int = 1): List<EngineReason> = all.filter { it.good }.take(gains) + listOfNotNull(all.firstOrNull { !it.good })
@@ -75,22 +78,41 @@ fun scorePair(before: Double, after: Double): Pair<String, String> {
 }
 
 /** "Team score 81 → 84": the score of the team as it is and with exactly what is ticked. One number while nothing changes. [gain]: the points beside it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScoreHeadline(before: Double, after: Double, modifier: Modifier = Modifier, gain: Boolean = false) {
     val (a, b) = scorePair(before, after)
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val words = if (a == b) buildAnnotatedString { append("Team score $b") } else buildAnnotatedString {
         append("Team score ")
-        withStyle(SpanStyle(color = soft, fontWeight = FontWeight.Normal)) { append("$a → ") }
-        append(b)
+        withStyle(SpanStyle(color = soft, fontWeight = FontWeight.Normal)) { append(a) }
     }
     val spoken = if (a == b) "Team score $b" else "Team score $a to $b, ${deltaSpoken(after - before)}"
-    Row(
+    FlowRow(
         modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics { heading(); liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(words, style = MaterialTheme.pokiType.title)
-        if (gain && a != b) EngineGain(after - before)
+        if (a != b) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelGlyph(Glyphs.arrowRight)
+            Text(b, style = MaterialTheme.pokiType.title)
+            if (gain) EngineGain(after - before)
+        }
+    }
+}
+
+/** A line with one change in it ("Beats 13 → 16 of the top 20"), its arrow drawn in pixels. TalkBack says "to" for the arrow. */
+@Composable
+fun ArrowLine(words: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val at = words.indexOf(" → ")
+    if (at < 0) { Text(words, modifier, style = style); return }
+    Row(
+        modifier.clearAndSetSemantics { text = AnnotatedString(words.replace(" → ", " to ")) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(words.take(at), style = style)
+        PixelGlyph(Glyphs.arrowRight)
+        Text(words.drop(at + 3), Modifier.weight(1f, fill = false), style = style)
     }
 }
 
@@ -111,7 +133,7 @@ fun MarkedLine(text: String, tone: StatusTone, modifier: Modifier = Modifier) = 
 
 /** [MarkedLine] for a [reason]. */
 @Composable
-fun ReasonMark(reason: EngineReason, modifier: Modifier = Modifier) = MarkedLine(reason.text, if (reason.good) StatusTone.GOOD else StatusTone.BAD, modifier)
+fun ReasonMark(reason: EngineReason, modifier: Modifier = Modifier) = MarkedLine(reason.text, reason.tone, modifier)
 
 /** "Slot 6: Incineroar → Swampert": the old value soft, the new one bold; what does not fit goes on to the next line, never cut. */
 @OptIn(ExperimentalLayoutApi::class)

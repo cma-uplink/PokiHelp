@@ -75,9 +75,13 @@ fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, a
     }
 }
 
-/** The best [SUGGESTED] of everything, then of what the user owns, most gained first; the same Pokémon can stand in both. None that would cost score. */
+/**
+ * The best [SUGGESTED] of everything, then of what the user owns, most gained first; the same Pokémon can stand in both. None that would
+ * cost score. Forms that play the same (Tatsugiri's: one base species, same types and stats) take one place, the owned one if it is as good.
+ */
 internal fun suggestedRows(g: GapFill, data: GameData): Pair<List<Suggestion>, List<Suggestion>> {
-    fun best(of: List<Suggestion>) = of.filter { it.gain > 0 }.sortedByDescending { it.gain }.oneFormEach(data).take(SUGGESTED)
+    fun best(of: List<Suggestion>) = of.filter { it.gain > 0 }.sortedByDescending { it.gain }.oneFormEach(data)
+        .distinctBy { s -> data.speciesById[s.candidate.speciesId]?.let { listOf(it.baseSpecies, it.isMega, it.types, it.baseStats) } ?: s.candidate.speciesId }.take(SUGGESTED)
     return best(g.owned + g.notOwned) to best(g.owned)
 }
 

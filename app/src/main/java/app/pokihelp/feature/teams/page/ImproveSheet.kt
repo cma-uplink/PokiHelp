@@ -40,7 +40,7 @@ import app.pokihelp.core.domain.brain.improveClash
 import app.pokihelp.core.domain.brain.improveTeam
 import app.pokihelp.core.domain.brain.isNoCost
 import app.pokihelp.core.domain.brain.setFixChange
-import app.pokihelp.core.domain.brain.teamSetCheck
+import app.pokihelp.core.domain.brain.setCheck
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.brainui.EngineApply
 import app.pokihelp.feature.teams.brainui.EngineChangeRow
@@ -111,7 +111,11 @@ private sealed interface ImproveUi {
 
 /** A change's reasons as marked lines: a duel won or a job kept (✓), a duel lost or a job given up (▲). "Loses: no top-20 matchup" is no cost, so it has no line. */
 internal fun changeReasons(c: Change): List<EngineReason> =
-    c.reason.lines().filter { it.isNotBlank() && !isNoCost(it) }.map { EngineReason(it, good = !(it.startsWith("Loses") || it.startsWith("Gives up") || it.startsWith("Costs"))) }
+    c.reason.lines().filter { it.isNotBlank() && !isNoCost(it) }.mapIndexed { i, it ->
+        // A set check says first what is wrong with the set now.
+        if (i == 0 && c.from == SET_CHECK) EngineReason(it, good = true, tone = StatusTone.WARN)
+        else EngineReason(it, good = !(it.startsWith("Loses") || it.startsWith("Gives up") || it.startsWith("Costs")))
+    }
 
 /** A reason in the few words a closed row has: "Beats their Sylveon: 2HKO with Wave Crash", "Loses: their Whimsicott". */
 internal fun shortReason(r: EngineReason): EngineReason = r.copy(text = if (r.good) r.text.substringBefore(", ").substringBefore("; ") else r.text.substringBefore(" ("))
@@ -129,6 +133,27 @@ internal fun tryingWords(t: ImproveTry?): String = when {
     else -> "Trying sets for ${t.name}"
 }
 
+internal typealias ImproveSearch = (brain: TeamBrain, slots: List<TeamSlot>, anchor: String?, watch: ImproveWatch, checkCancel: () -> Unit) -> Improvement
+
+/** [improveTeam], then each member's set check fixes (coach item 3), as unticked rows of their own; a stopped search leaves out those not read yet. */
+internal fun improveSearch(brain: TeamBrain, slots: List<TeamSlot>, anchor: String?, watch: ImproveWatch, checkCancel: () -> Unit): Improvement {
+    val r = improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS, watch, checkCancel)
+    val b = brain as? DefaultTeamBrain ?: return r
+    val fixes = ArrayList<Change>()
+    try {
+        for (i in slots.indices) for (flag in setCheck(b, slots, i)) {
+            checkCancel()
+            if (watch.stop) return r.copy(setFixes = fixes)
+            setFixChange(b, slots, flag)?.let(fixes::add)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        return r // the search's own answer stands without them
+    }
+    return r.copy(setFixes = fixes)
+}
+
 /** The words of the running search, read from the search at most once a second. */
 private data class Trying(val words: String, val tried: Int, val share: Float)
 
@@ -139,7 +164,7 @@ private data class Trying(val words: String, val tried: Int, val share: Float)
  * words, so it is still ticked when the same search runs again (a turned screen).
  */
 @Composable
-internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, teamName: String, onApply: (List<TeamSlot>) -> Boolean, onDismiss: () -> Unit) {
+internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, teamName: String, onApply: (List<TeamSlot>) -> Boolean, onDismiss: () -> Unit, search: ImproveSearch = ::improveSearch) {
     val anchor = remember(data, teamName, slots) { anchorFromName(data, teamName, slots) }
     var runs by remember { mutableIntStateOf(0) }
     val watch = remember(brain, slots, anchor, runs) { ImproveWatch() }
@@ -148,11 +173,7 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
         value = ImproveUi.Working
         value = try {
             val r = withContext(Dispatchers.Default) {
-                val r = improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS, watch) { ensureActive() }
-                // Coach item 3: each member's set check fixes, as unticked rows of their own.
-                val b = brain as? DefaultTeamBrain
-                val fixes = if (b == null) emptyList() else runCatching { teamSetCheck(b, slots).mapNotNull { setFixChange(b, slots, it) } }.getOrDefault(emptyList())
-                r.copy(setFixes = fixes)
+                search(brain, slots, anchor, watch) { ensureActive() }
             }
             ImproveUi.Done(betterOf(best[0], r).also { best[0] = it }, watch.stop)
         } catch (e: CancellationException) {
@@ -196,17 +217,17 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
             }),
         ) {
             if (refused) MarkedLine(TEAM_CHANGED, StatusTone.WARN)
-            when (ui) {
+            when (val now = ui) { // read once: the search can end while the sheet draws
                 ImproveUi.Working -> {
                     var stopping by remember(watch) { mutableStateOf(false) }
                     EngineProgress(if (stopping) "Stopping…" else trying.words, "${trying.tried} tried", trying.share, if (stopping) null else ({ stopping = true; watch.stop = true }))
                 }
                 ImproveUi.Failed -> EngineFailed(IMPROVE_FAILED, { runs++ })
                 is ImproveUi.Done -> ImproveBody(
-                    done!!.result, off, on, after ?: done.result.after, clash,
+                    now.result, off, on, after ?: now.result.after,
                     onChange = { c, tick -> offLines = if (tick) offLines - changeLine(c) else offLines + changeLine(c) },
                     onOption = { c, tick -> onLines = if (tick) onLines + changeLine(c) else onLines - changeLine(c) },
-                    onAgain = { runs++ }, fixOn = fixOn, stopped = done.stopped,
+                    onAgain = { runs++ }, fixOn = fixOn, stopped = now.stopped,
                 ) {
                     // The anchor of a "Built around" team stays; "Use it anyway" is one undo step, as Apply is.
                     WhyNotRow(brain, data, slots, null, slots.indices.filterTo(HashSet()) { anchor != null && slots[it].speciesId == anchor }) { w -> w.slots?.let { if (onApply(it)) onDismiss() else refused = true } }
@@ -231,7 +252,7 @@ internal fun improveEmpty(r: Improvement): Boolean = r.changes.isEmpty() && r.op
  */
 @Composable
 internal fun ImproveBody(
-    result: Improvement, off: Set<Int>, on: Set<Int>, after: Double, clash: String?,
+    result: Improvement, off: Set<Int>, on: Set<Int>, after: Double,
     onChange: (Change, Boolean) -> Unit, onOption: (Change, Boolean) -> Unit, onAgain: () -> Unit,
     fixOn: Set<Int> = emptySet(), stopped: Boolean = false, whyNot: @Composable () -> Unit = {},
 ) = Column {
@@ -241,25 +262,27 @@ internal fun ImproveBody(
     else {
         ScoreHeadline(result.before, after)
         // Not said while something is still untried.
-        if (result.changes.isEmpty() && !cut) MarkedLine(IMPROVE_EMPTY, StatusTone.GOOD)
-        result.changes.forEachIndexed { i, c -> ImproveRow(c, i !in off) { onChange(c, it) } }
-        if (result.options.isNotEmpty()) {
-            Text(IMPROVE_OPTIONS, Modifier.padding(top = 12.dp).semantics { heading() }, style = t.cardTitle)
-            result.options.forEachIndexed { i, c -> ImproveRow(c, i in on) { onOption(c, it) } }
-        }
         val fixes = offeredFixes(result)
+        val (raising, trades) = result.options.withIndex().partition { it.value.gain >= MIN_SHOWN_GAIN }
+        if (result.changes.isEmpty() && raising.isEmpty() && fixes.isEmpty() && !cut) MarkedLine(IMPROVE_EMPTY, StatusTone.GOOD)
+        result.changes.forEachIndexed { i, c -> ImproveRow(c, i !in off) { onChange(c, it) } }
+        // An option that still raises the score is no trade: it stands with the changes, unticked.
+        raising.forEach { (i, c) -> ImproveRow(c, i in on) { onOption(c, it) } }
+        if (trades.isNotEmpty()) {
+            Text(IMPROVE_OPTIONS, Modifier.padding(top = 12.dp).semantics { heading() }, style = t.cardTitle)
+            trades.forEach { (i, c) -> ImproveRow(c, i in on) { onOption(c, it) } }
+        }
         if (fixes.isNotEmpty()) {
             Text(SET_CHECK, Modifier.padding(top = 12.dp).semantics { heading() }, style = t.cardTitle)
             fixes.forEachIndexed { i, c -> ImproveRow(c, i in fixOn) { onOption(c, it) } }
         }
-        clash?.let { MarkedLine(it, StatusTone.WARN, Modifier.padding(vertical = Spacing.sm)) }
         HeldBackRow(result)
-        whyNot()
     }
     if (cut) {
         EngineTimeout(IMPROVE_AGAIN, onAgain, words = if (stopped) IMPROVE_STOPPED else TIME_LIMIT, spoken = IMPROVE_AGAIN_SPOKEN)
         PixelDivider()
     }
+    if (!improveEmpty(result)) whyNot()
 }
 
 /** "Still held back by" with the part that costs most; open, the others, why no change helps, and the team's plan. */

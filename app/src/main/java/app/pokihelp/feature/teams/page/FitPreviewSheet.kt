@@ -47,6 +47,7 @@ import app.pokihelp.core.domain.brain.FitPreview
 import app.pokihelp.core.domain.brain.MemberChange
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.improveClash
+import app.pokihelp.core.domain.brain.FitField
 import app.pokihelp.core.domain.brain.isNoCost
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.EngineApply
@@ -76,18 +77,25 @@ internal fun noChangeLine(names: List<String>): String? = names.takeIf { it.isNo
 
 /**
  * The two lines under the score: the best thing the [chosen] members' changes do and the biggest thing they cost. With every member
- * ticked, the foes the whole team answers more or less; else, and where that says nothing, the members' own changes, most gained first.
+ * ticked, the foes the whole team answers more or less; else, and where that says nothing, the members' own changes, most gained first,
+ * with the member's name when more than one changes.
  */
 internal fun fitReasons(p: FitPreview, chosen: Set<Int>): List<EngineReason> {
     val whole = if (chosen.containsAll(p.slots)) p.fixes else emptyList()
+    fun of(who: String, reason: String?, good: Boolean) = shortReason(EngineReason(reason.orEmpty().lines().first(), good)).text.let { if (p.members.size > 1) ofMember(who, it) else it }
     val fields = p.members.filter { it.slot in chosen }.sortedByDescending { it.gain ?: 0.0 }.flatMap { m -> m.changes.map { m.name to it } }
-    val gain = whole.firstOrNull { !it.startsWith("Fewer") } ?: fields.firstOrNull { (_, c) -> c.why != null && c.why != FIT_GOES_WITH }?.let { (who, c) -> "$who: ${c.why!!.lines().first()}" }
-    val cost = whole.firstOrNull { it.startsWith("Fewer") } ?: fields.firstOrNull { (_, c) -> c.cost != null && !isNoCost(c.cost) }?.let { (who, c) -> "$who: ${c.cost!!.lines().first()}" }
+    val gain = whole.firstOrNull { !it.startsWith("Fewer") } ?: fields.firstOrNull { (_, c) -> c.why != null && c.why != FIT_GOES_WITH }?.let { (who, c) -> of(who, c.why, true) }
+    val cost = whole.firstOrNull { it.startsWith("Fewer") } ?: fields.firstOrNull { (_, c) -> c.cost != null && !isNoCost(c.cost) }?.let { (who, c) -> of(who, c.cost, false) }
     return listOfNotNull(gain?.let { EngineReason(it, true) }, cost?.let { EngineReason(it, false) })
 }
 
-/** The members ticked at the start: all but one whose new set costs the team score. */
-internal fun fitUnticked(p: FitPreview): Set<Int> = if (p.members.size < 2) emptySet() else p.members.filter { (it.gain ?: 0.0) <= -MIN_SHOWN_GAIN }.mapTo(HashSet()) { it.slot }
+/** A member's [line] with its name, as one sentence: "Rillaboom beats their Archaludon: 2HKO with High Horsepower", "Archaludon loses to their Garchomp". */
+internal fun ofMember(who: String, line: String): String = when {
+    line.startsWith("Beats ") -> "$who beats ${line.removePrefix("Beats ")}"
+    line.startsWith("Loses: their ") -> "$who loses to ${line.removePrefix("Loses: ")}"
+    line.startsWith("Loses: ") -> "$who loses ${line.removePrefix("Loses: ")}"
+    else -> "$who: $line"
+}
 
 /**
  * The preview of Fit team on one Pokémon (B3a) before anything changes. [onApply] gets the slots to change; the close X and a swipe down
@@ -104,7 +112,7 @@ internal fun FitPreviewSheet(preview: FitPreview, data: GameData, title: String,
 @Composable
 internal fun ColumnScope.FitPreviewBody(preview: FitPreview, data: GameData, brain: TeamBrain?, onApply: (Set<Int>) -> Unit) {
     val pickable = preview.members.size > 1
-    var offList by rememberSaveable { mutableStateOf(fitUnticked(preview).toList()) }
+    var offList by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     val off = offList.toSet()
     val chosen = preview.slots - off
     val next = remember(preview, chosen) { preview.team(chosen) }
@@ -118,7 +126,6 @@ internal fun ColumnScope.FitPreviewBody(preview: FitPreview, data: GameData, bra
     }
     val t = MaterialTheme.pokiType
     EngineSheetBody(bottom = {
-        clash?.let { MarkedLine(it, StatusTone.WARN, Modifier.padding(bottom = Spacing.sm)) }
         EngineApply({ onApply(chosen) }, blocked = clash ?: FIT_NONE_CHOSEN.takeIf { chosen.isEmpty() })
     }) {
         ScoreHeadline(preview.before, after, gain = true)
@@ -128,7 +135,7 @@ internal fun ColumnScope.FitPreviewBody(preview: FitPreview, data: GameData, bra
             key(m.slot) { MemberBlock(m, data, preview.proposed[m.slot], m.slot !in off, pickable) { on -> offList = if (on) offList - m.slot else offList + m.slot } }
             PixelDivider()
         }
-        noChangeLine(preview.unchanged)?.let { Text(it, Modifier.padding(top = 10.dp), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (pickable) noChangeLine(preview.unchanged)?.let { Text(it, Modifier.padding(top = 10.dp), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -148,10 +155,11 @@ private fun MemberBlock(m: MemberChange, data: GameData, slot: TeamSlot, checked
             m.gain?.let { EngineGain(it) }
         }
         m.changes.forEach { c ->
-            FieldRow(c.label, c.old, c.new)
+            val side = if (pickable) Modifier else Modifier.padding(start = 34.dp)
+            if (c.field == FitField.SP) FieldRow(c.label, c.old.replace(" / ", " · "), c.new.replace(" / ", " · "), side) else FieldRow(c.label, c.old, c.new, side)
             if (why) {
-                c.why?.lines()?.forEach { MarkedLine(it, StatusTone.GOOD) }
-                c.cost?.takeUnless(::isNoCost)?.let { MarkedLine(it, StatusTone.BAD) }
+                c.why?.lines()?.forEach { MarkedLine(it, StatusTone.GOOD, side) }
+                c.cost?.takeUnless(::isNoCost)?.let { MarkedLine(it, StatusTone.BAD, side) }
             }
         }
     }
@@ -159,8 +167,8 @@ private fun MemberBlock(m: MemberChange, data: GameData, slot: TeamSlot, checked
 
 /** "Item   Choice Scarf → Life Orb": the part that changes, the old value and the new one. */
 @Composable
-internal fun FieldRow(label: String, old: String, new: String) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+internal fun FieldRow(label: String, old: String, new: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = 24.dp).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) {
     Text(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     OldToNew(old, new, Modifier.weight(1f))

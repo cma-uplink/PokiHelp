@@ -127,7 +127,7 @@ internal fun ScoreDetailsPage(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(bottom = Spacing.lg)) {
             val view = gradeView(score)
             val large = isLargeText()
-            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GradeTile(score.grade?.name ?: "${score.filled}/$TEAM_SIZE", if (score.grade != null) view.tone else StatusTone.NEUTRAL, GradeSize.Large)
                 Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(view.headline.substringAfter(" · "), style = t.title)
