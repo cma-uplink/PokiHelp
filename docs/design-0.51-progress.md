@@ -427,6 +427,8 @@ New logic
 
 Not checked
 - On a phone or emulator, and with TalkBack itself.
+- At 320 dp wide and in landscape: the boards are drawn at their own sizes only.
+- "A tournament team" in the Check against sheet: the sample data of the board test has no tournament teams.
 
 ## 6. Slot editor and pickers (38)
 
