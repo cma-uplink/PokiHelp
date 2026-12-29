@@ -44,7 +44,6 @@ fun tourNextLabel(index: Int, total: Int = TOUR_CARDS.size): String = if (index 
 
 /** Settings › Show tour again. */
 const val SHOW_TOUR_AGAIN = "Show tour again"
-const val SHOW_TOUR_AGAIN_SUBTITLE = "Three quick cards: Best 6, Check gaps and Calc"
 
 /**
  * Where a tour card goes (wave 3 item 15), all in px of the overlay. [cardX]/[cardY]: the card's top-left. [pointerX]: the centre

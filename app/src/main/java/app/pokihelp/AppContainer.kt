@@ -72,6 +72,13 @@ import app.pokihelp.feature.backup.DamageCheck
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+import app.pokihelp.core.crash.CrashLogStore
+import app.pokihelp.core.crash.LastCrashLog
+import app.pokihelp.core.crash.crashDir
+import app.pokihelp.core.data.damagedDir
+import app.pokihelp.feature.backup.DamagedFiles
+import app.pokihelp.feature.backup.DamagedPart
+import androidx.datastore.preferences.preferencesDataStoreFile
 
 /** The longest start-up housekeeping (alarms, the alert job) waits for the first frame before it runs anyway. */
 const val HOUSEKEEPING_WAIT_MS = 5_000L
@@ -187,8 +194,16 @@ class AppContainer(context: Context) {
     private val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
     /** Backup and restore, one for the whole app: Settings, the Teams menu and the damaged-data pop-up. A restore outlives its screen. */
     val backup by lazy {
-        BackupFlow(BackupService(teams, teamSaver, collection, backupStores), DamageCheck(teams, matches, collection, seasons, blocks, preferences), appScope)
+        val files = mapOf(
+            DamagedPart.Teams to "teams", DamagedPart.Matches to "matches", DamagedPart.MyPokemon to "collection", DamagedPart.Seasons to "seasons",
+            DamagedPart.Blocks to "blocks", DamagedPart.SavedCalcs to "settings", DamagedPart.Settings to "settings",
+        ).mapValues { context.preferencesDataStoreFile(it.value) }
+        BackupFlow(
+            BackupService(teams, teamSaver, collection, backupStores), DamageCheck(teams, matches, collection, seasons, blocks, preferences), DamagedFiles(damagedDir(context), files), appScope,
+        )
     }
+    /** The newest crash log, the same for every screen that shows or sends it. */
+    val lastCrash by lazy { LastCrashLog(CrashLogStore(crashDir(context))) }
     /** What a tap on Download fetches goes on as a notification. */
     val pictureNotice by lazy { PictureNotice(context, sprites, appScope) }
     fun downloadPictures() { sprites.downloadNow(); pictureNotice.follow() }

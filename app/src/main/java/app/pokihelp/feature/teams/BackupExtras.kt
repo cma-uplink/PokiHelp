@@ -172,7 +172,7 @@ class BackupStores(
         val d = drills.all()
         if (d == null) missing += "drill scores"
         val b = blocks?.state?.first()
-        if (b != null && (b.error || b.unreadable > 0)) missing += "the Don't suggest list"
+        if (b != null && (b.error || b.unreadable > 0)) missing += "Don't suggest entries"
         return BackupExtras(
             m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions, p?.shinySpecies.orEmpty(),
             blocks = b?.blocks.orEmpty().filter { teamIds == null || it.teamId == null || it.teamId in teamIds },

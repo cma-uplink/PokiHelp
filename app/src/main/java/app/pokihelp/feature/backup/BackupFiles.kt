@@ -6,9 +6,13 @@ import app.pokihelp.feature.teams.BACKUP_MAX_BYTES
 import app.pokihelp.feature.teams.inWords
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import java.io.OutputStream
 
 /** "wardeko-2026-12-28.json" */
 internal fun backupFileName(day: LocalDate): String = "${app.pokihelp.AppIdentity.BACKUP_FILE_PREFIX}-$day.json"
+
+/** "wardeko-damaged-2026-12-28.zip" */
+internal fun damagedFileName(day: LocalDate): String = "${app.pokihelp.AppIdentity.BACKUP_FILE_PREFIX}-damaged-$day.zip"
 
 /** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
 internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(), versionsLeftOut: Boolean = false): String {
@@ -21,10 +25,13 @@ internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(),
 
 internal const val TOO_BIG = "\u0000too big"
 
-internal fun writeText(context: Context, uri: Uri, text: String): Boolean = runCatching {
+internal fun writeText(context: Context, uri: Uri, text: String): Boolean = writeTo(context, uri) { it.write(text.toByteArray()) }
+
+/** False when the picked file could not be written in full. */
+internal fun writeTo(context: Context, uri: Uri, write: (OutputStream) -> Unit): Boolean = runCatching {
     // "wt" truncates; some providers only know "w" (the file was just created, so nothing to truncate).
     val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull() ?: context.contentResolver.openOutputStream(uri, "w")
-    out!!.use { it.write(text.toByteArray()) }
+    out!!.use(write)
 }.isSuccess
 
 /** The file's text, [TOO_BIG] past [BACKUP_MAX_BYTES], or null when it can't be read. */

@@ -55,9 +55,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import app.pokihelp.core.designsystem.components.TextLink
 
 const val BACK_UP_DETAIL = "Saves teams, log and settings to a file"
 const val RESTORE_DETAIL = "Adds the teams and matches from a file"
+private const val SAVE_DAMAGED = "Save the damaged file"
 
 /** The file pickers (Storage Access Framework: no storage permission), the sheets and the damaged-data pop-up of [flow]. Drawn once, by the shell. */
 @Composable
@@ -65,7 +67,6 @@ internal fun BackupHost(flow: BackupFlow) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var ready by remember { mutableStateOf<Backup?>(null) } // built before the picker opens
-    var fresh by rememberSaveable { mutableStateOf(false) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val b = ready ?: flow.service.backupJson() // gone if Android closed the app while the picker was open
@@ -79,12 +80,19 @@ internal fun BackupHost(flow: BackupFlow) {
             else flow.say(backupMessage(b.unreadable, b.missing, b.versionsLeftOut), if (b.unreadable == 0 && b.missing.isEmpty()) ResultKind.Success else ResultKind.Neutral)
         }
     }
+    val createDamaged = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            val files = flow.damagedFiles()
+            val ok = withContext(Dispatchers.IO) { writeTo(context, uri) { zipFiles(files, it) } }
+            flow.say(if (ok) "Damaged file saved. It holds your own data." else "Couldn't write the file. Try another place.", if (ok) ResultKind.Success else ResultKind.Failure)
+        }
+    }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
                 null -> flow.sheet = BackupSheet.BadFile("This file could not be read")
                 TOO_BIG -> flow.sheet = BackupSheet.BadFile("This file is too big to be a ${AppIdentity.APP_NAME} backup.")
-                else -> flow.restore(r, fresh)
+                else -> flow.restore(r)
             }
         }
     }
@@ -92,8 +100,9 @@ internal fun BackupHost(flow: BackupFlow) {
         for (ask in flow.asks) try {
             when (ask) {
                 is FileAsk.Save -> { ready = ask.backup; create.launch(backupFileName(LocalDate.now())) }
+                FileAsk.SaveDamaged -> createDamaged.launch(damagedFileName(LocalDate.now()))
                 // Any type: file managers label .json files differently; the content is validated instead.
-                is FileAsk.Open -> { fresh = ask.fresh; open.launch(arrayOf("*/*")) }
+                FileAsk.Open -> open.launch(arrayOf("*/*"))
             }
         } catch (e: ActivityNotFoundException) { flow.say("This phone has no file picker.") }
     }
@@ -103,11 +112,11 @@ internal fun BackupHost(flow: BackupFlow) {
         try { flow.snackbar.showResult("Restoring…", ResultKind.Neutral, duration = SnackbarDuration.Indefinite) } finally { flow.snackbar.currentSnackbarData?.dismiss() }
     }
     PixelSnackbarWindow(flow.snackbar)
-    if (flow.damaged.isNotEmpty() && flow.sheet == null) DamagedDialog(flow.damaged, flow::chooseFile, flow::startFresh) { flow.damaged = emptyList() }
+    if (flow.damaged.isNotEmpty() && flow.sheet == null) DamagedDialog(flow.damaged, flow::chooseFile, flow::startFresh, flow::saveDamaged) { flow.damaged = emptyList() }
     val close = { flow.sheet = null }
     when (val s = flow.sheet) {
         null -> Unit
-        BackupSheet.Choose -> BackupChoiceSheet(flow::backUp, flow::chooseFile, close)
+        BackupSheet.Choose -> BackupChoiceSheet(flow::backUp, flow::chooseFile, flow::saveDamaged.takeIf { flow.hasDamagedFiles }, close)
         is BackupSheet.Restored -> RestoredSheet(s.report, close)
         is BackupSheet.BadFile -> BadFileSheet(s.message, flow::chooseFile, close)
     }
@@ -118,12 +127,17 @@ internal fun BackupHost(flow: BackupFlow) {
 private fun SheetBody(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), content = content)
 
-/** Settings › Backup (S4): Back up or Restore, each to or from a file the user picks. */
+/** Settings › Backup (S4): Back up or Restore, each to or from a file the user picks. [onSaveDamaged]: null when no file is damaged. */
 @Composable
-internal fun BackupChoiceSheet(onBackup: () -> Unit, onRestore: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Backup") {
+internal fun BackupChoiceSheet(onBackup: () -> Unit, onRestore: () -> Unit, onSaveDamaged: (() -> Unit)?, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Backup") {
     SheetBody {
         SheetLinkRow("Back up", BACK_UP_DETAIL, { onDismiss(); onBackup() }) { PixelGlyph(Glyphs.raise, height = 16.dp) }
         SheetLinkRow("Restore", RESTORE_DETAIL, { onDismiss(); onRestore() }) { PixelGlyph(Glyphs.lower, height = 16.dp) }
+        if (onSaveDamaged != null) SheetLinkRow(SAVE_DAMAGED, "The data the app could not read, as a zip file", { onDismiss(); onSaveDamaged() }) { PixelGlyph(Glyphs.problem, height = 14.dp, tint = MaterialTheme.colorScheme.onSurface) }
+        Text(
+            "A backup has everything you saved, opponent names and notes too. Restoring never removes anything.", Modifier.padding(top = 12.dp),
+            style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -169,25 +183,25 @@ internal fun BadFileSheet(message: String, onAgain: () -> Unit, onDismiss: () ->
 
 /**
  * At the start, when some of the user's data can't be read (S4c): restore a backup, or start fresh, which asks once more. The damaged files
- * are kept either way. Back or a tap outside puts the question off until the next start: nothing is lost by waiting.
+ * are kept either way, and [onSave] writes them to a file the user picks. Back or a tap outside puts the question off until the next start: nothing is lost by waiting.
  */
 @Composable
-internal fun DamagedDialog(parts: List<DamagedPart>, onRestore: () -> Unit, onStartFresh: () -> Unit, onLater: () -> Unit) {
+internal fun DamagedDialog(parts: List<DamagedPart>, onRestore: () -> Unit, onStartFresh: () -> Unit, onSave: () -> Unit, onLater: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     if (asking) {
         ConfirmDialog(
             "Start fresh?", "Start fresh", { asking = false; onStartFresh() }, { asking = false },
-            text = "This removes your ${startFreshWords(parts)} from the app. A copy of the damaged file is kept.", delete = true,
+            text = "This removes your ${startFreshWords(parts)} from the app. $COPY_KEPT", delete = true,
         )
         return
     }
-    PixelDialog(onLater, Modifier.semantics { paneTitle = DAMAGED_TITLE }) { DamagedDialogBody(parts, onRestore) { asking = true } }
+    PixelDialog(onLater, Modifier.semantics { paneTitle = DAMAGED_TITLE }) { DamagedDialogBody(parts, onRestore, { asking = true }, onSave) }
 }
 
 private const val DAMAGED_TITLE = "Your data is damaged"
 
 @Composable
-internal fun ColumnScope.DamagedDialogBody(parts: List<DamagedPart>, onRestore: () -> Unit, onStartFresh: () -> Unit) {
+internal fun ColumnScope.DamagedDialogBody(parts: List<DamagedPart>, onRestore: () -> Unit, onStartFresh: () -> Unit, onSave: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         BittoImage(BittoPose.Error, Dense.emptyArt)
@@ -197,5 +211,6 @@ internal fun ColumnScope.DamagedDialogBody(parts: List<DamagedPart>, onRestore: 
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton("Restore a backup", onRestore, Modifier.fillMaxWidth())
         PixelButton("Start fresh", onStartFresh, Modifier.fillMaxWidth(), style = PixelButtonStyle.Delete, icon = null)
+        TextLink(SAVE_DAMAGED, onSave, Modifier.align(Alignment.CenterHorizontally))
     }
 }

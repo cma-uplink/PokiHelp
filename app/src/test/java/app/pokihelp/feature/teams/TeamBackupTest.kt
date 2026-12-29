@@ -95,6 +95,7 @@ class TeamBackupTest {
         assertEquals("Backup saved.", backupMessage(0))
         assertEquals("Backup saved, but 2 teams couldn't be read and aren't in it.", backupMessage(2))
         assertEquals("Backup saved, but 1 team, some matches and some seasons couldn't be read and aren't in it.", backupMessage(1, listOf("matches", "seasons")))
+        assertEquals("Backup saved, but some Don't suggest entries couldn't be read and aren't in it.", backupMessage(0, listOf("Don't suggest entries")))
     }
 
     @Test fun mergeNeverDropsExistingTeams() {

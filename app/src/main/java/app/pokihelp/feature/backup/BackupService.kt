@@ -90,12 +90,12 @@ class BackupService(
     /**
      * Validates a backup file and adds what it has (see [mergeRestored]), off the main thread. Once the file is read it runs to
      * the end, so leaving never restores half of it. Restoring again adds nothing twice. [first] runs between the two: only
-     * after the file turned out to be good (Start fresh, when the data on the phone is damaged).
+     * after the file turned out to be good, and with what it holds (Start fresh, when the data on the phone is damaged).
      */
-    suspend fun restore(text: String, first: suspend () -> Unit = {}): RestoreOutcome = withContext(work) {
+    suspend fun restore(text: String, first: suspend (BackupRead.Ok) -> Unit = {}): RestoreOutcome = withContext(work) {
         when (val r = decodeBackup(text)) {
             is BackupRead.Bad -> RestoreOutcome.Bad(r.message)
-            is BackupRead.Ok -> withContext(NonCancellable) { first(); RestoreOutcome.Done(restore(r)) }
+            is BackupRead.Ok -> withContext(NonCancellable) { first(r); RestoreOutcome.Done(restore(r)) }
         }
     }
 

@@ -190,7 +190,7 @@ import app.pokihelp.feature.firstrun.FirstRunTourHost
 import app.pokihelp.feature.firstrun.FirstRunViewScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.detailSamples
-import app.pokihelp.feature.firstrun.firstRunStep
+import app.pokihelp.feature.firstrun.firstRunSteps
 import app.pokihelp.feature.firstrun.isUpgrade
 import app.pokihelp.feature.firstrun.shouldHandleExternalNav
 import app.pokihelp.feature.firstrun.stepAfter
@@ -250,7 +250,6 @@ import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -481,8 +480,9 @@ fun PokiHelpAppUi(
         if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
         // The 0.18 Showdown name has no setting left to clear it. Its own job: a write must not hold the splash on every launch.
         launch { prefs.dropRetiredKeys() }
-        combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
+        firstRunSteps(prefs).collect { value = it }
     }
+    val settingsUnreadable by prefs.unreadable.collectAsStateWithLifecycle(true)
     val nav = rememberNavController()
     val currentEntry = nav.currentBackStackEntryAsState().value
     val route = currentEntry?.destination?.route ?: Routes.HOME
@@ -676,7 +676,7 @@ fun PokiHelpAppUi(
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             DontSuggestHost(dontSuggest, blocks)
-            if (!firstRun) BackupHost(container.backup)
+            if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             val bar = !firstRun && showsTabs(route) && barHidden.by == 0
@@ -1106,7 +1106,8 @@ fun PokiHelpAppUi(
             // Once after a crash: Report bug opens the log's page, or Not now.
             if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
-            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
+            // Not while the settings can't be read: the tour looks unseen then, and closing it could not be saved.
+            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE && !settingsUnreadable, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
                 // Check gaps is shown on a real team when there is one with enough members; everything else from Home.
                 scope.launch {
                     val team = if (spot == TourSpot.CheckGaps) container.teams.teams.first().teams.firstOrNull { checkGapsShown(it.slots) }?.id else null

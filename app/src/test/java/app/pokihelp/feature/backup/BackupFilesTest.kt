@@ -93,7 +93,7 @@ class BackupFilesTest {
         val matches = MatchLogStore(MemoryPrefsStore())
         val damage = check(broken, matches)
         assertEquals(listOf(DamagedPart.Teams), damage.find())
-        assertTrue(damage.startFresh(damage.find()))
+        assertEquals("nothing left over", emptyList<DamagedPart>(), damage.startFresh(damage.find()))
         assertEquals(emptyList<DamagedPart>(), damage.find())
         assertEquals("healthy data is never named", emptyList<DamagedPart>(), check(teams(), matches).find())
     }

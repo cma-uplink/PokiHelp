@@ -39,7 +39,6 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -58,6 +57,8 @@ import kotlinx.coroutines.launch
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.feature.backup.BACK_UP_DETAIL
 import app.pokihelp.feature.backup.RESTORE_DETAIL
+import app.pokihelp.core.designsystem.components.ConfirmDialog
+import app.pokihelp.feature.backup.COPY_KEPT
 
 /** The team's own note (game plan, leads), saved as typed. */
 @Composable
@@ -167,14 +168,9 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     var asking by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
+    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Delete, icon = null, spokenText = "Start fresh: $what")
     if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
-    if (asking) ActionSheet("Start fresh: $what?", listOf(
-        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.", null, destructive = true) {
-            scope.launch { failed = !onStartFresh() }
-        },
-        SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},
-    )) { asking = false }
+    if (asking) ConfirmDialog("Start fresh?", "Start fresh", { asking = false; scope.launch { failed = !onStartFresh() } }, { asking = false }, "This removes $removes from the app. $COPY_KEPT", delete = true)
 }
 
 /** The ways to share a team: copy (text or team code), text, picture, QR. */
