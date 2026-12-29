@@ -412,44 +412,68 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| T10 | T10-slot-editor | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/page/SlotStatBlock.kt, feature/teams/page/SlotHints.kt | change | Same parts, new order. Reset to most used is a menu row today; one-tap most used chips are not drawn. | no |
-| T10 | T10-slot-editor-font-1.3 | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/page/SlotStatBlock.kt | change | Same changes as T10 at large text. | no |
-| T10 | T10-slot-editor-tablet | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/page/SlotStatBlock.kt, feature/teams/brainui/SlotTipsCard.kt | needs logic | One column today; two panes are new. Points per tip are missing as in T11. | no |
-| T10a | T10a-slot-editor-stat | feature/teams/page/SlotStatBlock.kt, core/designsystem/components/SpSlider.kt | change | Slider sits under the whole grid today, design under the tapped row. Hold to repeat is new. | no |
-| T10b | T10b-slot-editor-empty | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/page/SlotStatBlock.kt, feature/collection/OwnedBuildActions.kt | change | Nature is never empty in the app (Serious). Use my build is a menu row today. | no |
-| T10c | T10c-slot-editor-which-mega | feature/teams/page/PokemonSheet.kt, feature/teams/page/SheetHeader.kt | change | Which Mega? exists; ability and types per row, and the second Mega message with Undo, are new. | no |
-| T10d | T10d-slot-editor-menu | feature/teams/page/PokemonSheet.kt, feature/teams/page/TeamMenu.kt, feature/collection/OwnedBuildActions.kt | change | Same six actions; Reset, and Shiny or Mega when scrolled, leave the menu. Don't suggest is 0.50.0, merged in rd-int. | no |
-| T10e | T10e-slot-editor-replace-move | feature/teams/page/PokemonSheet.kt | change | Exists for most used chips; locked moves can be replaced today, design dims them. | no |
-| T10f | T10f-slot-editor-item-held | feature/teams/page/PokemonSheet.kt, feature/teams/page/SetCheckCard.kt, core/domain/brain/SetCheck.kt | needs logic | Missing: points gained per set check fix. Held by under the item field is new; the app never leaves two holders. | no |
-| T11 | T11-slot-tips | feature/teams/brainui/SlotTipsCard.kt, core/domain/brain/BuildAdvisor.kt, core/domain/brain/BrainApi.kt | needs logic | Missing: points for ability, nature and spread tips; only move options have a gain. Use all covers moves only. | no |
-| T12 | T12-choose-pokemon-slot | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Search, filters, order, points and reasons exist. Owned is a check today, design tags Not owned; Show more is new. | no |
-| T12 | T12-choose-pokemon-slot-font-1.3 | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Same changes as T12 at large text. | no |
-| T12a | T12a-choose-pokemon-why | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Parts with points exist; bars, usage line, reason line and Add button are new. | no |
-| T12b | T12b-choose-pokemon-filters | feature/teams/page/PickerFilters.kt, feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | needs logic | Missing: Not mine; the app has one My Pokémon switch. Live count on the button is new. | no |
-| T12c | T12c-choose-pokemon-order | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | needs logic | Missing: Rank and Name orders, and points kept in every order. The other four orders exist. | no |
-| T12d | T12d-choose-pokemon-taken | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | The sentence exists as an empty state; design keeps the dimmed row. | no |
-| T12e | T12e-choose-pokemon-working | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Today the list shows at once and rows fill in with points; design waits with a line. | no |
-| T12f | T12f-choose-pokemon-few-left | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt, feature/teams/brainui/FewPicksNote.kt, core/domain/brain/BlockRules.kt | change | The line exists on Best 6 and Step by step (0.50.0). This picker does not apply Don't suggest today. Button new. | no |
-| T12g | T12g-choose-pokemon-end | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt, feature/teams/brainui/WhyNotSheet.kt | change | Why not this one? exists on suggestions and Improve team; here it is new. | no |
-| T13 | T13-choose-move-slot | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | Nearly the same. A move in another place cannot be picked today; design swaps the two places. | no |
-| T13 | T13-choose-move-slot-font-1.3 | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | Same changes as T13; one sort button replaces three chips. | no |
-| T13a | T13a-choose-move-filters | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | restyle | Same four rows with +N; the filters open in place. | no |
-| T13b | T13b-choose-move-coverage | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | Opens as two icon lines today; design a grid of all 18 with marks. | no |
-| T14 | T14-choose-item-slot | feature/teams/page/ItemPicker.kt, feature/teams/page/ItemCategories.kt | change | Nearly the same; own Mega Stone, usage and Held by exist. The app has nine categories, design six. | no |
-| T15 | T15-move-item | feature/teams/page/ItemMoveDialog.kt, feature/teams/page/ItemMove.kt | change | Same step; design shows old and new item for both Pokémon. | no |
-| T15a | T15a-move-item-other | feature/teams/page/ItemMoveDialog.kt, feature/teams/page/ItemMove.kt | change | List in place exists with up to four items by advice first, not only usage. | no |
-| T16 | T16-choose-nature-slot | feature/teams/page/NaturePicker.kt | change | Same content; the app greys Hardy, Docile, Bashful and Quirky as not in Champions yet. | no |
-| T17 | T17-choose-ability-slot | feature/teams/page/AbilityChooser.kt, feature/teams/page/AbilityCards.kt | change | This list opens only for four or more abilities or too little width; Recommended means most used, not team fit. | no |
-| T18 | T18-options-types | core/designsystem/components/OptionsDialog.kt, core/designsystem/components/CompactFilterRow.kt | restyle | Same pop-up behind every +N. | no |
-| T18a | T18a-options-items | core/designsystem/components/OptionsDialog.kt, feature/teams/page/ItemCategories.kt | change | Same pop-up; the app also has Speed, Weather/Terrain and Other. | no |
-| T18b | T18b-options-conditions | core/designsystem/components/OptionsDialog.kt, feature/teams/page/DamageTab.kt | change | Conditions exist as chips; one shared list behind +5 is new. | no |
-| T18c | T18c-options-screens | core/designsystem/components/OptionsDialog.kt, feature/calc/FieldPanel.kt | restyle | Same pop-up for the Field rows. | no |
-| T19 | T19-make-spread | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | A pop-up today, in the page in the design. App limit is 3 goals, not 4; the KO row is not drawn. | no |
-| T19a | T19a-make-spread-goals | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | Same list with search; the two hits link is a row of its own today. | no |
-| T19b | T19b-make-spread-hit-back | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt, core/domain/brain/SpreadTrade.kt, feature/calc/LiveAndHit.kt | needs logic | Missing: goals for a freely chosen foe attack and own move; the app offers the strongest pair per foe. | no |
-| T19c | T19c-make-spread-two-hits | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt, core/domain/brain/SpreadTrade.kt, feature/calc/LiveAndHit.kt | needs logic | Missing: freely chosen pair, Intimidate and Tailwind in a two hits goal; the app offers fixed pairs. | no |
-| T19d | T19d-make-spread-near-miss | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | A near miss exists per missed goal; design shows only the closest one. | no |
-| T19e | T19e-make-spread-no-goal | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | restyle | Pick a goal first exists as the disabled reason of Apply spread. | no |
+| T10 | T10-slot-editor | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/SetParts.kt, feature/teams/page/SlotHints.kt | change | Rows are 48 dp, not 44 (tap rule), so the page is a little longer. The Speed line compares with the app's top 50. The ability line is a shortened data sentence. | yes |
+| T10 | T10-slot-editor-font-1.3 | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/SetParts.kt | change | Same as T10. The Set check row is not in the picture, because the app's set has nothing to check at that moment. | yes |
+| T10 | T10-slot-editor-tablet | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/SetParts.kt, feature/teams/brainui/SlotTipsCard.kt | needs logic | Same as T10. Only tips that raise the score are listed, so there are fewer rows. | yes |
+| T10a | T10a-slot-editor-stat | feature/teams/SetParts.kt, core/designsystem/components/SpSlider.kt | change | The picture shows the page's small header on top, because the page is scrolled there. | yes |
+| T10b | T10b-slot-editor-empty | feature/teams/page/PokemonSheet.kt, feature/teams/page/SlotEditorParts.kt, feature/teams/SetParts.kt, feature/collection/OwnedBuildActions.kt | change | Only data differs. | yes |
+| T10c | T10c-slot-editor-which-mega | feature/teams/page/PokemonSheet.kt, feature/teams/page/SheetHeader.kt | change | Only data differs in the pop-up. The second Mega message with Undo was not compared in a picture. | yes |
+| T10d | T10d-slot-editor-menu | feature/teams/page/PokemonSheet.kt, feature/teams/page/TeamMenu.kt, feature/collection/OwnedBuildActions.kt | change | Vs the meta keeps the app's own icon, as in Pro tools. Shiny and Mega join the menu while the header is small. | yes |
+| T10e | T10e-slot-editor-replace-move | feature/teams/page/PokemonSheet.kt | change | Only data differs. | yes |
+| T10f | T10f-slot-editor-item-held | feature/teams/page/PokemonSheet.kt, feature/teams/page/SetCheckCard.kt, core/domain/brain/SetCheck.kt | needs logic | The Held by line is a 48 dp row that opens Move item. It shows only for older or pasted teams. A fix also shows its reason and cost. | yes |
+| T11 | T11-slot-tips | feature/teams/brainui/SlotTipsCard.kt, core/domain/brain/BuildAdvisor.kt, core/domain/brain/BrainApi.kt | needs logic | Only tips that raise the score are offered, and Use all only when they gain together. An extra row, All options and sources, holds the older parts. | yes |
+| T12 | T12-choose-pokemon-slot | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Reasons may take two lines. The explanation behind the old ? stands at the end of the list. | yes |
+| T12 | T12-choose-pokemon-slot-font-1.3 | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Same as T12. | yes |
+| T12a | T12a-choose-pokemon-why | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Stands over the picker. More parts have a row. The share is marked Smogon. | yes |
+| T12b | T12b-choose-pokemon-filters | feature/teams/page/PickerFilters.kt, feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | needs logic | Stands over the picker. Only data differs. | yes |
+| T12c | T12c-choose-pokemon-order | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | needs logic | Stands over the picker. Only data differs. | yes |
+| T12d | T12d-choose-pokemon-taken | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | The Mega forms are listed too, each with its own sentence, so the count is higher. | yes |
+| T12e | T12e-choose-pokemon-working | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt | change | Only data differs. | yes |
+| T12f | T12f-choose-pokemon-few-left | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt, feature/teams/brainui/FewPicksNote.kt, core/domain/brain/BlockRules.kt | change | Pokémon on the Don't suggest list stay in the list with a mark (owner's answer 10), so the count is the full one. | yes |
+| T12g | T12g-choose-pokemon-end | feature/teams/page/PokemonPicker.kt, feature/teams/page/PickerSorts.kt, feature/teams/brainui/WhyNotSheet.kt | change | The explanation stands under Why not this one?. | yes |
+| T13 | T13-choose-move-slot | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | A row may name a teammate that has the move, and the weaker attack stat. The caption Share of its sets · Smogon is new. | yes |
+| T13 | T13-choose-move-slot-font-1.3 | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | Same as T13. | yes |
+| T13a | T13a-choose-move-filters | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | restyle | The app has more marks behind +N. The same four rows. | yes |
+| T13b | T13b-choose-move-coverage | feature/teams/page/MovePicker.kt, feature/teams/page/MovePickerLogic.kt | change | The coverage line is 48 dp, not 40 (tap rule). | yes |
+| T14 | T14-choose-item-slot | feature/teams/page/ItemPicker.kt, feature/teams/page/ItemCategories.kt | change | Three categories more than drawn. Boosting is the app's word for Type boost. The Smogon caption is new. | yes |
+| T15 | T15-move-item | feature/teams/page/ItemMoveDialog.kt, feature/teams/page/ItemMove.kt | change | Only data differs. | yes |
+| T15a | T15a-move-item-other | feature/teams/page/ItemMoveDialog.kt, feature/teams/page/ItemMove.kt | change | The list is in the order of the app's advice. | yes |
+| T16 | T16-choose-nature-slot | feature/teams/page/NaturePicker.kt | change | Neutral has only Serious, with the line Not in Champions for the other four. | yes |
+| T17 | T17-choose-ability-slot | feature/teams/page/AbilityChooser.kt, feature/teams/page/AbilityCards.kt | change | Opens for four or more abilities or when the chips do not fit. Recommended means most used. The Smogon line is new. | yes |
+| T18 | T18-options-types | core/designsystem/components/OptionsDialog.kt, core/designsystem/components/CompactFilterRow.kt | restyle | Lists only the types the Pokémon's moves have. Stands over the picker. | yes |
+| T18a | T18a-options-items | core/designsystem/components/OptionsDialog.kt, feature/teams/page/ItemCategories.kt | change | Three categories more, and Boosting instead of Type boost. | yes |
+| T18b | T18b-options-conditions | core/designsystem/components/OptionsDialog.kt, feature/teams/page/DamageTab.kt | change | The app has more conditions (screens, terrains, Trick Room). Burned is not a condition of this tab. | yes |
+| T18c | T18c-options-screens | core/designsystem/components/OptionsDialog.kt, feature/calc/FieldPanel.kt | restyle | Only data differs. | yes |
+| T19 | T19-make-spread | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | The engine reads three goals, not four. KO goals, Top N and the source are behind KO goals and foes. | yes |
+| T19a | T19a-make-spread-goals | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | Three goals, not four. Rows are 48 dp. | yes |
+| T19b | T19b-make-spread-hit-back | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt, core/domain/brain/SpreadTrade.kt, feature/calc/LiveAndHit.kt | needs logic | Only data differs. | yes |
+| T19c | T19c-make-spread-two-hits | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt, core/domain/brain/SpreadTrade.kt, feature/calc/LiveAndHit.kt | needs logic | Intimidate is not part of the counted goal, and a note says so when it is on. | yes |
+| T19d | T19d-make-spread-near-miss | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | change | Drawn with another Pokémon of the team, because it needs a goal missed by little. | yes |
+| T19e | T19e-make-spread-no-goal | feature/teams/page/MakeSpreadSection.kt, core/domain/brain/SpreadMaker.kt | restyle | Only data differs. | yes |
+
+**Batch 6: differences and notes**
+
+- Rows that react to a tap are 48 dp high, also where a board draws 44 or 40: moves, stat cells, the coverage line, goal rows. The goal lines under Make spread open together as one target.
+- Percentages are shares of Smogon sets and always have the word Smogon beside them. Live data shows ranks only.
+- The Speed line compares with the app's top 50, the board with a top 20.
+- Goals: the engine reads three, so the page says "Pick up to 3". Points that are left over go where the engine puts them.
+- Tips and set check fixes are offered only when they raise the team's score. Without such a fix the check says "No safe one-tap fix: change it by hand."
+- A locked move must be unlocked before it can be replaced by hand. A change of nature or Stat Points starts no new team record.
+- Undo in the slot editor puts back only what the last change touched in this slot.
+- Closing the picker when "Move item?" opens: Cancel goes back to the page, not to the picker.
+- Forms of one Pokémon fold into its Why pop-up. A second good reason and warnings stand there too.
+- Filters is hidden while a search is typed.
+
+Features no board shows, and where they are now:
+
+- Fit team stands in the menu while the set is untouched, because the page shows Autofill there.
+- The most used chips under item, nature and moves left the page. The pickers list the most used first with the same shares.
+- The help for Stat Points is behind the points count. An ability's share and team notes are in its hold text and in the list.
+- Popular set, tournament lines, all move options, Rebuild from scratch and the sources are behind All options and sources, under Tips.
+- KO goals, the number of foes and the source are behind KO goals and foes, under Make spread.
+- The small header while scrolling stays.
+
+Not checked: a real phone or emulator, TalkBack by ear, and the second Mega message in a picture.
 
 ## 7. Team engines (54)
 

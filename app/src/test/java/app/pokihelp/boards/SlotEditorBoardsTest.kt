@@ -2,6 +2,7 @@ package app.pokihelp.boards
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -97,7 +98,8 @@ class SlotEditorBoardsTest(look: String) : BoardTest(look) {
         show { Editor(slots = slots, field = SheetField.ITEM) }
         compose.onNode(hasContentDescription("Life Orb", substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(120_000) { compose.onAllNodesWithText("Move Life Orb?").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(120_000) { compose.onAllNodes(hasContentDescription(FINDING_REPLACEMENT, substring = true)).fetchSemanticsNodes().isEmpty() }
+        // The advice comes from a worker thread: without this its result sometimes waits for the next frame, which a still test never draws.
+        compose.waitUntil(120_000) { Snapshot.sendApplyNotifications(); compose.onAllNodes(hasContentDescription(FINDING_REPLACEMENT, substring = true)).fetchSemanticsNodes().isEmpty() }
         if (open) tap("Choose another item")
     }
     @Test @Board("T16-choose-nature-slot") fun chooseNature() = board { Editor(field = SheetField.NATURE) }
