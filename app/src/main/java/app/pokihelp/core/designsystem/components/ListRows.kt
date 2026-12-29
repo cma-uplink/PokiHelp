@@ -134,7 +134,7 @@ fun NameCaptionRow(
  * there are too narrow for its words, the types go under it.
  */
 @Composable
-private fun NameAndTypes(name: String, types: List<String>) {
+fun NameAndTypes(name: String, types: List<String>) {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.pokiType.cardTitle
     // Words are kept whole: a line that breaks inside "Rotom-Wash" is no line.
