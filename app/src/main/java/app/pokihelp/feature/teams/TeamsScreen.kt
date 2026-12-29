@@ -57,8 +57,6 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.LocalActivity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,7 +127,7 @@ fun TeamsScreen(
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores, brains = container.brainHub.brains(data)) }
+            initializer { TeamsViewModel(data, container.teams, container.teamSaver, brains = container.brainHub.brains(data)) }
         },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
@@ -161,15 +159,12 @@ fun TeamsScreen(
             }
         }
     }
-    val restoring by vm.restoring.collectAsStateWithLifecycle()
-    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showResult("Restoring…", ResultKind.Neutral, duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
-    val backup = rememberTeamBackup(vm)
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
             "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, or update it, then try again.", modifier,
-        ) { DamagedTeamsActions(backup, vm::startFresh) }
+        ) { DamagedTeamsActions(container.backup::open, vm::startFresh) }
         return
     }
     val list = s.teams
@@ -207,8 +202,8 @@ fun TeamsScreen(
                 }
             }
         },
-        onBackup = backup.backup,
-        onRestore = backup.restore,
+        onBackup = container.backup::backUp,
+        onRestore = container.backup::chooseFile,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
         grid = grid,

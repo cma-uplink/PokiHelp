@@ -8,18 +8,18 @@ import org.junit.Test
 
 class SettingsRowsTest {
     @Test fun aboutLineMergesTheReleaseNote() {
-        assertEquals("Version 0.14.1. Updates are only available in release builds", aboutLine("0.14.1", updaterEnabled = false))
-        assertEquals("Version 0.14.1", aboutLine("0.14.1", updaterEnabled = true))
+        assertEquals("0.14.1. Updates are only available in release builds", aboutLine("0.14.1", updaterEnabled = false))
+        assertEquals("0.14.1", aboutLine("0.14.1", updaterEnabled = true))
     }
-    @Test fun buttonSitsBesideTheTextWhenTheTextKeeps160() {
-        assertTrue(actionBeside(355f, 80f, 1f))    // 411dp phone: card inner 355
-        assertTrue(actionBeside(304f, 100f, 1f))   // 360dp, "Download now"
+    /** 328dp of row on a 360dp phone. */
+    @Test fun aControlSitsBesideItsLabelWhileBothFit() {
+        assertTrue(choiceBeside(328f, 40f, 216f, 1f))
+        assertTrue(choiceBeside(328f, 98f, 168f, 1f))
+        assertFalse(choiceBeside(260f, 40f, 216f, 1f)) // a split window
     }
-    @Test fun buttonGoesUnderWhenTheTextWouldShrink() {
-        assertFalse(actionBeside(304f, 110f, 1f))
-        assertFalse(actionBeside(304f, 92f, 1.3f))
-    }
-    @Test fun comingLaterKeepsOnlyBackup() = assertEquals(listOf("Backup & sync: keep your teams across devices"), COMING_LATER_LINES)
+
+    @Test fun largeTextPutsTheControlUnderItsLabel() = assertFalse(choiceBeside(700f, 50f, 216f, 1.3f))
+
     @Test fun rowsUseTheAppTypography() =
         assertFalse("MaterialTheme.typography" in File("src/main/java/app/pokihelp/feature/settings/SettingsRows.kt").readText())
 }

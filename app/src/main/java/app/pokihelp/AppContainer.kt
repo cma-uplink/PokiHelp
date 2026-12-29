@@ -65,9 +65,20 @@ import app.pokihelp.core.data.update.AndroidApkPlatform
 import app.pokihelp.core.data.update.ApkUpdater
 import app.pokihelp.core.data.update.updateTestBase
 import okhttp3.OkHttpClient
+import app.pokihelp.core.data.sprites.PictureNotice
+import app.pokihelp.feature.backup.BackupFlow
+import app.pokihelp.feature.backup.BackupService
+import app.pokihelp.feature.backup.DamageCheck
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+import app.pokihelp.core.crash.CrashLogStore
+import app.pokihelp.core.crash.LastCrashLog
+import app.pokihelp.core.crash.crashDir
+import app.pokihelp.core.data.damagedDir
+import app.pokihelp.feature.backup.DamagedFiles
+import app.pokihelp.feature.backup.DamagedPart
+import androidx.datastore.preferences.preferencesDataStoreFile
 
 /** The longest start-up housekeeping (alarms, the alert job) waits for the first frame before it runs anyway. */
 const val HOUSEKEEPING_WAIT_MS = 5_000L
@@ -178,10 +189,25 @@ class AppContainer(context: Context) {
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
-    /** What a backup holds beside teams and My Pokémon. */
     /** The "Don't suggest" list (Settings › Suggestions). */
     val blocks = BlocksStore(context.blocksDataStore, StoreFile(context, "blocks"))
-    val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
+    private val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
+    /** Backup and restore, one for the whole app: Settings, the Teams menu and the damaged-data pop-up. A restore outlives its screen. */
+    val backup by lazy {
+        val files = mapOf(
+            DamagedPart.Teams to "teams", DamagedPart.Matches to "matches", DamagedPart.MyPokemon to "collection", DamagedPart.Seasons to "seasons",
+            DamagedPart.Blocks to "blocks", DamagedPart.SavedCalcs to "settings", DamagedPart.Settings to "settings",
+        ).mapValues { context.preferencesDataStoreFile(it.value) }
+        BackupFlow(
+            BackupService(teams, teamSaver, collection, backupStores), DamageCheck(teams, matches, collection, seasons, blocks, preferences), DamagedFiles(damagedDir(context), files), appScope,
+        )
+    }
+    /** The newest crash log, the same for every screen that shows or sends it. */
+    val lastCrash by lazy { LastCrashLog(CrashLogStore(crashDir(context))) }
+    /** What a tap on Download fetches goes on as a notification. */
+    val pictureNotice by lazy { PictureNotice(context, sprites, appScope) }
+    fun downloadPictures() { sprites.downloadNow(); pictureNotice.follow() }
+    fun stopPictures() { sprites.stop(); pictureNotice.stop() }
     init {
         appScope.launch(Dispatchers.IO) { combine(preferences.themeMode, preferences.format, ::StartupLook).collect { look.value = it } }
         // The meta files are the biggest parse at start, and Home's first picture needs none of them (its Meta now card comes

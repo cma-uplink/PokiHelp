@@ -390,6 +390,24 @@ object WardekoIcons {
             "......oggo......",
             ".......oo.......",
         ),
+        "tool-suggestions" to listOf(
+            "....oooooooo....",
+            "...oggggggggo...",
+            "..oggygggggggo..",
+            "..ogyyggggggso..",
+            "..ogygggggggso..",
+            "..ogggggggggso..",
+            "..oggggggggsso..",
+            "...oggggggsso...",
+            "....oggggsso....",
+            "....oggggsso....",
+            ".....oooooo.....",
+            ".....occcco.....",
+            ".....oooooo.....",
+            ".....occcco.....",
+            "......oooo......",
+            "................",
+        ),
         "tool-credits" to listOf(
             "................",
             "..oooo....oooo..",
@@ -574,11 +592,11 @@ object WardekoIcons {
 
     private val light = mapOf(
         'o' to Color(0xFF2A1F35), 'n' to Color(0xFF3A4C88), 'd' to Color(0xFF24305C), 'g' to Color(0xFFFFC83D),
-        'y' to Color(0xFFFFE38A), 'c' to Color(0xFFFFF4D8), 'k' to Color(0xFF2A1F35), 'p' to Color(0xFFFF86B0),
+        'y' to Color(0xFFFFE38A), 'c' to Color(0xFFFFF4D8), 'k' to Color(0xFF2A1F35), 'p' to Color(0xFFFF86B0), 's' to Color(0xFFC88A12),
     )
     private val dark = mapOf(
         'o' to Color(0xFFA6ABDC), 'n' to Color(0xFF465AA2), 'd' to Color(0xFF2C3A70), 'g' to Color(0xFFFFC83D),
-        'y' to Color(0xFFFFE38A), 'c' to Color(0xFFFFF4D8), 'k' to Color(0xFF2A1F35), 'p' to Color(0xFFFF86B0),
+        'y' to Color(0xFFFFE38A), 'c' to Color(0xFFFFF4D8), 'k' to Color(0xFF2A1F35), 'p' to Color(0xFFFF86B0), 's' to Color(0xFFC88A12),
     )
     // Lantern off: the lit colouring with only the gold keys swapped for unlit glass, so outline and navy stay as lit.
     private val unlit = dark + mapOf('g' to Color(0xFF6A6E9E), 'y' to Color(0xFF8A8EBB))
@@ -648,6 +666,7 @@ fun gridFor(m: IconMeaning): String? = when (m) {
     IconMeaning.GameData -> "tool-data"
     IconMeaning.App -> "tool-about"
     IconMeaning.Backup -> "tool-alerts-backup"
+    IconMeaning.Suggestions -> "tool-suggestions"
     IconMeaning.Credits -> "tool-credits"
     IconMeaning.Add, IconMeaning.Update, IconMeaning.Restore -> null
 }

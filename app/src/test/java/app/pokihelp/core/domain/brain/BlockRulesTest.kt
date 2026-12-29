@@ -256,7 +256,7 @@ class BlockRulesTest {
         val keep = listOf("garchomp", "incineroar", "kingambit", "rillaboom")
         val nums = keep.map { data.speciesById.getValue(it).num }
         val b = with(*ban(POKEMON, *data.species.filter { it.num !in nums }.map { it.id }.toTypedArray()))
-        assertEquals("Your Don't suggest list leaves 4 Pokémon. Lift some blocks in Settings > Suggestions.", fewPicksLine(b))
+        assertEquals("Your Don't suggest list leaves 4 Pokémon.", fewPicksLine(b))
         assertNull(fewPicksLine(plain)); assertNull(fewPicksLine(with(*ban(POKEMON, "garchomp"))))
         val six = b.bestSix(BestSixOptions()).slots.filter { it.speciesId != null }
         assertTrue(six.toString(), six.size <= 4 && six.all { data.speciesById.getValue(it.speciesId!!).num in nums })

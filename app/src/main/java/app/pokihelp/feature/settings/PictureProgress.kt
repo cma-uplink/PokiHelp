@@ -1,10 +1,10 @@
 package app.pokihelp.feature.settings
 
 /**
- * The Offline pictures progress, as shown: [fraction] fills the bar, [text] is "52% · 835 of 1600 · 9.8 MB" on one line, and
- * [detail] is the time left while it runs or "Waiting for Wi-Fi" while the automatic pass waits; null when there is nothing to say.
+ * A picture download that runs, as shown: [text] is "231 of 370 · 40 seconds left", [percent] stands beside it and [fraction] fills the
+ * bar.
  */
-data class PictureProgressLine(val fraction: Float, val text: String, val detail: String?)
+data class PictureProgressLine(val fraction: Float, val percent: Int, val text: String)
 
 internal const val WAITING_FOR_WIFI = "Waiting for Wi-Fi"
 
@@ -12,29 +12,25 @@ internal const val WAITING_FOR_WIFI = "Waiting for Wi-Fi"
  * [bytesPerSec] is the running pass's measured speed (0 when unknown). The time left assumes the pictures still to come weigh
  * what the saved ones did on average, so nothing is guessed before a picture is saved.
  */
-fun pictureProgressLine(done: Int, total: Int, bytes: Long, bytesPerSec: Long, waitingForWifi: Boolean): PictureProgressLine {
+fun pictureProgressLine(done: Int, total: Int, bytes: Long, bytesPerSec: Long): PictureProgressLine {
     val left = (total - done).coerceAtLeast(0)
-    // Floored, so 100% only shows once every picture is in.
-    val percent = if (total <= 0) 0 else if (left == 0) 100 else (done * 100L / total).toInt()
-    val detail = when {
-        waitingForWifi -> WAITING_FOR_WIFI
-        left == 0 || bytesPerSec <= 0 || done <= 0 || bytes <= 0 -> null
-        else -> timeLeft(left * (bytes.toDouble() / done) / bytesPerSec)
-    }
+    val time = if (left == 0 || bytesPerSec <= 0 || done <= 0 || bytes <= 0) null else timeLeft(left * (bytes.toDouble() / done) / bytesPerSec)
     return PictureProgressLine(
         fraction = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f),
-        text = "$percent% · $done of $total · ${tenthsOfMegabytes(bytes)}",
-        detail = detail,
+        // Floored, so 100% only shows once every picture is in.
+        percent = if (total <= 0) 0 else if (left == 0) 100 else (done * 100L / total).toInt(),
+        text = listOfNotNull("$done of $total", time).joinToString(" · "),
     )
 }
 
-/** Whole minutes rounded up; whole hours past an hour. */
+/** Tens of seconds under a minute, whole minutes under an hour, then whole hours; always rounded up. */
 private fun timeLeft(seconds: Double): String {
+    fun said(n: Long, one: String) = if (n == 1L) "1 $one left" else "$n ${one}s left"
     val minutes = kotlin.math.ceil(seconds / 60).toLong()
     return when {
-        seconds < 60 -> "Under a minute left"
-        minutes < 60 -> "About $minutes min left"
-        else -> "About ${(minutes + 59) / 60} h left"
+        seconds <= 50 -> said(kotlin.math.ceil(seconds / 10).toLong().coerceAtLeast(1) * 10, "second")
+        minutes < 60 -> said(minutes, "minute")
+        else -> said((minutes + 59) / 60, "hour")
     }
 }
 

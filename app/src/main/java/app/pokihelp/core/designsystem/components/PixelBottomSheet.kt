@@ -74,6 +74,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Dp
 
 /**
  * Whether a sheet may show for its screen's [state], given whether it [wasShown] already. A sheet is a window of its own: drawn
@@ -98,6 +99,13 @@ private fun rememberSheetShown(): Boolean {
 
 /** The tallest a sheet gets, as a share of the window. */
 private const val SHEET_MAX_SHARE = 0.85f
+
+/** A window lower than this is a phone on its side: its sheets may use the whole height, and are at most [LOW_SHEET_WIDTH] wide (Z12). */
+private val LOW_WINDOW = 480.dp
+private val LOW_SHEET_WIDTH = 480.dp
+
+/** How high and how wide a sheet may be in a window [windowHeight] high. */
+internal fun sheetLimits(windowHeight: Dp): Pair<Dp, Dp> = if (windowHeight < LOW_WINDOW) windowHeight to LOW_SHEET_WIDTH else windowHeight * SHEET_MAX_SHARE to 640.dp
 
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, the scrim, a 3-dash handle; at most [SHEET_MAX_SHARE] of the window high and 640dp wide.
@@ -134,12 +142,15 @@ fun PixelBottomSheet(
     // as the screen under it does (wave 3 item 5: with a density set in code, as the screenshot tests do, it was lost).
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize.height
-    val grow = remember(half, window) { if (half) SheetGrow(window * SHEET_HALF_SHARE, window * SHEET_MAX_SHARE) else null }
-    val maxHeight = with(density) { (grow?.height ?: (window * SHEET_MAX_SHARE)).toDp() }
+    val limits = sheetLimits(with(density) { window.toDp() })
+    val grow = remember(half, window, density) { if (half) SheetGrow(window * SHEET_HALF_SHARE, with(density) { limits.first.toPx() }) else null }
+    val maxHeight = grow?.let { with(density) { it.height.toDp() } } ?: limits.first
+    val maxWidth = limits.second
     ModalBottomSheet(
         onDismissRequest = close,
         modifier = modifier,
         sheetState = sheetState,
+        sheetMaxWidth = maxWidth,
         shape = PixelShapes.c8Top,
         // The pixel chrome (fill, stepped border, handle) is drawn inside the content so it moves with the sheet.
         containerColor = Color.Transparent,
