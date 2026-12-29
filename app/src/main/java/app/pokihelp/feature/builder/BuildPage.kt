@@ -80,12 +80,12 @@ internal fun stepWord(step: BuildStep): String = when (step) {
     BuildStep.SPEED -> "Speed"
     BuildStep.STOPS -> "Stops"
     BuildStep.HELP -> "Help"
-    BuildStep.SUPPORT -> "Jobs"
+    BuildStep.SUPPORT -> "Support"
     BuildStep.GAPS -> "Gaps"
     BuildStep.FINISH -> "Finish"
 }
 
-/** One button of the bar; the last of two is the gold one. [shorter]: what it says where the words don't fit. */
+/** One button of the bar; the last one is gold, unless it only skips or stops. [shorter]: what it says where the words don't fit. */
 internal data class BuildButton(val label: String, val shorter: String? = null, val blocked: String? = null)
 
 /** "Finish it for me" stands on every step; the way on is "Skip" while a step still has something to choose and nothing was chosen. */
@@ -185,7 +185,7 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
                 val main = ui.main?.let { displayName(data, it) }
                 // The finished team is only looked at: a stray tap there must not take somebody out.
                 SixStrip(
-                    shown, data,
+                    shown, data, Modifier.padding(bottom = Spacing.sm), // the items reach below their tiles
                     onTap = { i: Int -> if (battleSpecies(data, shown[i])?.let { displayName(it) } == main) act.onEditSet() else act.onRemove(i) }.takeIf { ui.finished == null && ui.progress == null },
                 ) { if (it == main) "Edit the set of $it" else "Take $it out" }
             }
@@ -211,7 +211,7 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
                         BUILD_NEXT, BUILD_SKIP -> act.onNext
                         else -> act.onSave // also Open team: saved already, so it opens that team
                     }
-                    val gold = b.label != BUILD_STOP && i == bar.lastIndex
+                    val gold = b.label != BUILD_STOP && b.label != BUILD_SKIP && i == bar.lastIndex
                     PixelButton(
                         b.label, action, Modifier.weight(1f), style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = b.blocked == null,
                         spokenText = listOfNotNull(b.label, b.blocked).joinToString(". "), maxLines = 1, shorter = listOfNotNull(b.shorter), pad = 8.dp,

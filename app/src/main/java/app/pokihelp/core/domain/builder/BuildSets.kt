@@ -124,6 +124,8 @@ private fun pointsOf(b: DefaultTeamBrain, s: TeamSlot, tr: Boolean): List<Triple
     fun group(key: String, stats: List<Stat>, idle: String): Triple<String, String, Tone>? {
         val with = stats.filter { s.sp[it] > 0 }
         if (with.isEmpty()) return null
+        // The two points left over after two full stats are for nothing in particular.
+        if (with.sumOf { s.sp[it] } <= SPARE_POINTS && s.sp.total > SPARE_POINTS) return null
         val less = with.fold(s.sp) { acc, st -> withSp(acc, st, 0, b.data.rules.maxSpPerStat, b.data.rules.maxSpTotal) }
         val line = benchmarks(b, s.copy(sp = less), s, tr, 1).firstOrNull()?.let(::plainBenchmark)
         return Triple(key, "${with.joinToString(", ") { "${s.sp[it]} ${NAMES.getValue(it)}" }}: ${line ?: idle}", if (line != null) Tone.GOOD else Tone.INFO)
@@ -139,6 +141,7 @@ private fun pointsOf(b: DefaultTeamBrain, s: TeamSlot, tr: Boolean): List<Triple
 
 private val NAMES = mapOf(Stat.HP to "HP", Stat.ATK to "Attack", Stat.DEF to "Defense", Stat.SPA to "Sp. Atk", Stat.SPD to "Sp. Def", Stat.SPE to "Speed")
 
+private const val SPARE_POINTS = 2
 private val SURVIVES = Regex("Survives (.+): (OHKO|\\dHKO) → (no KO|\\dHKO)")
 private val KNOCKS_OUT = Regex("(OHKO|\\dHKO)s (.+) with (.+) \\(was (no KO|\\dHKO)\\)")
 

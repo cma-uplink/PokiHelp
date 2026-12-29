@@ -128,7 +128,7 @@ private class Steps(
             Reason("set:type", "${inWords(changed.map { it.name })} ${if (changed.size == 1) "becomes" else "become"} ${AbilityEffects.typeAfterAbility(main.ability, changed[0])} through ${main.ability?.let { b.data.abilitiesById[it]?.name }}", tone = Tone.GOOD),
         )
         main.moves.firstOrNull { it.id in LOCK_MOVES }?.let {
-            add(Reason("set:lock", "${it.name} goes on for two or three turns, hits a foe you can't choose and then confuses it", tone = Tone.WARN))
+            add(Reason("set:lock", "${it.name} goes on for two or three turns, hits a foe you can't choose and leaves ${main.name} confused", tone = Tone.WARN))
         }
     }
 

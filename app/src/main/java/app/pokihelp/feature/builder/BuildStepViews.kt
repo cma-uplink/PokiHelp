@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -138,9 +139,8 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
     val slot = ui.slots.firstOrNull { it.speciesId == species }
     AnchorHeader(data, main, slot, act.onChange)
     if (slot == null || slot.moves.all { it == null }) return
-    Text(buildSummary(slot, data), Modifier.padding(bottom = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     SectionLabel("Tap to lock")
-    slot.moves.indices.chunked(2).forEach { pair ->
+    slot.moves.indices.chunked(if (LocalDensity.current.fontScale >= 1.5f) 1 else 2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             pair.forEach { i ->
                 val name = slot.moves[i]?.let { data.movesById[it]?.name }
@@ -206,13 +206,14 @@ private fun SpeedRow(s: SpeedChoice, on: Boolean, onClick: () -> Unit) {
 // ---------------------------------------------------------------- 3: what stops it
 
 /** A type it is weak to with the attacks that bring it: the first two, the rest behind a tap. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StopperRow(s: Stopper) = Column(Modifier.padding(top = Spacing.sm)) {
     var more by rememberSaveable(s.type) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
         TypeChip(s.type)
         Text(if (s.multiplier >= 4.0) "4× damage" else "2× damage", style = MaterialTheme.pokiType.cardTitle)
-        Text("${s.foes.size} of the top bring it", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (s.foes.size == 1) "1 top Pokémon brings it" else "${s.foes.size} top Pokémon bring it", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Column(Modifier.padding(vertical = Spacing.xs)) {
         s.foes.zip(s.damage).take(if (more) Int.MAX_VALUE else 2).forEach { (foe, hit) -> Text("$foe, $hit", style = MaterialTheme.pokiType.body) }
