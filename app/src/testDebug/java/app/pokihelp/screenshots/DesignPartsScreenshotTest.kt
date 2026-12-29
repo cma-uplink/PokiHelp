@@ -61,6 +61,7 @@ class DesignPartsScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun small_2() = part(SMALL_PARTS, "small-2")
     @Test fun small_3() = part(SMALL_PARTS, "small-3")
     @Test fun small_4() = part(SMALL_PARTS, "small-4")
+    @Test fun small_5() = part(SMALL_PARTS, "small-5")
     @Test fun z01a() = part(STATE_PARTS, "z01a-")
     @Test fun z01b() = part(STATE_PARTS, "z01b-")
     @Test fun z01c() = part(STATE_PARTS, "z01c-")

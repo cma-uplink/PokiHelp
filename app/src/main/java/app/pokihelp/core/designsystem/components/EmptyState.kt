@@ -43,10 +43,10 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
  * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
- * takes no taps; pro mode hides it. A null body draws no body line. [room] is kept free all round.
+ * takes no taps; pro mode hides it. A null title or body draws no such line. [room] is kept free all round.
  */
 @Composable
-fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, room: Dp = Spacing.lg, action: (@Composable () -> Unit)? = null) =
+fun EmptyState(pose: BittoPose, title: String?, body: String?, modifier: Modifier = Modifier, room: Dp = Spacing.lg, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier.padding(room), { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
 /**
@@ -81,12 +81,12 @@ private fun BittoArt(pose: BittoPose) {
 private val EMPTY_BODY_WIDTH = 280.dp
 
 @Composable
-private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String?, action: (@Composable () -> Unit)?) {
+private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String?, body: String?, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         art()
-        Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
+        if (title != null) Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
         if (body != null) Text(
-            body, Modifier.widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
+            body, Modifier.padding(top = if (title == null) Spacing.sm else 0.dp).widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         if (action != null) Box(Modifier.padding(top = Spacing.sm)) { action() }
@@ -107,15 +107,15 @@ enum class LoadProblem(val pose: BittoPose, val title: String, val body: String,
 fun LoadProblemState(problem: LoadProblem, onAction: () -> Unit, modifier: Modifier = Modifier) =
     EmptyState(problem.pose, problem.title, problem.body, modifier) { PixelButton(problem.action, onAction, style = PixelButtonStyle.Secondary) }
 
-/** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is. */
+/** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is (null: not known). [divider] false: no line under it (Home). */
 @Composable
-fun OfflineLine(dataFrom: String, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+fun OfflineLine(dataFrom: String?, modifier: Modifier = Modifier, divider: Boolean = true) = Column(modifier.fillMaxWidth()) {
     Row(Modifier.heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelGlyph(Glyphs.watch, height = 11.dp, tint = statusInk(StatusTone.WARN))
         PixelText("Offline")
-        Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (dataFrom != null) Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    PixelDivider()
+    if (divider) PixelDivider()
 }
 
 /** Beside a list with nothing chosen yet (Z13): the mascot and one sentence, in the middle of the empty pane. */

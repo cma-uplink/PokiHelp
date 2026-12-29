@@ -36,7 +36,6 @@ import app.pokihelp.FakeShiny
 import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.components.PICKER_DIALOG_TAG
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SHOW_NORMAL
 import app.pokihelp.core.designsystem.components.SHOW_SHINY
@@ -86,7 +85,7 @@ class PeekShinyTest {
         compose.waitForIdle()
     }
 
-    private val big = hasAnyAncestor(hasTestTag(PICKER_DIALOG_TAG))
+    private val big = hasAnyAncestor(hasTestTag(VIEWER_TAG))
     private fun described(text: String) = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription, listOf(text))
     private fun peek(text: String) = compose.onNode(described(text) and !big)
     private fun big(text: String) = compose.onNode(described(text) and big)
@@ -107,12 +106,12 @@ class PeekShinyTest {
         peek(SHOW_SHINY).performClick()
         peek("Garchomp, shiny").performClick()
         big("Garchomp, shiny").assertIsDisplayed().assertWidthIsAtLeast(240.dp)
-        big(SHOW_NORMAL).performClick()
+        big("Normal").performClick()
         big("Garchomp").assertIsDisplayed()
         // Close leaves the peek as it was.
         big("Close").performClick()
         compose.waitForIdle()
-        compose.onNode(hasTestTag(PICKER_DIALOG_TAG)).assertDoesNotExist()
+        compose.onNode(hasTestTag(VIEWER_TAG)).assertDoesNotExist()
         peek("Garchomp, shiny").assertIsDisplayed()
         assertEquals(true, open)
     }
@@ -134,9 +133,10 @@ class PeekShinyTest {
         peek("Garchomp").assertIsDisplayed()
         compose.onNodeWithText("No shiny picture yet").assertIsDisplayed()
         peek("Garchomp").performClick()
-        big("Garchomp").assertIsDisplayed()
+        // The big view says so in the picture's place; the normal one is a tap away.
         compose.onNode(androidx.compose.ui.test.hasText("No shiny picture yet") and big).assertIsDisplayed()
-        big(SHOW_NORMAL).performClick()
+        big("Normal").performClick()
+        big("Garchomp").assertIsDisplayed()
         compose.onNode(androidx.compose.ui.test.hasText("No shiny picture yet") and big).assertDoesNotExist()
     }
 
@@ -191,7 +191,7 @@ class PeekShinyTest {
             peek(SHOW_NORMAL).assertIsDisplayed()
             peek("Garchomp, shiny").performClick()
             big("Garchomp, shiny").assertIsDisplayed()
-            big(SHOW_NORMAL).assertIsDisplayed()
+            big("Normal").assertIsDisplayed()
             big("Close").performClick()
             compose.waitForIdle()
             closePeek()

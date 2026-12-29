@@ -48,7 +48,7 @@ class MoveRowIconsTest {
         val rows = listOf("core/designsystem/components/MoveRow.kt", "feature/search/SearchRows.kt").map { File(root, it).readText() }
         rows.forEach { src ->
             val body = src.substringAfter(if ("fun SearchMoveRow" in src) "fun SearchMoveRow" else "fun MoveRow(")
-            val type = body.indexOf("MoveTypeTile("); val category = body.indexOf("MoveCategorySymbol(")
+            val type = maxOf(body.substringBefore("MoveCategorySymbol(").indexOf("MoveTypeTile("), body.substringBefore("MoveCategorySymbol(").indexOf("TypeIcon(")); val category = body.indexOf("MoveCategorySymbol(")
             assertTrue(type in 0 until category)
             assertTrue("TypeChip(" !in body.substringBefore("\n}\n").substringBefore("\r\n}\r\n"))
         }

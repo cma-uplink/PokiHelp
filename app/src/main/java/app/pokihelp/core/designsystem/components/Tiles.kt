@@ -42,18 +42,22 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 
-/** A tool on Home: 56dp, its 18dp icon over one line of label. [spoken] is the whole name. */
+/** A tool on Home: 56dp, its 18dp icon over one line of label, or [beside] it where the label needs the width. [spoken] is the whole name. */
 @Composable
-fun ToolTileSmall(icon: IconMeaning, label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, labelStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.pokiType.label) = PixelSurface(
+fun ToolTileSmall(
+    icon: IconMeaning, label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, labelStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.pokiType.label,
+    beside: Boolean = false,
+) = PixelSurface(
     modifier.heightIn(min = 56.dp).semantics { contentDescription = spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.tileFill,
     contentColor = MaterialTheme.colorScheme.onSurface, depth = SlabDepth.Raised, onClick = onClick,
 ) {
-    Column(
-        Modifier.align(Alignment.Center).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    val content: @Composable () -> Unit = {
         AppIcon(icon, null, size = AppIconSize.section)
         Text(label, Modifier.clearAndSetSemantics {}, style = labelStyle, maxLines = 1, softWrap = false)
     }
+    val m = Modifier.align(Alignment.Center).padding(horizontal = 4.dp)
+    if (beside) Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    else Column(m, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
 }
 
 /** A tool in the full list: 56dp, two in a row; its icon in a 20dp column, then the name over one caption. */

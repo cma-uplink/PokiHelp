@@ -102,9 +102,22 @@ class CompareLogicTest {
         val s = matchupSummary(matchupTable(data, sp("garchomp"), sp("dragonite")))
         assertEquals(listOf("Ice", "Dragon", "Fairy"), s.shared)
         assertEquals(3, s.aWeak); assertEquals(4, s.bWeak) // Dragonite is also weak to Rock
-        assertEquals("Both weak to Ice, Dragon, Fairy · Garchomp: 3 weaknesses · Dragonite: 4 weaknesses", matchupSummaryText(s, "Garchomp", "Dragonite"))
+        assertEquals("Both weak to Ice, Dragon and Fairy", sharedWeaknessText(s))
         val r = matchupSummary(matchupTable(data, sp("rotomwash"), sp("garchomp"))) // Levitate: only Grass hurts Rotom-Wash
-        assertEquals("No shared weakness · Rotom-Wash: 1 weakness · Garchomp: 3 weaknesses", matchupSummaryText(r, "Rotom-Wash", "Garchomp"))
+        assertEquals("No shared weakness", sharedWeaknessText(r))
+    }
+
+    /** The table lists only what tells the two apart; the words under it cover every other type once. */
+    @Test fun damageTakenListsDifferencesAndTellsTheRest() {
+        val t = matchupTable(data, sp("garchomp"), sp("dragonite"))
+        val differ = differingRows(t).map { it.type }
+        assertFalse("Ice" in differ); assertTrue("Electric" in differ && "Ground" in differ)
+        val words = sameDamageText(t)
+        assertTrue(words, words.startsWith("Both take ×4 damage from Ice."))
+        assertTrue(words, words.endsWith("Both take normal damage from the other ${t.neutral} types."))
+        t.rows.forEach { assertEquals(it.type, it.type !in differ, it.type in words) }
+        assertEquals("Both take normal damage from the other type.", sameDamageText(MatchupTable(emptyList(), 1)))
+        assertEquals(listOf("", "Ice", "Ice and Fairy", "Ice, Rock and Fairy"), listOf(emptyList(), listOf("Ice"), listOf("Ice", "Fairy"), listOf("Ice", "Rock", "Fairy")).map(::wordList))
     }
 
     @Test fun cellsSayTheWordForTalkBack() {
@@ -133,13 +146,15 @@ class CompareLogicTest {
         assertEquals("×1.25" to "Weak", matchupWord(1.25))
     }
 
-    @Test fun rosterDropsBattleOnlyFormesAndTheExcluded() {
+    /** The same Pokémon as the Dex lists; one that is not in Champions yet is compared from its own page. */
+    @Test fun rosterIsTheDexWithoutTheExcluded() {
         val r = compareRoster(data, exclude = "garchomp").map { it.id }
         assertFalse("garchomp" in r)
         assertFalse("aegislashblade" in r)
         assertTrue("garchompmega" in r) // Megas stay
-        assertTrue("darkraimega" in r) // upcoming stays
+        assertFalse("darkraimega" in r)
         assertTrue("dragonite" in r)
         assertEquals(r.size + 1, compareRoster(data).size)
+        assertEquals(dexRows(data, DexFilters(showForms = true)).species.map { it.id }.toSet(), compareRoster(data).map { it.id }.toSet())
     }
 }

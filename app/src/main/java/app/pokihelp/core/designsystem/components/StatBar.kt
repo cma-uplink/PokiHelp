@@ -27,6 +27,23 @@ fun StatBar(value: Int, modifier: Modifier = Modifier, max: Int = FULL_BASE_STAT
     Canvas(modifier.fillMaxWidth().height(BarHeight)) { drawValueBar(shown(), v, t) }
 }
 
+/** The base stat that fills one side of a [TwoSidedBar]; the few above it are full too. */
+const val FULL_SIDE_STAT = 150
+
+/**
+ * One half of a two-sided bar that compares a stat of two Pokémon: [value] grows from the middle, to the left with [toLeft]. The better side is in the
+ * value colour, the other quiet, and there is no track behind.
+ */
+@Composable
+fun TwoSidedBar(value: Int, better: Boolean, toLeft: Boolean, modifier: Modifier = Modifier, max: Int = FULL_SIDE_STAT) {
+    val ink = if (better) MaterialTheme.pokiColors.value else MaterialTheme.colorScheme.outlineVariant
+    val shown = rememberBarFill((value.toFloat() / max).coerceIn(0f, 1f))
+    Canvas(modifier.fillMaxWidth().height(BarHeight)) {
+        val w = round(size.width * shown())
+        drawRect(ink, Offset(if (toLeft) size.width - w else 0f, 0f), Size(w, size.height))
+    }
+}
+
 /** What a stretch of a stat bar means: the stat itself, Stat Points gained, a +10% nature's gain, or what a -10% nature takes away. */
 enum class BarSegmentKind { BASE, SP, NATURE_UP, NATURE_DOWN }
 

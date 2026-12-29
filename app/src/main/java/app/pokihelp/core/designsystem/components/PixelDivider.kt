@@ -18,8 +18,6 @@ fun PixelDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.col
     HorizontalDivider(modifier.fillMaxWidth(), thickness = 1.dp, color = color)
 }
 
-/** The same line between two panes, as high as its row. */
+/** The same line standing up, between two panes. */
 @Composable
-fun PixelVerticalDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.outlineVariant) {
-    VerticalDivider(modifier, thickness = 1.dp, color = color)
-}
+fun PixelVerticalDivider(modifier: Modifier = Modifier) = VerticalDivider(modifier, thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)

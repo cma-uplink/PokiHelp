@@ -14,7 +14,7 @@ import app.pokihelp.feature.meta.COPIED_MESSAGE
 import app.pokihelp.feature.meta.UNUSABLE_MESSAGE
 import app.pokihelp.feature.ranked.FULL_TOO_OLD
 import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
-import app.pokihelp.feature.teams.TOO_MUCH_SAVED
+import app.pokihelp.feature.backup.TOO_MUCH_SAVED
 import app.pokihelp.feature.teams.share.SCANNER_DOWNLOAD_FAILED
 import app.pokihelp.feature.teams.share.SHARE_FAILED
 import java.io.File

@@ -6,7 +6,6 @@ import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.shouldNotifyUpdate
-import app.pokihelp.core.data.update.whatsNew
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.ui.LaunchTarget
 import kotlinx.coroutines.CancellationException
@@ -108,8 +107,7 @@ class NotifyRun(private val env: NotifyEnv) {
     private suspend fun update() {
         val latest = env.checkUpdate() ?: return
         if (!env.canNotify() || !shouldNotifyUpdate(latest, env.currentVersionCode, env.skippedUpdate(), state.lastNotifiedUpdate)) return
-        val line = whatsNew(latest.notes).firstOrNull() ?: "Tap to see what's new and update"
-        env.post(NotifyKind.UPDATE, "${AppIdentity.APP_NAME} ${latest.versionName} is available", line, LaunchTarget.UpdateDialog(latest.versionCode), NotifyKind.UPDATE.notificationId)
+        env.post(NotifyKind.UPDATE, "${AppIdentity.APP_NAME} ${latest.versionName} is available", "What’s new", LaunchTarget.UpdateDialog(latest.versionCode), NotifyKind.UPDATE.notificationId)
         save(state.copy(lastNotifiedUpdate = latest.versionCode))
     }
 
@@ -122,9 +120,9 @@ class NotifyRun(private val env: NotifyEnv) {
         val fresh = newRegulation(last, file) ?: return
         if (!env.canNotify()) return // announced once it is allowed
         env.post(
-            NotifyKind.REGULATION, "New regulation", regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0),
+            NotifyKind.REGULATION, "New regulation: ${fresh.name.removePrefix("Reg ")}", "Rules and schedule",
             LaunchTarget.Regulation, NotifyKind.REGULATION.notificationId,
-            source = "${file.source} · ${dateText(file.generatedAt)}",
+            source = "${regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0)}\n${file.source} · ${dateText(file.generatedAt)}",
         )
         save(state.copy(lastRegulation = fresh.id))
     }
@@ -145,7 +143,7 @@ class NotifyRun(private val env: NotifyEnv) {
         val sent = state.watchSent.mapNotNull { (k, d) -> runCatching { LocalDate.parse(d) }.getOrNull()?.let { k to it } }.toMap()
         val moves = dailyWatchMoves(current, env.snapshots(doubles), today, env.watched(), sent)
         if (moves.isNotEmpty() && env.canNotify()) {
-            env.post(NotifyKind.WATCHLIST, "Watchlist", watchText(moves, env::nameOf), LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId, env.rankingsSource(doubles))
+            env.post(NotifyKind.WATCHLIST, "Watchlist: ${env.nameOf(moves.first().id)}", watchText(moves, current, env::nameOf), LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId, env.rankingsSource(doubles))
             val stamped = state.watchSent + moves.associate { "${it.id}:${if (it.places > 0) "up" else "down"}" to today.toString() }
             save(state.copy(watchSent = stamped.filterValues { d -> runCatching { LocalDate.parse(d).toEpochDay() >= today.toEpochDay() - WATCH_REPEAT_DAYS }.getOrDefault(false) }))
         }
@@ -167,7 +165,7 @@ class NotifyRun(private val env: NotifyEnv) {
             if (alerts.isEmpty()) { next = next + (t.id to t.memory); continue } // a baseline, a source flip or nothing new: just remember
             if (!env.canNotify()) continue // keep the old memory: announced once it is allowed
             env.post(
-                NotifyKind.TEAMS, "Team alert", threatText(t.name, alerts.map(env::nameOf)), LaunchTarget.Team(t.id, alerts.first()), teamNotificationId(t.id), t.source.ifBlank { null },
+                NotifyKind.TEAMS, t.name, threatText(alerts.map(env::nameOf)), LaunchTarget.Team(t.id, alerts.first()), teamNotificationId(t.id), t.source.ifBlank { null },
             )
             next = next + (t.id to t.memory)
         }

@@ -164,7 +164,7 @@ internal class RowFitCache(private val decide: (rowPx: Int) -> RowFit) {
 /** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
  * corner so it hides little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
-private fun OwnedBadge(modifier: Modifier) = Box(
+internal fun OwnedBadge(modifier: Modifier) = Box(
     modifier.size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
 ) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }

@@ -12,7 +12,7 @@ import org.junit.Test
 class DexRowsTest {
     @Test fun theHeadNamesThePickedColumn() {
         assertEquals("Spe", dexValueHead(DexColumn.SPE))
-        assertEquals(listOf("BST", "Spe", "Atk", "SpA", "Rank"), DexColumn.entries.map(::dexValueHead))
+        assertEquals(listOf("BST", "HP", "Atk", "Def", "SpA", "SpD", "Spe", "Rank"), DexColumn.entries.map(::dexValueHead))
     }
 
     @Test fun rowsStillSpeakTheirValueLabel() {

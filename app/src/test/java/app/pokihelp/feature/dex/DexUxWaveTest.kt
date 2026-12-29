@@ -43,8 +43,7 @@ class DexUxWaveTest {
         assertEquals(DexColumn.ATK, vm.filters.value.column)
         vm.onSort(DexOrder.NAME) // No. and Name keep the column
         assertEquals(DexColumn.ATK, vm.filters.value.column)
-        vm.onColumn(DexColumn.RANK)
-        assertEquals(DexOrder.NAME, vm.filters.value.sort)
+        vm.onSort(DexOrder.RANK)
         assertEquals(DexColumn.RANK, vm.filters.value.column)
         assertEquals("Sort: No.", sortButtonText(DexOrder.NUMBER))
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.core.data.BattleFormat
 import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement
 import app.pokihelp.feature.tracker.PairBody
 import app.pokihelp.feature.ranked.versionStats
@@ -32,10 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.onRoot
 import app.pokihelp.RealData
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.core.data.sprites.SpriteProgress
-import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.CalcContent
 import app.pokihelp.feature.calc.previewCalcState
@@ -51,9 +48,7 @@ import app.pokihelp.feature.home.HomeUiState
 import app.pokihelp.feature.meta.MoversTab
 import app.pokihelp.feature.meta.UsageTab
 import app.pokihelp.feature.meta.usageRowFit
-import app.pokihelp.feature.settings.DataCheckState
 import app.pokihelp.feature.settings.SettingsContent
-import app.pokihelp.feature.settings.offlineStatus
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamsContent
 import app.pokihelp.feature.teams.page.ItemPickerPreview
@@ -79,6 +74,7 @@ import org.hamcrest.Description
 import org.hamcrest.TypeSafeMatcher
 import org.junit.Test
 import org.robolectric.annotation.Config
+import app.pokihelp.feature.settings.SettingsActions
 
 /**
  * Accessibility Test Framework checks (the same checks as Android's Accessibility Scanner: touch target size, spoken labels,
@@ -142,12 +138,7 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun movePickerFilters() = check { MovePickerPreview(look.dark, filtersOpen = true, filters = MoveFilters(category = "Physical", marks = setOf(MoveMark.STAB))) }
     @Test fun naturePicker() = check { NaturePickerPreview(look.dark) }
     @Test fun settings() = check {
-        SettingsContent(
-            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", DataCheckState.Idle, UpdateState.Idle, true, "0.2.0",
-            {}, {}, {}, {}, reducedMotion = false, onReducedMotion = {}, haptics = true, onHaptics = {}, sounds = false, onSounds = {},
-            pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
-            onOpenUpdate = {},
-        )
+        SettingsContent(settingsSample, SettingsActions())
     }
     @Test fun metaUsage() = check {
         UsageTab(ScreenFixtures.metaState, RealData.data, rememberLazyListState(), usageRowFit(ScreenFixtures.CONTENT_DP, look.fontScale), false, {}, {}, "", {}, 0, {}, {})

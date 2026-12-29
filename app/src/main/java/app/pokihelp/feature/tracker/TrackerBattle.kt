@@ -214,7 +214,7 @@ internal fun BattlePage(
     }
     openMon?.let { r -> MonCard(data, st, r, calls) { openMon = null } }
     pair?.let { k -> live?.let { PairSheet(data, it, k / 10, k % 10, calls::openCalc) { pair = null } } }
-    if (discarding) ConfirmDialog("End without saving?", "End", { discarding = false; calls.discard() }, { discarding = false }, "This game does not go to the match log.", delete = true, deleteIcon = false)
+    if (discarding) ConfirmDialog("End without saving?", "End", { discarding = false; calls.discard() }, { discarding = false }, "This game does not go to the match log.", delete = true, bin = false)
 }
 
 /** 56dp: the game and turn, what is on the field with its turns left, and "End". */

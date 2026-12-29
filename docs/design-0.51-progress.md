@@ -33,7 +33,9 @@ Everywhere else the app's own rules and limits stay (list below).
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
 | 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
-| 2 to 13 | Batches 1 to 12 | not started |
+| 2 | Batch 1, Home | built, review findings being fixed (branch design-b1) |
+| 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
+| 4 to 13 | Batches 3 to 12 | in work in their own branches design-b3, b4, b5, b9, b11, b12; 6, 7, 8 and 10 not started |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
@@ -114,37 +116,70 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| H1 | H1-home | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Battle row and last calc row together; today one row only. Taps go to Defense and Threats. Percent with change needs Smogon data. | no |
-| H1 | H1-home-font-1.3 | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same changes as H1; tools already fall to two columns at large text. | no |
-| H1 | H1-home-tablet | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt, ui/PokiHelpAppUi.kt | change | Rail exists; Home is one capped column today, the two panes that scroll separately are a new layout. | no |
-| H1a | H1a-home-no-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same text and three buttons; mascot 74 instead of 48 and a new card layout. | no |
-| H1b | H1b-home-one-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | restyle | State and text exist: no open weakness, answers all top threats. | no |
-| H1c | H1c-home-loading | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Today one six-line skeleton card and no tools; design draws tools at once and shaped skeletons after 200 ms. | no |
-| H1d | H1d-home-teams-error | feature/home/HomeScreen.kt, feature/home/HomeViewModel.kt | needs logic | Error state exists without retry; "Try again" needs a reload of the team store from Home. | no |
-| H1e | H1e-home-offline | feature/home/HomeScreen.kt, core/designsystem/Online.kt | new | No offline line on Home; rememberOnline and the data date exist. Hide the update card while offline. | no |
-| H2 | H2-whats-new | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Notes have no New, Better, Fixed groups and no version dates; the parser ends a release at any other heading. | no |
-| H2a | H2a-whats-new-version-open | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Older versions open all together today; opening one is simple, but its groups and date do not exist. | no |
-| H2b | H2b-whats-new-no-notes | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | change | Text differs; a version without notes shows the newest notes today, so this state rarely appears. Dates are missing. | no |
-| H3 | H3-format | ui/PokiHelpAppUi.kt, feature/regulation/RegulationLogic.kt | change | Bottom sheet becomes a pop-up; regulation dates exist but are not shown here, and an end date can be missing. | no |
-| H4 | H4-search | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | change | Tips differ; app keeps 8 recent searches and also shows a Recent Pokémon shelf that the board lacks. | no |
-| H4a | H4a-search-results | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt, feature/dex/DexViewModel.kt | needs logic | Teams match by name only, not by member; "Show all" opens only the Pokémon tab; three-row limit and usage order missing. | no |
-| H4b | H4b-search-nothing | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | restyle | Same state and text. | no |
-| H5a | H5a-first-run-format | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | "Continue" becomes "Next", cards get pictures, and Back goes one step back instead of accepting the answer. | no |
-| H5b | H5b-first-run-detail | feature/firstrun/ViewChoiceScreen.kt, feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | Previews get items, usage and change as fixed samples; pictures are not downloaded yet at this point. | no |
-| H5c | H5c-first-run-pictures | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | App measured 18 MB and shows the picture count; board says 16 MB. "Later" loses "Wi-Fi only". | no |
-| H6a | H6a-tour-best-6 | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Tap on the lit control means Next; today the overlay swallows taps. The place line and step squares go away. | no |
-| H6b | H6b-tour-check-gaps | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | needs logic | Card points at the Teams tab today; design opens a team page and lights the real button, which the tour cannot do. | no |
-| H6c | H6c-tour-calc | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Same step; text, tap behaviour and the missing Skip on the last card differ. | no |
-| H7a | H7a-update-available | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/UpdatePrompt.kt | change | Later asks again after 3 days, not once per version; five notes instead of three; no New group; mascot goes away. | no |
-| H7b | H7b-update-downloading | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/ApkUpdater.kt | needs logic | Dialog exists; the progress notification while hidden does not. Seconds left and the walking mascot go away. | no |
-| H7c | H7c-update-ready | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | State exists. | no |
-| H7d | H7d-update-permission | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | State exists and installing already continues by itself after permission. | no |
-| H7e | H7e-update-failed | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | change | App shows the exact reason, Later, Skip, and a version with only "Release page"; the board has fewer parts. | no |
-| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | Two extra paragraphs go away. Report opens a GitHub issue today; the handoff says the mail app. | no |
-| H9a | H9a-launch | ../../../res/values/themes.xml, ../../../res/drawable | change | Splash shows another picture today; the orb at 128 replaces it. | no |
-| H9b | H9b-app-icon | ../../../res/drawable/ic_launcher_background.xml, ../../../res/mipmap-anydpi-v26/ic_launcher.xml | restyle | Adaptive and monochrome layers exist; the background is dark green now instead of navy. | no |
-| H9c | H9c-widget | widget/MetaNowWidget.kt, widget/WidgetLogic.kt | needs logic | Changes per Pokémon, five columns, a 4 by 1 size and new taps are missing; the obligatory credit is not drawn. | no |
-| H9d | H9d-notifications | core/notify/NotifyRun.kt, core/notify/Notifier.kt, feature/ranked/SeasonReminderReceiver.kt | change | All six kinds exist; titles and texts differ. Watchlist speaks in rank places, because live data has no percentages. | no |
+| H1 | H1-home | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Movers show the rank and the places moved; a percent only with labelled Smogon data. The credit keeps its full wording, so it takes two lines. In the app the mascot stands in the header of the first team card, about 58 dp wide, and once per start a bubble lies over the sprites for 4 seconds; the card is as high as drawn. The mascot goes at large text. | yes |
+| H1 | H1-home-font-1.3 | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | The grade letter keeps its size at large text. | yes |
+| H1 | H1-home-tablet | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt, ui/PokiHelpAppUi.kt | change | A row opens its page full width beside the rail, not in the right pane. | yes |
+| H1a | H1a-home-no-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same; the mascot is drawn at a whole pixel scale, 64 dp in its 74 dp box. | yes |
+| H1b | H1b-home-one-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | restyle | Same, the mascot too. | yes |
+| H1c | H1c-home-loading | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same. The blocks fade between full and 55% strength; at full strength they match. | yes |
+| H1d | H1d-home-teams-error | feature/home/HomeScreen.kt, feature/home/HomeViewModel.kt | needs logic | Same. "Try again" reads the team store again. | yes |
+| H1e | H1e-home-offline | feature/home/HomeScreen.kt, core/designsystem/Online.kt | new | Same. | yes |
+| H2 | H2-whats-new | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | "Send feedback" stays as a link at the end of the sheet, so the sheet is taller. | yes |
+| H2a | H2a-whats-new-version-open | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Same as H2. | yes |
+| H2b | H2b-whats-new-no-notes | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | change | Same as H2. | yes |
+| H3 | H3-format | ui/PokiHelpAppUi.kt, feature/regulation/RegulationLogic.kt | change | The page behind follows H1. The dates come from the data and are left out when it has none. | yes |
+| H4 | H4-search | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | change | Recent Pokémon stays, under the tips. | yes |
+| H4a | H4a-search-results | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt, feature/dex/DexViewModel.kt | needs logic | The value is the live rank, not a percent. "Show all" for moves, abilities, items, tools and teams opens the rest in place. Descriptions are the app's own, longer ones, on up to two lines. | yes |
+| H4b | H4b-search-nothing | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | restyle | Same; mascot 64 dp. | yes |
+| H5a | H5a-first-run-format | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | Same; mascot 64 dp. | yes |
+| H5b | H5b-first-run-detail | feature/firstrun/ViewChoiceScreen.kt, feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | The samples show rank and places instead of percent. | yes |
+| H5c | H5c-first-run-pictures | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | 18 MB, the measured size, where the board has 16 MB. | yes |
+| H6a | H6a-tour-best-6 | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | The card stands about 2 dp lower. With a team saved there is no Best 6 button on Home, so the card points at "All tools". | yes |
+| H6b | H6b-tour-check-gaps | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | needs logic | The page behind belongs to the team batch. | yes |
+| H6c | H6c-tour-calc | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Same as drawn, the card about 1 dp lower. | yes |
+| H7a | H7a-update-available | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/UpdatePrompt.kt | change | "Later" stays 3 days (owner's rule). | yes |
+| H7b | H7b-update-downloading | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/ApkUpdater.kt | needs logic | Same; no time left any more. While hidden, a silent notification shows the progress. | yes |
+| H7c | H7c-update-ready | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. The step "Installing" has no board and stays. | yes |
+| H7d | H7d-update-permission | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. | yes |
+| H7e | H7e-update-failed | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | change | The exact reason stays above "Your version still works". Without a retry only a gold "Release page" is shown. | yes |
+| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | "Report bug" opens the Last crash page (S6), where the log can be read and sent as a GitHub issue (owner's rule), not mail. | yes |
+| H9a | H9a-launch | ../../../res/values/themes.xml, ../../../res/drawable | change | Same drawing as the app icon. | yes |
+| H9b | H9b-app-icon | ../../../res/drawable/ic_launcher_background.xml, ../../../res/mipmap-anydpi-v26/ic_launcher.xml | restyle | Text and picture of H9b disagree: the text says orb 72 of 108, the picture draws it at 48 of the 72 a launcher shows. The app follows the picture, because it is what the owner saw. Compared in app/build/boards/icon-compare.png, not on a phone. | yes |
+| H9c | H9c-widget | widget/MetaNowWidget.kt, widget/WidgetLogic.kt | needs logic | The credit line stays, so the pictures stand higher. Changes are places. The loading picture is one layout for both sizes: at 4 × 1 the blocks are smaller with the bar under them, and a grey bar stands for the format, which is not known yet. | yes |
+| H9d | H9d-notifications | core/notify/NotifyRun.kt, core/notify/Notifier.kt, feature/ranked/SeasonReminderReceiver.kt | change | Texts done and tested, with the small orb of the board; Android draws the notification itself, so there is no picture to compare. | no |
+
+### Batch 1: differences and notes
+
+Compared: 30 of 31. H9d has no picture of its own.
+
+General
+- The mascot is always drawn at a whole pixel scale: 64 dp where a board has 74 dp. In dark mode it has a grey outline.
+- Live data has ranks and places only, so every percent of a board is a rank or places in the app.
+
+Kept, on no board
+- The mascot in the header of the first team card on Home. The board tests leave it out; extra pictures show it (H1-home-mascot, H1b-home-one-team-mascot, also at 1.3x and 320 dp).
+- "Back to" the last Pokémon on Home, when there is neither a battle nor a calculation to go back to.
+- The winner's record and "Copy team": on the tournament page, one tap from Home.
+- Search: recent Pokémon, the filter chips, "Open in Dex" and "Pokémon with" an ability.
+- Updates: the installing step and the exact reason of a failure. The cross on a failure means "Later".
+- "Send feedback": at the end of What's new.
+
+Gone
+- The walking mascot in the update pop-up, the format question as a bottom sheet, the time left of a download, the names in the widget (still spoken).
+
+Widget and notifications
+- A tap on an old date in the widget loads new data there ("Loading…" while it does). A fresh date opens Data status, as before; anywhere else opens Movers.
+- A taller widget shows more rows of five. Some launchers round its corners.
+- A watchlist alert and the widget open Meta on Movers.
+
+For other batches
+- `HideBottomBar()` (ui/PokiHelpAppUi.kt) hides the bar on a full page. The slot editor uses it; the foe set page of the Damage tab does not yet.
+- "Show all" in Search can open the Dex lists once batch 2 is merged.
+- Search opens a move with the Dex's sheet; batch 2 makes its own callable from there.
+- The share cards carry the new app icon at one or two pixels a cell; the V7 boards draw a small orb: batch 8.
+
+Not checked
+- Nothing was run on a device or emulator: the launch picture on a real start, the widget in a launcher, real notifications and a real update.
 
 ## 2. Dex, lists, filters (31)
 
@@ -152,37 +187,55 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| D1 | D1-dex-pokemon | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Nearly the same; search hint with the count, types beside the name and the form tag move. | no |
-| D1 | D1-dex-pokemon-font-1.3 | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Same small changes as D1 at large text. | no |
-| D1 | D1-dex-pokemon-tablet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, ui/Panes.kt | change | List with the page beside it exists; the list uses two grid columns when expanded, the design one. | no |
-| D1a | D1a-dex-filtered | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Active filters wrap over several lines today; design keeps one line with a count for the rest. | no |
-| D1b | D1b-dex-pro-mode | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | new | No Dex row with all six stats exists; the pro switch and the stats do. | no |
-| D1c | D1c-dex-nothing-found | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Clear filters also clears the search text today; design keeps it and counts the filters. | no |
-| D1d | D1d-dex-favourites-empty | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Same text; the app's "Show all" button is not drawn. | no |
-| D1e | D1e-dex-loading | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Whole-screen skeleton today; design keeps the controls and draws skeleton rows only. | no |
-| D2 | D2-dex-moves | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | One Filters button becomes three chips; a row opens the move page instead of the sheet. | no |
-| D3 | D3-dex-abilities | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/DexListLogic.kt | change | Holder count per row is new but can be counted; the "Not in Champions yet" tag is not drawn. | no |
-| D4 | D4-dex-items | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/teams/page/ItemCategories.kt | needs logic | Item usage across the format exists only in Smogon data, not live. Categories exist, but only in the team item picker. | no |
-| D5 | D5-dex-sort | feature/dex/DexListLogic.kt, feature/dex/DexControls.kt | needs logic | Low or high order and sorting by HP, Defense and Sp. Def do not exist. The separate Column choice goes away. | no |
-| D6 | D6-dex-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Same entries; adds current values, switches, Clear in the header and a live count button. | no |
-| D7 | D7-dex-stat-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | change | App also has base stat total and allows 0 to 255; hold to repeat is missing; several stat filters are not drawn. | no |
-| D8 | D8-dex-name-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | needs logic | Percentages for moves and abilities exist only in Smogon data; live data gives only an order. | no |
-| D8a | D8a-dex-name-filter-results | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | needs logic | Search works with six matches; percentages are missing with live data. | no |
-| D9a | D9a-type-picker-one | core/designsystem/components/TypePickerSheet.kt | change | One tap picks and closes; today Done is needed. | no |
-| D9b | D9b-type-picker-two | core/designsystem/components/TypePickerSheet.kt | restyle | Same picker and count; the picked look becomes ink instead of the type colour. | no |
-| D10 | D10-move-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | Today an action sheet opens other sheets; design has all parts in one sheet with a count button. | no |
-| D10a | D10a-move-filter-type-open | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, core/designsystem/components/TypePickerSheet.kt | change | Type part opens in place instead of in its own sheet. | no |
-| D10b | D10b-move-filter-kind-open | feature/dex/MoveKinds.kt, feature/dex/DexScreen.kt | needs logic | Spread, Pivoting, Redirection and Speed control are no kinds today; most of the app's 15 kinds are not drawn. | no |
-| D11 | D11-move-page | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | Learners are sorted by number without shares; usage share per learner, highest first, is missing. | no |
-| D11a | D11a-move-half-sheet | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | Same missing learner shares as D11; the sheet itself exists. | no |
-| D12 | D12-ability-page | feature/dex/AbilityPage.kt, feature/dex/DexListLogic.kt | needs logic | Holders are sorted by number without shares; share per holder, highest first, is missing. | no |
-| D12a | D12a-ability-no-holders | feature/dex/AbilityPage.kt | restyle | Same text exists. | no |
-| D13 | D13-item-page | feature/dex/ItemPage.kt | change | Users with share exist, but only from the 20 most used Pokémon, sorted by usage times share. | no |
-| D14 | D14-compare-choose | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Same words; Change opens a picker today, design empties the side and shows the list in the page. | no |
-| D15 | D15-compare-result | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Adds stat differences and a shared weakness line; the app's abilities card and "who is faster" sentence are not drawn. | no |
-| D15 | D15-compare-result-tablet | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Two columns exist; content changes as in D15. | no |
-| D16 | D16-picture-viewer | feature/dex/SpriteViewer.kt | change | Pop-up card becomes full-screen dark with pinch, double tap and swipe down. Gender pictures exist only as separate forms. | no |
-| D16a | D16a-picture-viewer-no-shiny | feature/dex/SpriteViewer.kt, core/designsystem/components/ShinySprite.kt | restyle | "No shiny picture yet" exists; the app also has a separate "Couldn't load" text. | no |
+| D1 | D1-dex-pokemon | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Data only. | yes |
+| D1 | D1-dex-pokemon-font-1.3 | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | The mode button reads "Doubles" and the tabs are 8 dp taller at this size (shell). | yes |
+| D1 | D1-dex-pokemon-tablet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, ui/Panes.kt | change | One list column, 440 wide, ink row for the open Pokémon. The top bar still spans both panes (shell); the page pane is batch 3 and was not drawn. | yes |
+| D1a | D1a-dex-filtered | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Data only. Every filter chip can be removed; the ones that do not fit are behind "+N". | yes |
+| D1b | D1b-dex-pro-mode | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | new | Data only. | yes |
+| D1c | D1c-dex-nothing-found | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | The mascot art is a little smaller inside its 74 dp box. | yes |
+| D1d | D1d-dex-favourites-empty | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | As D1c. The app's "Show all" button stands under the text; the board has none. | yes |
+| D1e | D1e-dex-loading | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | The hint has no count before the data is read. | yes |
+| D2 | D2-dex-moves | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | Data only: every move, A to Z. | yes |
+| D3 | D3-dex-abilities | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/DexListLogic.kt | change | Captions are the game data's own text; one not in Champions says so there. | yes |
+| D4 | D4-dex-items | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/teams/page/ItemCategories.kt | needs logic | A percentage only with Smogon data; live data shows the place ("#4") under "Rank". | yes |
+| D5 | D5-dex-sort | feature/dex/DexListLogic.kt, feature/dex/DexControls.kt, feature/dex/DexSheets.kt | needs logic | One closed line at the end, "Shown value", keeps the app's own choice of the right column; the pop-up is that much taller. | yes |
+| D6 | D6-dex-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Data only. | yes |
+| D7 | D7-dex-stat-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | change | A "Total" link beside the X keeps the base stat total filter; stat filters already set are chips at the top. | yes |
+| D8 | D8-dex-name-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | needs logic | The list goes on past six moves and scrolls. Percentages only with Smogon data, else places. | yes |
+| D8a | D8a-dex-name-filter-results | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | needs logic | As D8. | yes |
+| D9a | D9a-type-picker-one | core/designsystem/components/TypePickerSheet.kt | change | Data only. | yes |
+| D9b | D9b-type-picker-two | core/designsystem/components/TypePickerSheet.kt | restyle | Data only. | yes |
+| D10 | D10-move-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | Data only. | yes |
+| D10a | D10a-move-filter-type-open | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, core/designsystem/components/TypePickerSheet.kt | change | Data only. | yes |
+| D10b | D10b-move-filter-kind-open | feature/dex/MoveKinds.kt, feature/dex/DexScreen.kt | needs logic | One part is open at a time, as the board says; the app's other kinds follow the six drawn. A kind without a move is disabled. | yes |
+| D11 | D11-move-page | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | The description is the game data's own text. Shares name their source under the list. | yes |
+| D11a | D11a-move-half-sheet | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | As D11. The page behind it is batch 5. | yes |
+| D12 | D12-ability-page | feature/dex/AbilityPage.kt, feature/dex/DexListLogic.kt | needs logic | As D11. | yes |
+| D12a | D12a-ability-no-holders | feature/dex/AbilityPage.kt | restyle | Data only. | yes |
+| D13 | D13-item-page | feature/dex/ItemPage.kt | change | As D11. A "?" in the bar, which the board lacks: it explains where the percentages come from, and no board says that. | yes |
+| D14 | D14-compare-choose | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Data only. The list and its number are the Dex's own. | yes |
+| D15 | D15-compare-result | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Damage rows stay sorted worst first; the type column is 108 wide instead of 112, so both words fit at 360. "Abilities and change" is a closed section at the end. | yes |
+| D15 | D15-compare-result-tablet | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | As D15. | yes |
+| D16 | D16-picture-viewer | feature/dex/SpriteViewer.kt | change | Garchomp has no separate female picture in the data, so that row is absent, and it has a third form. The type chips of the form shown stand over the frame. | yes |
+| D16a | D16a-picture-viewer-no-shiny | feature/dex/SpriteViewer.kt, core/designsystem/components/ShinySprite.kt | restyle | As D16. | yes |
+
+**Batch 2: differences and notes**
+
+- Everywhere: the type and category pictures are the app's own drawings, shaded a little differently from the boards; a sub page's title starts 4 dp further right (shell).
+- Usage: live data has only ranks and places, so a format-wide percentage shows only with Smogon data. How often a Pokémon's own sets run a move, ability or item is in both sources; the source is named under the list.
+- Filters set in the pop-ups live in their own saved field, not in the search text. Filters typed in the search ("spe>100") still work, count and show as chips. "Clear" keeps a typed name.
+- Sort: a stat or usage order also picks the right column; Dex number and Name keep the last one. "Shown value" in the Sort pop-up picks the column on its own.
+- Items: "Popular" is the 30 most held items; a typed name finds any item, and the chip is disabled while one is typed. Without usage every item shows.
+- New move kinds: Spread, Pivoting, Redirection, Speed control. All 15 older kinds stay after them.
+- Kept, and where it is now: base stat total filter (link "Total" in the stat pop-up); Compare's change buttons, "who is faster" sentence and abilities (closed section "Abilities and change"); how two types combine (help); "Not in Champions yet" for abilities and items (first words of the caption, and on their pages); "Upcoming" note (picture viewer and rows).
+- Compare: types that hit both alike, but not for normal damage, are told in words under the list.
+- Picture viewer: pinch, drag, double tap, swipe down. "Male / Female" shows only for Pokémon with two forms in the data. More than four forms become a chip row. The type chips stand over the frame.
+- Wide windows: the chips of the Pokémon and Moves tabs stand beside the search field when it keeps 200 dp. No board shows it; the list pane of D1 is too narrow for it.
+- Small windows with large text: a row's tag and value take their short form ("+2", "31%") before a name is cut.
+- Compare lists the same Pokémon as the Dex. One that is not in Champions yet can no longer be chosen there, but Compare still opens from its own page.
+- Expanding Force counts as Spread; its note says "on Psychic Terrain". A status move's spread note names no power.
+- While the game data loads, the Dex is one screen with the loaded one: the search, the keyboard and an open sheet stay.
+- Not checked: a real phone, TalkBack by ear, live data on a device.
 
 ## 3. Pokémon page (36)
 
@@ -619,47 +672,96 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| S1 | S1-settings | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | All rows exist except Backup (says 'Coming later') and Credits as a link; Suggestions moves up, boxes go. | no |
-| S1 | S1-settings-font-1.3 | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | Follows S1; controls already go under the name when they don't fit. | no |
-| S1 | S1-settings-tablet | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, ui/Panes.kt | new | No two-pane Settings today; sections left, chosen section right. | no |
-| S1a | S1a-settings-pictures-running | feature/settings/PictureProgress.kt, feature/settings/SettingsScreen.kt | needs logic | Progress, time left and Stop exist. Missing: Android notification while downloading. | no |
-| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | App update row exists. Missing: 'new data found' step with Load; the check loads data by itself. | no |
-| S1c | S1c-settings-check-states | feature/settings/SettingsScreen.kt | restyle | Checking, up to date and failed states exist for app and data. | no |
-| S1d | S1d-settings-alerts-off | feature/settings/SettingsScreen.kt | change | Row exists at the end of the group, moves to the top. App refuses to switch on while Android blocks. | no |
-| S2 | S2-dont-suggest-list | feature/settings/DontSuggest.kt | change | Exists as a dialog (0.50.0, merged in rd-int); becomes a page with sprites. App also lists moves and items. | no |
-| S2a | S2a-dont-suggest-empty | feature/settings/DontSuggest.kt | change | Empty text exists; becomes a page state. | no |
-| S2b | S2b-dont-suggest-too-many | feature/settings/DontSuggest.kt, feature/teams/brainui/FewPicksNote.kt | change | Warning exists on the builders only; add to the list, link from the note. | no |
-| S2c | S2c-dont-suggest-removed | feature/settings/DontSuggest.kt | change | Remove exists; Undo exists only when blocking, not in this list. | no |
-| S2d | S2d-dont-suggest-clear | feature/settings/DontSuggest.kt | restyle | Question before clearing exists; main button must lose its gold. | no |
-| S3 | S3-data-status | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | Exists; Try again only where something is wrong. Order of groups same, footer moves. | no |
-| S3a | S3a-data-status-open | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | needs logic | Rows open today with text lines. Missing: size of each source on the phone. | no |
-| S3b | S3b-data-status-fetched | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | Once-a-day limit, wait time and disabled button exist; note moves under the button. | no |
-| S4 | S4-backup | feature/teams/TeamDataUi.kt, feature/teams/TeamsScreen.kt, feature/settings/SettingsScreen.kt | change | Both actions exist in the Teams menu only; add to Settings. | no |
-| S4a | S4a-backup-restored | feature/teams/TeamBackup.kt, feature/teams/BackupExtras.kt | needs logic | Today one message text. Missing: backup date in the file and doubles counted outside teams. | no |
-| S4b | S4b-backup-wrong-file | feature/teams/TeamDataUi.kt, feature/teams/TeamsViewModel.kt | change | Today a message; becomes a sheet with 'Choose another file'. | no |
-| S4c | S4c-data-damaged | feature/teams/TeamDataUi.kt, feature/teams/TeamsScreen.kt | needs logic | Missing: start-up check over all stores. Today each screen has its own Start fresh; damaged file is kept. | no |
-| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Sheet exists but opens a GitHub issue. Missing: mail address and mail text, crash log offer. | no |
-| S6 | S6-last-crash | feature/settings/LastCrashRow.kt | change | Exists as a dialog with Report bug, Copy, Clear; becomes a page. | no |
-| S7 | S7-terms | feature/settings/LegalScreen.kt, assets/legal/terms.md | restyle | Page and real text exist; keep the app's text, board text is a placeholder. | no |
-| S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | Page and real text exist; keep the app's text, board text is a placeholder. | no |
-| S8 | S8-credits | feature/settings/CreditsSection.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Today inside Settings, grouped by licence; becomes a page. Font entry on the board is not in the notices. | no |
-| Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | SkeletonRows exists; match real row places and wait 200 ms. | no |
-| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | SkeletonCard exists; real frame and same height as loaded are new. | no |
-| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Title and close exist; skeleton body inside pop-ups to be made common. | no |
-| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Online check is used on Meta only; one common line on every live-data page is new. | no |
-| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Per-screen error states exist with different words; one common page and row. | no |
-| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Separate texts exist (Team, Pokémon, Move, Item not found); 'Go to Home' button is new. | no |
-| Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Exists, 56 high; 48 high, swipe to close and one common host are new. | no |
-| Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Exists with Undo; app times are 10 s or until dismissed, design 8 s. | no |
-| Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | unsure: no keyboard rule found in the snackbar component; place depends on each screen. | no |
-| Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Sheet exists; text lines become at most five marked rows and a drawn example. Settings help alone has eight. | no |
-| Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Dialog exists; most questions use ActionSheet today and move to it. | no |
-| Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Delete questions use ActionSheet with a destructive row; becomes the dialog. | no |
-| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | No menu at the row; long press opens the peek card or an action sheet with these actions. | no |
-| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | No pull-to-refresh anywhere; refresh calls exist, limited to once a day. | no |
-| Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | PixelTextBox has no error state; only separate texts in some sheets. | no |
-| Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | Typing SP exists; limit beside the box and select-all follow one shared look. | no |
-| Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | disabledReason exists: caption under the button, spoken by TalkBack. | no |
-| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | Rail and one pane exist; one-line top bar and sheets at most 480 wide are new. | no |
-| Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | PageBesideEmpty exists for Pokémon and teams; mascot and wording change. | no |
-| Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Long press on a type symbol shows its name already. | no |
+| S1 | S1-settings | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, feature/settings/SettingsPage.kt | change | The "?" with the help stays in the top bar. The section icons are the app's own art. | yes |
+| S1 | S1-settings-font-1.3 | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | Same as S1; the space under a section label is a few dp larger. | yes |
+| S1 | S1-settings-tablet | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, ui/Panes.kt | new | Same as S1. | yes |
+| S1a | S1a-settings-pictures-running | feature/settings/PictureProgress.kt, core/data/sprites/PictureNotice.kt | needs logic | Same. A quiet notification shows the progress while the app is in the background. | yes |
+| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | Same. After Load the row says "Up to date". Only the button in Settings asks first; the check every 6 hours still loads by itself. | yes |
+| S1c | S1c-settings-check-states | feature/settings/SettingsScreen.kt | restyle | Same. | yes |
+| S1d | S1d-settings-alerts-off | feature/settings/SettingsScreen.kt | change | Same. The switches keep the choice while Android blocks. | yes |
+| S2 | S2-dont-suggest-list | feature/settings/DontSuggest.kt | change | Moves and items keep their own groups in the list. | yes |
+| S2a | S2a-dont-suggest-empty | feature/settings/DontSuggest.kt | change | Same; the mascot is 64 dp. | yes |
+| S2b | S2b-dont-suggest-too-many | feature/settings/DontSuggest.kt, feature/teams/brainui/FewPicksNote.kt | change | Same. The note on the team builders opens this list. | yes |
+| S2c | S2c-dont-suggest-removed | feature/settings/DontSuggest.kt | change | Same. | yes |
+| S2d | S2d-dont-suggest-clear | feature/settings/DontSuggest.kt | restyle | Same. | yes |
+| S3 | S3-data-status | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | No "Tournament results" row under Live data: the app has no such live source. Tournament teams are under the app data files. | yes |
+| S3a | S3a-data-status-open | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | needs logic | Same. | yes |
+| S3b | S3b-data-status-fetched | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | The open row also shows its facts. | yes |
+| S4 | S4-backup | feature/backup/BackupHost.kt, feature/backup/BackupFlow.kt | change | One caption more under the rows: what the file has, and that Restore removes nothing. With a damaged file on the phone there is a third row, "Save the damaged file". | yes |
+| S4a | S4a-backup-restored | feature/backup/BackupHost.kt, feature/backup/RestoreRows.kt, feature/teams/BackupExtras.kt | needs logic | A file from an older version has no date and says "Backup restored". | yes |
+| S4b | S4b-backup-wrong-file | feature/backup/BackupHost.kt | change | Same. | yes |
+| S4c | S4c-data-damaged | feature/backup/BackupHost.kt, feature/backup/Damage.kt | needs logic | Same; behind it is the loading picture of Home. Under the two buttons there is the link "Save the damaged file", and the "Start fresh" question says where to save it later. | yes |
+| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Opens a GitHub issue, not a mail (owner answer 6). A caption says that it opens a public issue and that Problem adds the Android version and phone model. The crash log switch shows only when there is a log. | yes |
+| S6 | S6-last-crash | feature/settings/LastCrash.kt, core/crash/CrashNotice.kt | change | No "?": a caption under the log says that it stays on the phone and that "Report bug" opens a public GitHub issue. | yes |
+| S7 | S7-terms | feature/settings/LegalScreen.kt, assets/legal/terms.md | restyle | The app's real text, which is longer and has bullets. | yes |
+| S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | The app's real text, which is longer and has bullets. | yes |
+| S8 | S8-credits | feature/settings/CreditsScreen.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Lists the real notices, the own pixel font among them, with the full licence texts. | yes |
+| Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | Same; the board shows a paler moment of the pulse. | yes |
+| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. | part ready, not on its pages yet |
+| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. | part ready, not on its pages yet |
+| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Same. The shared line is on Home; other pages take it with their batch. | yes |
+| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
+| Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
+| Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | The keyboard is the phone's own. | yes |
+| Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Same; the sheet is a few dp taller. | yes |
+| Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
+| Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
+| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. | part ready, not on its pages yet |
+| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | The shared part only. | part ready, not on its pages yet |
+| Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | Same. | yes |
+| Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | The keyboard is the phone's own. | yes |
+| Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | Same. | yes |
+| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | The shared part only. | part ready, not on its pages yet |
+| Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | Same; the mascot is 64 dp. | yes |
+| Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Same. | yes |
+
+### Batch 12: differences and notes
+
+Compared: 44 of 44.
+
+General
+- The mascot is always drawn at a whole pixel scale: 64 dp where a board has 74 dp. In dark mode it has a grey outline.
+- The Z boards are shared parts. Their pictures are drawn from those parts with sample rows, not from the finished pages.
+- The gap between the back arrow and the title is 4 dp wider than on the boards. It is the shared top bar.
+
+Kept, on no board
+- The help behind the "?" on Settings (five short lines) and Data status. What a report opens and sends stands on S5 and S6, and what a backup holds on S4.
+- Blocked moves and items in the "Don't suggest" list.
+- Alerts that Android blocks keep the user's choice and start again when Android allows them.
+- Credits: "Open the site", the disclaimer and the link for questions and removal requests at the end.
+- "Report bug" in the crash notice opens the Last crash page first. "Copy" is there.
+
+Gone
+- The boxes around the settings groups, the "Don't suggest" and "Last crash" pop-ups, the credits inside Settings, the megabytes in the picture progress line.
+
+Backup
+- The file keeps version 1 and has one new field, `savedAt`. Older files restore as before and older apps can read new files.
+- Teams and Settings use the same backup and restore.
+- Damaged data (S4c) is asked about once per app start, before the first-run questions. Back or a tap outside asks again at the next start.
+- "Start fresh" empties the damaged parts and keeps a copy of each damaged file. The "Start fresh" buttons on Teams, My Pokémon, Seasons, Matches, Settings and Don't suggest ask with the same dialog.
+- "Restore a backup" empties only the damaged parts that the file has. The other parts stay as they are and the question comes back. A restore from Teams or Settings does the same.
+- A part that could not be emptied is named in the message.
+- "Save the damaged file" writes one zip with all damaged files to a place the user picks. Nothing is sent: the files hold personal data.
+- A damaged file of team versions or drill scores starts over by itself, as before, but now keeps a copy first.
+- After a damaged settings file is emptied, the first-run questions come once more; after a restore they do not.
+
+For other batches
+- `NumberBox` and `PixelTextField` are shared parts, ready for the pages of the other batches. For the shared states see "After all batches".
+
+Not checked
+- Nothing was run on a device or emulator: the file picker, a real download notification, real Android alert settings, TalkBack.
+
+## After all batches: put the shared states on their pages
+
+The parts are ready and drawn (Z boards). These pages do not use them yet.
+
+- `LoadProblemState`, unreadable (Z3): Meta Usage, Movers, Teams, and others whose file or server answer is broken. A part of a page uses the one-row form with "Try again" (H1d). Pages with damaged user data keep "Start fresh" and never say "Your teams are safe".
+- `LoadProblemState`, not found (Z4): DetailScreen, CompareScreen, AbilityPage, ItemPage, the move page, TeamEditorScreen, TeamSheetScreen, HistoryScreen, TeamDiffScreen, TournamentScreen, RegulationDetailScreen, the match page, OwnedBuildScreen.
+- `RefreshSpot` (Z9): Meta, keeping the once-a-day limit.
+- `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
+- `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
+- `OfflineLine` (Z2): every page with live data. Only Home has it.
+- Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
+- `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.

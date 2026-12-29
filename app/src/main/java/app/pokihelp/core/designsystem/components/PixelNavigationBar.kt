@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.EyebrowMaxFontScale
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.TourSpots
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.WardekoIcons
@@ -88,9 +89,9 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
         modifier.fillMaxWidth().bottomBarRoom().background(n.navBottom)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .background(fill).drawBehind { drawRect(line, size = Size(size.width, round(EDGE.toPx()).coerceAtLeast(1f))) }
-            .height(if (isLargeText()) BAR_HEIGHT_LARGE else BAR_HEIGHT).padding(top = EDGE + 4.dp).selectableGroup(),
+            .height(if (isLargeText()) BAR_HEIGHT_LARGE else BAR_HEIGHT).padding(top = EDGE).selectableGroup(),
     ) {
-        items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.weight(1f).fillMaxHeight()) }
+        items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.weight(1f).fillMaxHeight(), top = 4.dp) }
     }
 }
 
@@ -126,19 +127,20 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
 
 /**
  * One tab, shared by the bar and the rail: the icon at 36dp (at 70% while resting), a 16x3dp mark under the chosen one, and the word in the
- * caption style, 600 when chosen. No hop, fade or ripple.
+ * caption style, 600 when chosen. [top]: room above the icon, part of the key. No hop, fade or ripple.
  */
 @Composable
-fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, arrangement: Arrangement.Vertical = Arrangement.Top) {
+fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, arrangement: Arrangement.Vertical = Arrangement.Top, top: Dp = 0.dp) {
     val n = MaterialTheme.pokiColors
     val fire = rememberFeedback()
+    val pointedAt = TourSpots.lit?.let { it == navTourSpot(item.meaning) } == true // the tour lights the picture, not the mark
     Column(
         modifier.tourSpot(navTourSpot(item.meaning)).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
-        },
+        }.padding(top = top),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = arrangement,
     ) {
-        PixelImage(WardekoIcons.nav(item.meaning, lit = on, lightBar = n.navBarIsLight), ICON, null, Modifier.alpha(if (on) 1f else RESTING_ICON))
+        PixelImage(WardekoIcons.nav(item.meaning, lit = on || pointedAt, lightBar = n.navBarIsLight), ICON, null, Modifier.alpha(if (on) 1f else RESTING_ICON))
         Box(Modifier.padding(top = 1.dp, bottom = 3.dp).size(MARK_W, MARK_H).background(if (on) n.navIndicator else Color.Transparent))
         val caption = MaterialTheme.pokiType.caption.scaledBy(chromeTextScale(LocalDensity.current.fontScale, EyebrowMaxFontScale))
         PixelText(item.label, style = if (on) caption.copy(fontWeight = FontWeight.SemiBold) else caption, color = if (on) n.navLabelActive else n.navLabel)

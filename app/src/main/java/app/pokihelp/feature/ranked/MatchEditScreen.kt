@@ -202,7 +202,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (
 /** Neither way out is gold: both are possible, and one loses the edit. */
 @Composable
 internal fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) =
-    ConfirmDialog("Discard changes?", "Discard", onDiscard, onKeep, delete = true, cancel = "Keep editing", deleteIcon = false)
+    ConfirmDialog("Discard changes?", "Discard", onDiscard, onKeep, delete = true, cancel = "Keep editing", bin = false)
 
 @Composable
 fun MatchEditContent(

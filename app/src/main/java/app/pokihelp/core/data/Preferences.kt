@@ -301,6 +301,10 @@ class Preferences(
         .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
         .let { file?.rereading(it) ?: it }.distinctUntilChanged()
 
+    /** Whether the whole file can't be read: every answer in it then looks as if it was never given. */
+    val unreadable: Flow<Boolean> = store.data.map { false }.catch { if (it is IOException) emit(true) else throw it }
+        .let { file?.rereading(it) ?: it }.distinctUntilChanged()
+
     /** At the user's word only: keeps the damaged file aside and starts empty (saved calcs alone when the rest is fine). */
     suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
 

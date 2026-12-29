@@ -238,6 +238,30 @@ object Glyphs {
         )
     }
 
+    /** What's new, in a bar: 21dp high. */
+    val bell by lazy {
+        g(
+            "bell",
+            "........##........", "........##........", ".......####.......", ".....########.....",
+            "....##########....", "...####....####...", "...###......###...", "..####......####..",
+            "..###........###..", "..###........###..", "..###........###..", "..###........###..",
+            "..###........###..", "..###........###..", "..###........###..", "##################",
+            "##################", "##################", "..................", "......######......",
+            "......######......",
+        )
+    }
+
+    /** An earlier search. */
+    val clock by lazy {
+        g(
+            "clock",
+            "......####......", "....########....", "..####....####..", "..##........##..",
+            ".##....##....##.", ".##....##....##.", "##.....##.....##", "##.....##.....##",
+            "##.....#####..##", "##.....#####..##", ".##..........##.", ".##..........##.",
+            "..##........##..", "..####....####..", "....########....", "......####......",
+        )
+    }
+
     /** Edit or rename. */
     val pencil by lazy {
         g(
@@ -462,6 +486,15 @@ object Glyphs {
         )
     }
 
+    /** Filters: three sliders with their knobs. */
+    val sliders by lazy {
+        g(
+            "sliders",
+            "..........##....", "################", "################", "..........##....", "................", "....##..........", "################",
+            "################", "....##..........", "................", "..........##....", "################", "################", "..........##....",
+        )
+    }
+
     /** Every glyph, for the debug gallery and the tests. */
     /** A move, on the tracker's log bar. */
     val sword by lazy {
@@ -497,7 +530,7 @@ object Glyphs {
         listOf(
             check, watch, problem, clear, plus, minus, equal, arrowRight, raise, lower, moveUp, moveDown, chevronDown, chevronRight, chevronUp, external,
             grip, lock, unlock, note, person, folder, gear, pencil, picture, printer, qr, trash, undo, ban, copy, star, retry,
-            back, search, close, help, sword, gem, cross, dots,
+            back, search, close, help, sword, gem, cross, dots, sliders,
         )
     }
 }

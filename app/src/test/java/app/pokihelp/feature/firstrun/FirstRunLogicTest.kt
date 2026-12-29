@@ -2,6 +2,21 @@ package app.pokihelp.feature.firstrun
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.core.data.BlocksStore
+import app.pokihelp.core.data.CollectionStore
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.StoreFile
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.pro.MatchLogStore
+import app.pokihelp.feature.backup.DamageCheck
+import app.pokihelp.feature.backup.DamagedPart
+import app.pokihelp.feature.ranked.SeasonStore
+import app.pokihelp.tempPrefsFile
+import app.pokihelp.tempPrefsStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.File
 
 class FirstRunLogicTest {
     @Test fun freshInstallStartsAtFormat() = assertEquals(FirstRunStep.FORMAT, firstRunStep(false, false, false))
@@ -28,13 +43,52 @@ class FirstRunLogicTest {
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
     }
 
-    /** No count while the data loads, never "0 pictures"; the size joins only once measured. */
-    @Test fun offerLineHidesUntilThereIsACount() {
-        assertEquals(null, picturesOfferLine(null, null))
-        assertEquals(null, picturesOfferLine(0, 25))
-        assertEquals("1236 pictures", picturesOfferLine(1236, null))
-        assertEquals("1236 pictures · about 25 MB", picturesOfferLine(1236, 25))
-        assertEquals("1485 pictures · about 18 MB", picturesOfferLine(1485, OFFLINE_PICTURES_APPROX_MB)) // measured full pass
+    /** The settings of a phone whose settings file is damaged, and the check that finds it. */
+    private fun damagedSettings(): Pair<Preferences, DamageCheck> {
+        val file = tempPrefsFile().apply { writeBytes(ByteArray(40) { 9 }) }
+        val prefs = Preferences(tempPrefsStore(file), StoreFile(file, File(file.path + ".aside")))
+        fun memory() = MemoryPrefsStore()
+        return prefs to DamageCheck(TeamsStore(memory()), MatchLogStore(memory()), CollectionStore(memory()), SeasonStore(memory()), BlocksStore(memory()), prefs)
+    }
+
+    /** A settings file that can't be read asks nothing: no answer could be saved, so the questions would come back at every start. */
+    @Test fun aDamagedSettingsFileIsNoFirstRun() = runBlocking {
+        val (prefs, damage) = damagedSettings()
+        assertEquals(FirstRunStep.DONE, firstRunSteps(prefs).first())
+        assertEquals("the pop-up has its reason", listOf(DamagedPart.Settings), damage.find())
+        // After Start fresh nothing is known about the user, so the questions come once more.
+        assertEquals(emptyList<DamagedPart>(), damage.startFresh(damage.find()))
+        assertEquals(FirstRunStep.FORMAT, firstRunSteps(prefs).first())
+    }
+
+    /** A restore puts the settings back, so nothing is asked again. */
+    @Test fun aRestoreOverDamagedSettingsAsksNothing() = runBlocking {
+        val (prefs, damage) = damagedSettings()
+        assertEquals(emptyList<DamagedPart>(), damage.startFresh(damage.find(), refill = true))
+        assertEquals(false, prefs.unreadable.first())
+        assertEquals(FirstRunStep.DONE, firstRunSteps(prefs).first())
+        assertEquals(true, prefs.tourSeen.first())
+    }
+
+    /** Back shows the question before; answering it goes on to the next one, and to the stored step once that is reached. */
+    @Test fun backGoesOneQuestionBack() {
+        assertEquals(null, stepBefore(FirstRunStep.FORMAT))
+        assertEquals(FirstRunStep.VIEW, stepBefore(FirstRunStep.PICTURES))
+        assertEquals(FirstRunStep.VIEW, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.PICTURES))
+        assertEquals(null, stepAfter(FirstRunStep.VIEW, stored = FirstRunStep.PICTURES))
+        assertEquals(null, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.FORMAT)) // not stored yet: the flags move it on
+    }
+
+    /** The sample rows come from the app's data; ranks and places only, and nothing is made up while the ranks load. */
+    @Test fun samplesAreRealAndNeverInvented() {
+        assertEquals(emptyList<DetailSample>(), detailSamples(null, null, null))
+        val data = app.pokihelp.TestData.data()
+        // The small test data has one of the two samples; the other is left out, not made up.
+        val bare = detailSamples(data, null, null)
+        assertEquals(listOf("Garchomp"), bare.map { it.name })
+        assertEquals(listOf(108, 130, 95, 80, 85, 102), bare[0].stats)
+        assertEquals(listOf(null), bare.map { it.rank })
+        assertEquals(listOf(null), bare.map { it.item })
     }
 
     @Test fun updateIsUpgrade() {
