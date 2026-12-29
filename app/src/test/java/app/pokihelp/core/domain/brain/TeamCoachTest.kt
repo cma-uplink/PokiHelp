@@ -193,7 +193,7 @@ class TeamCoachTest {
         val teams = coachTeams()
         val split = TeamStyle.entries.associateWith { s -> teams.count { s in stylesOf(data, it.slots) } }
         println("STYLES of ${teams.size}: " + split.entries.joinToString { "${it.key.label} ${it.value}" })
-        val speed = listOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE)
+        val speed = listOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE, TeamStyle.BOTH)
         // Every team has exactly one speed style.
         for (t in teams) assertEquals(t.name, 1, stylesOf(data, t.slots).count { it in speed })
         assertTrue(split.toString(), split.getValue(TeamStyle.TAILWIND) > 0 && split.getValue(TeamStyle.HYPER_OFFENSE) < teams.size / 2)

@@ -11,7 +11,7 @@ enum class SpeedPlan { TRICK_ROOM, TAILWIND, NONE, FAST, DUAL }
 /**
  * [ms]' plan: [SpeedPlan.TRICK_ROOM] with a Trick Room setter and at least 2 slow members ([SLOW_BASE_SPEED]),
  * [SpeedPlan.TAILWIND] with a Tailwind setter and no Trick Room setter, else [SpeedPlan.NONE]. A team with both setters is
- * mixed: none, so it keeps the old rules (every source counts).
+ * mixed: none, so it keeps the old rules (every source counts); [dualModes] tells when it really plays both.
  */
 fun speedPlan(ms: List<Member>): SpeedPlan {
     val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
@@ -39,3 +39,58 @@ const val TRICK_ROOM_TOO_FAST = 90
 
 /** Base Speed at or above this makes the most of Tailwind. */
 const val TAILWIND_FAST = 80
+
+/** A team plays both modes with this many attackers for each: fast ones for Tailwind, slow ones for Trick Room. */
+internal const val MODE_ATTACKERS = 2
+
+/** An attacker that makes the most of Tailwind, or that moves first under Trick Room. */
+private val Member.fastAttacker: Boolean get() = !support && planSpeed >= TAILWIND_FAST
+private val Member.slowAttacker: Boolean get() = !support && slow
+
+/** How many pieces of a team with both modes [ms] lack: a setter for each, [MODE_ATTACKERS] fast and as many slow attackers. */
+internal fun dualGaps(ms: List<Member>): Int =
+    dualSetterGaps(ms) + dualAttackerGaps(ms)
+
+internal fun dualSetterGaps(ms: List<Member>): Int =
+    (if (ms.any { Role.TAILWIND in it.roles }) 0 else 1) + if (ms.any { Role.TRICK_ROOM in it.roles }) 0 else 1
+
+internal fun dualAttackerGaps(ms: List<Member>): Int =
+    (MODE_ATTACKERS - ms.count { it.fastAttacker }).coerceAtLeast(0) + (MODE_ATTACKERS - ms.count { it.slowAttacker }).coerceAtLeast(0)
+
+/**
+ * [ms] play Tailwind and Trick Room, one or the other per game: a setter for each, two fast attackers and two slow ones (a setter that
+ * attacks counts). Two setters alone are not enough: a mode with nobody to use it is a wasted slot.
+ */
+fun isDual(ms: List<Member>): Boolean = dualSetterGaps(ms) == 0 && dualAttackerGaps(ms) == 0
+
+/** One mode's [setter] and the [four] to bring for it, the setter first. [misfits]: the ones in it that move last in this mode. */
+class ModeFour(val setter: Member, val four: List<Member>, val misfits: List<Member>)
+
+/** The fours of a team with both modes ([isDual]). */
+class DualModes(val tailwind: ModeFour, val trickRoom: ModeFour)
+
+/** The two fours of [ms], or null when it is no team with both modes. The slots' order changes nothing. */
+fun dualModes(ms: List<Member>): DualModes? {
+    if (!isDual(ms)) return null
+    return DualModes(modeFour(ms, trickRoom = false), modeFour(ms, trickRoom = true))
+}
+
+/**
+ * The four for one mode: its setter (a Prankster first), then its attackers, then helpers whose job needs no Speed (Fake Out, redirection,
+ * Intimidate), then the rest, and only then one that moves last in this mode. Equals go by the duels they win in it.
+ */
+private fun modeFour(ms: List<Member>, trickRoom: Boolean): ModeFour {
+    val role = if (trickRoom) Role.TRICK_ROOM else Role.TAILWIND
+    val order = ms.sortedWith(BY_BUILD)
+    val setter = order.filter { role in it.roles }.sortedBy { if (it.ability == "prankster") 0 else 1 }.first()
+    fun misfit(m: Member): Boolean = Role.FAKE_OUT !in m.roles && Role.REDIRECTION !in m.roles &&
+        if (trickRoom) m.planSpeed >= TRICK_ROOM_TOO_FAST else m.slowAttacker
+    fun place(m: Member): Int = when {
+        if (trickRoom) m.slowAttacker else m.fastAttacker -> 0
+        misfit(m) -> 3
+        Role.FAKE_OUT in m.roles || Role.REDIRECTION in m.roles || Role.INTIMIDATE in m.roles -> 1
+        else -> 2
+    }
+    val rest = order.filter { it !== setter }.sortedWith(compareBy({ place(it) }, { m -> -m.cellsIn(trickRoom).count(::beats) })).take(PICK_DOUBLES - 1)
+    return ModeFour(setter, listOf(setter) + rest, rest.filter(::misfit))
+}

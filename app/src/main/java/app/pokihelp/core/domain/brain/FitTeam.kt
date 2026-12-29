@@ -459,11 +459,13 @@ private class FitSearch(
             val bulky = listOf(Nature.SASSY, Nature.RELAXED).map { x.copy(nature = it, sp = now.sp.copy(spe = 0)) }
             if (!attacker && moreAttack || trickRoom && moreSpeed) (listOf(back) + bulky).firstOrNull(::ok)?.let { x = it }
         }
+        val singsPlan = perishPlan(b.membersOf(team)) != null
         for ((p, old) in swapped(x)) {
             val new = x.moves[p]?.let(b.data.movesById::get) ?: continue
             val group = keyMoveGroup(old)
             val support = !attacker && b.data.movesById[old]?.category == "Status" && new.category != "Status"
-            if (group != null && new.id !in group || support || unraised(new, x)) x = putBack(x, p, old)
+            val song = (old == PERISH_SONG || old in TRAP_MOVES) && singsPlan
+            if (group != null && new.id !in group || song || support || unraised(new, x)) x = putBack(x, p, old)
         }
         // Attacks (coordinator 2026-12-27, round 4): never a less accurate move of the same type (the coverage is the same; Gunk Shot
         // for Dire Claw), nor a lock move where the set has, or on a set without a Choice item could learn, another attack of its type
