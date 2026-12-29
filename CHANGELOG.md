@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.53.0
+
+### 2026-12-29
+
+### New
+
+- One team builder. "Improve this team" is now the one button for a team: make it better, beat the meta, build around a Pokémon, fix a weakness or only tune the sets.
+- Build around your favorite: pick a Pokémon and go through its set, Speed plan, what stops it, who helps it, support and gaps. "Finish it for me" does the rest at any step.
+- Every choice shows one best pick with its reasons and more picks of different kinds: one that takes the hit safely, one that hits back, one that threatens the attacker, one that blocks it, one that fills a gap.
+- Choose my own Pokémon: see what it brings and what it costs, and add it either way. The choice is yours.
+- Locks: keep a Pokémon, a move, the item, ability, nature or Stat Points, and the builder works around them.
+- Two new styles: Both (Tailwind and Trick Room in one team) and Perish Song.
+- "Build me a strong team" shows up to three teams that play differently.
+- Not for me: swap a pick you don't like for the next one.
+
+### Better
+
+- Before a style changes more of your team than you allowed, the app asks first.
+- Best 6, Build around, Step by step, Improve team, Check gaps, Fit whole team and Optimize vs meta are now all in the one builder.
+- "Tune this set" in a Pokémon's set holds Fit team, Autofill, Reset to most used and Make spread.
+- Watchlist, lost matches and meta changes open the builder with the question filled in.
+
+### Fixed
+
+- Set check no longer offers a one-tap fix that changes something you locked.
+
 ## 0.52.0
 
 ### 2026-12-29

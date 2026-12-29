@@ -435,7 +435,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
         val t = terrain(m)
         val home = own.filter { model.safety(it.threat, it.attack, who, t) == SwitchSafety.SAFE }.maxByOrNull { it.threat.weight } ?: return null
         val h = model.hit(home.threat.member, who, home.attack, terrain = t)
-        return "Switch back and forth: it takes ${foeAttack(into.danger!!)}, and ${who.name} takes ${attackOf(home)} for it (${damage(h)})"
+        return "Switch back and forth: it takes ${foeAttack(into.danger!!)}, and ${who.name} takes ${attackOf(home)} for it" + if (h.immunity != null) ", which does ${damage(h)}" else " (${damage(h)})"
     }
 
     /** A support job the team has none of, in plain words; never one the team's own field stops. */

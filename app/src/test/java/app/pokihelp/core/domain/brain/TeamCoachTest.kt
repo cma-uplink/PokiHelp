@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Field
@@ -108,6 +109,17 @@ class TeamCoachTest {
         assertTrue(claw!!.text, "Protect" in claw.text && "Choice Specs" in claw.text)
         assertFalse("Grimmsnarl's Fake Out is its job, never rare", flags.any { it.slot == 2 && it.kind == SetFlagKind.RARE_MOVE })
         assertTrue("every fix says what it costs", flags.filter { it.fix != null }.all { f -> f.cost.isNotEmpty() && f.cost.all { it.startsWith("Loses:") } })
+    }
+
+    /** A locked detail still gets its warning, but no one-tap fix that would change it. */
+    @Test fun setCheckLeavesLockedDetailsAlone() {
+        for (f in teamSetCheck(brain, owner).filter { it.fix != null }) {
+            val s = owner[f.slot]
+            val held = s.copy(locks = SlotLocks(item = true, ability = true, nature = true, points = true), keep = s.moves.indices.toSet())
+            val same = teamSetCheck(brain, owner.toMutableList().also { it[f.slot] = held }).filter { it.slot == f.slot }
+            assertTrue("${f.text} is still named", same.any { it.kind == f.kind })
+            assertTrue("no fix for a locked set: ${same.map { it.fixText }}", same.all { it.fix == null && it.fixText == null })
+        }
     }
 
     @Test fun makeSpreadOnTheOwnersTeam() {
