@@ -171,6 +171,8 @@ class Member(
         if (sets.keys.any { !it.weather }) add(Role.TERRAIN)
         if (coverage.isNotEmpty()) add(if (physical) Role.PHYSICAL else Role.SPECIAL)
         if (coverage.count { it.id != FAKE_OUT } < 2) add(Role.SUPPORT)
+        if (PERISH_SONG in moveIds) add(Role.PERISH_SONG)
+        if (ability in TRAP_ABILITIES || TRAP_MOVES.any { it in moveIds }) add(Role.TRAP)
     }
     val support: Boolean get() = Role.SUPPORT in roles
     /** Its ability's drawback (Slow Start, Truant, Defeatist), or null. */

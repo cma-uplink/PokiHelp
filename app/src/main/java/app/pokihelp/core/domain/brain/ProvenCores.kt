@@ -19,7 +19,8 @@ const val CORE_MIN = 2
 /**
  * The cores of [style] among [teams] (real tournament teams only; no player is named), most teams first, trios before pairs at the same
  * count. Only real counts: a pair or trio counts each team of that style that holds all of it. A core must carry its style's engine: a
- * Trick Room setter in a Trick Room core, a Tailwind setter in a Tailwind core, the weather setter in a weather core. A pair is left out when a trio holding it has the
+ * Trick Room setter in a Trick Room core, a Tailwind setter in a Tailwind core, one of the two in a core of both modes, the
+ * weather setter in a weather core, the singer or the one that keeps foes in for Perish Song. A pair is left out when a trio holding it has the
  * same count (the trio says more).
  */
 fun provenCores(data: GameData, teams: List<MetaTeam>, style: TeamStyle, limit: Int = CORES_SHOWN): List<Core> {
@@ -54,7 +55,7 @@ fun provenCores(data: GameData, teams: List<MetaTeam>, style: TeamStyle, limit: 
 }
 
 /** Styles whose cores must hold their engine: the setter of the mode or weather. */
-private val ENGINE_STYLES = setOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.SUN, TeamStyle.RAIN, TeamStyle.SAND, TeamStyle.SNOW)
+private val ENGINE_STYLES = setOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.SUN, TeamStyle.RAIN, TeamStyle.SAND, TeamStyle.SNOW, TeamStyle.BOTH, TeamStyle.PERISH_SONG)
 
 /** True when [slot] runs [style]'s engine: Trick Room, or the sun or rain by ability or move. */
 private fun engineOf(data: GameData, slot: TeamSlot, style: TeamStyle): Boolean {
@@ -66,7 +67,9 @@ private fun engineOf(data: GameData, slot: TeamSlot, style: TeamStyle): Boolean 
         TeamStyle.TAILWIND -> Role.TAILWIND in m.roles
         TeamStyle.SAND -> FieldKind.SAND in m.sets
         TeamStyle.SNOW -> FieldKind.SNOW in m.sets
-        else -> true
+        TeamStyle.BOTH -> Role.TRICK_ROOM in m.roles || Role.TAILWIND in m.roles
+        TeamStyle.PERISH_SONG -> Role.PERISH_SONG in m.roles || Role.TRAP in m.roles
+        TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE -> true
     }
 }
 

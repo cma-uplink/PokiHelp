@@ -14,10 +14,12 @@ internal val BY_BUILD: Comparator<Member> = compareBy<Member> { it.id }.thenBy {
 
 /**
  * Every set of [size] places of [ms] a player could bring, in [order]. A Trick Room plan ([speedPlan]) never leaves its setters home:
- * without one the plan is gone. The one rule for the Battle plan and for the Top teams and Pair play parts.
+ * without one the plan is gone. A team that plays both modes ([isDual]) brings two slow attackers
+ * only with a Trick Room setter. The one rule for the Battle plan and for the Top teams and Pair play parts.
  */
 internal fun bringSets(ms: List<Member>, size: Int, order: List<Int> = ms.indices.toList()): List<List<Int>> {
     val all = combinations(order, minOf(size, ms.size))
+    if (isDual(ms)) return all.filter { set -> set.any { Role.TRICK_ROOM in ms[it].roles } || set.count { !ms[it].support && ms[it].slow } < 2 }.ifEmpty { all }
     if (ms.none { Role.TRICK_ROOM in it.roles } || speedPlan(ms) != SpeedPlan.TRICK_ROOM) return all
     return all.filter { set -> set.any { Role.TRICK_ROOM in ms[it].roles } }
 }
