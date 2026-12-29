@@ -2,6 +2,7 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.koByUse
@@ -264,10 +265,11 @@ class CompareLogicTest {
         assertEquals(emptyList<DiffRow>(), view(d.attacker).rows)
         val b = d.attacker.copy(item = "choiceband", nature = Nature.JOLLY, sp = d.attacker.sp.copy(atk = 0, hp = 0), boost = 1, status = Status.BURN, hpPercent = 50)
         val rows = view(b).rows
-        assertEquals(listOf("Item", "Nature", "HP SP", "Atk SP", "Boost", "Status", "Current HP"), rows.map { it.label })
-        assertEquals(DiffCell("Life Orb", itemId = "lifeorb"), rows[0].a)
+        assertEquals(listOf("Item", "Nature", "HP SP", "Atk SP", "Attack boost", "Status", "Current HP"), rows.map { it.label })
+        assertEquals(DiffCell("Life Orb"), rows[0].a)
         assertEquals("32" to "0", rows[3].a.text to rows[3].b.text)
-        assertEquals(Status.BURN, rows[5].b.status)
+        assertEquals("0" to "+1", rows[4].a.text to rows[4].b.text)
+        assertEquals(Status.BURN.label, rows[5].b.text)
         // Left-over hits, switches and counters that this move and ability don't read are not differences.
         assertEquals(emptyList<DiffRow>(), rows(d.attacker, d.attacker.copy(hits = 3, abilityOn = true, timesHit = 2)))
         val shot = d.attacker.copy(moveId = "scaleshot")
@@ -276,12 +278,21 @@ class CompareLogicTest {
         assertEquals(listOf("Ability effect", "Times hit"), rows(fist, fist.copy(abilityOn = true, timesHit = 2)).map { it.label })
     }
 
-    @Test fun aNewPokemonShowsItsSpriteMoveAndStone() {
+    /** Every stage of the attacker counts, not only the one it attacks with; Foul Play's stepper is the target's. */
+    @Test fun stagesAreDifferencesToo() {
+        val fast = d.attacker.copy(stages = mapOf(Stat.SPE to 1))
+        assertEquals(listOf(DiffRow("Speed boost", DiffCell("0"), DiffCell("+1"))), rows(d.attacker, fast))
+        val foul = withSpecies(d.attacker, data.speciesById.getValue("umbreon"), data).copy(moveId = "foulplay")
+        assertEquals(listOf("Target's Attack boost"), rows(foul, foul.copy(boost = 2)).map { it.label })
+        assertEquals("B hits harder", verdictShort("B hits harder: 22.8\u201326.8% more of Incineroar's HP"))
+        assertEquals("Same damage", verdictShort("Same damage"))
+    }
+
+    @Test fun aNewPokemonNamesItsMoveAndStone() {
         val mega = data.speciesById.getValue("charizardmegay")
         val v = view(withSpecies(d.attacker, mega, data).copy(moveId = "blastburn"))
-        assertEquals(mega, v.rows.first { it.label == "Pokémon" }.b.species)
-        assertEquals("Fire", v.rows.first { it.label == "Move" }.b.moveType)
-        assertEquals("charizarditey" to mega.types, v.rows.first { it.label == "Item" }.b.let { it.itemId to it.megaTypes })
+        fun b(label: String) = v.rows.first { it.label == label }.b.text
+        assertEquals(listOf("Mega Charizard Y", "Blast Burn", "Charizardite Y"), listOf("Pok\u00e9mon", "Move", "Item").map(::b))
     }
 
     @Test fun speedLineShowsOnlyWhenTheOrderChanges() {
@@ -303,11 +314,6 @@ class CompareLogicTest {
         val v = view(d.attacker.copy(nature = Nature.JOLLY))
         assertTrue(compareSummary(v.a, "Incineroar").let { it.startsWith("A, pinned: Garchomp, Earthquake, Ground type, Life Orb. ") && "of Incineroar's HP, 7.8% chance to knock out in 2 uses." in it })
         assertEquals("Nature. A: Adamant, raises Atk, lowers SpA. B: Jolly, raises Spe, lowers SpA.", diffSpoken(v.rows.single()))
-    }
-
-    @Test fun longWordsShrinkInsteadOfBreaking() {
-        assertEquals(1f, wordScale(100, 100))
-        assertEquals(0.784f, wordScale(125, 100), 1e-4f)
     }
 
     /** Two lines at 411dp hold about 80 characters of the banner and 84 of a note; checked over real pairs with the longest name. */

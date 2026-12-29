@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -101,7 +102,8 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier, rolls
             KoVerdictBadge(koWord(state.ko, uses = r.hits.size > 1), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
         }
         HpRollBar(r, state.sitrus, labels = false, shownMin = min, shownMax = max)
-        Row(Modifier.fillMaxWidth().drawnHeight(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Over the sentence below, or its text would take the lower part of the 48dp target away from TalkBack.
+        Row(Modifier.zIndex(1f).fillMaxWidth().drawnHeight(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (state.sitrus) "Sitrus at 50%" else "", Modifier.weight(1f), style = t.caption, color = c.onSurfaceVariant)
             Row(
                 Modifier.heightIn(min = 48.dp)

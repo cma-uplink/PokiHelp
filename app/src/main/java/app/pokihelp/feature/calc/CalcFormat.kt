@@ -41,6 +41,13 @@ fun hpLeftText(r: MoveDamage): String {
     return if (a == b) a else "$a to $b"
 }
 
+/** "90–108 HP left", "0 HP left": the same in points. */
+fun hpLeftWords(r: MoveDamage): String {
+    val seg = hpSegments(r)
+    val (a, b) = Math.round(seg.safe * r.defenderHp) to Math.round(seg.rollEnd * r.defenderHp)
+    return if (a == b) "$a HP left" else "$a–$b HP left"
+}
+
 // Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
 // Type scale pass (2026-12-22): one more step down (was 32 / 18 / 28 / 22).
 const val PERCENT_BIG = 28

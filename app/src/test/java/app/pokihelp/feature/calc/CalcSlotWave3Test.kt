@@ -1,6 +1,5 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.NATURE_ARROW_DP
 import app.pokihelp.feature.teams.page.NATURE_ARROW_GAP_DP
@@ -27,14 +26,12 @@ class CalcSlotWave3Test {
         assertEquals(2 * (8f + 80f / 7 + 6f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
     }
 
-    // Item 1: the calc field, the slot editor's field and Compare draw the nature picker's own row, never their own arrows.
+    // Item 1: the calc field, and the slot editor's field draw the nature picker's own row, never their own arrows.
     @Test fun everyNatureFieldUsesThePickersRendering() {
         val fields = src("feature/calc/CalcFields.kt")
         val sheets = src("feature/teams/TeamSheets.kt")
-        val compare = src("feature/calc/CompareCard.kt")
         assertTrue("NatureChange(nature, body)" in fields)
         assertTrue("NatureChange(nature, MaterialTheme.pokiType.body" in sheets)
-        assertTrue("NatureChange(n, MaterialTheme.pokiType.body)" in compare)
         for (s in listOf(fields, sheets)) assertFalse("PixelIcon(PixelIcons.arrowUp" in s)
     }
 
@@ -58,7 +55,6 @@ class CalcSlotWave3Test {
 
     // Item 7: one status vocabulary. "Not yet" in Reverse is the amber "!", and no screen of ours draws the old ⚠ or ⓘ glyphs.
     @Test fun theStatusGlyphsAreTheStatusSystemsOwn() {
-        assertEquals(StatusTone.WARN, ReverseBadge.NOT_YET.tone)
         val files = File("src/main/java/app/pokihelp/feature/calc").listFiles()!!.filter { it.extension == "kt" }.map { it.readText() } +
             listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards", "AbilityChooser")
                 .map { src("feature/teams/page/$it.kt") }
@@ -111,6 +107,5 @@ class CalcSlotWave3Test {
     // Item 12: the calc draws the app's one HP bar (the team Damage tab already does).
     @Test fun theCalcUsesTheSharedHpBar() {
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus" in src("feature/calc/CalcResultCard.kt"))
-        assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false" in src("feature/calc/CompareCard.kt"))
     }
 }

@@ -1,7 +1,6 @@
 package app.pokihelp.feature.calc
 
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -59,6 +56,7 @@ import app.pokihelp.core.designsystem.ProDense
 import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.showResult
@@ -85,7 +83,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -161,6 +158,8 @@ fun CalcScreen(
             }
             override fun onSwapItem(id: String?, name: String) = once(if (id == null) "Item taken off" else "$name put in") { vm.onSwapItem(id, name) }
             override fun onChange(way: DamageWay) = once("${way.label.removePrefix("Use ")} applied") { vm.onChange(way) }
+            override fun onApplyBuild(side: CalcSide, plan: SpPlan) = once("Spread applied") { vm.onApplyBuild(side, plan) }
+            override fun onApplyWay(ways: OtherWays, way: OtherWay) = once("${way.change.label} applied") { vm.onApplyWay(ways, way) }
             override fun onApplyDamageBuild(build: DamageBuild) = once("Spread applied") { vm.onApplyDamageBuild(build) }
             override fun onClearHistory() = vm.clearHistory { cleared ->
                 appScope.launch {
@@ -175,8 +174,7 @@ fun CalcScreen(
         }
     }
     // The pickers' shares: the same per-Pokémon usage the slot editor reads, for the calc's own format. A Mega's sets are its base form's.
-    val usageNow by remember(container) { combine(container.meta.usage, container.meta.liveChanges) { f, _ -> UsageInputs(f, container.meta.liveNow(true), container.meta.liveNow(false)) } }
-        .collectAsStateWithLifecycle(UsageInputs.NONE)
+    val usageNow by container.usageInputs.collectAsStateWithLifecycle(UsageInputs.NONE)
     val doubles = state?.inputs?.field?.doubles ?: true
     val slotUsage = remember(usageNow, doubles, data) {
         val lookup = SlotUsageLookup(usageNow, doubles, data);
@@ -192,6 +190,7 @@ fun CalcScreen(
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             teamPicks = teamPicks, scrollToTop = scrollToTop,
             slotUsage = slotUsage, foeCount = foeCount, onFoeCount = { n -> appScope.launch { container.preferences.setTeamFoeCount(n) } },
+            onRenameSaved = { row, name -> vm.renameSaved(row.id, name) },
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
@@ -225,6 +224,7 @@ fun CalcContent(
     saved: List<SavedCalcRow> = emptyList(),
     history: List<SavedCalcRow> = emptyList(),
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
+    onRenameSaved: (SavedCalcRow, String) -> Unit = { _, _ -> },
     initialTool: CalcTool = CalcTool.DAMAGE,
     initialSide: CalcSide = CalcSide.ATTACKER,
     onOpenTool: (String) -> Unit = {},           // a pro tool's route
@@ -236,6 +236,7 @@ fun CalcContent(
     onFoeCount: (Int) -> Unit = {},
     slotUsage: (Species) -> SlotUsage? = { null }, // what players run on a Pokémon: the item, ability and nature pickers' shares
     openAtStart: Set<CalcPart> = emptySet(),      // for pictures: the parts that are open on arrival
+    startHits: Int = 1,                           // for pictures: Reverse's number of hits
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
@@ -260,7 +261,7 @@ fun CalcContent(
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     val toTop: () -> Unit = { scope.launch { if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0, tween(Motion.glideMs)) } }
     val shownSpecies = (if (side == CalcSide.ATTACKER) state.attacker else state.defender).species
-    val shownUsage = remember(slotUsage, shownSpecies) { slotUsage(shownSpecies) }
+    val sideUsage = remember(slotUsage, shownSpecies) { slotUsage(shownSpecies) }
     val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val two = maxWidth >= TWO_PANES_FROM && tool == CalcTool.DAMAGE && !pro
@@ -283,22 +284,25 @@ fun CalcContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (tool) {
-                    CalcTool.REVERSE -> ReverseTab(state, actions, one, onOpenOptimizer)
-                    CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, one)
+                    CalcTool.REVERSE -> ReverseTab(state, actions, one, { picker = Picker.MOVE }, onChangePokemon, startHits, onOpenOptimizer)
+                    CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, one, onRenameSaved, { open(CalcTool.DAMAGE) })
                     CalcTool.DAMAGE -> {
                         // What the calc doesn't count sits behind the top bar's "?", after the tool's and Compare's topics.
                         HelpInTopBar(CALC_FOOTNOTE_HELP, order = 2)
                         if (pro) {
                             ProResultCard(state, card)
                             ProStatsTable(state, card)
-                        } else ResultCard(state, card, rollsOpen = CalcPart.Rolls in openAtStart) { number ->
+                        }
+                        val onNumber: (LayoutCoordinates) -> Unit = { number ->
                             page[0]?.takeIf { it.isAttached && number.isAttached }?.let { numberBottom = it.localPositionOf(number, Offset.Zero).y.roundToInt() + number.size.height }
                         }
-                        CompareCard(state, actions, card)
+                        // Compare takes the result's place; a set without an attack has nothing to compare.
+                        if (state.inputs.compare != null && !state.noMove) CompareCard(state, actions, card, CalcPart.Different in openAtStart, onNumber)
+                        else if (!pro) ResultCard(state, card, rollsOpen = CalcPart.Rolls in openAtStart, onNumberPlaced = onNumber)
                         SideSwitch(state, side, { side = it }, onChangePokemon, actions::onSwap, card)
                         // The panel's last row and the first suggestion share one line, without a gap.
                         Column {
-                            SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card, conditionsOpen = CalcPart.Conditions in openAtStart, usage = shownUsage)
+                            SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card, conditionsOpen = CalcPart.Conditions in openAtStart, usage = sideUsage)
                             if (!two && !pro) more(card)
                         }
                         if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, itemSwapsCaption(side, displayName(state.attacker.species), state.move.name)) { actions.onItem(CalcSide.ATTACKER, it) }
@@ -323,7 +327,7 @@ fun CalcContent(
                 Box(Modifier.padding(end = 24.dp)) { tools() }
                 Box(Modifier.weight(1f)) { left() }
             }
-            Box(Modifier.padding(bottom = 24.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+            PixelVerticalDivider(Modifier.padding(bottom = 24.dp))
             Column(Modifier.weight(1f).verticalScroll(rightScroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 more(Modifier)
                 finish(Modifier)
@@ -353,7 +357,7 @@ fun CalcContent(
 }
 
 /** What can stand open when the screen is drawn for a picture. */
-enum class CalcPart { Rolls, Conditions, OtherWays, MaxDamage }
+enum class CalcPart { Rolls, Different, Conditions, OtherWays, MaxDamage }
 
 /**
  * Item swaps, Other ways, Max damage, Spread hit and Field, one under the other with a line between. A set without an attack has only the
@@ -369,7 +373,7 @@ private fun Suggestions(
         if (!tablet) PixelDivider()
         if (works && !LocalProMode.current) {
             val swaps = bestSwaps(state.itemStrip, state.inputs.attacker.item).isNotEmpty()
-            ItemSwaps(state, { actions.onSwapItem(it.id, it.name) }, if (tablet) Modifier.offset(y = (-12).dp) else Modifier)
+            ItemSwaps(state, { actions.onSwapItem(it.id, it.name) }, spaceAbove = if (tablet) 0.dp else 12.dp)
             if (swaps) PixelDivider()
         }
         if (works) {

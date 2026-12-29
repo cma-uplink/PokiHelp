@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -99,6 +100,8 @@ interface CalcActions {
     /** Reverse calc for [inputs]; computed off the main thread. Null in previews. */
     suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult? = null
     fun onApplyBuild(side: CalcSide, plan: SpPlan) {}
+    /** When the defender of [inputs] moves against its attacker and [second]; null in previews. */
+    fun turnOrder(inputs: CalcInputs, second: Side, myTailwind: Boolean): String? = null
 
     /** Reverse's Other ways for [base], computed off the main thread after the answer. Null in previews. */
     suspend fun otherWays(inputs: CalcInputs, goal: ReverseGoal, hits: Int, base: ReverseResult): OtherWays? = null
@@ -109,6 +112,9 @@ interface CalcActions {
     suspend fun liveThenKo(inputs: CalcInputs, myTailwind: Boolean): TradeResult? = null
     /** S2's second foes for [inputs] (live first). Empty in previews. */
     suspend fun secondFoes(inputs: CalcInputs): List<SecondFoe> = emptyList()
+    /** The second foe the player chose, with [moveId] or its hardest hit; and the attacks to choose from. Null and empty in previews. */
+    suspend fun chosenFoe(inputs: CalcInputs, speciesId: String, moveId: String?): SecondFoe? = null
+    fun attacksOf(speciesId: String): List<MoveOption> = emptyList()
     /** S2 for [inputs]' defender against its attacker and [second] together; [intimidate]: my partner's Intimidate. Null in previews. */
     suspend fun twoHits(inputs: CalcInputs, second: Side, intimidate: Boolean): TwoHitResult? = null
 
@@ -195,9 +201,9 @@ class CalcViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
 
-    val saved: StateFlow<List<SavedCalcRow>> = savedCalcs.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }
+    val saved: StateFlow<List<SavedCalcRow>> = savedCalcs.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }.flowOn(work)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val history: StateFlow<List<SavedCalcRow>> = calcHistory.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }
+    val history: StateFlow<List<SavedCalcRow>> = calcHistory.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data, recent = true) }.flowOn(work)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
@@ -425,6 +431,14 @@ class CalcViewModel(
         return withContext(work) { secondFoes(data, inputs, usage?.let { u -> app.pokihelp.core.data.meta.setsWithFallback(u) }).map { secondFoe(data, it) } }
     }
 
+    override suspend fun chosenFoe(inputs: CalcInputs, speciesId: String, moveId: String?): SecondFoe? {
+        val usage = best?.of(inputs.field.doubles)
+        val species = data.speciesById[speciesId] ?: return null
+        return withContext(work) { app.pokihelp.feature.calc.chosenFoe(data, inputs, usage?.let { u -> app.pokihelp.core.data.meta.setsWithFallback(u) }, species, moveId)?.let { secondFoe(data, it) } }
+    }
+
+    override fun attacksOf(speciesId: String): List<MoveOption> = data.speciesById[speciesId]?.let { moveOptions(data, it) }.orEmpty()
+
     override suspend fun twoHits(inputs: CalcInputs, second: Side, intimidate: Boolean): TwoHitResult? =
         withContext(work) {
             twoHitSurvive(data, inputs.defender, inputs.attacker, second, inputs.field.copy(spreadHitsMultiple = true, helpingHand = false), intimidate) { ensureActive() }
@@ -473,12 +487,14 @@ class CalcViewModel(
         editSide(side) { it.copy(nature = plan.nature, sp = plan.sp) }
     }
 
+    override fun turnOrder(inputs: CalcInputs, second: Side, myTailwind: Boolean): String? = app.pokihelp.feature.calc.turnOrder(data, inputs, second, myTailwind)
+
     override suspend fun otherWays(inputs: CalcInputs, goal: ReverseGoal, hits: Int, base: ReverseResult): OtherWays? =
         withContext(work) { app.pokihelp.feature.calc.otherWays(data, inputs, goal, hits, base) { ensureActive() } } // a newer input cancels this sweep
 
     override fun onApplyWay(ways: OtherWays, way: OtherWay) {
         val r = data.rules
-        if (Stat.entries.any { way.plan.sp[it] !in 0..r.maxSpPerStat } || way.plan.sp.total > r.maxSpTotal || wayUseBlocked(ways, way) != null) return
+        if (Stat.entries.any { way.plan.sp[it] !in 0..r.maxSpPerStat } || way.plan.sp.total > r.maxSpTotal) return
         edit { applyWay(data, it, ways, way) }
     }
 
@@ -521,6 +537,11 @@ class CalcViewModel(
             return
         }
         edit { cur -> ok.copy(field = ok.field.copy(doubles = cur.field.doubles)) }
+    }
+
+    /** Gives a saved calc the player's own [name]; a blank one brings the made title back. */
+    fun renameSaved(id: String, name: String) {
+        viewModelScope.launch { if (!editSaved { renamed(it, id, name) }) _messages.trySend(SAVE_CALC_FAILED) }
     }
 
     /** Deletes a saved calc and hands [onDeleted] what Undo needs. */

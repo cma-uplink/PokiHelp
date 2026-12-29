@@ -136,9 +136,8 @@ class CalcControlsTest {
         assertEquals(listOf(FOOTNOTE_TITLE) + CALC_FOOTNOTE_LINES + SPEED_FOOTNOTE, merged.lines.takeLast(CALC_FOOTNOTE_LINES.size + 2))
     }
 
-    @Test fun toolsAndReverseChoicesReadPlainly() {
+    @Test fun toolsReadPlainly() {
         // "Reverse", not "Reverse calc": the three tabs that stay on this screen must fit beside "?" on a phone (review: "Sa…").
         assertEquals(listOf("Damage", "Reverse", "Saved"), CalcTool.entries.map { it.label })
-        assertEquals(listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 2, ReverseGoal.KO to 1, ReverseGoal.KO to 2), REVERSE_QUESTIONS)
     }
 }

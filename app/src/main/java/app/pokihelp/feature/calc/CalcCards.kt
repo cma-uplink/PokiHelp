@@ -67,11 +67,12 @@ import app.pokihelp.feature.teams.page.SetNatureSheet
 import app.pokihelp.feature.teams.page.StatDelta
 import app.pokihelp.feature.teams.page.natureOrder
 
-/** A 48 dp switch row. [oneLineTitle]: the title stays on one line, shrinking to the caption size, then "…" (else it wraps). */
+/** A 48 dp switch row. [oneLineTitle]: the title stays on one line, shrinking to the caption size, then "…" (else it wraps). [strong]: a title of its own, not one of a group. */
 @Composable
 internal fun SwitchRow(
-    title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, oneLineTitle: Boolean = false, onChange: (Boolean) -> Unit,
+    title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, oneLineTitle: Boolean = false, strong: Boolean = false, onChange: (Boolean) -> Unit,
 ) {
+    val style = if (strong) MaterialTheme.pokiType.cardTitle else MaterialTheme.pokiType.body
     val fire = rememberFeedback()
     Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
@@ -80,10 +81,10 @@ internal fun SwitchRow(
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (icon != null) FieldIcon(icon)
             if (oneLineTitle) Text(
-                title, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                title, Modifier.weight(1f), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
             )
-            else Text(title, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+            else Text(title, Modifier.weight(1f), style = style)
             PixelSwitch(checked, null)
         }
         if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

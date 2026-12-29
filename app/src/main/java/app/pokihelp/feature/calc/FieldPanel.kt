@@ -28,15 +28,22 @@ import app.pokihelp.core.domain.damage.Weather
 internal fun fieldOnSummary(inputs: CalcInputs): String =
     fieldSummary(inputs.field, inputs.tailwind, inputs.trickRoom).split(" · ").drop(1).joinToString(" · ")
 
-/** Field (C2): one row that opens a line of chips per group. "Clear" is in the row while anything is on. */
+/**
+ * Field (C2): one row that opens a line of chips per group. "Clear" is in the row while anything is on. KO odds shows it as
+ * "Conditions" ([title]) without the last row ([also]: critical hit, Tailwind, Trick Room), with rows of its own ([more]) and what
+ * they add to the closed row's summary ([moreSummary]).
+ */
 @Composable
-internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false) {
+internal fun FieldPanel(
+    inputs: CalcInputs, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false, title: String = "Field", also: Boolean = true,
+    moreSummary: List<String> = emptyList(), more: (@Composable () -> Unit)? = null,
+) {
     val field = inputs.field
     var open by rememberSaveable { mutableStateOf(initiallyOpen) }
     val any = clearField(inputs) != inputs
     Column(modifier.fillMaxWidth()) {
         ExpandRow(
-            "Field", open, { open = !open }, "field", trailing = if (open) null else fieldOnSummary(inputs).ifEmpty { null },
+            title, open, { open = !open }, title.lowercase(), trailing = if (open) null else (listOf(fieldOnSummary(inputs)) + moreSummary).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null },
             action = if (open && any) ({ TextLink("Clear", actions::onClearField, Modifier.padding(horizontal = 12.dp), spoken = CLEAR_FIELD) }) else null,
         )
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
@@ -87,7 +94,7 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                     }
                 }
                 // Crit, Tailwind and Trick Room: on/off chips in one line (were three switch rows with always-open help).
-                LabelGroup(listOf("Critical hit", "Tailwind", "Trick Room")) {
+                if (also) LabelGroup(listOf("Critical hit", "Tailwind", "Trick Room")) {
                     CompactFilterRow(
                         FIELD_ROWS[6],
                         listOf(
@@ -98,6 +105,7 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                         labelWidth = w, chipPad = FIELD_CHIP_PAD, pickedFirst = true,
                     )
                 }
+                more?.invoke()
             }
         }
     }

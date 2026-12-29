@@ -137,10 +137,10 @@ class CalcPolishTest {
     }
 
     @Test fun reverseAsksPlainQuestions() {
-        assertEquals("How much bulk does Incineroar need to survive 2 hits of Earthquake?", reverseQuestion(ReverseGoal.SURVIVE, 2, "Garchomp", "Earthquake", "Incineroar"))
-        assertEquals("How much bulk does Incineroar need to survive 1 hit of Earthquake?", reverseQuestion(ReverseGoal.SURVIVE, 1, "Garchomp", "Earthquake", "Incineroar"))
-        assertEquals("How much bulk does Incineroar need to survive 2 hits of Psychic Fangs?", reverseQuestion(ReverseGoal.SURVIVE, 2, "Garchomp", "Psychic Fangs", "Incineroar"))
-        assertEquals("How much power does Garchomp need to OHKO Incineroar?", reverseQuestion(ReverseGoal.KO, 1, "Garchomp", "Earthquake", "Incineroar"))
+        assertEquals("What does Incineroar need to survive 2 hits of Garchomp\u2019s Earthquake?", reverseQuestion(ReverseGoal.SURVIVE, 2, "Garchomp", "Earthquake", "Incineroar"))
+        assertEquals("What does Incineroar need to survive 1 hit of Garchomp\u2019s Earthquake?", reverseQuestion(ReverseGoal.SURVIVE, 1, "Garchomp", "Earthquake", "Incineroar"))
+        assertEquals("What does Garchomp need to OHKO Incineroar with Earthquake?", reverseQuestion(ReverseGoal.KO, 1, "Garchomp", "Earthquake", "Incineroar"))
+        assertEquals("What does Garchomp need to KO Incineroar with 3 hits of Earthquake?", reverseQuestion(ReverseGoal.KO, 3, "Garchomp", "Earthquake", "Incineroar"))
     }
 
     @Test fun impossibleReverseSaysHowClose() {
@@ -148,11 +148,14 @@ class CalcPolishTest {
         val frail = d.copy(attacker = d.attacker.copy(item = "choiceband"), defender = withSpecies(d.defender, species("arcanine"), data))
         val r = reverseCalc(data, frail, ReverseGoal.SURVIVE, 2)
         assertTrue(r.plans.isEmpty())
-        assertTrue(r.closest!!, r.closest.startsWith("Closest: ") && " HP and " in r.closest)
+        val near = nearLine(r, r.near!!)
+        assertTrue(near, Regex("Closest: \\w+ \u00b7 \\d+ HP( \\d+ Def)? takes [\\d.]+\u2013[\\d.]+% a hit").matches(near))
+        assertEquals("No spread survives 2 hits", noSpread(r.goal, r.hits))
         val ko = reverseCalc(data, d.copy(attacker = d.attacker.copy(item = null)), ReverseGoal.KO, 1)
         assertTrue(ko.plans.isEmpty())
-        assertTrue(ko.closest!!, ko.closest.startsWith("Closest: 32 Atk SP (Adamant): "))
-        assertNull(reverseCalc(data, d, ReverseGoal.SURVIVE, 1).closest)
+        assertTrue(nearLine(ko, ko.near!!).startsWith("Closest: Adamant \u00b7 32 Atk does "))
+        assertEquals("No spread KOs in 1 hit", noSpread(ko.goal, ko.hits))
+        assertNull(reverseCalc(data, d, ReverseGoal.SURVIVE, 1).near)
     }
 
     @Test fun everyMegaKeepsItsFormAndStone() {

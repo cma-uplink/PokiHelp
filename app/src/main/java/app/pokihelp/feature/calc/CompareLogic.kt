@@ -1,6 +1,5 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -10,12 +9,13 @@ import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SURE_KO
-import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
 import app.pokihelp.core.domain.damage.withAccuracy
+import app.pokihelp.core.domain.displayName
 import java.util.Locale
 
 /**
@@ -46,12 +46,8 @@ enum class CompareWinner { A, B, SAME }
 /** [text]: the banner, at most two lines at 411dp. [notes]: short lines under it (the cause, misses, the other side's KO). */
 data class CompareVerdict(val text: String, val winner: CompareWinner, val notes: List<String> = emptyList())
 
-/** One table cell: its words plus the art that goes with them (a sprite, a move type, an item, a nature, a status). */
-data class DiffCell(
-    val text: String, val species: Species? = null, val moveType: String? = null, val itemId: String? = null,
-    val nature: Nature? = null, val status: Status? = null,
-    val megaTypes: List<String>? = null, // a Mega's own types colour its stone
-)
+/** One value: its words, and the nature behind them, whose arrows are spoken. */
+data class DiffCell(val text: String, val nature: Nature? = null)
 
 /** One "What's different" row: only fields where A and B differ get one. */
 data class DiffRow(val label: String, val a: DiffCell, val b: DiffCell)
@@ -64,9 +60,6 @@ data class CompareView(
     val rows: List<DiffRow>,
     val speed: String?, // only when A and B move at different times against the defender
 )
-
-/** How many difference rows show before "Show all differences". */
-const val COMPARE_ROWS_SHOWN = 4
 
 private fun one(x: Double) = String.format(Locale.ROOT, "%.1f", x)
 
@@ -259,21 +252,23 @@ fun compareRows(data: GameData, pinned: CalcInputs, live: CalcInputs): List<Diff
     fun row(label: String, x: DiffCell, y: DiffCell) { if (x != y) add(DiffRow(label, x, y)) }
     val sa = data.speciesById.getValue(a.speciesId)
     val sb = data.speciesById.getValue(b.speciesId)
-    row("Pokémon", DiffCell(sa.name, species = sa), DiffCell(sb.name, species = sb))
+    row("Pokémon", DiffCell(displayName(sa)), DiffCell(displayName(sb)))
     val ma = data.movesById[a.moveId]
     val mb = data.movesById[b.moveId]
-    row("Move", DiffCell(ma?.name.orEmpty(), moveType = ma?.type), DiffCell(mb?.name.orEmpty(), moveType = mb?.type))
-    fun item(s: Side, sp: Species) = DiffCell(itemName(data, s.item), itemId = s.item, megaTypes = sp.types.takeIf { sp.isMega })
-    if (a.item != b.item) row("Item", item(a, sa), item(b, sb))
+    row("Move", DiffCell(ma?.name.orEmpty()), DiffCell(mb?.name.orEmpty()))
+    row("Item", DiffCell(itemName(data, a.item)), DiffCell(itemName(data, b.item)))
     row("Field", DiffCell(fieldWords(pinned)), DiffCell(fieldWords(live)))
     row("Ability", DiffCell(abilityById(data, abilityOf(a, sa)).name), DiffCell(abilityById(data, abilityOf(b, sb)).name))
     row("Nature", natureCell(a.nature), natureCell(b.nature))
     Stat.entries.forEach { row("${it.short} SP", DiffCell("${a.sp[it]}"), DiffCell("${b.sp[it]}")) }
     fun signed(n: Int) = if (n > 0) "+$n" else "$n"
-    row("Boost", DiffCell(signed(a.boost)), DiffCell(signed(b.boost)))
+    // Foul Play's stepper is the target's Attack, which is no stage of its own.
+    fun target(x: Side) = if (x.moveId in TARGET_ATTACK) x.boost else 0
+    if (ma != null && mb != null) row(boostLabel(if (ma.id in TARGET_ATTACK) ma else mb), DiffCell(signed(target(a))), DiffCell(signed(target(b))))
+    listOf(Stat.ATK, Stat.SPA, Stat.DEF, Stat.SPD, Stat.SPE).forEach { row(stageLabel(it), DiffCell(signed(stageOf(data, a, it, attacker = true))), DiffCell(signed(stageOf(data, b, it, attacker = true)))) }
     val stA = a.effectiveStatus
     val stB = b.effectiveStatus
-    row("Status", DiffCell(stA.label, status = stA), DiffCell(stB.label, status = stB))
+    row("Status", DiffCell(stA.label), DiffCell(stB.label))
     row("Current HP", DiffCell("${a.hpPercent}%"), DiffCell("${b.hpPercent}%"))
     fun hits(x: Side) = x.hits?.takeIf { MULTI_HIT[x.moveId]?.let { r -> r.min < r.max } == true }?.let { "$it hits" } ?: "Usual"
     row("Hits", DiffCell(hits(a)), DiffCell(hits(b)))
@@ -371,20 +366,3 @@ fun diffSpoken(r: DiffRow): String {
     }
     return "${r.label}. A: ${cell(r.a)}. B: ${cell(r.b)}."
 }
-
-/** How much to shrink text whose widest word is [widestPx] so it fits [availablePx]; a little spare for rounding. */
-fun wordScale(widestPx: Int, availablePx: Int): Float = if (widestPx <= availablePx) 1f else availablePx * 0.98f / widestPx
-
-/**
- * What the card shows in [cardDp] of width. [full]: moves and items in the A and B columns and three buttons in the title row;
- * else only sprite, name, damage and KO, and two actions. [threeColumns]: the table's labels sit beside their values.
- */
-data class CompareLayout(val full: Boolean, val threeColumns: Boolean)
-
-/** Both limits grow with the text, so a large font gets the same calm layout as a small screen. */
-fun compareLayout(cardDp: Float, fontScale: Float) = CompareLayout(full = cardDp >= 250 * fontScale, threeColumns = cardDp >= 345 * fontScale)
-
-const val HEADER_SPRITE_DP = 32
-
-/** Whether "Compare · vs [sprite] name" ([textDp] of text, the sprite and 16dp of gaps) fits in a [cardDp] wide card beside its three 48dp buttons. */
-fun headerFitsBeside(textDp: Float, cardDp: Float): Boolean = textDp + HEADER_SPRITE_DP + 16 <= cardDp - 3 * 48

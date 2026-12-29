@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
@@ -22,6 +21,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.asBestPair
 import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.data.meta.setsWithFallback
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.SlotUsageLookup
 import app.pokihelp.core.domain.brain.UsageInputs
@@ -33,12 +33,25 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.CalcPart
 import app.pokihelp.feature.calc.CalcSide
 import app.pokihelp.feature.calc.CalcTool
+import app.pokihelp.feature.calc.ReverseGoal
+import app.pokihelp.feature.calc.SavedCalc
+import app.pokihelp.feature.calc.SavedCalcList
 import app.pokihelp.feature.calc.SavedCalcRow
+import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.VsMetaView
 import app.pokihelp.feature.calc.buildState
 import app.pokihelp.feature.calc.calcTeamPicks
+import app.pokihelp.feature.calc.chosenFoe
+import app.pokihelp.feature.calc.compareView
 import app.pokihelp.feature.calc.damageWays
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.calc.liveThenKo
+import app.pokihelp.feature.calc.reverseCalc
+import app.pokihelp.feature.calc.savedRows
+import app.pokihelp.feature.calc.secondFoe
+import app.pokihelp.feature.calc.swapSides
+import app.pokihelp.feature.calc.toggleCompare
+import app.pokihelp.feature.calc.twoHitSurvive
 import app.pokihelp.feature.calc.vsMetaView
 import app.pokihelp.ui.BarTab
 import java.io.File
@@ -55,10 +68,10 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
 
     private fun calc(
         inputs: CalcInputs = rain, tool: CalcTool = CalcTool.DAMAGE, side: CalcSide = CalcSide.ATTACKER, bars: Boolean = false, rail: Boolean = false, open: Set<CalcPart> = emptySet(),
-        fieldOpen: Boolean = false, scrollTo: String? = null, actions: CalcActions = real, saved: List<SavedCalcRow> = emptyList(),
+        fieldOpen: Boolean = false, scrollTo: String? = null, actions: CalcActions = real, saved: List<SavedCalcRow> = emptyList(), history: List<SavedCalcRow> = emptyList(), hits: Int = 1,
     ) {
         show {
-            val content = @Composable { CalcContent(buildState(inputs, data), actions, saved = saved, initialTool = tool, initialSide = side, openAtStart = open, fieldOpen = fieldOpen) }
+            val content = @Composable { CalcContent(buildState(inputs, data), actions, saved = saved, history = history, startHits = hits, initialTool = tool, initialSide = side, openAtStart = open, fieldOpen = fieldOpen) }
             // Most boards show the tab without its bars, with 8dp above what is not scrolled.
             if (bars) TabPage(BarTab.Calc, CALC_FOOTNOTE_HELP, rail = rail) { content() }
             else Box(Modifier.padding(top = if (scrollTo == null) 8.dp else 0.dp)) { content() }
@@ -140,6 +153,43 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C9a-max-damage-checking") fun maxDamageChecking() { maxDamage { it(0.4f); awaitCancellation() }; save() }
     @Test @Board("C9b-max-damage-best") fun maxDamageBest() { maxDamage { best!!.let { v -> v.copy(plans = v.plans.mapValues { (_, p) -> p.copy(same = true) }) } }; save() }
     @Test @Board("C9c-max-damage-failed") fun maxDamageFailed() { maxDamage { error("no answer") }; save() }
+
+    // ---- Reverse and Saved ----
+
+    /** Incineroar attacks Garchomp, which has Earthquake to hit back with. */
+    private val turned = swapSides(rain.copy(defender = rain.defender.copy(moveId = "darkestlariat")), data).let { it.copy(defender = it.defender.copy(moveId = "earthquake", sp = Stats(0, 32, 0, 0, 0, 0))) }
+    private val reverse = object : CalcActions {
+        private val usage = usageFile.asBestPair().doubles.let(::setsWithFallback)
+        override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int) = reverseCalc(data, inputs, goal, hits)
+        override suspend fun liveThenKo(inputs: CalcInputs, myTailwind: Boolean) = liveThenKo(data, inputs, myTailwind)
+        override suspend fun secondFoes(inputs: CalcInputs) = listOfNotNull(chosenFoe(data, inputs, usage, data.speciesById.getValue("basculegion"), "wavecrash")).map { secondFoe(data, it) }
+        override suspend fun twoHits(inputs: CalcInputs, second: Side, intimidate: Boolean) = twoHitSurvive(data, inputs.defender, inputs.attacker, second, inputs.field, intimidate)
+    }
+
+    @Test @Board("C10-reverse") fun reverse() { calc(turned, CalcTool.REVERSE, bars = true, hits = 3, actions = reverse); save() }
+    @Test @Board("C10a-reverse-not-possible") fun reverseNotPossible() {
+        calc(turned.copy(
+            attacker = turned.attacker.copy(speciesId = "froslassmega", ability = "snowwarning", item = "froslassite", moveId = "icebeam", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)),
+        ), CalcTool.REVERSE, actions = reverse); save()
+    }
+
+    private fun saved(vararg inputs: CalcInputs, recent: Boolean = false) = savedRows(SavedCalcList(inputs.mapIndexed { i, c -> SavedCalc("$i", 1L, c) }), data, recent)
+    private val byKingambit = turned.copy(attacker = turned.attacker.copy(speciesId = "kingambit", item = "blackglasses", moveId = "kowtowcleave", nature = Nature.ADAMANT))
+    private val claw = rain.copy(attacker = rain.attacker.copy(moveId = "dragonclaw"), defender = rain.defender.copy(speciesId = "garchomp", item = "choicescarf", nature = Nature.JOLLY))
+
+    @Test @Board("C11-saved") fun savedCalcs() {
+        calc(tool = CalcTool.SAVED, bars = true, saved = saved(rain, turned, byKingambit), history = saved(claw, byKingambit, recent = true)); save()
+    }
+    @Test @Board("C11a-saved-empty") fun savedEmpty() { calc(tool = CalcTool.SAVED); save() }
+
+    // ---- Compare and the pro tools ----
+
+    private val boosted = toggleCompare(rain).let { it.copy(attacker = it.attacker.copy(boost = 1)) }
+    private val comparing = object : CalcActions { override suspend fun compare(inputs: CalcInputs) = compareView(data, inputs) }
+
+    @Test @Board("C12-compare") fun compare() { calc(boosted, actions = comparing); save() }
+    @Test @Board("C12a-compare-different") fun compareDifferent() { calc(boosted, actions = comparing, open = setOf(CalcPart.Different)); save() }
+    @Test @Board("C13-pro-tools") fun proTools() { calc(bars = true); compose.onNode(hasContentDescription("Pro tools", substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick); save() }
 
     private val scaleShot get() = rain.copy(attacker = rain.attacker.copy(moveId = "scaleshot", hits = 3))
 }

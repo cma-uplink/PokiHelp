@@ -441,7 +441,7 @@ class CalcViewModelTest {
         vm.onSave(); runCurrent()
         assertEquals(listOf("Calc saved", "Already saved"), messages)
         val row = vm.saved.value.single()
-        assertEquals("Garchomp Earthquake vs Incineroar", row.title)
+        assertEquals("Garchomp into Incineroar", row.title)
         vm.onMove("dragonclaw")
         vm.onLoad(row.inputs.copy(field = row.inputs.field.copy(doubles = false)))
         assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
@@ -468,7 +468,7 @@ class CalcViewModelTest {
         vm.onBoost(1); advanceTimeBy(600); runCurrent()
         assertEquals(1, vm.history.value.size)
         vm.onMove("dragonclaw"); advanceTimeBy(600); runCurrent()
-        assertEquals(listOf("Garchomp Dragon Claw vs Incineroar", "Garchomp Earthquake vs Incineroar"), vm.history.value.map { it.title })
+        assertEquals(listOf("Garchomp Dragon Claw into Incineroar", "Garchomp Earthquake into Incineroar"), vm.history.value.map { it.title })
         vm.onClearHistory(); runCurrent()
         assertTrue(vm.history.value.isEmpty())
     }
@@ -584,11 +584,12 @@ class CalcViewModelTest {
         assertEquals(Stats(2, 20, 0, 0, 0, 32), attacker.sp)
         vm.onApplyWay(ways, band.copy(change = WayChange.HeldItem("lifeorb", "Life Orb"), plan = SpPlan(Nature.JOLLY, Stats(40, 0, 0, 0, 0, 0)))) // over the cap: ignored
         assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
-        // A defender's setup row can't be applied: nothing changes.
+        // A defender's setup row gives it the build and the stage.
         val defending = OtherWays(CalcSide.DEFENDER, ReverseGoal.SURVIVE, Stat.DEF, emptyList(), null)
-        val before = vm.state.value!!.inputs
         vm.onApplyWay(defending, OtherWay(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), SpPlan(Nature.IMPISH, Stats(10, 0, 10, 0, 0, 0)), 20, "needs a turn"))
-        assertEquals(before, vm.state.value!!.inputs)
+        val set = vm.state.value!!.inputs.defender
+        assertEquals(Stats(10, 0, 10, 0, 0, 0), set.sp)
+        assertEquals(mapOf(Stat.DEF to 1), set.stages)
     }
 
     @Test fun abilityPickerSetsIntimidateAndTheSetterField() = runTest(dispatcher) {

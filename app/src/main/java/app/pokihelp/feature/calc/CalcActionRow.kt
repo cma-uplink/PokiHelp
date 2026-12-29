@@ -22,10 +22,10 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 internal fun CalcActionRow(state: CalcUiState, actions: CalcActions, saved: List<SavedCalcRow>, modifier: Modifier = Modifier) {
     val savedNow = isSaved(saved, state.inputs)
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // A lasting sign that this calc is saved: "Saved" with a filled star until an input changes.
+        // A lasting sign that this calc is saved: "Saved", no longer gold, until an input changes.
         PixelButton(
             if (savedNow) "Saved" else "Save", actions::onSave, Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics { selected = savedNow },
-            style = if (savedNow) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, icon = if (savedNow) PixelIcons.starFilled else PixelIcons.star,
+            style = if (savedNow) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, icon = PixelIcons.starFilled,
         )
         PixelButton(
             "Compare", actions::onCompare, Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.compare,

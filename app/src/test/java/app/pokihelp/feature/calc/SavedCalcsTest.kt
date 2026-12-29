@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
+import app.pokihelp.core.domain.Nature
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -50,14 +51,34 @@ class SavedCalcsTest {
         val gone = entry("gone", inputs.copy(defender = inputs.defender.copy(speciesId = "notamon")))
         val rows = savedRows(SavedCalcList(listOf(entry("a"), gone)), data)
         assertEquals(listOf("a"), rows.map { it.id })
-        assertEquals("Garchomp Earthquake vs Incineroar", rows.single().title)
-        assertEquals("Adamant \u00b7 Life Orb \u2192 Impish \u00b7 Sitrus Berry", rows.single().subtitle)
+        assertEquals("Garchomp into Incineroar", rows.single().title)
+        assertEquals("Life Orb Adamant vs Sitrus Impish", rows.single().subtitle)
         assertEquals(emptyList<SavedCalcRow>(), savedRows(null, data))
     }
 
-    @Test fun rowsCarryTheAttackerSprite() {
+    @Test fun rowsShowTheHit() {
         val row = savedRows(SavedCalcList(listOf(entry("a"))), data).single()
-        assertEquals(data.speciesById.getValue("garchomp").spriteId, row.spriteId)
-        assertEquals("dragon", row.type)
+        assertEquals("46.5\u201355.4%", row.range)
+        assertEquals("7.8% 2HKO", row.ko)
+        // Recent calcs name the move: the same two Pok\u00e9mon can stand there more than once.
+        assertEquals("Garchomp Earthquake into Incineroar", savedRows(SavedCalcList(listOf(entry("a"))), data, recent = true).single().title)
+        // A Mega's own stone is in its name already; no item is left out.
+        val zard = withSpecies(inputs.defender, data.speciesById.getValue("charizardmegay"), data).copy(nature = Nature.TIMID)
+        assertEquals("Adamant vs Timid", calcSubtitle(inputs.copy(attacker = inputs.attacker.copy(item = null), defender = zard), data))
+        assertEquals("Scarf Adamant vs Sitrus Impish", calcSubtitle(inputs.copy(attacker = inputs.attacker.copy(item = "choicescarf")), data))
+    }
+
+    @Test fun aSavedCalcCanHaveItsOwnName() {
+        val list = SavedCalcList(listOf(entry("a"), entry("b", inputs.copy(trickRoom = true))))
+        val named = renamed(list, "a", "  Ground check ")!!
+        val back = decodeSavedCalcs(encodeSavedCalcs(named))!!
+        assertEquals(listOf("Ground check", "Garchomp into Incineroar"), savedRows(back, data).map { it.title })
+        assertEquals(listOf(true, false), savedRows(back, data).map { it.named })
+        assertEquals("Garchomp into Incineroar", savedRows(renamed(back, "a", " "), data).first().title)
+        assertNull(renamed(list, "gone", "x"))
+        // Calcs saved before 0.51 have no name and open as they were.
+        val old = encodeSavedCalcs(list).replace(",\"name\":null", "")
+        assertEquals(false, "\"name\"" in old)
+        assertEquals(list, decodeSavedCalcs(old))
     }
 }

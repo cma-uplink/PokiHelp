@@ -26,7 +26,8 @@ class ValueOnGoldTest {
         fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
         // Wave 4: the pinned chosen block is the selection fill, so its share takes the teal that reads there; so do selected tiles.
         assertTrue("valueInk(onSelection)" in src("AbilityChooser.kt"))
-        assertTrue("valueInk(onSelection = true)" in src("ItemPicker.kt"))
+        // The chosen item's share is in the fill's own ink (board C7), never the page's teal.
+        assertTrue("trailing = share?.let { { ChosenShare(it) } }" in src("ItemPicker.kt"))
         // The nature picker's chosen row shows the stats, not a share, so its shares never stand on the selection fill.
         assertFalse("onSelection = true" in src("NaturePicker.kt"))
     }

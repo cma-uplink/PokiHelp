@@ -60,21 +60,20 @@ fun damageWays(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {})
 
 /**
  * Undo of one change: every part of the calc that [after] changed from [before] goes back on [now]; what was changed since, elsewhere,
- * stays. Only the attacker's own set and the field can be changed by one tap.
+ * stays. One tap can change a side's own set and the field, nothing else.
  */
-fun undoChange(now: CalcInputs, before: CalcInputs, after: CalcInputs): CalcInputs {
-    val b = before.attacker
-    val x = after.attacker
-    val n = now.attacker
-    if (n.speciesId != x.speciesId) return now // another Pokémon since: there is nothing left to undo
+fun undoChange(now: CalcInputs, before: CalcInputs, after: CalcInputs): CalcInputs = now.copy(
+    attacker = undoSide(now.attacker, before.attacker, after.attacker), defender = undoSide(now.defender, before.defender, after.defender),
+    field = if (before.field != after.field && now.attacker.speciesId == after.attacker.speciesId) before.field.copy(doubles = now.field.doubles) else now.field,
+)
+
+private fun undoSide(n: Side, b: Side, x: Side): Side {
+    if (n.speciesId != x.speciesId) return n // another Pokémon since: there is nothing left to undo
     fun <T> back(f: (Side) -> T): T = if (f(b) != f(x)) f(b) else f(n)
-    return now.copy(
-        attacker = n.copy(
-            speciesId = back(Side::speciesId), item = back(Side::item), ability = back(Side::ability), abilityOn = back(Side::abilityOn),
-            moveId = back(Side::moveId), setMoves = back(Side::setMoves), hits = back(Side::hits), boost = back(Side::boost), stages = back(Side::stages),
-            nature = back(Side::nature), sp = back(Side::sp), intimidate = back(Side::intimidate),
-        ),
-        field = if (before.field != after.field) before.field.copy(doubles = now.field.doubles) else now.field,
+    return n.copy(
+        speciesId = back(Side::speciesId), item = back(Side::item), ability = back(Side::ability), abilityOn = back(Side::abilityOn),
+        moveId = back(Side::moveId), setMoves = back(Side::setMoves), hits = back(Side::hits), boost = back(Side::boost), stages = back(Side::stages),
+        nature = back(Side::nature), sp = back(Side::sp), intimidate = back(Side::intimidate),
     )
 }
 

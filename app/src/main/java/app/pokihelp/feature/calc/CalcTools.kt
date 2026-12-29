@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -44,12 +42,12 @@ internal data class ProToolRow(val label: String, val detail: String, val icon: 
 
 /** Stat tiers and Counters always; the three prep tools only when [prepReady]. Order and wording are the design's. */
 internal fun proToolRows(prepReady: Boolean): List<ProToolRow> = buildList {
-    add(ProToolRow("Stat tiers", "Who outspeeds whom", IconMeaning.StatTiers, ProToolTarget.STAT_TIERS))
-    add(ProToolRow("Counters", "Who beats a Pokémon", IconMeaning.Counters, ProToolTarget.COUNTERS))
+    add(ProToolRow("Stat tiers", "Compare Speed and other stats", IconMeaning.StatTiers, ProToolTarget.STAT_TIERS))
+    add(ProToolRow("Counters", "Who beats this set", IconMeaning.Counters, ProToolTarget.COUNTERS))
     if (prepReady) {
-        add(ProToolRow("Optimize SP", "Stat Points that meet your goals", IconMeaning.Optimizer, ProToolTarget.OPTIMIZER))
-        add(ProToolRow("Vs the meta", "This attacker against the top threats", IconMeaning.VsMeta, ProToolTarget.VS_META))
-        add(ProToolRow("KO odds", "KO chances over two turns", IconMeaning.KoOdds, ProToolTarget.KO_ODDS))
+        add(ProToolRow("Optimize SP", "Find a spread for goals", IconMeaning.Optimizer, ProToolTarget.OPTIMIZER))
+        add(ProToolRow("Vs the meta", "Test against the top 20", IconMeaning.VsMeta, ProToolTarget.VS_META))
+        add(ProToolRow("KO odds", "Add hits over two turns", IconMeaning.KoOdds, ProToolTarget.KO_ODDS))
     }
 }
 
@@ -87,7 +85,7 @@ internal fun ProToolsSheet(prepReady: Boolean, onPick: (ProToolTarget) -> Unit, 
         proToolRows(prepReady).map { row ->
             SheetAction(row.label, appIconVector(row.icon), row.detail, null, opensList = true) { onPick(row.target) }
         },
-        onDismiss,
+        divided = true, onDismiss = onDismiss,
     )
 }
 

@@ -1,61 +1,60 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.domain.MetaSpeed
+import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Effect
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.HitRange
 import app.pokihelp.core.domain.damage.KoResult
-import app.pokihelp.core.domain.damage.MULTI_HIT
-import app.pokihelp.core.domain.damage.MoveDamage
-import app.pokihelp.core.domain.damage.SPECIAL_MOVES
-import app.pokihelp.core.domain.damage.TARGET_ATTACK
-import app.pokihelp.core.domain.damage.VerdictKind
-import app.pokihelp.core.domain.damage.badgeText
-import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.damage.MULTI_ACCURACY
-import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.MULTI_HIT
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
+import app.pokihelp.core.domain.damage.SPECIAL_MOVES
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.StatDrop
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.allyBlocker
+import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.effectivePriority
+import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.core.domain.damage.isPriorityBlock
-import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
-import app.pokihelp.core.domain.damage.WEATHER_SETTERS
-import app.pokihelp.core.domain.damage.finalSpeed
-import app.pokihelp.core.domain.damage.intimidateBoosts
-import app.pokihelp.core.domain.damage.StatDrop
-import app.pokihelp.core.domain.damage.statDropBoosts
-import app.pokihelp.core.domain.damage.weatherFor
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
 import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.resolveMove
+import app.pokihelp.core.domain.damage.statDropBoosts
 import app.pokihelp.core.domain.damage.verdict
 import app.pokihelp.core.domain.damage.verdictKind
+import app.pokihelp.core.domain.damage.weatherFor
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
-import app.pokihelp.core.domain.MetaSpeed
-import app.pokihelp.core.domain.MetaSpeedShare
-import app.pokihelp.core.domain.StatusRules
-import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.core.data.meta.BestUsagePair
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.usageMon
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import java.util.Locale
 
 /** Mega Stones: the calc gives each Mega its own stone and offers no stone otherwise. */
 fun megaStones(data: GameData): Set<String> = data.species.mapNotNullTo(HashSet()) { it.megaItem }
@@ -144,6 +143,9 @@ data class Side(
     val stages: Map<Stat, Int> = emptyMap(),
     // Doubles: the partner's ability where it guards this one (Armor Tail and the like). Never saved: the calc page uses its Defender's ally chip.
     @Transient val allyAbility: String? = null,
+    // Vs the meta: Icy Wind and Parting Shot drops this Pokémon took. Never saved: the calc page gets them as stages.
+    @Transient val icyWinds: Int = 0,
+    @Transient val partingShots: Int = 0,
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -448,13 +450,15 @@ fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = b
 
 /**
  * The stages [side]'s drops leave on it, each through its ability ([statDropBoosts]): [Side.intimidated] plus [moreIntimidate]
- * Intimidate drops, and [Side.snarled] Snarl drops. Not yet clamped to -6..6.
+ * Intimidate drops, [Side.snarled] Snarl drops, [Side.icyWinds] and [Side.partingShots]. Not yet clamped to -6..6.
  */
 fun dropBoosts(data: GameData, side: Side, moreIntimidate: Int = 0): Map<Stat, Int> {
     val ability = abilityOf(side, data.speciesById.getValue(side.speciesId))
     val out = HashMap<Stat, Int>()
     repeat(moreIntimidate + side.intimidated.coerceAtLeast(0)) { statDropBoosts(StatDrop.INTIMIDATE, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
     repeat(side.snarled.coerceAtLeast(0)) { statDropBoosts(StatDrop.SNARL, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    repeat(side.icyWinds.coerceAtLeast(0)) { statDropBoosts(StatDrop.ICY_WIND, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    repeat(side.partingShots.coerceAtLeast(0)) { statDropBoosts(StatDrop.PARTING_SHOT, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
     return out
 }
 

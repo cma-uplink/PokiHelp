@@ -25,19 +25,17 @@ import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
+import app.pokihelp.feature.calc.BothHitsAnswer
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.calc.TradeAnswer
-import app.pokihelp.feature.calc.TradeControls
+import app.pokihelp.feature.calc.HitBackCard
+import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.TradeOrder
-import app.pokihelp.feature.calc.TwoHitAnswer
-import app.pokihelp.feature.calc.TwoHitControls
 import app.pokihelp.feature.calc.buildState
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.liveThenKo
 import app.pokihelp.feature.calc.secondFoe
 import app.pokihelp.feature.calc.twoHitSurvive
-import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
@@ -58,16 +56,14 @@ class SurviveScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun reverseHitBack() = snap("survive_hit_back") {
         val f = SurviveFixtures.trade
         Body {
-            TradeAnswer(f.second, buildState(f.first, OptimizeFixtures.data), object : CalcActions {})
-            TradeControls(false) {}
+            HitBackCard(f.second, object : CalcActions {})
         }
     }
 
     @Test fun reverseTwoFoes() = snap("survive_two_foes") {
         val f = SurviveFixtures.two
         Body {
-            TwoHitAnswer(f.result, buildState(f.inputs, OptimizeFixtures.data), object : CalcActions {})
-            TwoHitControls(listOf(f.second), f.second, {}, false, {})
+            BothHitsAnswer(f.result, null, buildState(f.inputs, OptimizeFixtures.data), object : CalcActions {})
         }
     }
 

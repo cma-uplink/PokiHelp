@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.KoWord
@@ -98,11 +99,11 @@ internal fun DamageCells(min: Double, max: Double, ko: KoResult?, uses: Boolean 
 
 /** Item swaps (C1): the best other items with their damage; a tap puts one in at once. Nothing for a Mega (it holds its stone). */
 @Composable
-internal fun ItemSwaps(state: CalcUiState, onSwap: (ItemOption) -> Unit, modifier: Modifier = Modifier) {
+internal fun ItemSwaps(state: CalcUiState, onSwap: (ItemOption) -> Unit, modifier: Modifier = Modifier, spaceAbove: Dp = 12.dp) {
     val rows = remember(state.itemStrip, state.inputs.attacker.item) { bestSwaps(state.itemStrip, state.inputs.attacker.item) }
     if (rows.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
-        SectionLabel("Item swaps", Modifier.padding(top = 12.dp))
+        SectionLabel("Item swaps", Modifier.padding(top = spaceAbove))
         rows.forEachIndexed { i, o ->
             if (i > 0) PixelDivider()
             Row(
