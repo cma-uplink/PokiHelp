@@ -34,6 +34,12 @@ class MoveTextTest {
         assertTrue(spreadNote("allAdjacent")!!.contains("its ally too"))
         assertTrue(spreadNote("allAdjacentFoes")!!.contains("both foes"))
         assertNull(spreadNote("normal"))
+        assertTrue("on Psychic Terrain" in spreadNote(move("expandingforce"))!!)
+        assertEquals(spreadNote("allAdjacent"), spreadNote(move("earthquake")))
+        // A status move has no power to lose.
+        val status = data.moves.filter { it.category == "Status" }.mapNotNull(::spreadNote)
+        assertTrue(status.isNotEmpty()); assertTrue(status.none { "75%" in it })
+        assertTrue(data.moves.filter { it.category != "Status" && it.target.startsWith("allAdjacent") }.all { "75% power" in spreadNote(it)!! })
         assertNull(calcSupportNote(data, garchomp, move("scaleshot"))) // special moves are supported since Release B
         assertEquals("The Damage Calc doesn't support this move yet.", calcSupportNote(data, data.speciesById.getValue("machamp"), move("counter")))
         assertNull(calcSupportNote(data, data.speciesById.getValue("incineroar"), move("lowkick"))) // weight moves are supported now

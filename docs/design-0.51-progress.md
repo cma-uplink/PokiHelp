@@ -158,12 +158,12 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 | D1a | D1a-dex-filtered | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Data only. Every filter chip can be removed; the ones that do not fit are behind "+N". | yes |
 | D1b | D1b-dex-pro-mode | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | new | Data only. | yes |
 | D1c | D1c-dex-nothing-found | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | The mascot art is a little smaller inside its 74 dp box. | yes |
-| D1d | D1d-dex-favourites-empty | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | As D1c. | yes |
+| D1d | D1d-dex-favourites-empty | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | As D1c. The app's "Show all" button stands under the text; the board has none. | yes |
 | D1e | D1e-dex-loading | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | The hint has no count before the data is read. | yes |
 | D2 | D2-dex-moves | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | Data only: every move, A to Z. | yes |
 | D3 | D3-dex-abilities | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/DexListLogic.kt | change | Captions are the game data's own text; one not in Champions says so there. | yes |
 | D4 | D4-dex-items | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/teams/page/ItemCategories.kt | needs logic | A percentage only with Smogon data; live data shows the place ("#4") under "Rank". | yes |
-| D5 | D5-dex-sort | feature/dex/DexListLogic.kt, feature/dex/DexControls.kt | needs logic | Data only. | yes |
+| D5 | D5-dex-sort | feature/dex/DexListLogic.kt, feature/dex/DexControls.kt, feature/dex/DexSheets.kt | needs logic | One closed line at the end, "Shown value", keeps the app's own choice of the right column; the pop-up is that much taller. | yes |
 | D6 | D6-dex-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt | change | Data only. | yes |
 | D7 | D7-dex-stat-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | change | A "Total" link beside the X keeps the base stat total filter; stat filters already set are chips at the top. | yes |
 | D8 | D8-dex-name-filter | feature/dex/DexControls.kt, feature/dex/SearchUi.kt | needs logic | The list goes on past six moves and scrolls. Percentages only with Smogon data, else places. | yes |
@@ -172,16 +172,16 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 | D9b | D9b-type-picker-two | core/designsystem/components/TypePickerSheet.kt | restyle | Data only. | yes |
 | D10 | D10-move-filter-sheet | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, feature/dex/MoveKinds.kt | change | Data only. | yes |
 | D10a | D10a-move-filter-type-open | feature/dex/DexScreen.kt, feature/dex/DexRows.kt, feature/dex/DexControls.kt, core/designsystem/components/TypePickerSheet.kt | change | Data only. | yes |
-| D10b | D10b-move-filter-kind-open | feature/dex/MoveKinds.kt, feature/dex/DexScreen.kt | needs logic | One part is open at a time, as the board says; the app's other kinds follow the six drawn. | yes |
+| D10b | D10b-move-filter-kind-open | feature/dex/MoveKinds.kt, feature/dex/DexScreen.kt | needs logic | One part is open at a time, as the board says; the app's other kinds follow the six drawn. A kind without a move is disabled. | yes |
 | D11 | D11-move-page | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | The description is the game data's own text. Shares name their source under the list. | yes |
 | D11a | D11a-move-half-sheet | feature/dex/MoveSheetContent.kt, feature/dex/DexScreen.kt | needs logic | As D11. The page behind it is batch 5. | yes |
 | D12 | D12-ability-page | feature/dex/AbilityPage.kt, feature/dex/DexListLogic.kt | needs logic | As D11. | yes |
 | D12a | D12a-ability-no-holders | feature/dex/AbilityPage.kt | restyle | Data only. | yes |
-| D13 | D13-item-page | feature/dex/ItemPage.kt | change | As D11. | yes |
-| D14 | D14-compare-choose | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | The swap icon is the shared icon button's, 24 instead of 16. | yes |
-| D15 | D15-compare-result | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | As D14. Damage rows stay sorted worst first; the type column is 108 wide instead of 112, so both words fit at 360. "Abilities and change" is a closed section at the end. | yes |
+| D13 | D13-item-page | feature/dex/ItemPage.kt | change | As D11. A "?" in the bar, which the board lacks: it explains where the percentages come from, and no board says that. | yes |
+| D14 | D14-compare-choose | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Data only. The list and its number are the Dex's own. | yes |
+| D15 | D15-compare-result | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | Damage rows stay sorted worst first; the type column is 108 wide instead of 112, so both words fit at 360. "Abilities and change" is a closed section at the end. | yes |
 | D15 | D15-compare-result-tablet | feature/dex/CompareScreen.kt, feature/dex/CompareLogic.kt | change | As D15. | yes |
-| D16 | D16-picture-viewer | feature/dex/SpriteViewer.kt | change | Garchomp has no separate female picture in the data, so that row is absent, and it has a third form. | yes |
+| D16 | D16-picture-viewer | feature/dex/SpriteViewer.kt | change | Garchomp has no separate female picture in the data, so that row is absent, and it has a third form. The type chips of the form shown stand over the frame. | yes |
 | D16a | D16a-picture-viewer-no-shiny | feature/dex/SpriteViewer.kt, core/designsystem/components/ShinySprite.kt | restyle | As D16. | yes |
 
 **Batch 2: differences and notes**
@@ -189,13 +189,17 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 - Everywhere: the type and category pictures are the app's own drawings, shaded a little differently from the boards; a sub page's title starts 4 dp further right (shell).
 - Usage: live data has only ranks and places, so a format-wide percentage shows only with Smogon data. How often a Pokémon's own sets run a move, ability or item is in both sources; the source is named under the list.
 - Filters set in the pop-ups live in their own saved field, not in the search text. Filters typed in the search ("spe>100") still work, count and show as chips. "Clear" keeps a typed name.
-- Sort: a stat or usage order also picks the right column; Dex number and Name keep the last one. This replaces the separate column choice.
-- Items: "Popular" is the 30 most held items; a typed name finds any item. Without usage every item shows.
+- Sort: a stat or usage order also picks the right column; Dex number and Name keep the last one. "Shown value" in the Sort pop-up picks the column on its own.
+- Items: "Popular" is the 30 most held items; a typed name finds any item, and the chip is disabled while one is typed. Without usage every item shows.
 - New move kinds: Spread, Pivoting, Redirection, Speed control. All 15 older kinds stay after them.
 - Kept, and where it is now: base stat total filter (link "Total" in the stat pop-up); Compare's change buttons, "who is faster" sentence and abilities (closed section "Abilities and change"); how two types combine (help); "Not in Champions yet" for abilities and items (first words of the caption, and on their pages); "Upcoming" note (picture viewer and rows).
 - Compare: types that hit both alike, but not for normal damage, are told in words under the list.
-- Picture viewer: pinch, drag, double tap, swipe down. "Male / Female" shows only for Pokémon with two forms in the data. More than four forms become a chip row. The type chips are gone from it; the page behind it shows them.
-- Left out: the "Show all" button of the empty favourites list (its chip removes the filter) and the one-row search and buttons of wide windows.
+- Picture viewer: pinch, drag, double tap, swipe down. "Male / Female" shows only for Pokémon with two forms in the data. More than four forms become a chip row. The type chips stand over the frame.
+- Wide windows: the chips of the Pokémon and Moves tabs stand beside the search field when it keeps 200 dp. No board shows it; the list pane of D1 is too narrow for it.
+- Small windows with large text: a row's tag and value take their short form ("+2", "31%") before a name is cut.
+- Compare lists the same Pokémon as the Dex. One that is not in Champions yet can no longer be chosen there, but Compare still opens from its own page.
+- Expanding Force counts as Spread; its note says "on Psychic Terrain". A status move's spread note names no power.
+- While the game data loads, the Dex is one screen with the loaded one: the search, the keyboard and an open sheet stay.
 - Not checked: a real phone, TalkBack by ear, live data on a device.
 
 ## 3. Pokémon page (36)

@@ -146,13 +146,15 @@ class CompareLogicTest {
         assertEquals("×1.25" to "Weak", matchupWord(1.25))
     }
 
-    @Test fun rosterDropsBattleOnlyFormesAndTheExcluded() {
+    /** The same Pokémon as the Dex lists; one that is not in Champions yet is compared from its own page. */
+    @Test fun rosterIsTheDexWithoutTheExcluded() {
         val r = compareRoster(data, exclude = "garchomp").map { it.id }
         assertFalse("garchomp" in r)
         assertFalse("aegislashblade" in r)
         assertTrue("garchompmega" in r) // Megas stay
-        assertTrue("darkraimega" in r) // upcoming stays
+        assertFalse("darkraimega" in r)
         assertTrue("dragonite" in r)
         assertEquals(r.size + 1, compareRoster(data).size)
+        assertEquals(dexRows(data, DexFilters(showForms = true)).species.map { it.id }.toSet(), compareRoster(data).map { it.id }.toSet())
     }
 }

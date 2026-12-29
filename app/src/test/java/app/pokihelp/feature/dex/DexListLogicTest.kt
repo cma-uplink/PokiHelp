@@ -150,6 +150,15 @@ class DexListLogicTest {
         assertEquals(vm.filters.value, restoreFilters(saveFilters(vm.filters.value)))
         // Text saved before the pop-ups had a place of their own.
         assertEquals("", restoreFilters(saveFilters(DexFilters()).replace(Regex(",\"picked\":\"[^\"]*\""), ""))?.picked)
+        // As 0.50 wrote it: no picked, reversed or itemCategory.
+        val old = """{"tab":"MOVES","query":"quake","sort":"SPEED","pokemonTypes":["Fire"],"moveTypes":["Ground"],"categories":["Physical"],"kinds":["CONTACT"],"ownedOnly":false,"favouritesOnly":true,"savedQueries":{"POKEMON":"gar spe>=90"},"column":"SPE","showForms":true}"""
+        assertEquals(
+            DexFilters(
+                DexTab.MOVES, "quake", sort = DexOrder.SPEED, column = DexColumn.SPE, showForms = true, pokemonTypes = listOf("Fire"), moveTypes = setOf("Ground"), categories = setOf("Physical"),
+                kinds = setOf(MoveKind.CONTACT), favouritesOnly = true, savedQueries = mapOf(DexTab.POKEMON to "gar spe>=90"),
+            ),
+            restoreFilters(old),
+        )
         vm.clearFilters(); assertEquals("gar" to "", vm.filters.value.let { it.query to it.picked })
         vm.onPicked("spe>=90"); vm.openSearch("type:fire"); assertEquals("", vm.filters.value.picked)
     }
@@ -183,6 +192,8 @@ class DexListLogicTest {
         assertEquals("18.2%", itemUsageText("lifeorb", smogon)); assertEquals("–", itemUsageText("choicescarf", smogon))
         assertEquals(null, itemCategoryNow(DexFilters(), ItemUsage())); assertEquals(app.pokihelp.feature.teams.page.ItemCategory.POPULAR, itemCategoryNow(DexFilters(), live))
         assertEquals(null, itemCategoryNow(DexFilters(query = "orb"), live))
+        // The move and ability pop-ups: a share from Smogon, a place from live data.
+        assertEquals(listOf("31%", "#4", null), listOf(NameOption("a", "A", share = 0.31), NameOption("a", "A", place = 3), NameOption("a", "A")).map { it.usageText })
         val held = holderCounts(data); data.abilities.forEach { assertEquals(it.id, legalHolders(data, it.id).size, held[it.id]) }
     }
 }

@@ -26,7 +26,9 @@ class MoveSheetTest {
 
     @Test fun bothSheetsDrawTheSameContent() {
         fun read(f: String) = File("src/main/java/app/pokihelp/feature/dex/$f").readText()
-        assertTrue("MoveSheetContent(" in read("DexScreen.kt")); assertTrue("MoveSheetContent(" in read("DetailMoves.kt"))
+        assertTrue("MoveSheetContent(" in read("DexScreen.kt")); assertTrue("MoveHalfSheet(" in read("DetailMoves.kt"))
+        // The page and the half sheet count the same learners: Champions Pokémon only.
+        assertTrue("legalLearners(" in read("DexScreen.kt")); assertTrue("legalLearners(" in read("MoveSheetContent.kt")); assertFalse("moveLearners(" in read("DetailMoves.kt"))
         // DetailPreviewData keeps a real move description with the same words, so only the sheet files are read.
         val dir = File("src/main/java/app/pokihelp/feature/dex").listFiles()!!.filter { it.extension == "kt" }
         assertFalse("MoveSheetBody" in dir.joinToString("\n") { it.readText() })
