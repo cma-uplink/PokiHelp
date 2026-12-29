@@ -82,9 +82,11 @@ class Preferences(
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
     private val lastBoardKey = stringPreferencesKey("last_board")
+    private val guidedDraftKey = stringPreferencesKey("guided_draft")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
+    private val recentThreatsKey = stringPreferencesKey("recent_threats")
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val detailTabKey = stringPreferencesKey("detail_tab")
@@ -134,6 +136,9 @@ class Preferences(
     /** The Board as last left, as JSON (see feature/board/BoardSave.kt); null when none was saved. */
     val lastBoard: Flow<String?> = data.map { it[lastBoardKey] }.distinctUntilChanged()
 
+    /** The step-by-step build that is not saved yet, as JSON (see feature/teams/brainui/GuidedDraft.kt); null or blank when none. */
+    val guidedDraft: Flow<String?> = data.map { it[guidedDraftKey] }.distinctUntilChanged()
+
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
     val savedCalcs: Flow<String?> = data.map { it[savedCalcsKey] }.distinctUntilChanged()
     val calcHistory: Flow<String?> = data.map { it[calcHistoryKey] }.distinctUntilChanged()
@@ -151,6 +156,10 @@ class Preferences(
         }
     }
 
+    /** The Pokémon last tested in Counters by species id, newest first, at most [MAX_RECENT_THREATS]. Per phone, not backed up. */
+    val recentThreats: Flow<List<String>> = data.map { splitLines(it[recentThreatsKey]) }.distinctUntilChanged()
+    suspend fun addRecentThreat(id: String) = edit { p -> p[recentThreatsKey] = (listOf(id) + splitLines(p[recentThreatsKey]).filter { it != id }).take(MAX_RECENT_THREATS).joinToString("\n") }
+
     /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
@@ -167,6 +176,8 @@ class Preferences(
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
+    /** The teams by when their page was last opened, newest first, as far as the kept tabs reach back. */
+    val recentTeamIds: Flow<List<String>> = data.map { p -> splitLines(p[teamTabsKey]).map { it.substringBeforeLast('=') } }.distinctUntilChanged()
     suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
         val others = splitLines(p[teamTabsKey]).filter { it.substringBeforeLast('=') != teamId }
         p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
@@ -282,6 +293,8 @@ class Preferences(
 
     suspend fun setLastBoard(json: String) = edit { it[lastBoardKey] = json }
 
+    suspend fun setGuidedDraft(json: String) = edit { it[guidedDraftKey] = json }
+
     /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
     suspend fun updateSavedCalcs(change: (String?) -> String?) { store.editFully { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
     suspend fun updateCalcHistory(change: (String?) -> String?) { store.editFully { p -> change(p[calcHistoryKey])?.let { p[calcHistoryKey] = it } } }
@@ -299,6 +312,10 @@ class Preferences(
     /** What can't be read: then nothing, or no calc, can be saved, and that is what Start fresh removes. */
     val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }.flowOn(io)
         .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
+        .let { file?.rereading(it) ?: it }.distinctUntilChanged()
+
+    /** Whether the whole file can't be read: every answer in it then looks as if it was never given. */
+    val unreadable: Flow<Boolean> = store.data.map { false }.catch { if (it is IOException) emit(true) else throw it }
         .let { file?.rereading(it) ?: it }.distinctUntilChanged()
 
     /** At the user's word only: keeps the damaged file aside and starts empty (saved calcs alone when the rest is fine). */
@@ -347,6 +364,9 @@ fun pushRecent(list: List<String>, id: String, cap: Int = 10): List<String> =
 // Showdown ids are lower-case letters and digits, so a comma can't occur inside one.
 /** Deleted teams' lines drop off the end. */
 private const val MAX_TEAM_TABS = 200
+
+/** The threat picker lists the last three. */
+private const val MAX_RECENT_THREATS = 3
 
 private fun splitLines(raw: String?): List<String> = raw?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 

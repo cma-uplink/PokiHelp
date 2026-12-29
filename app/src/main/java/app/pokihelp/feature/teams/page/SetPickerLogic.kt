@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.inChampions
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
@@ -8,13 +7,14 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.brain.MoveKind
 import app.pokihelp.core.domain.brain.MoveKinds
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
 import app.pokihelp.core.domain.brain.SlotRole
 import app.pokihelp.core.domain.brain.SlotUsage
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.inChampions
+import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.filterByName
@@ -33,41 +33,68 @@ internal const val PINNED_TOP = 3
 internal const val NATURES_FOR_SLOT = 4
 
 /**
- * The item list's sections (wave 4; filters, 0.44): the Pokémon's own Mega Stones first ([ItemCategory.MEGA_STONE]; [items] holds only
- * its own), then [topHeader] (every item players run on this Pokémon, by share or rank), each category section ([itemCategory]), then
- * what Champions lacks. The [current] item is left out: it is pinned over the list with its × ([ChosenItem]). Every item shows once;
+ * The item list's sections: [FOR_THIS_SLOT] (the Pokémon's own Mega Stones first, whatever their usage; [items] holds only its own;
+ * then the [PINNED_TOP] items players run most on it), each category section ([itemCategory]) with the used items first, then what
+ * Champions lacks. The [current] item is left out: it is pinned over the list with its × ([ChosenItem]). Every item shows once;
  * [filter] keeps the items under that chip ([inItemCategory]) in their sections; empty sections are left out.
  */
 internal fun itemSectionsFor(
-    items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>, current: String? = null,
-    filter: ItemCategory? = null, topHeader: String = FOR_THIS_SLOT,
+    items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>, current: String? = null, filter: ItemCategory? = null,
 ): List<Pair<String, List<Item>>> {
     val byId = items.associateBy { it.id }
     val open = items.filter { it.id !in notInChampions && it.id != current }
     val own = open.filter { it.id in stones }
     val used = top.sortedByDescending { it.second }.map { it.first }
         .filter { it.id in byId && it.id !in notInChampions && it.id != current && it.id !in stones }.distinctBy { it.id }
-    val listed = (own + used).mapTo(HashSet()) { it.id }
-    val rest = open.filter { it.id !in listed }
+    val slot = own + used.take(PINNED_TOP)
+    val listed = slot.mapTo(HashSet()) { it.id }
+    val rest = used.drop(PINNED_TOP) + open.filter { it.id !in listed && it !in used }
     val groups = ItemCategory.entries.filter { it != ItemCategory.POPULAR && it != ItemCategory.MEGA_STONE }
         .map { g -> g.label to rest.filter { itemCategory(it.id, stones) == g } }
     val popular = top.mapTo(HashSet()) { it.first.id }
-    return (listOf(ItemCategory.MEGA_STONE.label to own, topHeader to used) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions && it.id != current }))
+    return (listOf(FOR_THIS_SLOT to slot) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions && it.id != current }))
         .map { (h, l) -> h to l.filter { inItemCategory(it, filter, stones, popular) } }
         .filter { it.second.isNotEmpty() }
+}
+
+/** The header over a search's results. */
+internal const val FOUND = "Found"
+
+private val MEGA_INTO = Regex("^If held by an? .+?, this item allows it to Mega Evolve into (Mega .+?)( in battle)?\\.$")
+private val MEGA_OF = Regex("^If held by an? (.+?)( \\(.+\\))?, this item allows it to Mega Evolve( in battle)?\\.$")
+private val HALVES = Regex("^Halves damage taken from a supereffective (.+)-type attack\\. Single use\\.$")
+private val LASTS = Regex("^Holder's use of (.+) lasts 8 turns instead of 5\\.$")
+
+/**
+ * An item's or ability's effect for one line of a list, in fewer words than the data's sentence and with nothing left out: "Turns it into Mega
+ * Garchomp", "Speed is 1.5×, one move only". A long press shows the sentence.
+ */
+internal fun shortEffect(desc: String): String {
+    MEGA_INTO.find(desc)?.let { return "Turns it into ${it.groupValues[1]}" }
+    MEGA_OF.find(desc)?.let { return "Turns it into Mega ${it.groupValues[1]}" }
+    HALVES.find(desc)?.let { return "Halves one super effective ${it.groupValues[1]} hit" }
+    LASTS.find(desc)?.let { return "${it.groupValues[1]} lasts 8 turns, not 5" }
+    val s = desc.trim().removeSuffix(".")
+        .replace(", but it can only select the first move it executes", ", one move only")
+        .replace(", but it can only select damaging moves", ", damaging moves only")
+        .replace(". Single use", ", once")
+        .replace(Regex("^Holder's "), "").replace(Regex("^Holder (is|has|gains|cures|wakes|cannot)"), "$1")
+        .replace(Regex("^This Pokémon's "), "Its ").replace(Regex("^This Pokémon (?=[a-z])"), "")
+        .replace("this Pokémon's", "its").replace("this Pokémon", "it")
+    return s.replaceFirstChar { it.uppercase() }
 }
 
 /** The item search ([searchItems]) without the pinned [current] item. */
 internal fun itemSearch(items: List<Item>, query: String, current: String?): List<Item> = searchItems(items, query).filter { it.id != current }
 
 /**
- * The nature grid's sections while the search is empty: [FOR_THIS_SLOT] (the first [NATURES_FOR_SLOT] of [recommended]: what
- * players use, then what its role wants), then every nature by the stat it raises, as before (a nature in the top row stays in
- * its group too, so every group keeps its shape), then "No change": Serious. The four Champions lacks get one line under the grid
- * ([GREYED_NATURES_LINE]), not a block of greyed tiles (owner rule: no wasted space); a search still finds them, greyed.
+ * The nature picker's sections while the search is empty: [FOR_THIS_SLOT] (the first [NATURES_FOR_SLOT] of [recommended]: what
+ * players use, then what its role wants), then every nature by the stat it raises, the group of [first] (the current move's stat)
+ * before the others, then "Neutral": Serious. The four Champions lacks get one line under it ([GREYED_NATURES_LINE]), not greyed
+ * cells (owner rule: no wasted space); a search still finds them, greyed.
  */
-internal fun natureGridSections(recommended: List<Nature>): List<Pair<String, List<Nature>>> =
-    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups().map { (h, l) -> h to l.filter { it.inChampions } })
+internal fun natureGridSections(recommended: List<Nature>, first: Stat? = null): List<Pair<String, List<Nature>>> =
+    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups(first).map { (h, l) -> h to l.filter { it.inChampions } })
         .filter { it.second.isNotEmpty() }
 
 /** The line under the nature grid for the natures Champions lacks. */

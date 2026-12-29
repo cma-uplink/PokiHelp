@@ -1,7 +1,5 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.designsystem.Motion
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,37 +19,34 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.scaledBy
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.AppFont
-import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.mascot.MascotCue
-import app.pokihelp.core.designsystem.mascot.MascotRow
-import app.pokihelp.core.designsystem.mascot.MascotState
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.GradeSize
+import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SkeletonBlock
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.countUp
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotState
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import kotlinx.coroutines.delay
 
 /** How long a fix's outcome line stays in the card. */
@@ -124,38 +118,9 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
 @Composable
 internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(status.label, statusTone(status))
 
-/** The grade box's side: the letter fills it. */
-internal val GRADE_BOX = 64.dp
-
-/** The letter's share of the box: a 64dp box holds a 46dp pixel letter, so it reads as the anchor (A5). */
-private const val LETTER_FILL = 0.72f
-
-/**
- * The stepped grade box in the grade's container colour (A5): a full grade's letter in the pixel face, sized to the box rather than
- * the font scale so it always fills it; a team without a grade shows "4/6" in the number face, growing rather than clipping at large
- * fonts. Decorative to TalkBack: the score beside it speaks the whole grade.
- */
+/** The large grade tile for [view]. */
 @Composable
-internal fun GradeSquare(view: GradeView) {
-    val c = MaterialTheme.colorScheme
-    val x = MaterialTheme.pokiColors
-    val (bg, fg) = when (view.tone) {
-        StatusTone.GOOD -> x.successContainer to x.onSuccessContainer
-        StatusTone.WARN -> x.warningContainer to x.onWarningContainer
-        StatusTone.BAD -> c.errorContainer to c.onErrorContainer
-        StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
-    }
-    val letter = view.square.length == 1
-    val size = with(LocalDensity.current) { (GRADE_BOX * LETTER_FILL).toSp() }
-    Box(
-        Modifier.sizeIn(minWidth = GRADE_BOX, minHeight = GRADE_BOX).pixelSurface(shape = PixelShapes.c4, fill = bg)
-            .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        if (letter) Text(view.square, style = TextStyle(fontFamily = AppFont.Pixel, fontSize = size, lineHeight = size, fontSynthesis = FontSynthesis.None), color = fg, maxLines = 1, softWrap = false)
-        else Text(view.square, style = MaterialTheme.pokiType.numberMid, color = fg, maxLines = 1, softWrap = false)
-    }
-}
+internal fun GradeSquare(view: GradeView) = GradeTile(view.square, view.tone, GradeSize.Large)
 
 /** The score beside a full grade's letter: "91" in the body face at 24sp. */
 @Composable

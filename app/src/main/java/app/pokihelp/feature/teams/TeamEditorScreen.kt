@@ -1,7 +1,5 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +11,14 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -29,23 +31,24 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.LiveRankings
+import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.sprites.Missing
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.feature.settings.SuggestionsForTeam
+import app.pokihelp.core.designsystem.components.NotFoundPage
+import app.pokihelp.core.designsystem.components.PixelSnackbarWindow
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
-import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.PickerSources
 import app.pokihelp.feature.teams.page.TeamBar
@@ -53,13 +56,18 @@ import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.asFoes
+import app.pokihelp.feature.teams.page.coresOffered
 import app.pokihelp.feature.teams.page.mostUsed
+import app.pokihelp.feature.teams.share.COPIED
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.feature.teams.share.teamCodeToCopy
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here.
@@ -69,6 +77,7 @@ import kotlinx.coroutines.launch
 fun TeamEditorScreen(
     newestData: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
     onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
+    openOn: TeamTab? = null, // the tab a link asked for (Home's "Weak to …"); null: the team's own last one
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -92,6 +101,8 @@ fun TeamEditorScreen(
             }
         },
     )
+    var openedOn by rememberSaveable { mutableStateOf(false) } // once: a rotation or coming back keeps the tab picked since
+    LaunchedEffect(vm) { if (openOn != null && !openedOn) { openedOn = true; vm.onTab(openOn) } }
     SuggestionsForTeam(teamId)
     val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()
@@ -112,6 +123,8 @@ fun TeamEditorScreen(
     val live by remember(container, format) { container.meta.liveChanges.map { container.meta.liveNow(format == BattleFormat.DOUBLES) } }.collectAsStateWithLifecycle(null)
     val mostUsed = remember(live, usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, live, usage, format == BattleFormat.DOUBLES, data) } }
     val teamLists by container.meta.teamLists.collectAsStateWithLifecycle()
+    val results by container.meta.tournaments.collectAsStateWithLifecycle()
+    val cores by produceState(false, results, data) { value = withContext(Dispatchers.Default) { coresOffered(results, data) } }
     val saved by remember(container) { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
     val importer: IncomingTeamViewModel = viewModel(key = "foes", factory = viewModelFactory { initializer { IncomingTeamViewModel(container.teams) { fetchPaste(container.http, it) } } })
     val activity = LocalActivity.current
@@ -126,8 +139,8 @@ fun TeamEditorScreen(
                 SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
             }
             TeamEditorScreenState.Missing -> Column {
-                TeamBar("Team", nav.onBack)
-                EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
+                TeamBar(AppIdentity.APP_NAME, nav.onBack)
+                NotFoundPage()
             }
             TeamEditorScreenState.Unreadable -> Column {
                 TeamBar("Team", nav.onBack)
@@ -135,27 +148,36 @@ fun TeamEditorScreen(
             }
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
-                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
+                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, cores = cores, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, onRetrySave = vm::onRetrySave, owned = owned,
                     mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists, live), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
                             onCopy = {
                                 scope.launch {
                                     copyText(clipboard, s.ui.team.name, formatShowdownTeam(s.ui.team, data))
-                                    onMessage("Team copied as Showdown text")
+                                    onMessage(COPIED)
                                 }
                             },
                             onCopyCode = {
                                 scope.launch {
                                     val code = teamCodeToCopy(s.ui.team, data) ?: return@launch onMessage("Add a Pokémon to share this team")
                                     copyText(clipboard, s.ui.team.name, code)
-                                    onMessage("Team code copied")
+                                    onMessage(COPIED)
                                 }
                             },
                             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) }, onShareImage = onShareImage, onShowQr = onShowQr,
                         ),
                         folders = folders,
-                        onMoveToFolder = { vm.onMoveToFolder(it) { onMessage(SAVE_FAILED_MESSAGE) } },
+                        onMoveToFolder = { folder ->
+                            val failed = { onMessage(SAVE_FAILED_MESSAGE) }
+                            vm.onMoveToFolder(folder, { from, to ->
+                                scope.launch {
+                                    undoBar.currentSnackbarData?.dismiss()
+                                    val words = movedWords(s.ui.team.name.ifBlank { "the team" }, from, to)
+                                    if (undoBar.showResult(words, ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.onUndoMove(from, to, failed)
+                                }
+                            }, failed)
+                        },
                         onDelete = { vm.onDelete(onDeleted) { onMessage(SAVE_FAILED_MESSAGE) } },
                     ),
                     pair = pair, damage = remember(vm) { DamageActions(vm::onMine, vm::onFoe, vm::onConditions, vm::onFoeSet) },
@@ -175,7 +197,7 @@ fun TeamEditorScreen(
             }
         }
         FoeImport(importer, data, vm::onFoes)
-        PixelSnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter))
+        PixelSnackbarWindow(undoBar) // over an open sheet too, so Undo stays in reach
     }
 }
 

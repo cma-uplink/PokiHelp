@@ -14,7 +14,7 @@ class DexPagesStillPlacedTest {
     private val item = code("ItemPage.kt")
 
     @Test fun abilityPageKeepsEveryPart() {
-        for (piece in listOf("Ability not found", "It may have left the game data.", "NotInChampionsTag()", "No description yet.", "\"Holders\"",
+        for (piece in listOf("NotFoundPage(", "NotInChampionsTag()", "No description yet.", "\"Holders\"",
             "No Champions Pokémon can have it yet.", "legalHolders(")) assertTrue("AbilityPage lost $piece", piece in ability)
     }
 
@@ -23,7 +23,7 @@ class DexPagesStillPlacedTest {
     }
 
     @Test fun itemPageKeepsEveryPart() {
-        for (piece in listOf("Item not found", "HelpInTopBar(ITEM_USAGE_HELP)", "NotInChampionsTag()", "No description yet.", "\"Top users\"",
-            "No top users yet.", "shareText(", "\"SETS\"", "BestSourceLine(", "rememberBestUsage(")) assertTrue("ItemPage lost $piece", piece in item)
+        for (piece in listOf("NotFoundPage(", "HelpInTopBar(ITEM_USAGE_HELP)", "NotInChampionsTag()", "No description yet.", "\"Top users\"",
+            "No top users yet.", "shareText(", "of its sets", "shareSource(", "rememberPageUsage(")) assertTrue("ItemPage lost $piece", piece in item)
     }
 }

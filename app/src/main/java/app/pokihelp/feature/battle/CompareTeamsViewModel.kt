@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 
+private const val A = "a"
+private const val B = "b"
+
 const val COMPARE_NEEDS_TWO = "Make a second team to compare with."
 
 /** [a] and [b] are null while [message] says why (fewer than two teams, or the brain failed). [teams] is empty with no teams at all. */
@@ -27,11 +31,24 @@ data class CompareUiState(val teams: List<Team>, val aId: String?, val bId: Stri
 /** Compare two teams (wave 2, item 4). [aId] from the route (the team page's or Teams list's team); [bId] defaults to another team. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CompareTeamsViewModel(
-    private val data: GameData, teams: Flow<List<Team>>, brains: Flow<TeamBrain>, aId: String?, bId: String?,
+    teams: Flow<List<Team>>, brains: Flow<TeamBrain>, aId: String?, bId: String?,
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** Keeps the two choices over process death. */
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    /** The game data [brains] is made from; a data update changes it here and keeps the choices. */
+    private val game: MutableStateFlow<GameData>? = null,
 ) : ViewModel() {
-    private val chosenA = MutableStateFlow(aId)
-    private val chosenB = MutableStateFlow(bId)
+    private val chosenA = MutableStateFlow(saved[A] ?: aId)
+    private val chosenB = MutableStateFlow(saved[B] ?: bId)
+
+    fun onData(data: GameData) { game?.value = data }
+
+    private fun choose(a: String?, b: String?) {
+        chosenA.value = a
+        chosenB.value = b
+        saved[A] = a
+        saved[B] = b
+    }
 
     val state: StateFlow<CompareUiState?> = combine(chosenA, chosenB, teams, brains) { a, b, ts, brain -> Inputs(a, b, ts, brain) }
         .mapLatest { (a, b, ts, brain) ->
@@ -42,7 +59,7 @@ class CompareTeamsViewModel(
                 ta == null -> base
                 tb == null || tb.id == ta.id -> base.copy(message = COMPARE_NEEDS_TWO)
                 else -> try {
-                    withContext(work) { base.copy(a = compareSide(data, brain, ta) { ensureActive() }, b = compareSide(data, brain, tb) { ensureActive() }) }
+                    withContext(work) { val data = brain.context.data; base.copy(a = compareSide(data, brain, ta) { ensureActive() }, b = compareSide(data, brain, tb) { ensureActive() }) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -56,18 +73,15 @@ class CompareTeamsViewModel(
 
     fun onA(id: String) {
         // Choosing B's team for A swaps them, so the two sides never match.
-        if (id == state.value?.bId) chosenB.value = state.value?.aId
-        chosenA.value = id
+        choose(id, if (id == state.value?.bId) state.value?.aId else chosenB.value)
     }
 
     fun onB(id: String) {
-        if (id == state.value?.aId) chosenA.value = state.value?.bId
-        chosenB.value = id
+        choose(if (id == state.value?.aId) state.value?.bId else chosenA.value, id)
     }
 
     fun onSwap() {
         val s = state.value ?: return
-        chosenA.value = s.bId
-        chosenB.value = s.aId
+        choose(s.bId, s.aId)
     }
 }

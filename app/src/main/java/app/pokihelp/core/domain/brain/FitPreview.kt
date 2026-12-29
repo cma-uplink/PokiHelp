@@ -27,8 +27,11 @@ data class FieldChange(
     val oldId: String? = null, val newId: String? = null, val cost: String? = null,
 )
 
-/** One Pokémon whose set would change: its slot, its name and each changed field. */
-data class MemberChange(val slot: Int, val name: String, val changes: List<FieldChange>)
+/**
+ * One Pokémon whose set would change: its slot, its name and each changed field. [gain]: what its new set adds to the score of the team
+ * with every change, against that team with its old set (null when it was not worked out).
+ */
+data class MemberChange(val slot: Int, val name: String, val changes: List<FieldChange>, val gain: Double? = null)
 
 /**
  * What Fit team or Fit whole team would do, shown before anything changes: the team as it is ([original]) and as proposed
@@ -98,25 +101,40 @@ internal fun revert(now: TeamSlot, was: TeamSlot, change: FieldChange): TeamSlot
  * gets one reason, a duel fact or a benchmark (coordinator 2026-12-27: no type-coverage or score-word reasons): the benchmark a nature
  * or spread crosses, else the top-threat duel it now wins ([matchupFacts]); else what it plainly does ([fieldFact]: a move's job, an
  * item's or ability's effect, a Speed number); else that it goes with the rest. Each also says what it loses ([FieldChange.cost]).
+ * With more than one changed member, a new set that adds nothing to the team score (less than "+0.1" as shown) is not proposed, the least useful one first, unless
+ * its old set would break a team rule beside the others (its item went to another member). The members come most gained first.
  * CPU work: off the main thread.
  */
 fun fitPreview(brain: TeamBrain, original: List<TeamSlot>, proposed: List<TeamSlot>, checkCancel: () -> Unit = {}): FitPreview {
     val data = brain.context.data
     val was = pad(original)
-    val now = pad(proposed)
+    var now = pad(proposed)
     val before = brain.score(was)
-    val after = brain.score(now)
-    val changed = now.indices.filter { was[it] != now[it] && now[it].speciesId != null && was[it].speciesId == now[it].speciesId }
-    val members = changed.mapNotNull { i ->
-        checkCancel()
-        val fields = slotChanges(data, was[i], now[i]).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        MemberChange(i, nameOf(data, now[i]), explain(brain, now, i, was[i], fields, after, checkCancel))
+    var after = brain.score(now)
+    fun without(i: Int) = now.toMutableList().also { it[i] = was[i] }
+    var gains: Map<Int, Double>
+    var whole = false // more than one new set was asked for
+    while (true) {
+        gains = now.indices.filter { was[it] != now[it] && now[it].speciesId != null && was[it].speciesId == now[it].speciesId }
+            .associateWith { i -> checkCancel(); after.total - brain.score(without(i)).total }
+        whole = whole || gains.size > 1
+        if (!whole) break
+        val (drop, _) = gains.entries.filter { it.value < SMALLEST_SHOWN && improveClash(data, without(it.key), was) == null }.minByOrNull { it.value } ?: break
+        now = without(drop)
+        after = brain.score(now)
     }
+    val members = gains.mapNotNull { (i, gain) ->
+        val fields = slotChanges(data, was[i], now[i]).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        MemberChange(i, nameOf(data, now[i]), explain(brain, now, i, was[i], fields, after, checkCancel), gain)
+    }.sortedByDescending { it.gain }
     val shown = members.mapTo(HashSet()) { it.slot }
     val unchanged = now.indices.filter { it !in shown && now[it].speciesId != null }.map { nameOf(data, now[it]) }
     val fixes = (brain as? DefaultTeamBrain)?.let { answerLines(it, was, now) } ?: emptyList()
     return FitPreview(was, now, members, unchanged, before.total, after.total, now.count { it.speciesId != null }, fixes, before.grade, after.grade)
 }
+
+/** A gain below this reads "0.0". */
+private const val SMALLEST_SHOWN = 0.05
 
 private fun pad(slots: List<TeamSlot>) = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
 

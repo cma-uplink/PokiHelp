@@ -107,10 +107,13 @@ fun multiplierKey(m: Double): Double = when {
 }
 
 /** "▲ +5.8", "▼ −0.6" (U+2212), "0.0" when it rounds to nothing. */
-fun deltaText(d: Double): String {
+fun deltaText(d: Double): String = if (abs(d) < 0.05) "0.0" else (if (d > 0) "▲ " else "▼ ") + deltaNumber(d)
+
+/** "+5.8", "\u22120.6", "0.0": [deltaText] without its arrow, where the arrow is drawn. */
+fun deltaNumber(d: Double): String {
     if (abs(d) < 0.05) return "0.0"
     val n = String.format(Locale.ROOT, "%.1f", abs(d))
-    return if (d > 0) "▲ +$n" else "▼ \u2212$n"
+    return if (d > 0) "+$n" else "\u2212$n"
 }
 
 /** "100%", "34.8%": one decimal only below 100, and never "100.0%" for a value short of it. */
@@ -119,6 +122,9 @@ fun percentText(p: Double): String {
     val n = String.format(Locale.ROOT, "%.1f", p)
     return if (n == "100.0") "99.9%" else "$n%"
 }
+
+/** A damage range in whole percents, both ends cut down so a hit just short of a KO never reads 100: "101–121%". */
+fun rollRange(minPercent: Double, maxPercent: Double): String = "${minPercent.toInt()}–${maxPercent.toInt()}%"
 
 /** The scales for the theme in use. */
 @Immutable

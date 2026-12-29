@@ -170,6 +170,7 @@ fun calcDamage(
     }
     if (effectiveness == 0.0) return none(0.0)
     if (move.id == "poltergeist" && defItem == null) return none(0.0, "fails")
+    if (move.id == "steelroller" && field.terrain == Terrain.NONE) return none(0.0, "fails")
 
     // Priority after Gale Wings, Triage and Grassy Glide; Armor Tail and the like on the target or its partner, or Psychic Terrain, stop it.
     val priority = effectivePriority(move, atkAbility, attacker.hpPercent.toDouble(), field.terrain, groundedAtk)

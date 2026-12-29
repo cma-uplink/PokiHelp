@@ -38,9 +38,7 @@ class BarFillTest {
 
     // Item 12: every bar fills through the one helper, which snaps under reduced motion and is saved against lazy-list recycling.
     @Test fun theBarsUseTheSharedFill() {
-        val files = listOf(
-            "core/designsystem/components/StatBar.kt", "core/designsystem/components/UsageBar.kt", "feature/dex/DetailUsage.kt",
-        )
+        val files = listOf("core/designsystem/components/StatBar.kt", "core/designsystem/components/UsageBar.kt")
         assertEquals(emptyList<String>(), files.filterNot { "rememberBarFill(" in File("src/main/java/app/pokihelp/$it").readText() })
         val fill = File("src/main/java/app/pokihelp/core/designsystem/components/BarFill.kt").readText()
         assertTrue("rememberReducedMotion()" in fill && "rememberSaveable" in fill)

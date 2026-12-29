@@ -13,7 +13,7 @@ class CounterStartTest {
     @Test fun theStartStillHoldsEveryChoice() {
         for (piece in listOf("Pick the Pokémon you worry about", "It gets its most used real set, and you can change any part.", "Pick threat",
             "Pick a threat", "BittoPose.Thinking", "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.",
-            "Quick team", "Build a quick team", "New team", "Create a team", "TeamPickerRow(", "Each Pokémon in the quick team uses its most used real set.",
+            "Quick team", "Build a quick team", "New team", "Create a team", "TeamPickDialog(", "Each Pokémon in a quick team uses its most used real set.",
             "Clear the quick team", "HelpInTopBar(COUNTERS_HELP)"))
             assertTrue("CounterScreen lost $piece", piece in src)
     }

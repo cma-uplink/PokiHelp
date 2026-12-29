@@ -98,7 +98,7 @@ internal class FitRules(
 
     /** One move on its own: learnable, no recharge, on its side or justified, setup on its side, not awkward, no weather fight, no plan clash. */
     fun moveAllowed(m: Move): Boolean =
-        m.id in species.learnset && m.id !in RECHARGE_MOVES && (onSide(m) || justified(m)) && setupFits(m) && awkwardOk(m) && !rivalWeather(m) && !planClash(m)
+        m.id in species.learnset && m.id !in NEVER_SUGGESTED && (onSide(m) || justified(m)) && setupFits(m) && awkwardOk(m) && !rivalWeather(m) && !planClash(m)
 
     /**
      * With close attack stats either side fits, but one set still uses one: attacks of both kinds mix only when every attack of the

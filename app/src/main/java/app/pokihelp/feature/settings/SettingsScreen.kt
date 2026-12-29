@@ -1,52 +1,10 @@
 package app.pokihelp.feature.settings
 
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.StatusMark
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.pokihelp.core.notify.Notifier
-import app.pokihelp.core.notify.NotifyKind
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.data.SettingsDamage
-import app.pokihelp.core.designsystem.mascot.MascotSetting
-import app.pokihelp.feature.teams.StartFreshButton
-import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
-import app.pokihelp.feature.datastatus.LocalOpenDataStatus
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
-
-
-import app.pokihelp.feature.promode.PRO_MODE_READY
-import app.pokihelp.feature.teams.PixelTextBox
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.widthIn
-import app.pokihelp.core.designsystem.MaxContentWidth
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.pokiType
-
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelProgressBar
-import app.pokihelp.feature.ranked.OneLineText
-import kotlinx.coroutines.flow.map
-import app.pokihelp.ui.LocalAppContainer
-
 import androidx.compose.foundation.layout.Arrangement
-import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -55,30 +13,127 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.AppIdentity
 import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.sprites.SpriteProgress
+import app.pokihelp.core.data.SettingsDamage
 import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.core.data.update.AppRelease
+import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateState
-import app.pokihelp.feature.home.UPDATE_HOW_TO
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.notify.Notifier
+import app.pokihelp.core.notify.NotifyKind
+import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
+import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.teams.StartFreshButton
+import app.pokihelp.ui.LocalAppContainer
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.data.BlocksState
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.SettingsLine
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.feature.datastatus.dataStatusLine
+import app.pokihelp.feature.datastatus.dayAndTime
+import app.pokihelp.ui.LocalPageBeside
+import app.pokihelp.ui.LocalWindowHeight
+import app.pokihelp.ui.PANE_MIN_WIDTH
+import app.pokihelp.ui.SubTopBar
+import app.pokihelp.ui.paneLayoutFor
+import app.pokihelp.core.designsystem.components.PixelVerticalDivider
+
+
+
+
+
 
 private val themeLabels = listOf("System", "Light", "Dark")
 
+/** The groups of Settings; on a tablet the list at the left. */
+enum class SettingsSection(val title: String, val icon: IconMeaning) {
+    Appearance("Appearance", IconMeaning.Appearance), Suggestions("Suggestions", IconMeaning.Suggestions), Alerts("Alerts", IconMeaning.Backup),
+    Data("Data", IconMeaning.GameData), About("About", IconMeaning.App),
+}
+
+/** The pages Settings opens: a page of their own on a phone, the right pane on a tablet. */
+enum class SettingsDetail { DontSuggest, DataStatus, LastCrash, Terms, Privacy, Credits }
+
+/** Everything the rows show. */
+data class SettingsState(
+    val theme: ThemeMode = ThemeMode.SYSTEM, val format: BattleFormat = BattleFormat.DOUBLES, val proMode: Boolean = false,
+    val reducedMotion: Boolean = false, val haptics: Boolean = true, val sounds: Boolean = false, val mascot: MascotSetting = MascotSetting.LIVELY,
+    val pictures: OfflineStatus = offlineStatus(SpriteProgress()),
+    /** What the "Don't suggest" list holds; null while it loads. */
+    val blocks: BlocksState? = null,
+    val notify: Set<NotifyKind> = emptySet(), val notifyBlocked: Boolean = false,
+    val dataText: String = "Loading…", val dataCheck: DataCheckState = DataCheckState.Idle,
+    /** The dataVersion of newer data that Load would put in use. */
+    val dataFound: Long? = null, val dataStatus: String = "",
+    val versionName: String = "", val updaterEnabled: Boolean = true, val update: UpdateState = UpdateState.Idle,
+    /** "24 Dec, 21:14"; null without a crash log. */
+    val lastCrash: String? = null, val damage: SettingsDamage = SettingsDamage.NONE,
+)
+
+/** Everything the rows do. */
+class SettingsActions(
+    val onTheme: (ThemeMode) -> Unit = {}, val onFormat: (BattleFormat) -> Unit = {}, val onProMode: (Boolean) -> Unit = {},
+    val onReducedMotion: (Boolean) -> Unit = {}, val onHaptics: (Boolean) -> Unit = {}, val onSounds: (Boolean) -> Unit = {}, val onMascot: (MascotSetting) -> Unit = {},
+    val onDownloadPictures: () -> Unit = {}, val onStopPictures: () -> Unit = {},
+    val onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, val onNotificationSettings: () -> Unit = {},
+    val onCheckData: () -> Unit = {}, val onBackup: () -> Unit = {}, val onCheckApp: () -> Unit = {}, val onOpenUpdate: () -> Unit = {},
+    val onShowTour: () -> Unit = {}, val onFeedback: () -> Unit = {}, val onOpen: (SettingsDetail) -> Unit = {}, val onStartFresh: suspend () -> Boolean = { false },
+)
+
+/** Settings: one list on a phone, the groups beside their rows on a tablet. [onOpen] opens a page on a phone; [detail] draws the same page in the right pane. */
 @Composable
 fun SettingsScreen(
-    vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
-    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit,
+    vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onBack: () -> Unit, onOpen: (SettingsDetail) -> Unit,
+    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit, detail: @Composable (SettingsDetail, () -> Unit) -> Unit,
 ) {
+    val container = LocalAppContainer.current
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
@@ -86,9 +141,8 @@ fun SettingsScreen(
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
     val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val dataCheck by vm.dataCheck.collectAsStateWithLifecycle()
-    val container = LocalAppContainer.current
+    val dataFound by vm.dataFound.collectAsStateWithLifecycle()
     val blocks by container.blocks.state.collectAsStateWithLifecycle(null)
-    var listOpen by rememberSaveable { mutableStateOf(false) }
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
@@ -97,32 +151,31 @@ fun SettingsScreen(
     val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
     val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
     val notifyTeams by vm.prefs.notifyTeams.collectAsStateWithLifecycle(false)
+    val usage by container.meta.usage.collectAsStateWithLifecycle()
+    val doubles = format == BattleFormat.DOUBLES
+    val dataStatus by produceState("", usage, doubles) { value = dataStatusLine(container.meta.liveCacheInfo(doubles), usage, doubles, System.currentTimeMillis()) }
+    val crash = rememberLastCrash().value
     val alerts = rememberAlertsFlow(vm)
-    SettingsContent(
-        theme = theme, format = format,
-        dataText = data?.let { dataVersionText(it.dataVersion, it.regulation) } ?: "Loading…",
-        dataCheck = dataCheck, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
-        versionName = BuildConfig.VERSION_NAME,
-        onTheme = vm::setTheme, onFormat = vm::setFormat,
-        onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true); onAppCheckAsked() },
-        modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
-        haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
-        pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow, onStopPictures = vm::stopPictures,
-        proMode = proMode, onProMode = vm::setProMode,
-        onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
-        onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
-        mascot = mascot, onMascot = vm::setMascot, onOpenUpdate = onOpenUpdate,
-        notifyUpdate = notifyUpdate, notifyRegulation = notifyRegulation, notifyWatchlist = notifyWatchlist, notifyTeams = notifyTeams,
-        onNotify = alerts.onChange, notifyBlocked = alerts.blocked(notifyUpdate || notifyRegulation || notifyWatchlist || notifyTeams),
-        onOpenNotificationSettings = alerts.openSettings,
-        onOpenDataStatus = LocalOpenDataStatus.current, onShowTour = vm::showTourAgain,
-        blocksLine = blocks?.let(::blocksLine), onOpenBlocks = { listOpen = true },
+    var feedback by rememberSaveable { mutableStateOf(false) }
+    val openIssue = rememberIssueOpener(vm::say) // here, not in the sheet: the sheet closes before the link opens
+    val on = setOfNotNull(
+        NotifyKind.UPDATE.takeIf { notifyUpdate }, NotifyKind.REGULATION.takeIf { notifyRegulation }, NotifyKind.WATCHLIST.takeIf { notifyWatchlist }, NotifyKind.TEAMS.takeIf { notifyTeams },
     )
-    val list = blocks
-    if (listOpen && list != null) {
-        val names by remember(container) { container.teams.teams.map { l -> l.takeUnless { it.error }?.teams?.associate { it.id to it.name } } }.collectAsStateWithLifecycle(null)
-        BlocksDialog(data, list, names, container.blocks, vm::say) { listOpen = false }
-    }
+    SettingsLayout(
+        SettingsState(
+            theme, format, proMode, reducedMotion, haptics, sounds, mascot, offlineStatus(pictures), blocks, on, alerts.blocked(on.isNotEmpty()),
+            data?.let { dataVersionText(it.dataVersion, it.regulation) } ?: "Loading…", dataCheck, dataFound, dataStatus,
+            BuildConfig.VERSION_NAME, BuildConfig.UPDATER_ENABLED, update, crash?.let { dayAndTime(it.atMs, System.currentTimeMillis()) }, damage,
+        ),
+        SettingsActions(
+            vm::setTheme, vm::setFormat, vm::setProMode, vm::setReducedMotion, vm::setHaptics, vm::setSounds, vm::setMascot,
+            vm::downloadPicturesNow, vm::stopPictures, alerts.onChange, alerts.openSettings,
+            vm::checkData, container.backup::open, { vm.updates.check(force = true); onAppCheckAsked() }, onOpenUpdate,
+            vm::showTourAgain, { feedback = true }, onOpen, vm.prefs::startFresh,
+        ),
+        onBack, modifier, detail,
+    )
+    if (feedback) FeedbackSheet(BuildConfig.VERSION_NAME, openIssue, crash?.text) { feedback = false }
 }
 
 /** What the Alerts group needs from the system: the permission flow, and whether notifications are blocked. */
@@ -130,8 +183,8 @@ internal class AlertsFlow(val onChange: (NotifyKind, Boolean) -> Unit, val block
 
 /**
  * Turning a switch on asks for POST_NOTIFICATIONS first (Android 13+). Denied, or notifications blocked in system settings: the
- * switch stays off and the group says why, with a way to open the system's notification settings. Reads the state again on resume,
- * so coming back from there clears the note.
+ * switch still keeps what the user chose, and the group's first row says that notifications are off, with a way to open the
+ * system's settings. Reads the state again on resume, so coming back from there clears that row.
  */
 @Composable
 private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
@@ -154,7 +207,8 @@ private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
         val kind = asking?.let { n -> NotifyKind.entries.firstOrNull { it.name == n } }
         asking = null
         canNotify = Notifier.canNotify(context)
-        if (kind != null) { if (granted && canNotify) { denied = false; apply(kind, true) } else denied = true }
+        denied = !(granted && canNotify)
+        if (kind != null) apply(kind, true)
     }
     return AlertsFlow(
         onChange = { kind, on ->
@@ -162,7 +216,7 @@ private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
                 !on -> apply(kind, false)
                 Notifier.needsPermission(context) -> { asking = kind.name; permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
                 Notifier.canNotify(context) -> { canNotify = true; denied = false; apply(kind, true) }
-                else -> denied = true // blocked in the system's settings: the switch stays off
+                else -> { denied = true; apply(kind, true) } // blocked in the system's settings: the first row says so
             }
         },
         blocked = { anyOn -> denied || (anyOn && !canNotify) },
@@ -170,325 +224,250 @@ private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
     )
 }
 
+/** The list, or on a wide window (as every list with a page beside it) the groups at the left and [detail] or a group's rows at the right. */
 @Composable
-fun SettingsContent(
-    theme: ThemeMode, format: BattleFormat, dataText: String, dataCheck: DataCheckState,
-    update: UpdateState, updaterEnabled: Boolean, versionName: String,
-    onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
-    onCheckData: () -> Unit, onCheckApp: () -> Unit,
-    reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
-    haptics: Boolean, onHaptics: (Boolean) -> Unit, sounds: Boolean, onSounds: (Boolean) -> Unit,
-    pictures: OfflineStatus, onDownloadPictures: () -> Unit,
-    modifier: Modifier = Modifier,
-    proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
-    onMessage: (String) -> Unit = {},
-    damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
-    onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
-    mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
-    onStopPictures: () -> Unit = {},
-    onOpenUpdate: () -> Unit,
-    notifyUpdate: Boolean = false, notifyRegulation: Boolean = false, notifyWatchlist: Boolean = false, notifyTeams: Boolean = false,
-    onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, notifyBlocked: Boolean = false, onOpenNotificationSettings: () -> Unit = {},
-    onOpenDataStatus: (() -> Unit)? = null, onShowTour: () -> Unit = {},
-    /** Settings › Suggestions: what the "Don't suggest" list holds; null hides the group. */
-    blocksLine: String? = null, onOpenBlocks: () -> Unit = {},
-) {
-    HelpInTopBar(SETTINGS_HELP) // wave 3 item 6: the rows keep one line each; the detail is behind the top bar's "?"
-    LazyColumn(
-        modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        val wide = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
-        settingsFreshRemoves(damage)?.let { removes -> item {
-            SettingsCard(wide) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (damage == SettingsDamage.SAVED_CALCS) "Your saved calcs can't be read, so calcs can't be saved." else "Your settings can't be read, so changes can't be saved.",
-                        style = MaterialTheme.pokiType.body,
-                    )
-                    StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
-                }
-            }
-        } }
-        item {
-            SettingsGroup("Appearance", IconMeaning.Appearance, wide) {
-                // B36: Pro mode changes every screen, so it leads the group.
-                if (PRO_MODE_READY) {
-                    SwitchSettingRow("Pro mode", PRO_MODE_SUBTITLE, proMode, onProMode)
-                    PixelDivider()
-                }
-                ChoiceSettingRow("Theme", themeLabels, theme.ordinal, { onTheme(ThemeMode.entries[it]) })
-                PixelDivider()
-                ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) })
-                PixelDivider()
-                SwitchSettingRow("Reduce motion", REDUCE_MOTION_SUBTITLE, reducedMotion, onReducedMotion)
-                PixelDivider()
-                SwitchSettingRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics)
-                PixelDivider()
-                SwitchSettingRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds)
-                PixelDivider()
-                ChoiceSettingRow("Mascot", mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) })
-                PixelDivider()
-                OfflinePicturesRow(pictures, onDownloadPictures, onStopPictures)
+internal fun SettingsLayout(
+    state: SettingsState, actions: SettingsActions, onBack: () -> Unit, modifier: Modifier = Modifier, detail: @Composable (SettingsDetail, () -> Unit) -> Unit,
+) = BoxWithConstraints(modifier.fillMaxSize()) {
+    if (!paneLayoutFor(LocalWidthClass.current, maxWidth, LocalWindowHeight.current).two) {
+        SettingsPage(SETTINGS_TITLE, onBack, help = SETTINGS_HELP) { SettingsContent(state, actions) }
+        return@BoxWithConstraints
+    }
+    var section by rememberSaveable { mutableStateOf(SettingsSection.Appearance) }
+    var open by rememberSaveable { mutableStateOf<SettingsDetail?>(null) }
+    val inPane = SettingsActions(
+        actions.onTheme, actions.onFormat, actions.onProMode, actions.onReducedMotion, actions.onHaptics, actions.onSounds, actions.onMascot,
+        actions.onDownloadPictures, actions.onStopPictures, actions.onNotify, actions.onNotificationSettings, actions.onCheckData, actions.onBackup,
+        actions.onCheckApp, actions.onOpenUpdate, actions.onShowTour, actions.onFeedback, { open = it }, actions.onStartFresh,
+    )
+    BackHandler(enabled = open != null) { open = null }
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.width(PANE_MIN_WIDTH).fillMaxHeight()) {
+            SubTopBar(SETTINGS_TITLE, SETTINGS_HELP, onBack = onBack)
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup()) {
+                SettingsSection.entries.forEach { s -> SectionRow(s, s == section) { section = s; open = null } }
             }
         }
-        // Wave 3 review §19: Appearance, Alerts, Data, About.
-        item {
-            SettingsGroup("Alerts", IconMeaning.Backup, wide) {
-                if (updaterEnabled) { // debug builds have no updater to announce
-                    SwitchSettingRow("New version", "When a new ${AppIdentity.APP_NAME} is out", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
-                    PixelDivider()
-                }
-                SwitchSettingRow("New regulation", "When a new regulation starts", notifyRegulation) { onNotify(NotifyKind.REGULATION, it) }
-                PixelDivider()
-                SwitchSettingRow("Watchlist", "Big rank moves, plus a Monday summary", notifyWatchlist) { onNotify(NotifyKind.WATCHLIST, it) }
-                PixelDivider()
-                SwitchSettingRow("Team alerts", "A new top threat a team can't answer", notifyTeams) { onNotify(NotifyKind.TEAMS, it) }
-                if (notifyBlocked) {
-                    PixelDivider()
-                    ActionSettingRow(
-                        "Notifications are off for ${AppIdentity.APP_NAME}", "Allow them in your phone's settings to get alerts.",
-                        SettingButton("Open settings", onOpenNotificationSettings, shorter = listOf("Settings"), spokenText = "Open notification settings"),
-                        wrapSubtitle = true, // what to do about it: never cut
-                    )
+        PixelVerticalDivider()
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            CompositionLocalProvider(LocalPageBeside provides true) {
+                val shown = open
+                if (shown != null) detail(shown) { open = null }
+                else SettingsPage(section.title, null) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
+                        damageItem(state, actions)
+                        item(key = section) { SectionRows(section, state, inPane) }
+                        if (section == SettingsSection.About) item { LegalLine() }
+                    }
                 }
             }
         }
-        if (blocksLine != null) item {
-            SettingsGroup("Suggestions", IconMeaning.BestSix, wide) { LinkSettingRow(DONT_SUGGEST, blocksLine, onOpenBlocks) }
-        }
-        item {
-            SettingsGroup("Data", IconMeaning.GameData, wide) {
-                DataCheckRow(dataText, dataCheck, onCheckData)
-                // Wave 2 item 5: every source, live or saved, how old, with a Retry that keeps the load limits.
-                if (onOpenDataStatus != null) {
-                    PixelDivider()
-                    LinkSettingRow(DATA_STATUS_TITLE, DATA_STATUS_SUBTITLE, onOpenDataStatus)
-                }
-            }
-        }
-        item {
-            SettingsGroup("About", IconMeaning.App, wide) {
-                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onOpenUpdate)
-                PixelDivider()
-                SendFeedbackRow(versionName, onMessage) // review §19: one GitHub row; its sheet's Problem carries the phone details
-                LastCrashRow(rememberIssueOpener(onMessage), onMessage) // only while a crash log is on the phone
-                PixelDivider()
-                LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
-                PixelDivider()
-                LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
-                PixelDivider()
-                LinkSettingRow(SHOW_TOUR_AGAIN, SHOW_TOUR_AGAIN_SUBTITLE, onShowTour)
-            }
-        }
-        item { SettingsGroup("Backup", IconMeaning.TeamSheet, wide) { ComingLaterNote() } }
-        creditsItems()
     }
 }
 
-/** In the Settings help (wave 3 item 6, it was under the Alerts switches): the job is best effort (the system may delay it); it never fetches sets. */
-internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data."
+/** A group in the tablet's list: 48dp, the selection's ink with its notch while its rows show. */
+@Composable
+private fun SectionRow(s: SettingsSection, selected: Boolean, onClick: () -> Unit) {
+    val pick = MaterialTheme.selection
+    val c = MaterialTheme.colorScheme
+    PixelSurface(
+        Modifier.fillMaxWidth().semantics { this.selected = selected; role = Role.Tab }, shape = PixelShapes.c4, color = if (selected) pick.fill else Color.Transparent,
+        contentColor = if (selected) pick.content else c.onSurface, border = if (selected) pick.fill else Color.Transparent, onClick = onClick, role = null,
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { AppIcon(s.icon, null, size = AppIconSize.section, onSelection = selected) }
+            Text(s.title, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+            if (!selected) PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
+        }
+        if (selected) SelectedNotch(pick.notch)
+    }
+}
 
-/** Settings › Data › Data status: the row's second line. */
-internal const val DATA_STATUS_SUBTITLE = "What is live, what is saved, and how old"
+/** Every group under its label, in one list. */
+@Composable
+fun SettingsContent(state: SettingsState, actions: SettingsActions, modifier: Modifier = Modifier) = LazyColumn(modifier.fillMaxSize(), contentPadding = settingsPadding()) {
+    damageItem(state, actions)
+    SettingsSection.entries.forEachIndexed { i, s ->
+        item(key = s) {
+            Column(Modifier.padding(top = if (i == 0) 4.dp else 16.dp)) {
+                SectionLabel(s.title, icon = s.icon)
+                SectionRows(s, state, actions)
+            }
+        }
+    }
+    item { LegalLine() }
+}
+
+/** Settings that can't be read: what that costs, and the way out. */
+private fun LazyListScope.damageItem(state: SettingsState, actions: SettingsActions) {
+    val removes = settingsFreshRemoves(state.damage) ?: return
+    item {
+        val calcs = state.damage == SettingsDamage.SAVED_CALCS
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                if (calcs) "Your saved calcs can't be read, so calcs can't be saved." else "Your settings can't be read, so changes can't be saved.",
+                style = MaterialTheme.pokiType.body,
+            )
+            StartFreshButton(if (calcs) "saved calcs" else "settings", removes, actions.onStartFresh)
+        }
+    }
+}
+
+@Composable
+internal fun SectionRows(section: SettingsSection, state: SettingsState, actions: SettingsActions) = Column(Modifier.fillMaxWidth()) {
+    when (section) {
+        SettingsSection.Appearance -> AppearanceRows(state, actions)
+        SettingsSection.Suggestions -> LinkSettingRow(DONT_SUGGEST, state.blocks?.let(::blocksLine) ?: "Loading…") { actions.onOpen(SettingsDetail.DontSuggest) }
+        SettingsSection.Alerts -> AlertRows(state, actions)
+        SettingsSection.Data -> {
+            DataVersionRow(state.dataText, state.dataCheck, state.dataFound, actions.onCheckData)
+            // Every source, live or saved, how old, with a Try again that keeps the load limits.
+            LinkSettingRow(DATA_STATUS_TITLE, state.dataStatus) { actions.onOpen(SettingsDetail.DataStatus) }
+            LinkSettingRow("Backup", "Save or restore your teams", actions.onBackup)
+        }
+        SettingsSection.About -> {
+            VersionRow(state.versionName, state.updaterEnabled, state.update, actions.onCheckApp, actions.onOpenUpdate)
+            LinkSettingRow(SHOW_TOUR_AGAIN, null, actions.onShowTour)
+            LinkSettingRow(FEEDBACK_ROW_TITLE, FEEDBACK_ROW_SUBTITLE, actions.onFeedback)
+            if (state.lastCrash != null) LinkSettingRow(LAST_CRASH_TITLE, state.lastCrash) { actions.onOpen(SettingsDetail.LastCrash) }
+            LinkSettingRow("Terms", "Plain-language terms of use") { actions.onOpen(SettingsDetail.Terms) }
+            LinkSettingRow("Privacy", "What the app sends, and to whom") { actions.onOpen(SettingsDetail.Privacy) }
+            LinkSettingRow(CREDITS_TITLE, "Data, icons and fonts") { actions.onOpen(SettingsDetail.Credits) }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceRows(s: SettingsState, a: SettingsActions) {
+    // Pro mode changes every screen, so it leads the group.
+    if (PRO_MODE_READY) SwitchSettingRow("Pro mode", PRO_MODE_SUBTITLE, s.proMode, a.onProMode)
+    ChoiceSettingRow("Theme", themeLabels, s.theme.ordinal, 216.dp) { a.onTheme(ThemeMode.entries[it]) }
+    ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), s.format.ordinal, 168.dp) { a.onFormat(BattleFormat.entries[it]) }
+    SwitchSettingRow("Reduce motion", REDUCE_MOTION_SUBTITLE, s.reducedMotion, a.onReducedMotion)
+    SwitchSettingRow("Haptics", "Short taps when you press, switch or pick", s.haptics, a.onHaptics)
+    SwitchSettingRow("Sounds", "8-bit blips. Follows silent mode", s.sounds, a.onSounds)
+    ChoiceSettingRow("Mascot", mascotLabels, s.mascot.ordinal, 200.dp) { a.onMascot(MascotSetting.entries[it]) }
+    OfflinePicturesRow(s.pictures, a.onDownloadPictures, a.onStopPictures)
+}
+
+@Composable
+private fun AlertRows(s: SettingsState, a: SettingsActions) {
+    if (s.notifyBlocked) ActionSettingRow(
+        "Notifications are off", "Allow them in Android", SettingButton("Open settings", a.onNotificationSettings, "Open notification settings"), RowMark.Look,
+    )
+    @Composable fun row(kind: NotifyKind, title: String, caption: String) = SwitchSettingRow(title, caption, kind in s.notify) { a.onNotify(kind, it) }
+    if (s.updaterEnabled) row(NotifyKind.UPDATE, "New version", "When a new ${AppIdentity.APP_NAME} is out") // debug builds have no updater to announce
+    row(NotifyKind.REGULATION, "New regulation", "When a new regulation starts")
+    row(NotifyKind.WATCHLIST, "Watchlist", "Big rank moves, plus a Monday summary")
+    row(NotifyKind.TEAMS, "Team alerts", "A new top threat a team can't answer")
+}
+
+/** What is still missing, or how far a download is with its bar. The download itself goes on when Settings closes. */
+@Composable
+internal fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, onStop: () -> Unit) {
+    val button = when {
+        status.canStop -> SettingButton("Stop", onStop, "Stop downloading pictures")
+        status.canDownload -> SettingButton("Download", onDownload, "Download the pictures")
+        else -> null
+    }
+    val p = status.progress
+    if (p == null) { ActionSettingRow("Offline pictures", status.text, button, RowMark.Good.takeIf { status.saved }); return }
+    SettingsLine("Offline pictures", caption = p.text, under = { PixelProgressBar(p.fraction, Modifier.padding(top = 2.dp, bottom = 8.dp)) }) {
+        Text("${p.percent}%", style = MaterialTheme.pokiType.cardTitle)
+        if (button != null) SettingButtonView(button)
+    }
+}
+
+/** Every check ends in words in the row: up to date, new data with Load, or a failure with Try again. */
+@Composable
+internal fun DataVersionRow(dataText: String, state: DataCheckState, found: Long?, onCheck: () -> Unit) {
+    val title = "Data version"
+    when {
+        state == DataCheckState.Checking -> ActionSettingRow(title, CHECKING, SettingButton(if (found != null) "Load" else "Check data", {}, CHECKING, busy = true))
+        state == DataCheckState.Failed -> ActionSettingRow(title, if (found != null) "Could not load" else COULD_NOT_CHECK, SettingButton("Try again", onCheck, "Check for data update again"), RowMark.Look)
+        found != null -> ActionSettingRow(title, foundText(found), SettingButton("Load", onCheck, "Load the new data"), RowMark.New)
+        else -> ActionSettingRow(title, dataCheckText(state, dataText), SettingButton("Check data", onCheck, "Check for data update"), RowMark.Good.takeIf { state != DataCheckState.Idle })
+    }
+}
+
+private const val CHECKING = "Checking…"
+private const val COULD_NOT_CHECK = "Could not check"
+
+/** The caption while nothing is wrong: the version, with how the last check ended before it. */
+internal fun dataCheckText(state: DataCheckState, dataText: String): String = when (state) {
+    DataCheckState.UpToDate, DataCheckState.Updated -> "Up to date · $dataText"
+    else -> dataText
+}
+
+/** "New data, 27 Dec" from the version's leading date, or "New data". */
+internal fun foundText(version: Long): String = listOfNotNull("New data", versionDay(version)).joinToString()
+
+@Composable
+internal fun VersionRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit, onOpenUpdate: () -> Unit) {
+    val title = "Version"
+    val check = SettingButton("Check app", onCheck, "Check for app update")
+    if (!updaterEnabled) return ActionSettingRow(title, aboutLine(versionName, false), null)
+    when (state) {
+        UpdateState.Idle -> ActionSettingRow(title, versionName, check)
+        UpdateState.Checking -> ActionSettingRow(title, CHECKING, check.copy(spokenText = CHECKING, busy = true))
+        UpdateState.UpToDate -> ActionSettingRow(title, "Up to date · $versionName", check, RowMark.Good)
+        // Gold: the one main action on this screen. It opens the update dialog, which downloads and installs here.
+        is UpdateState.Available -> ActionSettingRow(
+            title, "${state.release.versionName} is available", SettingButton("Update now", onOpenUpdate, "Update ${AppIdentity.APP_NAME} now", primary = true), RowMark.New,
+        )
+        is UpdateState.Failed -> ActionSettingRow(title, COULD_NOT_CHECK, SettingButton("Try again", onCheck, "Check for app update again"), RowMark.Look)
+    }
+}
+
+/** The end of Settings: what the app is not (the whole text is on the Credits page), and who makes it. */
+@Composable
+private fun LegalLine() = Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(shortDisclaimer(AppIdentity.APP_NAME), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("${AppIdentity.APP_NAME} by 14bit", style = MaterialTheme.pokiType.label)
+}
+
+internal const val SETTINGS_TITLE = "Settings"
 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
-internal const val MASCOT_ROW_SUBTITLE = "Quiet: still, tips on tap"
-
-/** B36: which wins, this or the top bar's pill (one line; the help says the rest). */
-internal const val DEFAULT_FORMAT_SUBTITLE = "The format the app opens in"
 internal const val PRO_MODE_SUBTITLE = "Denser screens, more numbers"
 internal const val REDUCE_MOTION_SUBTITLE = "No bobbing, count-up or slides"
-/** Review §19: the one GitHub row (it was "Report a problem" and "Send feedback"); the sheet title stays [SEND_FEEDBACK]. */
+/** The one GitHub row; the sheet's title is [SEND_FEEDBACK]. */
 internal const val FEEDBACK_ROW_TITLE = "Send feedback or a bug"
 internal const val FEEDBACK_ROW_SUBTITLE = "A bug, an idea or what you like"
 
-/**
- * Review §19: "Reg M-D · built 13 Dec" for the data version, read from its leading yyyymmdd (202612132 is built 13 Dec 2026);
- * the raw number and the regulation when it doesn't start with a date.
- */
-internal fun dataVersionText(version: Long, regulation: String): String {
-    val raw = version.toString()
-    val date = raw.takeIf { it.length >= 8 }?.let { runCatching { java.time.LocalDate.parse(it.take(8), java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
-        ?: return "$raw · $regulation"
-    val month = date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-    return "$regulation · built ${date.dayOfMonth} $month"
+/** "13 Dec" from a dataVersion's leading yyyymmdd (202612132); null when it doesn't start with a date. */
+private fun versionDay(version: Long): String? {
+    val date = version.toString().takeIf { it.length >= 8 }?.let { runCatching { java.time.LocalDate.parse(it.take(8), java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() } ?: return null
+    return "${date.dayOfMonth} ${date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)}"
 }
 
-/**
- * Wave 3 item 6: what the rows' one-line subtitles leave out, behind the top bar's "?". The long forms of the alert lines stay
- * here, word for word, so nothing the rows said before is lost.
- */
+/** "Reg M-D · built 13 Dec" for the data version; the raw number and the regulation when it doesn't start with a date. */
+internal fun dataVersionText(version: Long, regulation: String): String =
+    versionDay(version)?.let { "$regulation · built $it" } ?: "$version · $regulation"
+
+/** What the rows leave out, in five short lines (Z6). The alert job is best effort: the system may delay it. */
 internal val SETTINGS_HELP = HelpTopic(
-    "Settings",
+    SETTINGS_TITLE,
     listOf(
-        "Pro mode: Denser screens with more numbers. Text and buttons keep their size.",
-        "Default format: $DEFAULT_FORMAT_SUBTITLE. Change any time from the pill at the top.",
-        "Mascot: $MASCOT_ROW_SUBTITLE.",
-        "Reduce motion: Off: animations on. On: no bobbing, count-up or slides",
-        "$FEEDBACK_ROW_TITLE: Opens a GitHub issue in your browser. A problem report adds the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
-        "Alerts: When a new ${AppIdentity.APP_NAME} is out. Tap to update. Watchlist: Big rank moves of your favourites and team Pokémon, plus a Monday summary. " +
-            "Team alerts: When a saved team gets a new top threat it has no answer to.",
-        ALERTS_NOTE,
-        "$DONT_SUGGEST: The Pokémon, moves and items the app leaves out of its suggestions, for one team or every team. Scores don't change.",
+        "Pro mode: text and buttons keep their size.",
+        "Default format: the one the app opens in. The pill at the top changes it any time.",
+        "Mascot, Quiet: stands still, tips on tap.",
+        "$DONT_SUGGEST: scores don't change.",
+        "Alerts: checked about every 12 hours, with little data. Watchlist: your favorites and team Pokémon.",
     ),
 )
 
-/**
- * Status as an icon plus words. While pictures are still to come, the bar, the progress line (one line: it shrinks, then ends
- * in an ellipsis), the time left or "Waiting for Wi-Fi" and the note sit under the title at the card's full width. The note
- * wraps between words. Stop while a pass runs, Download now when one can start.
- */
 @Composable
-private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, onStop: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable
-    fun Status() {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Wave 3: Saved is the status ✓ drawn to its box (the coloured check overhung the title); the others are plain glyphs.
-            when (status.icon) {
-                OfflineIcon.Saved -> StatusMark(StatusTone.GOOD)
-                OfflineIcon.Downloading -> PixelIcon(PixelIcons.download, null, tint = muted)
-                OfflineIcon.Waiting -> PixelIcon(PixelIcons.clock, null, tint = muted)
-            }
-            OneLineText(status.text, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = muted)
-        }
-    }
-    val progress = status.progress
-    // B36: with the pixel sprites saved, the status is one line and the large pictures get their own row: "Large pictures · 16 MB" and Download.
-    val large = status.large
-    if (large != null && progress == null) {
-        ActionSettingRow("Offline pictures", null, null, status = { Status() })
-        ActionSettingRow(
-            large, null,
-            if (status.canStop) SettingButton("Stop", onStop, spokenText = "Stop downloading pictures")
-            else SettingButton("Download", onDownload, spokenText = "Download the large pictures"),
-        )
-        return
-    }
-    ActionSettingRow(
-        "Offline pictures", null,
-        when {
-            status.canStop -> SettingButton("Stop", onStop, spokenText = "Stop downloading pictures")
-            status.canDownload -> SettingButton("Download now", onDownload, shorter = listOf("Download"))
-            else -> null
-        },
-        status = if (progress != null) null else ({
-            Status()
-            status.note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted) }
-        }),
-        below = if (progress == null) null else ({
-            PixelProgressBar(progress.fraction)
-            Status()
-            progress.detail?.let { OneLineText(it, style = MaterialTheme.pokiType.body, color = muted) }
-            status.note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted) }
-        }),
-    )
+private fun SettingsPreview(state: SettingsState, dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
+    Surface { SettingsContent(state.copy(dataText = "Reg M-D · built 13 Dec", dataStatus = "Live, updated 26 Dec 2026", versionName = "0.2.0"), SettingsActions()) }
 }
 
-/** Check data always ends in words on the row: Up to date, Updated, or a failure with Try again. */
-@Composable
-private fun DataCheckRow(dataText: String, state: DataCheckState, onCheck: () -> Unit) {
-    val checking = state == DataCheckState.Checking
-    ActionSettingRow(
-        "Data version", dataText,
-        SettingButton(
-            if (checking) "Checking…" else "Check data", onCheck, enabled = !checking,
-            spokenText = if (checking) "Checking…" else "Check for data update",
-        ),
-        below = if (state == DataCheckState.Idle || checking) null else ({
-            if (state == DataCheckState.Failed) {
-                Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
-                PixelButton("Try again", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for data update again")
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusMark(StatusTone.GOOD)
-                Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
-            }
-        }),
-    )
-}
-
-/** The row's words for each end state; empty while idle or checking (the button says "Checking…"). */
-internal fun dataCheckText(state: DataCheckState): String = when (state) {
-    DataCheckState.Idle, DataCheckState.Checking -> ""
-    DataCheckState.UpToDate -> "Up to date"
-    DataCheckState.Updated -> "Updated"
-    DataCheckState.Failed -> "Couldn't check for new data"
-}
-
-@Composable
-private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit, onOpenUpdate: () -> Unit) {
-    ActionSettingRow(
-        "${AppIdentity.APP_NAME} by 14bit", aboutLine(versionName, updaterEnabled),
-        if (updaterEnabled) SettingButton("Check app", onCheck, enabled = state !is UpdateState.Checking, spokenText = "Check for app update") else null,
-        wrapSubtitle = !updaterEnabled, // the debug build's note is a sentence
-        below = if (!updaterEnabled || state == UpdateState.Idle) null else ({
-            when (state) {
-                UpdateState.Idle -> Unit
-                UpdateState.Checking -> Text("Checking…", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                UpdateState.UpToDate -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusMark(StatusTone.GOOD)
-                    Text("Up to date", style = MaterialTheme.pokiType.body)
-                }
-                is UpdateState.Available -> {
-                    Text("${AppIdentity.APP_NAME} ${state.release.versionName} is available", style = MaterialTheme.pokiType.body)
-                    // Gold: the one main action on this screen. It opens the update dialog, which downloads and installs here.
-                    PixelButton("Update now", onOpenUpdate, style = PixelButtonStyle.Primary, spokenText = "Update ${AppIdentity.APP_NAME} now")
-                    Text(UPDATE_HOW_TO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                is UpdateState.Failed -> {
-                    Text(state.message, style = MaterialTheme.pokiType.body)
-                    PixelButton("Try again", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for app update again")
-                }
-            }
-        }),
-    )
-}
-
-/** "Send feedback or a bug": opens [FeedbackSheet] (Problem, Idea or Love it), each a prefilled GitHub issue. */
-@Composable
-private fun SendFeedbackRow(versionName: String, onMessage: (String) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val openIssue = rememberIssueOpener(onMessage) // here, not in the sheet: the sheet closes before the link opens
-    LinkSettingRow(FEEDBACK_ROW_TITLE, FEEDBACK_ROW_SUBTITLE, { open = true })
-    if (open) FeedbackSheet(versionName, openIssue) { open = false }
-}
-
-private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")
-
-@Composable
-private fun SettingsPreview(
-    update: UpdateState, dark: Boolean,
-    pictures: SpriteProgress = SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591),
-    dataCheck: DataCheckState = DataCheckState.Idle,
-) = PokiHelpTheme(darkTheme = dark) {
-    Surface {
-        SettingsContent(
-            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", dataCheck, update, true, "0.2.0",
-            {}, {}, {}, {},
-            reducedMotion = false, onReducedMotion = {},
-            haptics = true, onHaptics = {}, sounds = false, onSounds = {},
-            pictures = offlineStatus(pictures), onDownloadPictures = {},
-            onOpenUpdate = {},
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsNarrowLargeText() = SettingsPreview(UpdateState.Idle, false)
-@Preview(showBackground = true, widthDp = 360, heightDp = 1400) @Composable private fun SettingsCompact() = SettingsPreview(UpdateState.Idle, false)
-/** The 0.16.0 phone's row as it should have looked: bar, percent, count, size, time left and Stop; Check data failed. */
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsPicturesDownloading() = SettingsPreview(
-    UpdateState.Idle, false, SpriteProgress(835, 1600, 10_276_045, running = true, bytesPerSec = 60_000, metered = true), DataCheckState.Failed,
-)
-@Preview(showBackground = true, widthDp = 360, heightDp = 1400, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsPicturesWaitingDark() = SettingsPreview(
-    UpdateState.Idle, true, SpriteProgress(418, 800, 700_000, running = false, waitingForWifi = true, metered = true), DataCheckState.UpToDate,
-)
-@Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsAvailableLight() =
-    SettingsPreview(UpdateState.Available(previewRelease), false)
-@Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAvailableDark() =
-    SettingsPreview(UpdateState.Available(previewRelease), true)
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1800) @Composable private fun SettingsNarrowLargeText() =
+    SettingsPreview(SettingsState(pictures = offlineStatus(SpriteProgress(835, 1600, 10_276_045, running = true, bytesPerSec = 60_000, metered = true)), dataCheck = DataCheckState.Failed), false)
+@Preview(showBackground = true, widthDp = 411, heightDp = 1600, backgroundColor = 0xFF121430) @Composable private fun SettingsDark() =
+    SettingsPreview(SettingsState(pictures = offlineStatus(SpriteProgress(800, 800, 18_000_000, running = false))), true)
 
 /** What Start fresh removes for [d], in words; null when nothing is damaged. */
 fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {

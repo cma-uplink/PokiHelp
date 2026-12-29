@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.domain.ItemSprites
 import app.pokihelp.core.domain.Sprites
 import coil3.SingletonImageLoader
@@ -35,6 +35,8 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,8 +45,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Showdown's item icon sheet ([Sprites.ITEM_SHEET]): fetched once through Coil, whose disk cache keeps it for offline use,
@@ -135,7 +135,7 @@ fun ItemArt(id: String, megaTypes: List<String>?, size: Dp, modifier: Modifier =
  * [FieldIcon] draws it until the sheet is here. Decorative unless [contentDescription] is set; keep the item's word beside it.
  */
 @Composable
-fun ItemGlyph(id: String, modifier: Modifier = Modifier, size: Dp = Dense.glyphButton, contentDescription: String? = null) {
+fun ItemGlyph(id: String, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null) {
     val sheet = rememberItemSheet()
     val cell = remember(sheet, id) { sheet?.let { ItemSheet.cell(it, id) } }
     if (cell == null) FieldIcon(ItemIcons.forItem(id), modifier, size, contentDescription)

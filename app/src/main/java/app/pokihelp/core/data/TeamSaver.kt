@@ -1,14 +1,14 @@
 package app.pokihelp.core.data
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The one writer for editor saves, app-wide (owned by AppContainer, runs on the app scope).
@@ -30,6 +30,7 @@ class TeamSaver(
     val failing: StateFlow<Set<String>> = _failing.asStateFlow()
 
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val again = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch {
@@ -38,6 +39,7 @@ class TeamSaver(
                 while (true) {
                     val batch = _pending.value
                     if (batch.isEmpty()) break
+                    again.tryReceive() // a tap from before this attempt: this one answers it
                     if (write(batch)) {
                         attempt = 0
                         _failing.value = emptySet()
@@ -45,7 +47,8 @@ class TeamSaver(
                         _pending.update { now -> now.filter { (id, team) -> batch[id] != team } }
                     } else {
                         _failing.value = batch.keys
-                        delay(retryDelayMs(attempt++))
+                        // A tap made while this attempt ran is still waiting here, so it gets its attempt at once.
+                        withTimeoutOrNull(retryDelayMs(attempt++)) { again.receive() }
                     }
                 }
             }
@@ -59,6 +62,9 @@ class TeamSaver(
         _pending.update { it + (team.id to team) }
         wake.trySend(Unit)
     }
+
+    /** "Try again": a failed save is tried at once instead of after its wait. */
+    fun retryNow() { again.trySend(Unit) }
 
     /**
      * One store write for every pending team. Teams deleted meanwhile are not brought back. Never throws but cancellation.

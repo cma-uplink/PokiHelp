@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,44 +16,48 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.LEARN_DAYS
 import app.pokihelp.core.domain.brain.LEARN_MIN_GAMES
 import app.pokihelp.core.domain.brain.LEARN_MIN_SEEN
 import app.pokihelp.core.domain.brain.learnableGames
 import app.pokihelp.core.domain.brain.learnedShown
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.ui.LocalAppContainer
+import java.util.Locale
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** The switch and what it does now: [games] counted so far, and the scored foes that count more, by name, the highest factor first. */
 data class LearnState(val on: Boolean, val games: Int, val foes: List<Pair<String, Double>> = emptyList(), val unreadable: Boolean = false)
 
 /** How many foes the closed line names; the rest are behind its arrow. */
-internal const val LEARN_NAMED = 3
+internal const val LEARN_NAMED = 1
 
 internal val LEARN_HELP = HelpTopic(
     "Learn from my games",
@@ -65,19 +71,21 @@ internal val LEARN_HELP = HelpTopic(
 )
 
 /** The line under the switch; null while it is off. */
-internal fun learnLine(s: LearnState, all: Boolean = false): String? = when {
+internal fun learnLine(s: LearnState): String? = when {
     !s.on -> null
     s.unreadable -> "Your match log couldn't be read"
     s.games < LEARN_MIN_GAMES -> "Learns after $LEARN_MIN_GAMES logged games (${s.games} so far)"
     s.foes.isEmpty() -> "No Pokémon counts more after ${s.games} games"
-    else -> "Your games: " + (if (all) s.foes else s.foes.take(LEARN_NAMED)).mapIndexed { i, (name, f) ->
-        "$name ${if (i == 0) "counts " else ""}${String.format(Locale.ROOT, "%.1f", f)}×"
-    }.joinToString(", ")
+    else -> s.foes.first().let { (name, f) -> "Your games: $name counts ${timesText(f)}" }
 }
+
+/** A state for previews and screenshot tests, which have no app container. */
+internal val LocalLearnState = staticCompositionLocalOf<LearnState?> { null }
 
 /** "Learn from my games" beside every Top N choice, bound to Preferences.learnFromGames: a change gives every open screen a new brain. */
 @Composable
-internal fun LearnRow() {
+internal fun LearnRow(help: Boolean = true) {
+    LocalLearnState.current?.let { given -> LearnRowBody(given, help) {}; return }
     if (LocalInspectionMode.current) return // previews and screenshot tests have no app container
     val container = LocalAppContainer.current
     val state by remember(container) {
@@ -91,34 +99,54 @@ internal fun LearnRow() {
             }.distinctUntilChanged())
         }
     }.collectAsStateWithLifecycle(null)
-    state?.let { s -> LearnRowBody(s) { on -> container.appScope.launch { container.preferences.setLearnFromGames(on) } } }
+    state?.let { s -> LearnRowBody(s, help) { on -> container.appScope.launch { container.preferences.setLearnFromGames(on) } } }
 }
 
-/** The switch on one line with its "?", then [learnLine]; more than [LEARN_NAMED] foes open with a tap. */
+/**
+ * "Learn from my games" and its switch, then [learnLine] ([LEARN_NAMED] foe; an arrow opens the others, one row each). [help]: the "?"
+ * beside the name, in the Top N choice; the Summary has none.
+ */
 @Composable
-internal fun LearnRowBody(s: LearnState, onChange: (Boolean) -> Unit) {
+internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolean = false, onChange: (Boolean) -> Unit) {
     val fire = rememberFeedback()
-    var all by rememberSaveable { mutableStateOf(false) }
+    var all by rememberSaveable { mutableStateOf(startOpen) }
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (help) HelpButton(LEARN_HELP, boxed = false)
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp).toggleable(s.on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(LEARN_HELP.title, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 PixelSwitch(s.on, null)
-                Text(LEARN_HELP.title, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            HelpButton(LEARN_HELP, boxed = false)
         }
-        val line = learnLine(s, all) ?: return@Column
-        val more = s.games >= LEARN_MIN_GAMES && !s.unreadable && s.foes.size > LEARN_NAMED
-        Text(
-            if (more) "$line ${if (all) "▴" else "+${s.foes.size - LEARN_NAMED} ▾"}" else line,
+        val line = learnLine(s) ?: return@Column
+        val rest = if (s.games >= LEARN_MIN_GAMES && !s.unreadable) s.foes.drop(LEARN_NAMED) else emptyList()
+        // With an arrow the line is a target of its own, so it stands 48dp high under the switch's 48; without one it is only words and stays close.
+        Row(
             Modifier.fillMaxWidth().then(
-                if (more) Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (all) "Show fewer" else "Show all", onClick = { all = !all })
-                    .semantics { contentDescription = line } else Modifier,
+                if (rest.isEmpty()) Modifier.offset(y = -LINE_UP).padding(bottom = 2.dp)
+                else Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
+                    .pixelClickable(role = Role.Button, onClickLabel = if (all) "Show fewer" else "Show all") { all = !all },
             ),
-            style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(line, Modifier.weight(1f), style = t.caption, color = soft)
+            if (rest.isNotEmpty()) PixelGlyph(if (all) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
+        }
+        if (all) rest.forEach { (name, f) ->
+            Row(Modifier.fillMaxWidth().offset(y = (-2).dp).heightIn(min = 28.dp).padding(start = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f), style = t.body)
+                Text(timesText(f), style = t.numberDense, color = MaterialTheme.pokiColors.value)
+            }
+        }
     }
 }
+
+/** How far a line without a target of its own reaches into the empty part of the switch's row. */
+private val LINE_UP = 6.dp
+
+private fun timesText(f: Double): String = String.format(Locale.ROOT, "%.1f", f) + "×"

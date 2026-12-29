@@ -1,8 +1,28 @@
 package app.pokihelp.feature.dex
 
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.feature.calc.Rosters
+import app.pokihelp.feature.pro.percentText
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.ActionRow
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +47,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,15 +59,12 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.LocalSpritePeek
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.ShinySprite
 import app.pokihelp.core.designsystem.components.ShinyToggleButton
 import app.pokihelp.core.designsystem.components.SlotPicture
@@ -59,20 +75,18 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.meta.shortSourceText
-import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.settings.BlockTarget
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LocalDontSuggest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
-/** A usage rank for the peek card and where it comes from, named in full: live ranks credit their site, Smogon names its file. */
-internal data class PeekRank(val rank: Int, val doubles: Boolean, val live: Boolean, val source: String)
+/** A usage rank for the peek card and where it comes from, named in full: live ranks credit their site, Smogon names its file and has a usage [share]. */
+internal data class PeekRank(val rank: Int, val doubles: Boolean, val live: Boolean, val source: String, val share: Double? = null)
 
 /** What the peek card shows for one Pokémon: base stats and total, its level-50 Speed (neutral, max) and its usage rank when known. */
 internal data class PeekCard(
@@ -95,13 +109,16 @@ internal fun peekRank(speciesId: String, shown: ShownUsage?, fileLabel: String?,
     val f = shown?.format ?: return null
     val label = if (shown.live) BATTLE_DATA_CREDIT else fileLabel?.takeIf { it != SAMPLE_LABEL } ?: return null
     val mon = f.pokemon.firstOrNull { it.id == speciesId } ?: return null
-    return PeekRank(mon.rank, doubles, shown.live, if (shown.live) label else shortSourceText(label, f))
+    return PeekRank(mon.rank, doubles, shown.live, if (shown.live) label else shortSourceText(label, f), mon.usage.takeIf { !shown.live && !f.rankOnly })
 }
 
-/** "#4 in Doubles". */
-internal fun peekRankText(r: PeekRank): String = "#${r.rank} in ${if (r.doubles) "Doubles" else "Singles"}"
+/** "Rank 7 · 17.3%"; live data has the rank only. */
+internal fun peekRankText(r: PeekRank): String = "Rank ${r.rank}" + r.share?.let { " · ${percentText(it)}" }.orEmpty()
 
-/** The line under the two Speeds: what they assume. */
+/** "Rank 7 in Doubles, on 17.3% of teams". */
+internal fun peekRankSpoken(r: PeekRank): String = "Rank ${r.rank} in ${if (r.doubles) "Doubles" else "Singles"}" + r.share?.let { ", on ${percentText(it)} of teams" }.orEmpty()
+
+/** What the two Speeds assume, said to TalkBack after them. */
 internal fun peekSpeedNote(maxSp: Int): String = "Level 50, $maxSp SP. Max adds a +Speed nature."
 
 /** The card for [species]: Speed at level 50 with full Speed SP, neutral nature and +Speed nature. */
@@ -116,6 +133,18 @@ internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, file
     )
 }
 
+/** The menu of a held Pokémon row (Z8), by species id and what opening the row does. Null (previews, tests) leaves the row its peek card. */
+val LocalPokemonMenu = staticCompositionLocalOf<((speciesId: String, onOpen: () -> Unit) -> List<SheetAction>)?> { null }
+
+/** The rows of that menu; what is null can't be done with this Pokémon. Don't suggest stands last, under a line. */
+internal fun pokemonMenu(onOpen: () -> Unit, onAdd: (() -> Unit)?, onCompare: (() -> Unit)?, onCalc: (() -> Unit)?, onDontSuggest: (() -> Unit)?): List<SheetAction> = listOfNotNull(
+    SheetAction("Open", IconMeaning.Dex, onClick = onOpen),
+    onAdd?.let { SheetAction("Add to team", IconMeaning.Add, onClick = it) },
+    onCompare?.let { SheetAction("Compare", PixelIcons.compare, onClick = it) },
+    onCalc?.let { SheetAction("Open in Calc", IconMeaning.Calc, onClick = it) },
+    onDontSuggest?.let { SheetAction(DONT_SUGGEST, Glyphs.ban.icon, onClick = it).apart() },
+)
+
 /**
  * App root: gives every [SpriteSlot] below a long press that opens the peek card for its Pokémon, over whatever screen or sheet
  * is open. Nothing to peek until [data] is loaded. [shownUsage] is the usage the app shows for a format (live first, then Smogon);
@@ -124,18 +153,30 @@ internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, file
 @Composable
 fun ProvidePokemonPeek(
     data: GameData?, doubles: Boolean, shownUsage: (Boolean) -> Flow<ShownUsage>, usageFile: StateFlow<UsageFile?>, onOpenPage: (String) -> Unit,
-    onMessage: (String) -> Unit = {}, // B8: what "Add to team" did
+    onMessage: (String) -> Unit = {}, onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, // B8: what "Add to team" did
     onCompare: ((String) -> Unit)? = null, // item 23: opens Compare with this Pokémon on side A and side B empty
+    onOpenInCalc: ((String) -> Unit)? = null, // the held row's menu
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
     var peekingShiny by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
     val open = remember { { spriteId: String, shiny: Boolean -> peekingShiny = shiny; peeking = spriteId } }
-    CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, content = content)
-    // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
-    adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage) { adding = null } } }
     val dont = LocalDontSuggest.current
+    val dontSuggest: (GameData, String) -> (() -> Unit)? = { d, id -> dont?.let { x -> newMemberSlot(d, id)?.speciesId?.let { own -> { x.ask(listOf(BlockTarget(BlockKind.POKEMON, own, displayName(d, own)))) } } } }
+    val compare by rememberUpdatedState(onCompare)
+    val calc by rememberUpdatedState(onOpenInCalc)
+    val menu = remember(data, dont) {
+        data?.let { d -> { id: String, onOpen: () -> Unit ->
+            pokemonMenu(
+                onOpen, newMemberSlot(d, id)?.let { { adding = id } }, compare?.let { go -> { go(id) } },
+                calc?.takeIf { id in Rosters.of(d).attackerIds }?.let { go -> { go(id) } }, dontSuggest(d, id),
+            )
+        } }
+    }
+    CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, LocalPokemonMenu provides menu, content = content)
+    // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
+    adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage, onAdded) { adding = null } } }
     val id = peeking ?: return
     val species = data?.let { d -> remember(d, id) { speciesForSprite(d, id) } }
     if (data == null || species == null) {
@@ -150,15 +191,15 @@ fun ProvidePokemonPeek(
         data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
         onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
-        onDontSuggest = dont?.let { d -> newMemberSlot(data, species.id)?.speciesId?.let { id -> { peeking = null; d.ask(listOf(BlockTarget(BlockKind.POKEMON, id, displayName(data, id)))) } } },
+        onDontSuggest = dontSuggest(data, species.id)?.let { ask -> { peeking = null; ask() } },
         openShiny = peekingShiny,
     )
 }
 
 /**
- * The peek card, with the shiny toggle before its Close; a tap on the picture opens it big ([SpriteViewer]) in the same colours.
- * It opens in the colours of the row that was held ([openShiny]). Its body: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
- * and (B8) "Add to team", which opens the team list. [onAddToTeam] is null for a Pokémon no team can hold.
+ * The peek card, a centred pop-up with the shiny toggle before its Close; a tap on the picture opens it big ([SpriteViewer]) in the
+ * same colours. It opens in the colours of the row that was held ([openShiny]). Its body: sprite, types and rank; the six base stats
+ * with the total; the level-50 Speeds; Add to team (null for a Pokémon no team can hold), the page and Compare; and Don't suggest.
  */
 @Composable
 internal fun PokemonPeekSheet(
@@ -167,7 +208,7 @@ internal fun PokemonPeekSheet(
 ) {
     var shiny by rememberSaveable(card.speciesId, openShiny) { mutableStateOf(openShiny) }
     var viewing by rememberSaveable(card.speciesId) { mutableStateOf(false) }
-    PixelBottomSheet(onDismiss, title = card.name, titleAction = { ShinyToggleButton(shiny) { shiny = it } }) {
+    PickerDialog(card.name, onDismiss, actions = { ShinyToggleButton(shiny) { shiny = it } }) {
         PeekBody(card, onOpenPage, onAddToTeam, onCompare, shiny, onDontSuggest) { viewing = true }
     }
     if (viewing) data.speciesById[card.speciesId]?.let { SpriteViewer(data, it, shiny) { viewing = false } }
@@ -181,110 +222,84 @@ internal fun PeekBody(
     var picture by remember(card.spriteId) { mutableStateOf(SlotPicture.Loading) }
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ShinySprite(
-                card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, shiny, card.name,
-                Modifier.pixelClickable(onClickLabel = SEE_BIGGER, role = Role.Button, onClick = onOpenPicture), tapRetries = false,
-            ) { picture = it }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { card.types.forEach { TypeChip(it) } }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = if (onDontSuggest != null) 4.dp else 16.dp)) {
+        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                ShinySprite(
+                    card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, shiny, card.name,
+                    Modifier.pixelClickable(onClickLabel = SEE_BIGGER, role = Role.Button, onClick = onOpenPicture), tapRetries = false,
+                ) { picture = it }
+                ZoomMark(Modifier.align(Alignment.BottomEnd))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { card.types.forEach { TypeChip(it) } }
                 card.rank?.let { r ->
-                    OneLineText(peekRankText(r), style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                    OneLineText(r.source, style = t.caption, color = muted)
+                    Text(peekRankText(r), Modifier.semantics { contentDescription = peekRankSpoken(r) }, style = t.body, color = muted, maxLines = 1)
+                    Text(r.source, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                shinyNote(shiny, picture)?.let { OneLineText(it, style = t.caption, color = muted) }
+                shinyNote(shiny, picture)?.let { Text(it, style = t.caption, color = muted) }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("Base stats")
-            Stat.entries.forEach { s -> PeekStatLine(s.short, card.base[s], bar = true, spoken = "${statName(s)} ${card.base[s]}") }
-            PeekStatLine("Total", card.total, bar = false, spoken = totalSpoken(card.total))
+        Stat.entries.forEach { s -> PeekStatLine(s.short, card.base[s], bar = true, spoken = "${statName(s)} ${card.base[s]}") }
+        PeekStatLine("Total", card.total, bar = false, spoken = totalSpoken(card.total))
+        PixelDivider()
+        PeekSpeeds(card)
+        if (onAddToTeam != null) PixelButton(
+            "Add to team", onAddToTeam, Modifier.fillMaxWidth().padding(top = 4.dp), icon = PixelIcons.plus, maxLines = 1, spokenText = "Add ${card.name} to a team",
+        )
+        ButtonPair(Modifier.padding(top = 8.dp, bottom = 8.dp)) { m ->
+            PixelButton("Open page", onOpenPage, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, maxLines = 1, shorter = listOf("Page"), spokenText = "Open ${card.name}'s page")
+            if (onCompare != null) PixelButton(
+                "Compare", onCompare, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, maxLines = 1, spokenText = "Compare ${card.name} with another Pokémon",
+            )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SectionLabel("Speed at level 50")
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PeekSpeed("Neutral", card.neutralSpeed, Modifier.weight(1f))
-                PeekSpeed("Max", card.maxSpeed, Modifier.weight(1f))
-            }
-            OneLineText(peekSpeedNote(card.maxSp), style = t.caption, color = muted)
+        if (onDontSuggest != null) {
+            PixelDivider()
+            ActionRow(SheetAction(DONT_SUGGEST, Glyphs.ban.icon, "This team or every team", selected = null, opensList = true) {}, onClick = onDontSuggest)
         }
-        PeekButtons(card.name, onOpenPage, onAddToTeam, onCompare, onDontSuggest)
     }
 }
 
-/**
- * B8 and item 23: "Add to team" (the card's one gold action), "Open page" and "Compare". One row when every full label fits
- * ([peekButtonsOneRow]); else Add to team across the width above the other two, side by side. Labels never wrap.
- */
+/** The mark that says the picture opens big: a 16dp corner tile, as an item stands on a sprite. */
 @Composable
-private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)?, onCompare: (() -> Unit)?, onDontSuggest: (() -> Unit)? = null) {
-    val dont: (@Composable (Modifier) -> Unit)? = onDontSuggest?.let { go ->
-        { m -> PixelButton(DONT_SUGGEST, go, m, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Don't suggest $name") }
-    }
-    val add: (@Composable (Modifier) -> Unit)? = onAddToTeam?.let { go ->
-        { m -> PixelButton("Add to team", go, m, icon = PixelIcons.plus, maxLines = 1, shorter = listOf("Add"), spokenText = "Add $name to a team") }
-    }
-    val page: @Composable (Modifier) -> Unit = { m ->
-        PixelButton("Open page", onOpenPage, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, maxLines = 1, shorter = listOf("Page"), spokenText = "Open $name's page")
-    }
-    val compare: (@Composable (Modifier) -> Unit)? = onCompare?.let { go ->
-        { m -> PixelButton(PEEK_COMPARE, go, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, maxLines = 1, spokenText = "Compare $name with another Pokémon") }
-    }
-    val labels = listOfNotNull(add?.let { "Add to team" }, "Open page", compare?.let { PEEK_COMPARE })
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.label
-    val density = LocalDensity.current
-    val labelDps = remember(labels, style, density) { labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp().value } } }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val all = listOfNotNull(add, page, compare)
-        if (dont != null) Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            // Four: two rows of two, so the card grows by nothing over three on a phone.
-            if (add != null) ButtonPair(Modifier) { m -> add(m); page(m) }
-            ButtonPair(Modifier) { m -> if (add == null) page(m); compare?.invoke(m); dont(m) }
-        }
-        else if (all.size < 3 || peekButtonsOneRow(maxWidth.value, labelDps)) ButtonPair(Modifier) { m -> all.forEach { it(m) } }
-        else Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            add!!(Modifier.fillMaxWidth())
-            ButtonPair(Modifier) { m -> page(m); compare!!(m) }
-        }
-    }
-}
+private fun ZoomMark(modifier: Modifier) = Box(
+    modifier.offset(4.dp, 4.dp).size(16.dp).pixelSurface(shape = PixelShapes.c2, fill = MaterialTheme.pokiColors.raisedFill, borderColor = MaterialTheme.colorScheme.outline),
+    contentAlignment = Alignment.Center,
+) { PixelGlyph(Glyphs.search, 10.dp) }
 
 /** What TalkBack says a tap on the peek card's picture does. */
 internal const val SEE_BIGGER = "See it bigger"
 
-/** Item 23: the peek card's Compare button. */
-internal const val PEEK_COMPARE = "Compare"
-
-/**
- * Item 23: whether the peek card's buttons fit one row of [availableDp]: each takes its label ([labelDps]), a 16 dp icon, an 8 dp
- * gap, 14 dp padding each side and 4 dp of edge; [between] apart.
- */
-internal fun peekButtonsOneRow(availableDp: Float, labelDps: List<Float>, between: Float = 8f): Boolean =
-    labelDps.sumOf { (it + 16f + 8f + 28f + 4f).toDouble() } + between * (labelDps.size - 1).coerceAtLeast(0) <= availableDp
-
-/** "Atk  130  [bar]"; the total row has no bar. Read as one line ("Attack 130"). */
+/** "Atk  130  [bar]", 20dp; the total has no bar. Read as one line ("Attack 130"). */
 @Composable
 private fun PeekStatLine(label: String, value: Int, bar: Boolean, spoken: String) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 20.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+        Modifier.fillMaxWidth().heightIn(min = if (bar) 20.dp else 24.dp).clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        OneLineText(label, Modifier.width(STAT_NAME_WIDTH), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.toString(), Modifier.width(36.dp), style = t.numberDense.copy(fontWeight = if (bar) FontWeight.Normal else FontWeight.SemiBold), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-        if (bar) StatBar(value, value, Modifier.weight(1f))
+        val large = isLargeText()
+        Text(label, Modifier.width(if (large) 48.dp else 32.dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        Text(value.toString(), Modifier.width(if (large) 40.dp else 28.dp), style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        if (bar) StatBar(value, Modifier.weight(1f))
     }
 }
 
-/** One Speed: its label beside the number, on one line (owner rule, 2026-12-26: a label doesn't take a line of its own). */
+/** Both Speeds on one line, or the label above them where large text leaves no room. */
 @Composable
-private fun PeekSpeed(label: String, value: Int, modifier: Modifier) = Row(
-    modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+private fun PeekSpeeds(card: PeekCard) = FlowRow(
+    Modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics {
+        contentDescription = "Speed at level 50: neutral ${card.neutralSpeed}, max ${card.maxSpeed}. ${peekSpeedNote(card.maxSp)}"
+    },
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    OneLineText(label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value.toString(), style = MaterialTheme.pokiType.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Text("Speed at level 50, ${card.maxSp} SP", Modifier.weight(1f), style = t.caption, color = soft, maxLines = 2)
+    Text("Neutral", style = t.caption, color = soft, maxLines = 1)
+    Text("${card.neutralSpeed}", style = t.numberMid, maxLines = 1, softWrap = false)
+    Text("Max", Modifier.padding(start = 8.dp), style = t.caption, color = soft, maxLines = 1)
+    Text("${card.maxSpeed}", style = t.numberMid, maxLines = 1, softWrap = false)
 }
 
 @Composable

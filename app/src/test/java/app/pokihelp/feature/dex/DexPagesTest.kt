@@ -51,16 +51,15 @@ class DexPagesTest {
         assertEquals("move:earthquake move:garchompslash", addFilter("move:earthquake", "move:garchompslash", data))
     }
 
-    @Test fun `each filter chip says what is set and its kind can be cleared back to nothing`() {
+    @Test fun `each filter kind says what is set and clearing keeps the name`() {
         val f = { q: String -> app.pokihelp.core.domain.parseQuery(q, data).filters }
         val q = "gar ability:pressure move:earthquake spe>=100 move:garslash"
         assertEquals("Ability", filterChipLabel(FilterGroup.ABILITY, f("gar")))
         assertEquals("Ability: Pressure", filterChipLabel(FilterGroup.ABILITY, f(q)))
         assertEquals("Moves: 2", filterChipLabel(FilterGroup.MOVE, f(q)))
         assertEquals("Speed ≥ 100", filterChipLabel(FilterGroup.STAT, f(q)))
-        assertEquals("gar move:earthquake spe>=100 move:garslash", clearFilterGroup(q, FilterGroup.ABILITY, data))
-        assertEquals("gar ability:pressure spe>=100", clearFilterGroup(q, FilterGroup.MOVE, data))
-        assertEquals("gar ability:pressure move:earthquake move:garslash", clearFilterGroup(q, FilterGroup.STAT, data))
+        assertEquals("gar", DexFilters(query = q).withoutFilters(data).query) // "Clear" keeps the typed name
+        assertEquals("gar", DexFilters(query = "gar").withoutFilters(data).query); assertEquals("", DexFilters(query = "spe>=100").withoutFilters(data).query)
         assertEquals(2, f(q).filter(FilterGroup.MOVE::has).size)
     }
 
@@ -73,10 +72,10 @@ class DexPagesTest {
     }
 
     @Test fun `name filter sheet starts with the most used, then A to Z without usage`() {
-        val options = listOf("protect" to "Protect", "absorb" to "Absorb", "fakeout" to "Fake Out", "acid" to "Acid", "tailwind" to "Tailwind")
+        val options = listOf("protect" to "Protect", "absorb" to "Absorb", "fakeout" to "Fake Out", "acid" to "Acid", "tailwind" to "Tailwind").map { (id, name) -> NameOption(id, name) }
         // Unknown ids in the usage list are skipped; what is on already is not offered again.
-        assertEquals(listOf("fakeout", "tailwind"), nameFilterStart(options, listOf("fakeout", "missingmove", "protect", "tailwind"), skip = setOf("protect"), n = 2).map { it.first })
-        assertEquals(listOf("absorb", "acid", "fakeout"), nameFilterStart(options, emptyList(), skip = emptySet(), n = 3).map { it.first })
+        assertEquals(listOf("fakeout", "tailwind"), nameFilterStart(options, listOf("fakeout", "missingmove", "protect", "tailwind"), skip = setOf("protect"), n = 2).map { it.id })
+        assertEquals(listOf("absorb", "acid", "fakeout"), nameFilterStart(options, emptyList(), skip = emptySet(), n = 3).map { it.id })
     }
 
     @Test fun `name filter sheet ranks abilities and moves by the format's overall usage`() {

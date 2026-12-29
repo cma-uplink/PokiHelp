@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,10 +22,11 @@ import kotlinx.coroutines.launch
 
 /** Bulk add (spec 6.5): the ticks live here until Save, so they survive rotation. Upcoming species are never listed. */
 class BulkAddViewModel(
-    data: GameData, store: CollectionStore, private val handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis,
+    private var data: GameData, store: CollectionStore, private val handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val writer = CollectionWriter(store, clock)
-    val roster = teamRoster(data).filter { !it.isUpcoming }
+    var roster by mutableStateOf(bulkRoster(data))
+        private set
 
     val state: StateFlow<CollectionState?> = store.state.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -36,8 +40,18 @@ class BulkAddViewModel(
     init {
         // Ticks are kept in the saved state too, so ticks made before Android kills the app in the background come back with it.
         val saved = handle.get<ArrayList<String>>(TICKED_KEY)?.toSet()
-        viewModelScope.launch { store.state.first().takeUnless { it.error }?.let { s -> _ticked.update { it ?: saved ?: s.ids } } }
+        viewModelScope.launch { store.state.first().takeUnless { it.error }?.let { s -> _ticked.update { it ?: saved?.let { t -> known(t, s.ids) } ?: s.ids } } }
     }
+
+    /** New game data while the page is open: the ticks stay, but for a Pokémon that is gone from it. An owned one keeps its tick, so nothing is removed unasked. */
+    fun onData(new: GameData) {
+        if (new === data) return
+        data = new
+        roster = bulkRoster(new)
+        tick { known(it, owned()) }
+    }
+
+    private fun known(ticks: Set<String>, owned: Set<String>): Set<String> = roster.mapTo(HashSet()) { it.id }.let { ids -> ticks.filterTo(LinkedHashSet()) { it in ids || it in owned } }
 
     fun toggle(id: String) = tick { if (id in it) it - id else it + id }
     fun tickAll(ids: List<String>) = tick { it + ids }
@@ -58,5 +72,7 @@ class BulkAddViewModel(
         }
     }
 }
+
+private fun bulkRoster(data: GameData) = teamRoster(data).filter { !it.isUpcoming }
 
 private const val TICKED_KEY = "bulk-add-ticked"

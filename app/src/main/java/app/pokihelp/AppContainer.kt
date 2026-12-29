@@ -1,6 +1,8 @@
 package app.pokihelp
 
+import app.pokihelp.feature.ranked.linkVersions
 import android.util.Log
+import app.pokihelp.core.data.update.DownloadNotice
 import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
 import app.pokihelp.core.data.BlocksStore
@@ -11,7 +13,6 @@ import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
-import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
 import app.pokihelp.core.data.meta.BattleDataSource
 import app.pokihelp.core.data.meta.RankSnapshots
@@ -21,6 +22,14 @@ import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.domain.brain.UsageInputs
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.brainui.BestSixSearch
+import app.pokihelp.feature.teams.brainui.BestSixSession
+import app.pokihelp.feature.teams.brainui.GuidedDrafts
+import app.pokihelp.feature.teams.brainui.decodeDraft
+import app.pokihelp.feature.teams.brainui.encodeDraft
+import app.pokihelp.feature.teams.brainui.teamSpeciesOf
+import app.pokihelp.feature.teams.brainui.topUsageIds
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.feature.tracker.TrackerStore
@@ -51,6 +60,7 @@ import app.pokihelp.feature.teams.BackupStores
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -58,6 +68,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -65,14 +76,26 @@ import app.pokihelp.core.data.update.AndroidApkPlatform
 import app.pokihelp.core.data.update.ApkUpdater
 import app.pokihelp.core.data.update.updateTestBase
 import okhttp3.OkHttpClient
+import app.pokihelp.core.data.sprites.PictureNotice
+import app.pokihelp.feature.backup.BackupFlow
+import app.pokihelp.feature.backup.BackupService
+import app.pokihelp.feature.backup.DamageCheck
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+import app.pokihelp.core.crash.CrashLogStore
+import app.pokihelp.core.crash.LastCrashLog
+import app.pokihelp.core.crash.crashDir
+import app.pokihelp.core.data.damagedDir
+import app.pokihelp.feature.backup.DamagedFiles
+import app.pokihelp.feature.backup.DamagedPart
+import androidx.datastore.preferences.preferencesDataStoreFile
 
 /** The longest start-up housekeeping (alarms, the alert job) waits for the first frame before it runs anyway. */
 const val HOUSEKEEPING_WAIT_MS = 5_000L
 
 /** Manual dependency wiring for the whole app. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext ?: context
 
@@ -154,9 +177,19 @@ class AppContainer(context: Context) {
     val teamSaver = TeamSaver(teams, appScope)
     /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
     val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
+    /** Step by step's one writer, as the Board's; blank forgets the draft. */
+    private val guidedSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setGuidedDraft(it) } }
+    val guidedDrafts by lazy {
+        GuidedDrafts(
+            read = { decodeDraft(guidedSaver.pending ?: preferences.guidedDraft.catch { emit(null) }.first(), repository.data.filterNotNull().first()) },
+            save = { guidedSaver.save(it?.let(::encodeDraft).orEmpty()) },
+        )
+    }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
-    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.keepLostVersions() }
+    /** Whether older matches got their team version ([linkVersions]). The versions of deleted teams stay until then: they name some of them. */
+    private val versionsLinked = CompletableDeferred<Boolean>()
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { !versionsLinked.await() || teamsFile.keepLostVersions() }
     val teamEdits = TeamEditBus(teamSaver)
     // Pro tools (pro spec 4.2): usage, tournament, regulation and effect files, fetched beside champions.json; the match log.
     val meta = MetaRepository(
@@ -178,10 +211,25 @@ class AppContainer(context: Context) {
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
-    /** What a backup holds beside teams and My Pokémon. */
     /** The "Don't suggest" list (Settings › Suggestions). */
     val blocks = BlocksStore(context.blocksDataStore, StoreFile(context, "blocks"))
-    val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
+    private val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
+    /** Backup and restore, one for the whole app: Settings, the Teams menu and the damaged-data pop-up. A restore outlives its screen. */
+    val backup by lazy {
+        val files = mapOf(
+            DamagedPart.Teams to "teams", DamagedPart.Matches to "matches", DamagedPart.MyPokemon to "collection", DamagedPart.Seasons to "seasons",
+            DamagedPart.Blocks to "blocks", DamagedPart.SavedCalcs to "settings", DamagedPart.Settings to "settings",
+        ).mapValues { context.preferencesDataStoreFile(it.value) }
+        BackupFlow(
+            BackupService(teams, teamSaver, collection, backupStores), DamageCheck(teams, matches, collection, seasons, blocks, preferences), DamagedFiles(damagedDir(context), files), appScope,
+        )
+    }
+    /** The newest crash log, the same for every screen that shows or sends it. */
+    val lastCrash by lazy { LastCrashLog(CrashLogStore(crashDir(context))) }
+    /** What a tap on Download fetches goes on as a notification. */
+    val pictureNotice by lazy { PictureNotice(context, sprites, appScope) }
+    fun downloadPictures() { sprites.downloadNow(); pictureNotice.follow() }
+    fun stopPictures() { sprites.stop(); pictureNotice.stop() }
     init {
         appScope.launch(Dispatchers.IO) { combine(preferences.themeMode, preferences.format, ::StartupLook).collect { look.value = it } }
         // The meta files are the biggest parse at start, and Home's first picture needs none of them (its Meta now card comes
@@ -198,16 +246,20 @@ class AppContainer(context: Context) {
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         // After the first frame, as is the alert job below: on a busy phone the start-up threads took the cores from the main thread.
         appScope.launch(Dispatchers.IO) { afterFirstFrame(); app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
+        // Matches of older app versions learn which team version they were played with, while the team's history still knows it.
+        appScope.launch(Dispatchers.IO) { afterFirstFrame(); versionsLinked.complete(linkVersions(matches, teams.teams, teamHistory)) }
         // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
         appScope.launch(Dispatchers.IO) { afterFirstFrame(); syncNotifyJobs() }
     }
+    /** What players run on each Pokémon, live before Smogon: the team engines and every picker's shares read this one flow. */
+    val usageInputs = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     // Lazy: built by the first screen that asks, not during the app start.
     val brainHub by lazy {
         BrainHub(
             collection.state, preferences.format, meta.brainMetaTeams(samples),
             threats = { data, doubles, n -> meta.brainThreats(data, doubles, samples, n) },
-            usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
+            usage = usageInputs,
             // The Threats tab's Top N: every brain feature scores against the same list.
             foeCount = preferences.teamFoeCount,
             // A log that can't be read teaches nothing: the scores stay the plain ones.
@@ -216,6 +268,22 @@ class AppContainer(context: Context) {
             blocks = blocks.state.map { it.blocks.toSet() },
             library = { meta.tournaments.value },
         )
+    }
+    /** The Best 6 searches: they go on when their page is left, so they live here. */
+    val bestSixSearch by lazy {
+        val data = repository.data
+        fun team(id: String) = data.value?.let { teamSpeciesOf(it, id) } ?: id
+        BestSixSearch(appScope) { around, scope, onStart, onEnd ->
+            BestSixSession(
+                scope, data.filterNotNull().flatMapLatest { brainHub.brains(it) }, collection.state, teams,
+                initialAnchor = around?.takeIf { data.value?.speciesById?.containsKey(it) != false }, nameOf = { id -> data.value?.let { displayName(it, id) } ?: id },
+                // "Skip the 10 most used": the usage the other screens read, for the format in Settings, Megas as their team species.
+                usageIds = data.filterNotNull().flatMapLatest { d ->
+                    combine(meta.bestUsageFlow(d), preferences.format) { pair, f -> topUsageIds(pair.of(f == BattleFormat.DOUBLES).format, { teamSpeciesOf(d, it) }) }
+                },
+                baseOf = ::team, known = { data.value?.speciesById?.containsKey(it) != false }, onStart = onStart, onEnd = onEnd,
+            )
+        }
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
@@ -238,4 +306,7 @@ class AppContainer(context: Context) {
             platform = AndroidApkPlatform(context), scope = appScope,
         )
     }
+
+    /** The download's notification while the update pop-up is hidden. */
+    val downloadNotice by lazy { DownloadNotice(context, apkUpdater, appScope) }
 }

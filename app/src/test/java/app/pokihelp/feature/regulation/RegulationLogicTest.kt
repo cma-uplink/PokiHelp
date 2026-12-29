@@ -1,8 +1,11 @@
 package app.pokihelp.feature.regulation
 
+import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.LegalIds
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -64,5 +67,40 @@ class RegulationLogicTest {
         assertEquals(4, c.legalCount); assertEquals(2, c.added); assertEquals(0, c.removed)
         assertEquals("Since 9 Sep 2026", c.dates)
         assertTrue(regulationRows(file)[1].let { it.added == 1 && it.removed == 1 })
+    }
+
+    @Test fun theDaysLeftCountFromToday() {
+        val p = regulationProgress("2026-12-01", "2026-12-11", LocalDate.of(2026, 12, 9))!!
+        assertEquals(2, p.daysLeft)
+        assertEquals(0.8f, p.fraction, 0.001f)
+        assertEquals(listOf("Last day", "1 day left", "34 days left"), listOf(0, 1, 34).map(::daysLeftText))
+        assertNull(regulationProgress("2026-12-01", null, LocalDate.of(2026, 12, 9))) // no end known: no bar
+        assertNull(regulationProgress("2026-12-01", "2026-12-11", LocalDate.of(2026, 12, 12))) // over
+        assertNull(regulationProgress("2026-12-01", "2026-12-11", LocalDate.of(2026, 11, 30))) // not started
+    }
+
+    @Test fun anAnnouncedRegulationIsNotTheCurrentOne() {
+        val rows = regulationRows(file, LocalDate.of(2026, 9, 1))
+        assertEquals(listOf("c" to true, "b" to false, "a" to false), rows.map { it.id to it.upcoming })
+        assertEquals("b", rows.single { it.current }.id)
+        assertEquals("c", currentRegulation(file, LocalDate.of(2026, 12, 28))?.id)
+    }
+
+    @Test fun namesAreWrittenOut() {
+        assertEquals("Regulation M-D", regulationName("Reg M-D"))
+        assertEquals("Winter Cup", regulationName("Winter Cup"))
+    }
+
+    @Test fun theLegalListHasTheMostUsedFirstThenTheRestByName() {
+        val data = RealData.data
+        val usage = MetaFixtures.format(MetaFixtures.mon("incineroar", 1, 0.41), MetaFixtures.mon("garchomp", 2, 0.3))
+        val rows = legalRows(listOf("weavile", "garchomp", "gone", "abomasnow", "incineroar", "garchomp"), data, usage) { data.speciesById[it]?.name ?: it }
+        assertEquals(listOf("incineroar", "garchomp", "abomasnow", "gone", "weavile"), rows.map { it.id })
+        assertEquals(listOf(1, 2, null, null, null), rows.map { it.rank })
+        assertTrue(rows[0].value!!.endsWith("%"))
+        assertEquals("#1", legalRows(listOf("incineroar"), data, usage.copy(rankOnly = true)) { it }.single().value) // live has places only
+        assertEquals(listOf("garchomp"), searchLegal(rows, "GARCH").map { it.id })
+        assertEquals(rows, searchLegal(rows, " "))
+        assertTrue(searchLegal(rows, "zzz").isEmpty())
     }
 }

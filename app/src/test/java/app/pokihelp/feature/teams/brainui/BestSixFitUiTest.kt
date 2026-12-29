@@ -31,6 +31,14 @@ class BestSixFitUiTest {
         }
     }
 
+    @Test fun membersDoNotAllShowTheSameReason() {
+        fun r(text: String, tone: Tone = Tone.GOOD) = Reason(text, text, 0.0, tone)
+        val fast = r("Fast"); val late = r("Too fast for Trick Room", Tone.WARN)
+        val shown = ownReasonFirst(listOf(listOf(fast, r("a")), listOf(fast, r("a"), r("b")), listOf(fast, r("b"), late), listOf(fast, late), emptyList()))
+        assertEquals(listOf("Fast", "a", "b", "Fast", null), shown.map { it.firstOrNull()?.text })
+        assertEquals(listOf("a", "Fast", "b"), shown[1].map { it.text })
+    }
+
     @Test fun theSpeedModeLineLeadsUnlessAnAnchorReasonNamesTheMode() {
         fun r(key: String, text: String) = Reason(key, text, 0.0, Tone.GOOD)
         val slow = r("fit:slow", "Slow: moves first under Trick Room")

@@ -81,7 +81,7 @@ class MetaLogicTest {
         assertEquals("7-1-1", recordText(team.copy(ties = 1)))
         assertEquals("7 wins, 1 loss", recordSpoken(team))
         val t = tournament("a", 101, date = "2026-12-13", teams = listOf(team))
-        assertEquals("13 Dec 2026 · 101 players · Best of 3", tournamentLine(t))
+        assertEquals("13 Dec · Doubles · ${t.regulation.removePrefix("Reg ")} · 101 players", tournamentFacts(t))
     }
 
     @Test fun aCopiedTournamentTeamIsValidWithItsNoteAndFolder() {
@@ -128,13 +128,9 @@ class MetaLogicTest {
 
     @Test fun tiedPlacingsStillGetUniqueRowKeys() {
         // Placings can tie (two teams out in the same round); a duplicate LazyColumn key would crash the page.
-        val teams = listOf(TourTeam(1, 7, 0, 0, emptyList()), TourTeam(2, 6, 1, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(5, 4, 3, 0, emptyList()))
-        for (perRow in 1..2) {
-            val rows = teamRows(teams, perRow)
-            assertEquals(rows.size, rows.map { it.key }.toSet().size)
-            assertEquals(teams, rows.flatMap { r -> r.teams.map { it.value } }) // every team once, in order
-        }
-        assertEquals(listOf(0, 1, 2, 3, 4), teamRows(teams, 1).flatMap { r -> r.teams.map { it.index } })
+        val teams = listOf(TourTeam(1, 7, 0, 0, listOf(good)), TourTeam(3, 5, 2, 0, listOf(good)), TourTeam(3, 5, 2, 0, listOf(good)))
+        val rows = libraryTeams(listOf(tournament("t", 64, teams = teams)), data)
+        assertEquals(3, rows.map(::foeKey).toSet().size)
     }
 
     @Test fun trendWordsAreNotCappedButTheMoversCardsAre() {
@@ -153,7 +149,6 @@ class MetaLogicTest {
 
     @Test fun shortSource() {
         assertEquals("Smogon · M-C · Nov 2026", shortSourceText("Smogon", fmt.copy(regulation = "Reg M-C")))
-        assertEquals(listOf("Smogon · M-C · Nov 2026", "Smogon · Nov 2026"), usageSourceShorts("Smogon", fmt.copy(regulation = "Reg M-C")))
     }
 
     @Test fun metaStateFollowsTheFormatAndSaysWhenTheRegulationDiffers() {

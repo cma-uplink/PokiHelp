@@ -11,15 +11,12 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
-import app.pokihelp.core.domain.pro.prep.Goal
-import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.withOneTarget
-import app.pokihelp.feature.speed.SpeedMods
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,11 +32,16 @@ class PrepLogicTest {
         assertEquals("No SP (0 of 66)", spLine(Stats.ZERO, 66))
     }
 
-    @Test fun goalLabelsReadPlainly() {
-        assertEquals("Survive Garchomp Earthquake · 2 hits · always", goalLabel(data, Goal.Survive(calc.attacker, 2, Field(), 0.0, false)))
-        assertEquals("KO Incineroar with Earthquake · 1 hit · 50% or more", goalLabel(data, Goal.Ko(calc.defender, "earthquake", 1, Field(), 0.5, true)))
-        assertEquals("Outspeed Dragapult (213) · Tailwind", goalLabel(data, Goal.Outspeed(213, "Dragapult", SpeedMods(tailwind = true), false, false)))
-        assertEquals("Slower than Speed 80 (80) · Trick Room", goalLabel(data, Goal.Outspeed(80, "Speed 80", SpeedMods(), true, false)))
+    @Test fun aSetsCaptionLeavesOutWhatIsMissing() {
+        assertEquals("Life Orb · Jolly · 32 Atk 32 Spe", setCaption(data, Side("garchomp", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "lifeorb", "earthquake")))
+        assertEquals("Adamant", setCaption(data, Side("garchomp", Nature.ADAMANT, Stats.ZERO, null, "earthquake")))
+    }
+
+    @Test fun anIcyWindDropReachesTheCalcAsASpeedStage() {
+        val side = dropsOnStepper(data, calc.attacker.copy(icyWinds = 1, partingShots = 1), "earthquake")
+        assertEquals(-1, side.boost)
+        assertEquals(-1, side.stages[app.pokihelp.core.domain.Stat.SPE])
+        assertEquals(0, side.icyWinds + side.partingShots)
     }
 
     @Test fun aCalcMegaBecomesItsBaseHoldingTheStone() {
@@ -103,14 +105,6 @@ class PrepLogicTest {
         assertEquals(row.myHit!!.maxPercent, damageOf(data, mineIn).maxPercent, 1e-9)
     }
 
-    @Test fun oddsNotesSayWhatCritsAndMissesChange() {
-        val rockSlide = OddsHit(calc.attacker.copy(moveId = "rockslide"), Field(), 0.9, 1.0 / 24, false)
-        val odds = KoOdds(byTurn = listOf(0.1, 0.8), noCrits = listOf(0.05, 0.759), alwaysHit = listOf(0.12, 0.898))
-        assertEquals(listOf("Crits add 4.1%", "Misses cost 9.8% (Rock Slide at 90%)"), oddsNotes(data, odds, listOf(rockSlide), true, true))
-        assertEquals(emptyList<String>(), oddsNotes(data, odds, listOf(rockSlide), false, false))
-        assertEquals("KO by end of turn 2: 87.9%", turnLine(1, 0.879))
-    }
-
     @Test fun intimidateLowersPhysicalAttackOnly() {
         assertEquals(-1, withIntimidate(data, calc.attacker, -1).boost) // Earthquake
         assertEquals(0, withIntimidate(data, calc.attacker.copy(moveId = "dracometeor"), -1).boost)
@@ -159,11 +153,10 @@ class PrepLogicTest {
         assertEquals(true, cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
     }
 
-    @Test fun sandAndGrassyChipsSetTheField() {
+    @Test fun theSandChipSetsTheField() {
         assertEquals(app.pokihelp.core.domain.damage.Weather.SAND, withSand(Field(), true).weather)
         assertEquals(app.pokihelp.core.domain.damage.Weather.NONE, withSand(withSand(Field(), true), false).weather)
         assertEquals(app.pokihelp.core.domain.damage.Weather.RAIN, withSand(Field(weather = app.pokihelp.core.domain.damage.Weather.RAIN), false).weather)
-        assertEquals(app.pokihelp.core.domain.damage.Terrain.GRASSY, withGrassy(Field(), true).terrain)
     }
 
     @Test fun koOddsStartsEmptyForAnAttackerWithNoMove() {
@@ -208,10 +201,5 @@ class PrepLogicTest {
         val gambit = TeamSlot("kingambit", "defiant", null, Nature.ADAMANT, Stats.ZERO, listOf("kowtowcleave", "metalburst", "nosuchmove", "protect"))
         assertEquals("Metal Burst: the calc can't work it out, skipped. nosuchmove: not in the game data, skipped.", skippedMovesLine(data, gambit))
         assertNull(skippedMovesLine(data, inc.copy(moves = listOf("fakeout", "flareblitz", "partingshot", null))))
-    }
-
-    @Test fun aTurnLineSplitsIntoLabelAndChance() {
-        assertEquals("KO by end of turn 2", turnLabel(1))
-        assertEquals("${turnLabel(1)}: 87.9%", turnLine(1, 0.879))
     }
 }

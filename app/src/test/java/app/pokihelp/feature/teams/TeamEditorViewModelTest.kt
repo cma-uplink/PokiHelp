@@ -361,12 +361,12 @@ class TeamEditorViewModelTest {
         val vm = vm(store)
         ready(vm)
         vm.onMoveToFolder(" Sun ") { error("not saved") }
-        assertEquals(TeamFolderState("Sun", listOf("Rain", "Sun")), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
+        assertEquals(TeamFolderState("Sun", mapOf("Rain" to 1, "Sun" to 1)), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
         vm.onRename("Newer")
         var removed: RemovedTeam? = null
         vm.onDelete({ removed = it; true }) { error("not deleted") }
         withTimeout(5_000) { store.teams.first { s -> s.teams.map { it.id } == listOf("x") } }
-        assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1), removed)
+        assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1, above = listOf("x")), removed)
         store.update { restoredTo(it, removed!!) }
         assertEquals(listOf("X", "Newer"), store.teams.first().teams.map { it.name })
     }

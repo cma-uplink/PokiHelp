@@ -173,33 +173,13 @@ internal fun withChange(data: GameData, inputs: CalcInputs, which: CalcSide, cha
     }
 }
 
-/** Why Use is off on [way], or null when it can be used: the calc has no defender stage, so a defender's setup can't be applied. */
-fun wayUseBlocked(ways: OtherWays, way: OtherWay): String? =
-    if (way.change is WayChange.Setup && ways.side == CalcSide.DEFENDER) "The calc has no defender stages" else null
-
-/**
- * What one row shows and says. The Use button never gets a disabled reason: PixelButton would then turn into a full-width
- * column and leave the change label no width. A row whose Use is off says why on its own line ([offNote]) and out loud instead.
- */
-data class WayRowParts(
-    val label: String, val plan: String, val offNote: String?, val useEnabled: Boolean, val useSpoken: String, val description: String,
-)
-
-fun wayRowParts(ways: OtherWays, way: OtherWay, base: Stats, maxSpPerStat: Int): WayRowParts {
-    val why = wayUseBlocked(ways, way)?.replaceFirstChar(Char::lowercaseChar)
-    val label = way.change.label
-    val off = why?.let { "Use off: $it" }
-    return WayRowParts(
-        label = label, plan = wayPlanLine(way, ways, base, maxSpPerStat), offNote = off, useEnabled = why == null,
-        useSpoken = if (why == null) "Use $label" else "Use $label, off: $why",
-        description = wayLine(way, ways, base, maxSpPerStat) + (off?.let { ". $it" } ?: ""),
-    )
+/** What Use does for [way]: its change on the searched side (a defender's setup raises its own stage), then its nature and SP. */
+fun applyWay(data: GameData, inputs: CalcInputs, ways: OtherWays, way: OtherWay): CalcInputs {
+    val trial = withChange(data, inputs, ways.side, way.change)
+    return withSide(trial.inputs, ways.side) { side ->
+        trial.defenderBoosts.entries.fold(side.copy(nature = way.plan.nature, sp = way.plan.sp)) { s, (stat, n) -> withStage(data, s, stat, stageOf(data, s, stat, attacker = false) + n, attacker = false) }
+    }
 }
-
-/** What Use does for [way]: its change on the searched side, then its nature and SP. Nothing for a row whose Use is off ([wayUseBlocked]). */
-fun applyWay(data: GameData, inputs: CalcInputs, ways: OtherWays, way: OtherWay): CalcInputs =
-    if (wayUseBlocked(ways, way) != null) inputs
-    else withSide(withChange(data, inputs, ways.side, way.change).inputs, ways.side) { it.copy(nature = way.plan.nature, sp = way.plan.sp) }
 
 /**
  * Whether Other ways has anything to try for this answer: not when SP can't matter (Foul Play's KO, which uses the target's

@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.GoalState
@@ -22,28 +20,28 @@ import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.brain.tradeGoals
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
+import app.pokihelp.feature.calc.BothHitsAnswer
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.calc.TradeAnswer
-import app.pokihelp.feature.calc.TradeControls
+import app.pokihelp.feature.calc.HitBackCard
+import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.TradeOrder
-import app.pokihelp.feature.calc.TwoHitAnswer
-import app.pokihelp.feature.calc.TwoHitControls
 import app.pokihelp.feature.calc.buildState
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.liveThenKo
 import app.pokihelp.feature.calc.secondFoe
 import app.pokihelp.feature.calc.twoHitSurvive
-import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
-import app.pokihelp.feature.teams.page.OptimizePreviewBody
-import app.pokihelp.feature.teams.page.makeSpreadSource
-import app.pokihelp.feature.teams.page.teamScoreLine
+import app.pokihelp.feature.teams.page.OptimizePreviewList
+import app.pokihelp.feature.teams.page.SpreadAsk
+import app.pokihelp.feature.teams.page.SpreadChoices
+import app.pokihelp.feature.teams.page.SpreadStart
+import app.pokihelp.feature.teams.page.spreadFoes
 import org.junit.Test
 
 /**
@@ -58,40 +56,39 @@ class SurviveScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun reverseHitBack() = snap("survive_hit_back") {
         val f = SurviveFixtures.trade
         Body {
-            TradeAnswer(f.second, buildState(f.first, OptimizeFixtures.data), object : CalcActions {})
-            TradeControls(false) {}
+            HitBackCard(f.second, object : CalcActions {})
         }
     }
 
     @Test fun reverseTwoFoes() = snap("survive_two_foes") {
         val f = SurviveFixtures.two
         Body {
-            TwoHitAnswer(f.result, buildState(f.inputs, OptimizeFixtures.data), object : CalcActions {})
-            TwoHitControls(listOf(f.second), f.second, {}, false, {})
+            BothHitsAnswer(f.result, null, buildState(f.inputs, OptimizeFixtures.data), object : CalcActions {})
         }
     }
 
     @Test fun teamMoves() = snap("survive_team_moves") {
         val f = SurviveFixtures.team
-        Body {
-            OptimizePreviewBody(f.first, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 3)
-            Text(f.second, style = MaterialTheme.pokiType.body)
-        }
+        OptimizePreviewList(f.first, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, scores = f.second, tableRows = 3)
     }
 
     @Test fun makeSpreadTrade() = snap("survive_makespread") {
         PickerDialogPreview(MAKE_SPREAD, look.dark) {
             val s = SurviveFixtures.spread
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                MakeSpreadBody(s.options, s.chosen, s.made, s.current, makeSpreadSource(MetaBrainFixture.brain, 20), {}, {}, count = 20, onOptimize = {})
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                MakeSpreadBody(MetaBrainFixture.brain, OptimizeFixtures.ownerTeam, 5, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {})
             }
         }
     }
 
+    /** The question of the "Hit back" row, open in place. */
     @Test fun makeSpreadTradeList() = snap("survive_makespread_list") {
-        PickerDialogPreview("Live it, then OHKO back", look.dark) {
+        PickerDialogPreview("Hit back", look.dark) {
             val s = SurviveFixtures.spread
-            GoalListBody(s.options.filter { it.goal is SpreadGoal.LiveThenKo }, s.chosen, {})
+            val b = MetaBrainFixture.brain
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                MakeSpreadBody(b, OptimizeFixtures.ownerTeam, 5, SpreadChoices(s.options, spreadFoes(b, s.options, 20)), emptyList(), {}, null, {}, SpreadStart(ask = SpreadAsk.HIT_BACK))
+            }
         }
     }
 }
@@ -141,10 +138,10 @@ internal object SurviveFixtures {
             chooseMoves = setOf(0, 1), usageOf = { brain.builds.usageOf(it) }, teamScore = { brain.score(it).total },
         )
         val chosen = r.members.filter { it.changed }.map { it.slot }.toSet()
-        r to teamScoreLine(brain.score(t).total, brain.score(r.team(chosen)).total)
+        r to (brain.score(t).total to brain.score(r.team(chosen)).total)
     }
 
-    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?, val current: app.pokihelp.core.data.Stats)
+    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?)
 
     /** Make spread for the owner's Swampert: the survive and trade goals together, one Live it, then OHKO back goal chosen. */
     val spread by lazy {
@@ -156,6 +153,6 @@ internal object SurviveFixtures {
             options.firstOrNull { it.goal is SpreadGoal.LiveThenKo && it.state == GoalState.REACH }?.goal
                 ?: options.firstOrNull { it.goal is SpreadGoal.LiveThenKo }?.goal,
         )
-        Spread(options, chosen, makeSpread(b, team, i, chosen), team[i].sp)
+        Spread(options, chosen, makeSpread(b, team, i, chosen))
     }
 }

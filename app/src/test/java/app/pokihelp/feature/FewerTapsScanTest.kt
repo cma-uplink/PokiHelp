@@ -110,8 +110,8 @@ class FewerTapsScanTest {
 
     /** Item 38: a long press on a team card opens its options, with a TalkBack action and feedback. */
     @Test fun teamCardsLongPressForOptions() {
-        assertTrue("onLongClick = { teamOptions = t.id }, onLongClickLabel = \"Options\"" in src("feature/teams/TeamsScreen.kt"))
-        val card = src("core/designsystem/components/TeamCard.kt")
-        assertTrue("onLongClickLabel = onLongClickLabel" in card && "fire(Feedback.Select); onLongClick()" in card)
+        val list = src("feature/teams/TeamsScreen.kt")
+        assertTrue("TeamRow(t, { onOpen(t.id) }) { teamOptions = t.id }" in list)
+        assertTrue("Modifier.longPressAction(\"Options\", onOptions)" in list) // speaks its label and gives the long-press feedback
     }
 }

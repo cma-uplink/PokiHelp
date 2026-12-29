@@ -3,16 +3,14 @@ package app.pokihelp.screenshots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest
@@ -39,17 +37,19 @@ import app.pokihelp.feature.battle.sixSlots
 import app.pokihelp.feature.battle.teamsToCheck
 import app.pokihelp.feature.battle.topMatchups
 import app.pokihelp.feature.teams.page.CORES_TITLE
-import app.pokihelp.feature.teams.page.GamePlanRows
+import app.pokihelp.feature.teams.page.GamePlanBlock
 import app.pokihelp.feature.teams.page.ImproveBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
-import app.pokihelp.feature.teams.page.MetaShiftBody
+import app.pokihelp.feature.teams.page.MetaShiftBlock
+import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.ProvenCoresBody
 import app.pokihelp.feature.teams.page.SetCheckBody
 import app.pokihelp.feature.teams.page.ShiftShown
+import app.pokihelp.feature.teams.page.SlotCheck
+import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.coresSource
 import app.pokihelp.feature.teams.page.gamePlanSource
-import app.pokihelp.feature.teams.page.makeSpreadSource
 import app.pokihelp.feature.teams.page.setCheckSource
 import app.pokihelp.feature.teams.page.styleCores
 import app.pokihelp.feature.teams.teamRoster
@@ -66,27 +66,26 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun gamePlan() = snap("coach_game_plan") {
         Body {
-            GamePlanRows(CoachFixtures.plan, emptyList(), working = false)
-            Text(gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), style = MaterialTheme.pokiType.caption)
+            GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()))
         }
     }
 
-    @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanRows(CoachFixtures.plan, emptyList(), working = false, startOpen = true) } }
+    @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), startOpen = true) } }
 
     @Test fun bringFour() = snap("coach_bring_four") { PlannerContent(CoachFixtures.data, CoachFixtures.planner, object : PlannerActions {}, CoachFixtures.roster) }
 
     @Test fun metaCheck() = snap("coach_meta_check") { MetaCheckContent(CoachFixtures.data, CoachFixtures.metaCheck) {} }
 
-    @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(CoachFixtures.flags, setCheckSource(CoachFixtures.brain), startOpen = true) {} } }
+    @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(SlotCheck(CoachFixtures.flags, emptyList(), setCheckSource(CoachFixtures.brain))) {} } }
 
     @Test fun improveSetFixes() = snap("coach_improve_set_fixes") {
-        Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, null, { _, _ -> }, { _, _ -> }, {}, {}) }
+        Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, { _, _ -> }, { _, _ -> }, {}) }
     }
 
     @Test fun makeSpread() = snap("coach_make_spread") {
         PickerDialogPreview(MAKE_SPREAD, look.dark) {
             val s = CoachFixtures.spread
-            MakeSpreadBody(s.options, s.chosen, s.made, CoachFixtures.owner[s.slot].sp, makeSpreadSource(CoachFixtures.brain), {}, {})
+            Column(Modifier.padding(16.dp)) { MakeSpreadBody(CoachFixtures.brain, CoachFixtures.owner, s.slot, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {}) }
         }
     }
 
@@ -95,7 +94,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun metaShift() = snap("coach_meta_shift") {
-        Body { MetaShiftBody(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}") {} }
+        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true) {} }
     }
 }
 

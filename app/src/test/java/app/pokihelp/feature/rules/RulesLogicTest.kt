@@ -5,11 +5,11 @@ import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.Share
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class RulesLogicTest {
     private val data = RealData.data
@@ -125,5 +125,26 @@ class RulesLogicTest {
         assertEquals("serebii.net", sourceName("https://www.serebii.net/attackdex-champions/protect.shtml"))
         assertEquals("victoryroad.pro", sourceName("https://victoryroad.pro/champions-regulations/"))
         assertEquals("bad", sourceName("bad"))
+    }
+
+    @Test fun everyRuleIsUnderOneChipAndEveryChipHasRules() {
+        val labels = RuleCategory.entries.map { it.label }
+        file.rules.forEach { assertTrue("${it.id}: ${it.category}", it.category in labels) }
+        RuleCategory.entries.forEach { c -> assertTrue(c.label, rulesIn(file.rules, c).isNotEmpty()) }
+        assertEquals(file.rules, rulesIn(file.rules, null))
+        assertEquals(file.rules.size, RuleCategory.entries.sumOf { rulesIn(file.rules, it).size })
+    }
+
+    @Test fun aShortVersionIsShorterThanTheWholeAndSearched() {
+        file.rules.forEach { r -> r.brief?.let { assertTrue(r.id, it.isNotBlank() && it.length < r.body.length) } }
+        val r = Rule("a", "A", "All of it.", brief = "Level {level}")
+        assertEquals("Level 50", r.filled(Rules(50, 32, 66)).brief)
+        assertEquals(listOf(r), searchRules(listOf(r), "level"))
+    }
+
+    @Test fun sourceLinksSayWhatTheyHold() {
+        assertEquals("Move data", sourceLabel("https://www.serebii.net/attackdex-champions/protect.shtml"))
+        assertEquals("victoryroad.pro", sourceLabel("https://victoryroad.pro/"))
+        file.rules.flatMap { it.sources }.forEach { assertTrue(it, sourceLabel(it).isNotBlank()) }
     }
 }

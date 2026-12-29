@@ -1,53 +1,59 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.pixelClickable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
-import app.pokihelp.core.designsystem.Dense
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelArt
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.hypot
 
 /**
- * What a "?" button explains: a [title], about three plain [lines], and one worked [example] (blank: none, for a section's note
- * that has nothing to work through). Each track defines its topics next to its screen, e.g.
+ * What a "?" button explains: a [title], up to five [marks] with their meaning, about three plain [lines], and one worked [example] (blank: none, for a section's note
+ * that has nothing to work through) or a real row as example ([exampleRow]). Each track defines its topics next to its screen, e.g.
  * `HelpTopic("Compare", listOf("Pin a calc as A.", "Change anything: that is B.", "Rows show what differs."), "Life Orb → Choice Band: +9% damage.")`.
  */
-data class HelpTopic(val title: String, val lines: List<String>, val example: String = "")
+data class HelpTopic(val title: String, val lines: List<String>, val example: String = "", val marks: List<HelpMark> = emptyList(), val exampleRow: (@Composable () -> Unit)? = null)
+
+/** One line of a help sheet with the [mark] it explains, drawn as it looks on the page, at its left. */
+class HelpMark(val text: String, val mark: @Composable () -> Unit)
 
 /** Several topics on one screen become one: the first topic's lines under its title (the sheet's), then each later topic's title and lines, in the order given; null when there are none. */
 fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
     0 -> null
     1 -> topics[0]
-    else -> HelpTopic(topics[0].title, topics[0].lines + topics.drop(1).flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"))
+    else -> HelpTopic(
+        topics[0].title, topics[0].lines + topics.drop(1).flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"),
+        topics.flatMap { it.marks }, topics.firstNotNullOfOrNull { it.exampleRow },
+    )
 }
 
 /** What a screen's "?" in the top bar explains. The app shell provides it; screens add their topics with [HelpInTopBar]. */
@@ -95,6 +101,9 @@ fun MoreInTopBar(action: MoreAction) {
 class TopBarTitle {
     var current: String? by mutableStateOf(null)
         internal set
+    /** The page has nothing to show ([NotFoundPage]): the bar says the app's name, whatever the page is called. */
+    var lost: Boolean by mutableStateOf(false)
+        internal set
 }
 
 val LocalTopBarTitle = staticCompositionLocalOf<TopBarTitle?> { null }
@@ -109,6 +118,32 @@ fun TitleInTopBar(title: String) {
     }
 }
 
+/** A control at the end of a sub-screen's top bar (My Pokémon's gold "Add", the damage line's zoom): set by that screen, drawn by the shell. */
+class TopBarEnd {
+    var current: (@Composable () -> Unit)? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarEnd = staticCompositionLocalOf<TopBarEnd?> { null }
+
+/** Puts [content] at the end of the top bar while this is shown. */
+@Composable
+fun EndOfTopBar(content: @Composable () -> Unit) {
+    val bar = LocalTopBarEnd.current
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(bar) {
+        val mine: @Composable () -> Unit = { latest() }
+        bar?.current = mine
+        onDispose { if (bar?.current === mine) bar.current = null }
+    }
+}
+
+/** Puts [note] at the end of the top bar while this screen is shown ("3 of 10" beside a quiz's title). */
+@Composable
+fun NoteInTopBar(note: String) = EndOfTopBar {
+    Text(note, Modifier.padding(end = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
 @Composable
 internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) = HelpButton(topic, modifier, boxed = false)
@@ -121,7 +156,7 @@ internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) =
 fun HelpQuestion(spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
     modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open help", onClick = onClick).semantics { contentDescription = spoken },
     contentAlignment = Alignment.Center,
-) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+) { BarGlyph(HelpGlyph.question) }
 
 /**
  * A 48dp "?" with the HD glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the [topic]'s title, lines
@@ -137,24 +172,37 @@ fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier, boxed: Boolean =
     if (open) HelpSheet(topic) { open = false }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
+internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = topic.title) {
+    HelpSheetBody(topic, Modifier.verticalScroll(rememberScrollState()))
+}
+
+/** The sheet's content under its title: each line in its own row over a divider, the marks first, then the example. */
+@Composable
+internal fun HelpSheetBody(topic: HelpTopic, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
-    val c = MaterialTheme.colorScheme
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Text(topic.title, Modifier.semantics { heading() }, style = t.title)
-        topic.lines.forEach { Text(it, style = t.body) }
-        if (topic.example.isNotBlank()) {
-            PixelDivider()
-            Text("Example", style = t.label, color = c.onSurfaceVariant)
-            Text(topic.example, style = t.body)
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable
+    fun Line(text: String, mark: (@Composable () -> Unit)?) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 39.dp).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (mark != null) Box(Modifier.width(HELP_MARK_COLUMN), contentAlignment = Alignment.CenterStart) { ProvideTextStyle(t.cardTitle) { mark() } }
+            Text(text, Modifier.weight(1f), style = t.body, color = soft)
+        }
+        PixelDivider()
+    }
+    Column(modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        topic.marks.forEach { Line(it.text, it.mark) }
+        topic.lines.forEach { Line(it, null) }
+        if (topic.example.isNotBlank() || topic.exampleRow != null) {
+            SectionLabel("Example", Modifier.padding(top = 12.dp))
+            topic.exampleRow?.invoke()
+            if (topic.example.isNotBlank()) Text(topic.example, style = t.body)
         }
     }
 }
+
+/** The marks' column at the left of a help sheet's lines. */
+private val HELP_MARK_COLUMN = 76.dp
 
 /** The HD "?" utility glyph: single colour on the 32 grid (tinted by the button), 4px strokes. */
 internal object HelpGlyph {
@@ -170,8 +218,3 @@ internal object HelpGlyph {
         PixelArt.icon("help-hd", rows, PixelArt.ICON_GRID)
     }
 }
-
-@Composable
-internal fun HelpButtonSamples() = HelpButton(HelpTopic("Speed line", listOf("Your final Speed.", "Counts Tailwind and Scarf.", "Compared with the top 50."), "152 Speed outspeeds 71% of the top 50."))
-
-@Preview(showBackground = true) @Composable private fun HelpLight() = PokiHelpTheme(darkTheme = false) { Surface { HelpButtonSamples() } }

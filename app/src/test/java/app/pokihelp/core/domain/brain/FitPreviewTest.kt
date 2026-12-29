@@ -91,7 +91,12 @@ class FitPreviewTest {
         val team = six(farigiraf, incineroar, TeamSlot("garchomp"))
         val r = wholeFit(brain, team)!!
         val p = fitPreview(brain, team, r.slots)
-        assertEquals(r.changed, p.members.size)
+        // Every new set is proposed but one that adds nothing to the score; what is proposed never scores under the team as it was.
+        assertTrue(p.members.size <= r.changed)
+        if (p.members.size > 1) p.members.forEach { m -> assertTrue("${m.name} ${m.gain}", m.gain!! > 0) }
+        assertEquals(p.members.sortedByDescending { it.gain }, p.members)
+        assertTrue("${p.before} ${p.after}", p.after >= p.before - 1e-6)
+        assertEquals(brain.score(p.proposed).total, p.after, 1e-9)
         p.members.forEach { m ->
             assertFalse(m.changes.isEmpty())
             m.changes.forEach { c -> assertFalse("${m.name} ${c.label} has no reason", c.why.isNullOrBlank()) }

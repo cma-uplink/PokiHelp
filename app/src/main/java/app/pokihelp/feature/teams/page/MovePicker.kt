@@ -8,25 +8,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,12 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,68 +42,59 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Motion
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.CategoryBadge
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.TYPE_ICON_32
 import app.pokihelp.core.designsystem.art.TypeIcon
-import app.pokihelp.core.designsystem.art.typeIconSide
 import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.MOVE_CATEGORY_SYMBOL
+import app.pokihelp.core.designsystem.components.MiniTag
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
-import app.pokihelp.core.designsystem.components.MoveTypeTile
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.SelectedNotch
-import app.pokihelp.core.designsystem.components.SheetClearAction
-import app.pokihelp.core.designsystem.components.SmallFilterChip
+import app.pokihelp.core.designsystem.components.SelectedRow
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.filterLabelWidth
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
-import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.calc.FitText
-import app.pokihelp.core.data.BlockKind
+import app.pokihelp.feature.dex.MoveSheet as FullMoveSheet
 import app.pokihelp.feature.settings.BlockTarget
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LocalDontSuggest
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.previewTeamData
 import kotlinx.coroutines.launch
-import app.pokihelp.feature.dex.MoveSheet as FullMoveSheet
-import app.pokihelp.core.designsystem.components.FilterOption
-import androidx.compose.runtime.setValue
 
 private val moveFiltersSaver = listSaver<MoveFilters, String>(
     save = { listOf(it.category.orEmpty(), it.target?.name.orEmpty(), it.types.joinToString(","), it.marks.joinToString(",") { m -> m.name }, it.tag?.name.orEmpty()) },
@@ -127,19 +111,18 @@ private val moveFiltersSaver = listSaver<MoveFilters, String>(
 internal const val MOVE_SEARCH_HINT = "Search moves"
 
 /**
- * The move picker (wave 4, patterns 4 and 5), the one every team member's move place opens: the team editor's slot editor, the
- * Damage tab's foe set and the My Pokémon build editor. Search and a Filters button that opens an inline panel (Category, Target,
- * Type, More); the count and three sort chips (Most used, Power, Name); the Coverage row; the CHOSEN move pinned with a × that
- * clears the place; then each move with its meta line, its effect and why it fits. A tap picks; a long press opens
- * the full move sheet when [data] is given. A move already in another place can't be picked. [doubles]: spread moves hit both foes.
+ * The move picker (T13) every move place opens: the slot editor, the Damage tab's foe set and the My Pokémon build editor. Search and Filters
+ * on one line, the count with its order, what the other moves cover, the chosen move in ink with its ✕, then each move with its facts and
+ * effect. A tap picks; a move in another place changes places with this one through [onSwap] (a locked one can't); a long press opens the
+ * full move sheet when [data] is given. [doubles]: spread moves hit both foes.
  */
 @Composable
 internal fun SetMoveSheet(
-    moves: List<Move>, ctx: MovePickContext, onPick: (String?) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, data: GameData? = null,
+    moves: List<Move>, ctx: MovePickContext, onPick: (String?) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, data: GameData? = null, onSwap: ((from: Int) -> Unit)? = null,
 ) {
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     PickerDialog("Choose move", onDismiss) {
-        MovePickerBody(moves, ctx, doubles, onPick, onDetails = if (data != null) ({ m: Move -> details = m.id }) else null)
+        MovePickerBody(moves, ctx, doubles, onPick, onDetails = if (data != null) ({ m: Move -> details = m.id }) else null, onSwap = onSwap)
     }
     val open = details?.let { id -> moves.firstOrNull { it.id == id } ?: ctx.current.firstOrNull { it?.id == id } }
     val dont = LocalDontSuggest.current
@@ -149,17 +132,17 @@ internal fun SetMoveSheet(
     ) { details = null }
 }
 
-/** The sheet's content without the sheet, so a preview can show it. [startOpen] and [startFilters] seed the panel for previews. */
+/** The sheet's content without the sheet, so a preview can show it. [startOpen], [startFilters] and [startCoverage] say what stands open there. */
 @Composable
 internal fun ColumnScope.MovePickerBody(
     moves: List<Move>, ctx: MovePickContext, doubles: Boolean, onPick: (String?) -> Unit, onDetails: ((Move) -> Unit)?,
-    startOpen: Boolean = false, startFilters: MoveFilters = MoveFilters(),
+    startOpen: Boolean = false, startFilters: MoveFilters = MoveFilters(), startCoverage: Boolean = false, onSwap: ((Int) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var sortName by rememberSaveable { mutableStateOf(defaultMoveSort(ctx.usage).name) }
     var filters by rememberSaveable(stateSaver = moveFiltersSaver) { mutableStateOf(startFilters) }
     var open by rememberSaveable { mutableStateOf(startOpen) }
-    var coverageOpen by rememberSaveable { mutableStateOf(false) }
+    var coverageOpen by rememberSaveable { mutableStateOf(startCoverage) }
     val sorts = moveSorts(ctx.usage)
     val sort = MoveSort.valueOf(sortName).takeIf { it in sorts } ?: defaultMoveSort(ctx.usage)
     val found = remember(moves, query, filters, sort, ctx, doubles) { sortMoves(filterMoves(searchMoves(moves, query), filters, ctx, doubles), sort, ctx.usage) }
@@ -169,110 +152,87 @@ internal fun ColumnScope.MovePickerBody(
     val reduced = rememberReducedMotion()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PixelSearchBar(query, { query = it }, MOVE_SEARCH_HINT, Modifier.weight(1f))
+    val filtered = filters.count > 0
+    val hint = if (isLargeText() || filtered) "Search" else MOVE_SEARCH_HINT
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(if (filtered) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelSearchBar(query, { query = it }, hint, Modifier.weight(1f))
         // Owner rule (no wasted space): "Clear" sits by the Filters button while any filter is on, never on a line of its own.
-        if (filters.count > 0) FiltersClear { filters = MoveFilters() }
-        MoveFiltersButton(filters.count, open) {
+        if (filtered) TextLink("Clear", { filters = MoveFilters() }, spoken = CLEAR_FILTERS)
+        FiltersButton(filters.count, open) {
             open = !open
             // The panel is the list's first item: bring it into view when it opens.
             if (open) scope.launch { if (reduced) list.scrollToItem(0) else list.animateScrollToItem(0) }
         }
     }
     // No fillMaxHeight: the sheet's own content decides how tall it is.
-    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         item(key = "move:filters", contentType = "filters") {
             val glide = if (reduced) snap<IntSize>() else tween(Motion.glideMs)
             val fade = if (reduced) snap<Float>() else tween(Motion.glideMs)
             AnimatedVisibility(open, enter = expandVertically(glide) + fadeIn(fade), exit = shrinkVertically(glide) + fadeOut(fade)) {
-                MoveFilterPanel(
-                    filters, remember(moves) { typesIn(moves) }, remember(moves, ctx) { availableMarks(moves, ctx) }, remember(moves, doubles) { availableTags(moves, doubles) },
-                    moveTargets(doubles), ctx,
-                ) { filters = it }
-            }
-        }
-        item(key = "move:sort", contentType = "sort") { MoveSortRow(found.size, sorts, sort) { sortName = it.name } }
-        if (showsCoverage(ctx)) item(key = "move:coverage", contentType = "coverage") { CoverageBlock(ctx, coverageOpen) { coverageOpen = !coverageOpen } }
-        item(key = "move:line") { Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline)) }
-        if (chosen != null) item(key = "move:chosen", contentType = "chosen") {
-            Column(Modifier.padding(top = 8.dp)) {
-                SectionLabel(CHOSEN)
-                MoveOption(chosen, ctx, doubles, { onPick(chosen.id) }, onDetails?.let { d -> { d(chosen) } }) {
-                    PixelIconButton(PixelIcons.close, "Clear move ${ctx.place + 1}", { onPick(null) }, boxed = false)
+                Column {
+                    MoveFilterPanel(
+                        filters, remember(moves) { typesIn(moves) }, remember(moves, ctx) { availableMarks(moves, ctx) }, remember(moves, doubles) { availableTags(moves, doubles) },
+                        moveTargets(doubles), ctx,
+                    ) { filters = it }
+                    PixelDivider()
                 }
-                PixelDivider()
             }
         }
-        items(listed, key = { it.id }, contentType = { "move" }) { m ->
-            val inPlace = remember(m, ctx) { moveMarks(m, ctx).inPlace != null }
-            // No details button: the row's width goes to its meta line; a long press (TalkBack: the Details action) opens the sheet.
-            MoveOption(m, ctx, doubles, if (inPlace) null else ({ onPick(m.id) }), onDetails?.let { d -> { d(m) } }) {}
+        item(key = "move:sort", contentType = "sort") { MoveSortRow(if (open) listed.size else found.size, sorts, sort) { sortName = it.name } }
+        // The filtered list starts right under its count: what is chosen and covered comes back when the filters go.
+        if (!open && showsCoverage(ctx)) item(key = "move:coverage", contentType = "coverage") {
             PixelDivider()
+            CoverageBlock(ctx, coverageOpen) { coverageOpen = !coverageOpen }
+        }
+        if (!open && chosen != null) item(key = "move:chosen", contentType = "chosen") {
+            PixelDivider()
+            SectionLabel(CHOSEN, Modifier.padding(top = 4.dp), trailing = usage?.let { { ShareCaption(shareLabel(it.live, it.source)) } })
+            MoveOption(chosen, ctx, doubles, null, onDetails?.let { d -> { d(chosen) } }, onClear = { onPick(null) })
+        }
+        // A share always has its source in sight, also while searching and with no move chosen yet.
+        if ((open || chosen == null) && usage != null && listed.isNotEmpty()) item(key = "move:share", contentType = "share") { ShareCaption(shareLabel(usage.live, usage.source), Modifier.padding(vertical = 4.dp)) }
+        items(listed, key = { it.id }, contentType = { "move" }) { m ->
+            val place = remember(m, ctx) { moveMarks(m, ctx).inPlace }
+            val pick: (() -> Unit)? = if (place == null) ({ onPick(m.id) }) else onSwap?.takeIf { place !in ctx.keep }?.let { swap -> { swap(place) } }
+            MoveOption(m, ctx, doubles, pick, onDetails?.let { d -> { d(m) } })
+            if (m !== listed.last()) PixelDivider()
         }
         if (found.isEmpty()) item(key = "move:empty") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(noMatchText("move", filters.count > 0), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (filters.count > 0) PixelButton("Clear filters", { filters = MoveFilters() }, style = PixelButtonStyle.Secondary)
+                Text(noMatchText("move", filtered), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (filtered) PixelButton("Clear filters", { filters = MoveFilters() }, style = PixelButtonStyle.Secondary)
             }
         }
-        // What the % numbers are joins the source line in the footer (it was a line of its own under the sort chips).
         if (usage != null) item(key = "move:footer") {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ShareCaption(shareLabel(usage.live, usage.source))
-                UsageSourceLine(usage.live, usage.source)
-            }
+            UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 12.dp))
         }
     }
 }
 
-/**
- * The Filters button: its words with the active count ("Filters · 2") and a chevron that says the panel opens under it. Off, the
- * quiet raised tile; with filters on, the app's one selection look (ink fill, corner notch), never gold. 48 dp tall.
- */
-@Composable
-private fun MoveFiltersButton(count: Int, open: Boolean, onClick: () -> Unit) {
-    val on = count > 0
-    val pick = MaterialTheme.selection
-    PixelSurface(
-        Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
-            contentDescription = if (on) "Filters, $count on" else "Filters"; role = Role.Button
-            stateDescription = if (open) "Expanded" else "Collapsed"
-            if (on) selected = true
-            onClick { onClick(); true }
-        },
-        shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, contentColor = if (on) pick.content else MaterialTheme.colorScheme.onSurface,
-        shadow = 2.dp, onClick = onClick, role = Role.Button,
-    ) {
-        if (on) SelectedNotch(pick.notch)
-        Row(Modifier.align(Alignment.Center).heightIn(min = 48.dp).padding(start = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(moveFiltersLabel(count), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
-        }
-    }
-}
-
-/** The count ("52 moves", shrinks first) and the small sort chips, one 48 dp row. The chips are one choice: ink when picked. */
+/** The count ("52 moves") and the order: three small chips in one choice, or with large text one button that opens the same three as a list. */
 @Composable
 private fun MoveSortRow(count: Int, sorts: List<MoveSort>, sort: MoveSort, onSort: (MoveSort) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         FitText(moveCountText(count), MaterialTheme.pokiType.body, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LabelGroup(pixel = false) {
+        if (isLargeText()) PixelButton(sort.label, { choosing = true }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, pad = 10.dp, opensList = true, maxLines = 1, spokenText = "Order by ${sort.label}")
+        else LabelGroup(pixel = false) {
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                sorts.forEach { s -> SmallFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton) }
+                sorts.forEach { s -> PixelFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton, pad = 10.dp) }
             }
         }
     }
+    if (choosing) PickerDialog("Order", { choosing = false }) { ChoiceListBody(sorts, sort, { it.label }) { onSort(it); choosing = false } }
 }
-
-/** "Clear" by the Filters button: a small word with a cross, 48 dp to touch, said "Clear filters". */
-@Composable
-private fun FiltersClear(onClear: () -> Unit) =
-    SheetClearAction("Clear", onClear, Modifier.semantics { contentDescription = CLEAR_FILTERS })
 
 internal const val CLEAR_FILTERS = "Clear filters"
 
 /** The panel's row labels, in order. */
 internal val MOVE_FILTER_ROWS = listOf("Category", "Target", "Type", "More")
+
+/** The width of the panel's label column, its gap included. */
+private val MOVE_FILTER_LABEL = 58.dp
 
 /**
  * The inline filter panel (owner rule, 2026-12-26: no wasted space): four one-line rows of small chips, each with its short label at
@@ -285,7 +245,7 @@ private fun MoveFilterPanel(
     f: MoveFilters, types: List<String>, marks: List<MoveMark>, tags: List<MoveTag>, targets: List<MoveTarget>, ctx: MovePickContext, onChange: (MoveFilters) -> Unit,
 ) {
     fun <T> Set<T>.flip(x: T) = if (x in this) this - x else this + x
-    val w = filterLabelWidth(MOVE_FILTER_ROWS)
+    val w = maxOf(MOVE_FILTER_LABEL, filterLabelWidth(MOVE_FILTER_ROWS)) // 52 in the drawing, more with large text
     Column(Modifier.fillMaxWidth()) {
         LabelGroup(pixel = false) {
             CompactFilterRow(
@@ -293,18 +253,18 @@ private fun MoveFilterPanel(
                 MOVE_CATEGORIES.map { c ->
                     FilterOption(c, f.category == c, { onChange(f.copy(category = if (f.category == c) null else c)) }, leading = { MoveCategorySymbol(c, nameOnLongPress = false) })
                 },
-                labelWidth = w, single = true,
+                labelWidth = w, single = true, chipPad = 8.dp, chipGap = 6.dp, pickedFirst = true,
             )
             CompactFilterRow(
                 MOVE_FILTER_ROWS[1], targets.map { tg -> FilterOption(tg.label, f.target == tg, { onChange(f.copy(target = if (f.target == tg) null else tg)) }) },
-                labelWidth = w, single = true,
+                labelWidth = w, single = true, chipPad = 8.dp, chipGap = 6.dp, pickedFirst = true,
             )
         }
         if (types.size > 1) LabelGroup(types) {
             CompactFilterRow(
                 MOVE_FILTER_ROWS[2],
-                types.map { type -> FilterOption(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 14.dp, nameOnLongPress = false) }) },
-                labelWidth = w, onClear = { onChange(f.copy(types = emptySet())) },
+                types.map { type -> FilterOption(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 16.dp, nameOnLongPress = false) }) },
+                labelWidth = w, chipPad = 8.dp, chipGap = 6.dp, pickedFirst = true, title = "Types", onClear = { onChange(f.copy(types = emptySet())) },
             )
         }
         LabelGroup(pixel = false) {
@@ -312,190 +272,138 @@ private fun MoveFilterPanel(
                 val say = if (m == MoveMark.BOOSTED) AbilityEffects.names[ctx.abilityId]?.let { "Boosted by $it" } else m.spoken.takeIf { it != m.label }
                 FilterOption(m.label, m in f.marks, { onChange(f.copy(marks = f.marks.flip(m))) }, spoken = say)
             } + tags.map { tag -> FilterOption(tag.label, f.tag == tag, { onChange(f.copy(tag = if (f.tag == tag) null else tag)) }) }
-            CompactFilterRow(MOVE_FILTER_ROWS[3], more, labelWidth = w, onClear = { onChange(f.copy(marks = emptySet(), tag = null)) })
+            CompactFilterRow(MOVE_FILTER_ROWS[3], more, labelWidth = w, chipPad = 8.dp, chipGap = 6.dp, pickedFirst = true, onClear = { onChange(f.copy(marks = emptySet(), tag = null)) })
         }
     }
 }
 
+/** A move's type icon in the picker. */
+private val MOVE_ICON = TYPE_ICON_32
+
 /**
- * One move (pattern 5), one line each: the type icon, name, category symbol and its share of this Pokémon's sets (or "In move 2"
- * when another place holds it, then it can't be picked); the meta line; the one-line effect; and, when it has any, why it fits
- * (STAB, the ability's boost, the types it adds, teammates with it, a weaker attack stat), cut to one line. TalkBack reads the
- * row as one sentence ([moveRowSpoken]); a long press opens the full move sheet. [trailing]: the CHOSEN block's ×.
+ * One move (T13), at least 60dp: its type icon, name, category, STAB and the types it would add, its share of this Pokémon's sets (or "In
+ * move 2" when another place holds it), one line of facts and one of its effect. With large text the effect takes two lines and the tags a
+ * line of their own. TalkBack reads the row as one sentence ([moveRowSpoken]); a long press opens the full move sheet. [onClear]: this is the
+ * chosen move, in ink, and its ✕ empties the place.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MoveOption(m: Move, ctx: MovePickContext, doubles: Boolean, onPick: (() -> Unit)?, onDetails: (() -> Unit)?, trailing: @Composable () -> Unit) {
-    val c = MaterialTheme.colorScheme
+private fun MoveOption(m: Move, ctx: MovePickContext, doubles: Boolean, onPick: (() -> Unit)?, onDetails: (() -> Unit)?, onClear: (() -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     val marks = remember(m, ctx) { moveMarks(m, ctx) }
     val spoken = remember(m, marks, doubles) { moveRowSpoken(m, marks, doubles) }
     val fire = rememberFeedback()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).heightIn(min = 48.dp)
-                .combinedClickable(
-                    onClick = { onPick?.let { fire(Feedback.Tap); it() } },
-                    onLongClick = onDetails?.let { d -> { fire(Feedback.LongPress); d() } }, role = Role.Button,
-                )
-                .clearAndSetSemantics {
-                    contentDescription = spoken; role = Role.Button
-                    if (onPick != null) onClick("Choose") { onPick(); true } else disabled()
-                    if (onDetails != null) onLongClick("Details") { onDetails(); true }
-                }
-                .padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MoveTypeTile(m.type, Modifier.padding(top = 2.dp), nameOnLongPress = false)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // One line, never split mid-word: shrink to the caption size, then "…".
-                        Text(
-                            m.name, Modifier.weight(1f, fill = false), style = t.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                            autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.bodyLarge.fontSize, stepSize = 0.5.sp),
-                        )
-                        MoveCategorySymbol(m.category, nameOnLongPress = false)
-                    }
-                    when {
-                        marks.inPlace != null -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StatusGlyph(StatusTone.GOOD)
-                            Text("In move ${marks.inPlace + 1}", style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-                        }
-                        marks.usage != null -> Text("${Math.round(marks.usage * 100)}%", style = t.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
-                    }
-                }
-                FitText(moveMeta(m, doubles), t.caption, color = c.onSurfaceVariant)
-                if (m.desc.isNotBlank()) Text(m.desc, style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                FitMarks(marks)
+    val large = isLargeText()
+    val chosen = onClear != null
+    val body: @Composable ColumnScope.(Color) -> Unit = { soft ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(m.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                CategoryBadge(m.category, size = MOVE_CATEGORY_SYMBOL)
+                if (!large && !chosen) FitTags(marks)
             }
+            MoveShare(marks, ctx.keep, chosen)
         }
-        trailing()
+        Text(moveFacts(m, marks, doubles, target = !chosen), style = t.caption, color = soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (m.desc.isNotBlank()) Text(m.desc.trim().trimEnd('.'), style = t.caption, color = soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (large && !chosen) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { FitTags(marks) }
+    }
+    if (onClear != null) SelectedRow(
+        spoken, if (onDetails != null) Modifier.longPressAction("Details", onDetails) else Modifier, onClear = onClear, clearSpoken = "Remove ${m.name}",
+        padding = PaddingValues(start = 8.dp, top = 7.dp, end = 4.dp, bottom = 7.dp), gap = 8.dp, lineGap = 1.dp, leading = { TypeIcon(m.type, size = MOVE_ICON, nameOnLongPress = false) },
+    ) { body(LocalContentColor.current) }
+    else Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp)
+            .combinedClickable(
+                onClick = { onPick?.let { fire(Feedback.Tap); it() } },
+                onLongClick = onDetails?.let { d -> { fire(Feedback.LongPress); d() } }, role = Role.Button,
+            )
+            .clearAndSetSemantics {
+                contentDescription = spoken; role = Role.Button
+                if (onPick != null) onClick(if (marks.inPlace != null) "Swap places" else "Choose") { onPick(); true } else disabled()
+                if (onDetails != null) onLongClick("Details") { onDetails(); true }
+            }
+            .padding(top = 6.dp, bottom = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TypeIcon(m.type, size = MOVE_ICON, nameOnLongPress = false)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) { body(MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
-/** Why the move fits, on one line: what does not fit is left off (TalkBack still reads every mark in the row's sentence). */
+/** The end of a move's first line: "✓ In move 2" (a lock when that place is locked), its share of this Pokémon's sets, or nothing. */
 @Composable
-private fun FitMarks(marks: MoveMarks) {
-    if (!marks.stab && marks.boost == null && marks.adds.isEmpty() && marks.teammates.isEmpty() && !marks.weakerStat) return
+private fun MoveShare(marks: MoveMarks, keep: Set<Int>, chosen: Boolean) {
     val t = MaterialTheme.pokiType
-    val c = MaterialTheme.colorScheme
-    OneLine(8.dp) {
-        if (marks.stab) Text("STAB", style = t.caption, fontWeight = FontWeight.SemiBold, color = c.onSurface, maxLines = 1, softWrap = false)
-        marks.boost?.let { Text(it, style = t.caption, color = c.onSurface, maxLines = 1, softWrap = false) }
-        if (marks.adds.isNotEmpty()) AddsMark(marks.adds)
-        if (marks.teammates.isNotEmpty()) Text("On ${marks.teammates.joinToString(", ")}", style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-        if (marks.weakerStat) Text("Weaker attack stat", style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
+    val place = marks.inPlace
+    if (place != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val good = MaterialTheme.pokiColors.success
+        PixelGlyph(if (place in keep) Glyphs.lock else Glyphs.check, tint = good)
+        Text("In move ${place + 1}", style = t.label, color = good, maxLines = 1, softWrap = false)
+    } else marks.usage?.let {
+        Text("${sharePercent(it)}%", style = t.numberDense, fontWeight = FontWeight.SemiBold, color = if (chosen) LocalContentColor.current else MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
     }
 }
 
-/** Children on one line, in order, [gap] apart; the first that does not fit and all after it are left off. */
+/** What a move brings: STAB, and how many types it would add to what the set hits hard, with their icons. */
 @Composable
-private fun OneLine(gap: Dp, content: @Composable () -> Unit) = Layout(content) { measurables, constraints ->
-    val g = gap.roundToPx()
-    val loose = Constraints(maxWidth = constraints.maxWidth)
-    val placed = mutableListOf<Pair<Placeable, Int>>()
-    var x = 0
-    for (p in measurables.map { it.measure(loose) }) {
-        val at = if (placed.isEmpty()) 0 else x + g
-        if (placed.isNotEmpty() && at + p.width > constraints.maxWidth) break
-        placed += p to at
-        x = at + p.width
-    }
-    val h = placed.maxOfOrNull { it.first.height } ?: 0
-    layout(constraints.maxWidth, h) { placed.forEach { (p, at) -> p.placeRelative(at, (h - p.height) / 2) } }
-}
-
-/** "+N" in the success colour, then the types the move newly hits. */
-@Composable
-private fun AddsMark(adds: List<String>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("+${adds.size}", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.pokiColors.success, maxLines = 1)
-        // A type hits at most 5 types super-effectively; the count above always says the whole number.
-        adds.take(ADDS_ICONS).forEach { TypeIcon(it, size = 16.dp, nameOnLongPress = false) }
+private fun FitTags(marks: MoveMarks) {
+    if (marks.stab) MiniTag("STAB", dense = true)
+    if (marks.adds.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("+${marks.adds.size}", style = MaterialTheme.pokiType.label, color = MaterialTheme.pokiColors.success, maxLines = 1, softWrap = false)
+        marks.adds.take(ADDS_ICONS).forEach { TypeIcon(it, size = 16.dp, nameOnLongPress = false) }
     }
 }
 
-private const val ADDS_ICONS = 5
-private val COVERAGE_ICON_SIZES = listOf(20.dp, 18.dp, 16.dp)
-private val COVERAGE_ICON_GAP = 4.dp
+/** How many of the added types show as icons; the count before them always says the whole number. */
+private const val ADDS_ICONS = 3
+/** How many missing types show in the closed coverage line. */
+private const val MISSING_ICONS = 4
 
 /**
- * What the other places hit super-effectively, folded to one row: "COVERAGE 4/18 · Missing" and the missing types' icons (cut with
- * "+N"), with a ▾ that opens the "Hits hard" and "Missing" lines under it. Every type covered: "Hits all 18 types". Only when
- * another place holds an attack.
+ * What the other places hit super-effectively, on one line: "4/18 · Missing" with the first missing types and "+10". Open (T13b), all 18
+ * types stand under it in three columns, a ✓ at each one hit. Every type covered: "Hits all 18 types". Only when another place holds an attack.
  */
 @Composable
 private fun CoverageBlock(ctx: MovePickContext, open: Boolean, onToggle: () -> Unit) {
     val covered = coveredTypes(ctx)
-    val hit = ALL_TYPES.filter { it in covered }
     val missing = ALL_TYPES.filter { it !in covered }
     val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    val success = MaterialTheme.pokiColors.success
-    Column(Modifier.padding(bottom = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .then(if (missing.isEmpty()) Modifier else Modifier.pixelClickable(role = Role.Button, onClick = onToggle))
-                .clearAndSetSemantics {
-                    contentDescription = "Coverage, ${coverageCountSpoken(covered)}. ${coverageSpoken(covered)}"
-                    if (missing.isNotEmpty()) {
-                        role = Role.Button
-                        stateDescription = if (open) "Expanded" else "Collapsed"
-                        onClick { onToggle(); true }
-                    }
-                },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            COVERAGE_CAPS.let { caps -> PixelText(caps, style = t.eyebrowNow(caps), color = ink) }
-            Text(coverageCount(covered), style = t.numberDense, color = if (missing.isEmpty()) success else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            Box(Modifier.weight(1f)) {
-                when {
-                    missing.isEmpty() -> Text(COVERS_ALL, style = t.caption, color = success, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    !open -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("· Missing", style = t.caption, color = ink, maxLines = 1, softWrap = false)
-                        IconLine(missing, 0.5f, Modifier.weight(1f))
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val good = MaterialTheme.pokiColors.success
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onToggle).clearAndSetSemantics {
+            contentDescription = "Coverage, ${coverageCountSpoken(covered)}. ${coverageSpoken(covered)}"
+            role = Role.Button
+            stateDescription = if (open) "Expanded" else "Collapsed"
+            onClick { onToggle(); true }
+        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(coverageCount(covered), style = t.cardTitle, color = if (missing.isEmpty()) good else Color.Unspecified, maxLines = 1, softWrap = false)
+        if (missing.isEmpty()) Text(COVERS_ALL, Modifier.weight(1f), style = t.body, color = good, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else {
+            Text("· Missing", style = t.body, color = soft, maxLines = 1, softWrap = false)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                missing.take(MISSING_ICONS).forEach { TypeIcon(it, size = 16.dp, nameOnLongPress = false) }
+                if (missing.size > MISSING_ICONS) Text("+${missing.size - MISSING_ICONS}", style = t.caption, color = soft, maxLines = 1, softWrap = false)
+            }
+        }
+        PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
+    }
+    if (open) Column(Modifier.padding(bottom = 8.dp).clearAndSetSemantics {}) {
+        ALL_TYPES.chunked(3).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                line.forEach { type ->
+                    val hit = type in covered
+                    Row(Modifier.weight(1f).heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TypeIcon(type, size = 16.dp, nameOnLongPress = false)
+                        Text(type, Modifier.weight(1f), style = t.body, color = if (hit) Color.Unspecified else soft, maxLines = 1, softWrap = false)
+                        if (hit) PixelGlyph(Glyphs.check, tint = good)
                     }
                 }
             }
-            if (missing.isNotEmpty()) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
-        if (open && missing.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Both labels take the wider one's width, so the two icon lines start together.
-            val measurer = rememberTextMeasurer()
-            val labelWidth = with(LocalDensity.current) { listOf("Hits hard", "Missing").maxOf { measurer.measure(it, t.caption).size.width }.toDp() }
-            CoverageLine("Hits hard", hit, 1f, labelWidth)
-            CoverageLine("Missing", missing, 0.5f, labelWidth)
-        }
-    }
-}
-
-private const val COVERAGE_CAPS = "COVERAGE"
-
-/** One Coverage line: [label], then [types] on one line. */
-@Composable
-private fun CoverageLine(label: String, types: List<String>, alpha: Float, labelWidth: Dp) {
-    val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(labelWidth), style = t.caption, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (types.isEmpty()) Text("Nothing yet", Modifier.weight(1f), style = t.caption, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        else IconLine(types, alpha, Modifier.weight(1f))
-    }
-}
-
-/** [types] as icons on one line, shrunk to the floor size and then cut with "+N" ([iconLineFit]). */
-@Composable
-private fun IconLine(types: List<String>, alpha: Float, modifier: Modifier) = BoxWithConstraints(modifier) {
-    val t = MaterialTheme.pokiType
-    val sides = COVERAGE_ICON_SIZES.map { typeIconSide(it) }
-    val measurer = rememberTextMeasurer()
-    val fit = with(LocalDensity.current) {
-        iconLineFit(types.size, sides.map { it.roundToPx() }, COVERAGE_ICON_GAP.roundToPx(), constraints.maxWidth, measurer.measure("+${types.size}", t.caption).size.width)
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(COVERAGE_ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
-        types.take(fit.shown).forEach { TypeIcon(it, Modifier.alpha(alpha), size = COVERAGE_ICON_SIZES[fit.side], nameOnLongPress = false) }
-        if (fit.shown < types.size) Text("+${types.size - fit.shown}", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
 }
 
@@ -514,7 +422,7 @@ private val previewMoves = listOf(
 
 /** Incineroar with Fake Out in move 1 (the place being chosen for, so CHOSEN) and Flare Blitz in move 2, live shares. */
 @Composable
-internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filters: MoveFilters = MoveFilters()) = PickerDialogPreview("Choose move", dark) {
+internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filters: MoveFilters = MoveFilters(), coverageOpen: Boolean = false) = PickerDialogPreview("Choose move", dark) {
     run {
         val d = previewTeamData
         val sp = d.speciesById.getValue("incineroar")
@@ -523,7 +431,7 @@ internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filt
         val shares = listOf("fakeout" to 0.98, "flareblitz" to 0.91, "partingshot" to 0.84, "knockoff" to 0.62, "protect" to 0.41, "darkestlariat" to 0.27, "uturn" to 0.18, "willowisp" to 0.06)
         val usage = SlotUsage(shares.map { byId.getValue(it.first) to it.second }, emptyList(), emptyList(), emptyList(), emptyList(), true, "Battle data · updated 22 Dec 2026", false)
         val ctx = MovePickContext(sp, "intimidate", sp.baseStats.atk, sp.baseStats.spa, listOf(byId["fakeout"], byId["flareblitz"], null, null), 0, emptyList(), usage, chart)
-        MovePickerBody(previewMoves, ctx, true, {}, onDetails = {}, startOpen = filtersOpen, startFilters = filters)
+        MovePickerBody(previewMoves, ctx, true, {}, onDetails = {}, startOpen = filtersOpen, startFilters = filters, startCoverage = coverageOpen)
     }
 }
 

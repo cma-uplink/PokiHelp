@@ -4,5 +4,5 @@ package app.pokihelp
 object AppIdentity {
     const val APP_NAME = "Wardeko"
     const val MASCOT_NAME = "Jushi"
-    const val BACKUP_FILE_PREFIX = "wardeko-backup"
+    const val BACKUP_FILE_PREFIX = "wardeko"
 }

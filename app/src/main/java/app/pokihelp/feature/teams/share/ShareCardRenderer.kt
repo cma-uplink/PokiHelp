@@ -10,6 +10,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.Build
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.FileProvider
 import app.pokihelp.BuildConfig
@@ -51,21 +52,38 @@ internal const val SPRITE_TIMEOUT_MS = 4_000L
 data class CardSprite(val spriteId: String, val shiny: Boolean = false)
 
 /**
- * The team as a 1080 px wide card in the light or [dark] theme, [subLine] under the title (see [cardSubLine]). Off the main
- * thread; a missing sprite draws the silhouette. All placement and colour comes from [cardLayout]: this only draws its ops.
+ * The team's picture in the light or [dark] theme, [subLine] under its name (see [cardSubLine]), [grade] as its Summary shows it. Off the
+ * main thread; a missing sprite draws the silhouette. All placement and colour comes from [cardLayout]: this only draws its ops.
  * Throws [IllegalStateException] when the bitmap can't be made (out of memory).
  */
-suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String): Bitmap {
+suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String, grade: CardGrade? = null): Bitmap {
     val members = cardMembers(team, data)
-    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }, items = true) { measure ->
-        // A team too big for a QR code just leaves it off the card.
+    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }) { measure ->
+        // A team too big for a QR code just leaves it off the picture.
         val qr = try { QrCode.encode(encodeTeamCode(team, data)) } catch (e: IllegalArgumentException) { null }
-        cardLayout(CardInput(team.name, members, subLine, dark, qr), measure)
+        cardLayout(CardInput(team.name, members, subLine, dark, qr, grade), measure)
+    }
+}
+
+/** The faces a picture is written in: the app's pixel face, and the phone's own at the design's weights. */
+internal class CardFaces(context: Context) {
+    private val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
+    private val plain = CardText.entries.map { it.weight }.distinct().filter { it > 0 }.associateWith { w ->
+        Paint().apply { typeface = face(w); isAntiAlias = true; fontFeatureSettings = "tnum" }
+    }
+
+    private fun face(weight: Int): Typeface =
+        if (Build.VERSION.SDK_INT >= 28) Typeface.create(Typeface.DEFAULT, weight, false)
+        else Typeface.create(if (weight >= 500) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+
+    fun paint(style: CardText, scale: Float = 1f): Paint = (if (style.pixel) pixel else plain.getValue(style.weight)).apply {
+        textSize = style.px * scale
+        letterSpacing = if (style == CardText.Section) 0.04f else 0f
     }
 }
 
 /**
- * Any card: loads [sprites] (a slow one draws the silhouette), lays the card out with [layout] (given the real text
+ * Any picture: loads [sprites] (a slow one draws the silhouette), lays the card out with [layout] (given the real text
  * measure) and draws its ops, off the main thread. With [items] it also loads Showdown's item sheet alongside the sprites, so
  * item art draws as the game's icons (the own art when the sheet doesn't come in time). Throws [IllegalStateException] when
  * the bitmap can't be made (out of memory).
@@ -78,12 +96,10 @@ suspend fun renderCard(context: Context, sprites: List<CardSprite>, items: Boole
         }
     }
     return withContext(Dispatchers.Default) {
-        val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
-        val sans = Paint().apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); isAntiAlias = true }
-        fun paint(style: CardText) = if (style.pixel) pixel else sans
-        val page = layout { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
+        val faces = CardFaces(context)
+        val page = layout { t, style -> faces.paint(style).measureText(t) }
         val bmp = try {
-            Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(CardSpec.WIDTH, CardSpec.HEIGHT, Bitmap.Config.ARGB_8888)
         } catch (e: OutOfMemoryError) {
             throw IllegalStateException("not enough memory for the card", e)
         }
@@ -96,8 +112,7 @@ suspend fun renderCard(context: Context, sprites: List<CardSprite>, items: Boole
             is CardOp.Sprite -> drawSprite(c, op.r, loaded.getOrNull(op.member), op.silhouette)
             is CardOp.Qr -> drawQr(c, fill, op)
             is CardOp.Text -> {
-                val p = paint(op.style)
-                p.textSize = op.style.px * op.scale
+                val p = faces.paint(op.style, op.scale)
                 p.color = op.color
                 val fm = p.fontMetricsInt
                 val baseline = op.y + (op.style.lineHeight - (fm.descent - fm.ascent)) / 2 - fm.ascent
@@ -110,17 +125,20 @@ suspend fun renderCard(context: Context, sprites: List<CardSprite>, items: Boole
 
 internal fun CardRect.toRect() = Rect(x, y, right, bottom)
 
-/** Hard pixel shadow, edge line and fill, with one-step corners: no rounding, no blur. */
-internal fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
-    val r = b.r
-    fun cross(x: Int, y: Int, w: Int, h: Int, step: Int, color: Int) {
-        p.color = color
-        c.drawRect(Rect(x + step, y, x + w - step, y + h), p)
-        c.drawRect(Rect(x, y + step, x + w, y + h - step), p)
+/** A stepped frame, its edge line and fill: no rounding, no blur. */
+internal fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) = steppedRects(b) { r, color -> p.color = color; c.drawRect(r.toRect(), p) }
+
+/** The rectangles of [b], in drawing order: the edge's shape, then the fill inside it, each with its corners cut a step a row. */
+internal fun steppedRects(b: CardOp.Box, draw: (CardRect, Int) -> Unit) {
+    fun shape(r: CardRect, steps: Int, color: Int) {
+        for (i in 0..steps) {
+            val dx = (steps - i) * b.border
+            val dy = i * b.border
+            draw(CardRect(r.x + dx, r.y + dy, r.w - 2 * dx, r.h - 2 * dy), color)
+        }
     }
-    if (b.shadow > 0) cross(r.x + b.shadow, r.y + b.shadow, r.w, r.h, b.border, b.shadowColor)
-    cross(r.x, r.y, r.w, r.h, b.border, b.edge)
-    cross(r.x + b.border, r.y + b.border, r.w - 2 * b.border, r.h - 2 * b.border, b.border, b.fill)
+    shape(b.r, b.corner, b.edge)
+    shape(CardRect(b.r.x + b.border, b.r.y + b.border, b.r.w - 2 * b.border, b.r.h - 2 * b.border), b.corner - 1, b.fill)
 }
 
 /** The code's dark modules as runs, on its light quiet zone. */

@@ -78,9 +78,11 @@ class WatchMovesTest {
 
     @Test fun watchTextCapsNames() {
         val ms = listOf(WatchMove("garchomp", 4), WatchMove("rillaboom", -3), WatchMove("a", 3), WatchMove("b", 3))
-        assertEquals("Garchomp up 4 places, Rillaboom down 3, A up 3 and 1 more", watchText(ms, name))
-        assertEquals("Garchomp up 4 places, Rillaboom down 3", watchText(ms.take(2), name))
-        assertEquals("Garchomp up 4 places", watchText(ms.take(1), name))
+        val now = mapOf("garchomp" to 4, "rillaboom" to 9)
+        assertEquals("#4, up 4 places · Rillaboom −3 · A +3 · 1 more", watchText(ms, now, name))
+        assertEquals("#4, up 4 places · Rillaboom −3", watchText(ms.take(2), now, name))
+        assertEquals("#9, down 3 places", watchText(ms.subList(1, 2), now, name))
+        assertEquals("up 1 place", watchText(listOf(WatchMove("b", 1)), now, name))
     }
 
     private fun at(y: Int, m: Int, d: Int, h: Int, min: Int) = ZonedDateTime.of(y, m, d, h, min, 0, 0, ZoneId.of("UTC"))
@@ -99,10 +101,11 @@ class WatchMovesTest {
     @Test fun weeklySummary() {
         val rows = listOf(row("a", Mover.RISING, 5.0), row("b", Mover.RISING, 4.0), row("c", Mover.RISING, 3.0), row("d", Mover.RISING, 3.0),
             row("e", Mover.FALLING, -3.0), row("n", Mover.NEW, 0.0))
-        assertEquals("Rising: A, B, C. Falling: E.", weeklySummary(rows, name))
-        assertEquals("Falling: E.", weeklySummary(rows.filter { it.kind == Mover.FALLING }, name))
+        assertEquals("A +5 · B +4 · C +3 · E −3", weeklySummary(rows, name))
+        assertEquals("E −3", weeklySummary(rows.filter { it.kind == Mover.FALLING }, name))
         assertNull(weeklySummary(rows.filter { it.kind == Mover.NEW }, name))
         assertNull(weeklySummary(emptyList(), name))
+        assertEquals("A +6.8", weeklySummary(listOf(MoverRow(mon("a", 1, 0.1), Mover.RISING, 0.068)), name)) // Smogon: share points
     }
 
     @Test fun watchedSetUnionsFavouritesAndTeamMembers() {

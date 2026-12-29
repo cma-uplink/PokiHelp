@@ -208,8 +208,20 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val sets = ranked(b, hold)
         val alternatives = sets.drop(1).take(others).map { (set, v) -> plan(b, set, v, emptyList(), hold) }
         val board = DuelBoard(b.mine.map { it.first }, b.opp.map { it.first }, b.cells.map { it.toList() })
-        return plan(b, sets[0].first, sets[0].second, alternatives, hold).copy(board = board)
+        val foes = b.opp.map { it.second }
+        val foeLead = if (foes.size > leadSize) brain.pairs?.likelyLeads(foes)?.firstOrNull().orEmpty() else emptyList()
+        return plan(b, sets[0].first, sets[0].second, alternatives, hold).copy(
+            board = board, foeLead = b.opp.filter { (_, m) -> foeLead.any { it.slot == m.slot } }.map { it.first }, foeLeadJobs = turnOneJobs(foeLead),
+        )
     }
+
+    /** What [lead] brings on turn 1, in a few words: Fake Out, speed control, the weather or terrain an ability sets, Intimidate. */
+    private fun turnOneJobs(lead: List<Member>): List<String> = listOfNotNull(
+        "Fake Out".takeIf { lead.any { Role.FAKE_OUT in it.roles } },
+        "Trick Room".takeIf { lead.any { Role.TRICK_ROOM in it.roles } },
+        "Tailwind".takeIf { lead.any { Role.TAILWIND in it.roles } },
+    ) + lead.flatMap { m -> m.sets.filterValues { it >= 1.0 }.keys }.distinct().map { it.label } +
+        listOfNotNull("Intimidate".takeIf { lead.any { Role.INTIMIDATE in it.roles } })
 
     /** [others]: how many next best sets come with the plan. */
     /** [hold]: the anchor starts where "Play it as" puts it. */

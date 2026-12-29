@@ -10,11 +10,10 @@ class TeamSheetStillPlacedTest {
         .filterNot { l -> val t = l.trim(); t.startsWith("import ") || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }.joinToString("\n")
 
     @Test fun theSheetScreenKeepsEveryPart() {
-        for (piece in listOf("Open sheet", "Full sheet", "Adds nature and Stat Points to each Pokémon.", "Species, item, ability and moves: what an open team sheet shows.",
-            "Add cheat sheet page", "Speed tiers and key calcs against the most used Pokémon.", "SampleTag(", "No meta data yet, so the speed tiers list your team only.",
-            "calcNote(", "Name on sheet (optional)", "Printed on the sheet only. It isn't saved.", "Couldn't make the sheet. Go back and try again.",
-            "The cheat sheet pages come after this one in the PDF.", "Save PDF", "Image of page 1", "Save image", "Share image", "SAVE_FAILED",
-            "This phone has no file picker.", "No Pokémon yet", "BottomActionBar(", "Color.White"))
+        for (piece in listOf("Open sheet", "Full sheet", "Full sheet adds nature, SP and stats.", "Add cheat sheet page", "SampleTag(", "HelpInTopBar(TEAM_SHEET_HELP)",
+            "No meta data yet, so the speed order lists your team only.", "Name on the sheet", "isn't saved with the team", "Couldn't make the sheet. Go back and try again.",
+            "Save PDF", "Image of page 1", "Save image", "Share image", "SAVE_FAILED", "This phone has no file picker.", "No Pokémon yet", "BottomActionBar(", "Color.White",
+            "LargePicture("))
             assertTrue("TeamSheetScreen lost $piece", piece in src)
     }
 }

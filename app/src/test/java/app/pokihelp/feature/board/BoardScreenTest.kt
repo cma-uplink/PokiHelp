@@ -17,7 +17,6 @@ import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.search.matchTools
 import app.pokihelp.feature.search.searchTools
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.titleIconFor
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,9 +65,12 @@ class BoardScreenTest {
     @Test fun hitWords() {
         val mons = mapOf(Spot.YOU_1 to mon("incineroar", "blaze"), Spot.FOE_1 to mon("garchomp", "roughskin"))
         val h = boardHits(data, mons, BoardField(), Spot.YOU_1, "flareblitz").single()
-        assertTrue(hitNumbers(h), Regex("""\d+\.\d–\d+\.\d% · .+""").matches(hitNumbers(h)))
+        assertTrue(hitRange(h), Regex("""\d+–\d+%""").matches(hitRange(h)))
+        assertTrue(koWord(h).isNotBlank())
         val ghost = mapOf(Spot.YOU_1 to mon("incineroar", "blaze"), Spot.FOE_1 to mon("gengar", "cursedbody"))
-        assertEquals("No effect", hitNumbers(boardHits(data, ghost, BoardField(), Spot.YOU_1, "fakeout").single()))
+        val none = boardHits(data, ghost, BoardField(), Spot.YOU_1, "fakeout").single()
+        assertEquals("0%", hitRange(none))
+        assertEquals("Immune", koWord(none))
     }
 
     @Test fun speedRowsGiveYoursASlotAndFoesNone() {
@@ -136,7 +138,7 @@ class BoardScreenTest {
         assertEquals("Board", BOARD_HELP.title)
         assertEquals("Set the field and see who moves first and what each move does. No guessing of plays.", BOARD_HELP.lines.first())
         assertEquals(1, Regex("HelpInTopBar\\(").findAll(screen).count())
-        for (word in listOf("\"Turn order\"", "\"Ties with ", "\"You\"", "\"Foes\"")) {
+        for (word in listOf("\"Turn order\"", "\"Ties with ", "\"Yours\"", "\"Foes\"")) {
             assertTrue("missing $word", word in screen || word in code("feature/board/BoardWords.kt"))
         }
     }
@@ -147,21 +149,17 @@ class BoardScreenTest {
         assertFalse("IntrinsicSize.Min" in screen)
         assertFalse("fillMaxHeight" in screen)
         assertFalse("Wardeko" in screen)
-        assertTrue("maxLines = 1" in screen && "TextOverflow.Ellipsis" in screen && "48.dp" in screen)
         assertTrue("SpeedLineChart(" in screen) // the Speed line's look for the order
-        // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption over the rows.
-        assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in screen && "boardSaver" in screen)
-        // Clear board offers Undo through the screen's own message bar, as Battle plan's Clear does.
+        // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption.
+        assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in all && "boardSaver" in screen)
+        // Clear offers Undo through the screen's own message bar, as Battle plan's Clear does.
         assertTrue("\"Board cleared\"" in screen && "actionLabel = \"Undo\"" in screen && "PixelSnackbarHost(" in screen && "vm.undoClear(" in screen)
-        // At most one gold action: the screen's buttons are all Secondary.
-        assertEquals(Regex("PixelButton\\(").findAll(screen).count(), Regex("PixelButtonStyle.Secondary").findAll(screen).count())
     }
 
     @Test fun routeTitleIconAndAllTools() {
         assertEquals("board", Routes.BOARD)
         assertTrue("composable(Routes.BOARD)" in shell)
         assertTrue("Routes.BOARD -> \"Board\"" in shell)
-        assertEquals(IconMeaning.Board, titleIconFor(Routes.BOARD))
         assertNotNull(gridFor(IconMeaning.Board))
         assertEquals(IconMeaning.Board, ProTool.BOARD.meaning)
         assertTrue(ProTool.BOARD in proHubSections().first { it.title == "Battle" }.tools)

@@ -116,7 +116,7 @@ private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSl
         fun usable(m: Move) = m.id in learnset && m.id !in c.bannedMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item)
         fun alike(m: Move) = m.type == old.type && m.category == old.category
         val used = shares.entries.sortedByDescending { it.value }.mapNotNull { data.movesById[it.key] }.filter(::usable)
-        val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in RECHARGE_MOVES && it.id !in AWKWARD_MOVES }
+        val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in NEVER_SUGGESTED && it.id !in AWKWARD_MOVES }
             .sortedWith(compareBy({ -it.power * (it.accuracy ?: 100) }, { it.id }))
         val order = used.filter { alike(it) && (shares[it.id] ?: 0.0) >= RARE_SHARE } + used + learned
         val next = order.firstOrNull { m -> with(m).let { itemProblem(data, SetRead(data, it), it.item) == null } } ?: order.firstOrNull() ?: continue

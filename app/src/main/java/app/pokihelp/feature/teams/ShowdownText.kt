@@ -20,7 +20,7 @@ data class ImportResult(val name: String?, val slots: List<TeamSlot>, val notes:
  * Showdown team text, the format its teambuilder imports and exports.
  * Showdown's Champions formats keep Stat Points in the "EVs:" line (its validator says "Stat Points" and caps them at 32
  * per stat and the format's 66 total), so "EVs:" maps 1:1 to SP. A spread over those limits (pasted from a
- * non-Champions format) is converted and noted, see [parseSp]. "Shiny: Yes" is kept; Level, IVs, Tera Type,
+ * non-Champions format) is converted and noted, see [parseSp]. "Shiny: Yes" is kept; another Level is noted; IVs, Tera Type,
  * gender, happiness and nicknames don't exist in our team model and are ignored.
  */
 fun parseShowdownTeam(text: String, data: GameData): ImportResult {
@@ -165,7 +165,9 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
                     else -> moves += move.id
                 }
             }
-            // Level, IVs, Tera Type, Happiness and the rest have no place in a Champions team.
+            line.startsWith("Level:") -> line.removePrefix("Level:").trim().toIntOrNull()?.takeIf { it != data.rules.level }
+                ?.let { notes += "${displayName(species)}: level $it changed to ${data.rules.level}" }
+            // IVs, Tera Type, Happiness and the rest have no place in a Champions team.
         }
     }
     if (!abilityGiven && slot.ability == null) notes += "${displayName(species)}: $NO_ABILITY_NOTE"
@@ -185,7 +187,7 @@ private fun parseSp(text: String, data: GameData, note: (String) -> Unit): Stats
     val maxPer = data.rules.maxSpPerStat
     val evs = values.any { it.second > maxPer } // only EV spreads go over 32 in one stat; an SP spread over 66 total is clamped
     val sp = values.fold(Stats.ZERO) { sp, (stat, v) -> withSp(sp, stat, if (evs) (v + 4) / 8 else v, maxPer, data.rules.maxSpTotal) }
-    if (evs) note("EVs over Champions' Stat Point limits ($maxPer per stat, ${data.rules.maxSpTotal} total) were converted to ${sp.total} SP.")
+    if (evs) note("${values.sumOf { it.second.toLong() }} EVs changed to ${sp.total} SP")
     else if (sp.total < values.sumOf { it.second }) note("Stat Points over the ${data.rules.maxSpTotal} total were reduced to ${sp.total}.")
     return sp
 }

@@ -5,12 +5,13 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.releaseMain
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -26,11 +27,18 @@ class TeamFoldersTest {
 
     private val teams = listOf(Team("1", "A", folder = "vgc"), Team("2", "B"), Team("3", "C", folder = "Fun"), Team("4", "D", folder = "vgc"))
 
-    @Test fun groupsAreFoldersAToZThenNoFolder() {
-        val g = groupByFolder(teams) { it.folder }
-        assertEquals(listOf("Fun", "vgc", null), g.map { it.folder })
-        assertEquals(listOf("1", "4"), g[1].items.map { it.id }) // list order kept inside a folder
-        assertEquals(listOf("Fun", "vgc"), folderNames(teams))
+    @Test fun foldersAreCountedAToZ() {
+        assertEquals(listOf("Fun" to 1, "vgc" to 2), folderCounts(teams.map { it.folder }).toList())
+        assertEquals(emptyMap<String, Int>(), folderCounts(listOf(null, null)))
+    }
+
+    @Test fun undoOfAMoveNeverTouchesANewerOne() {
+        val moved = teamMovedTo(teams[0], "1", "Fun")
+        assertEquals("vgc", moveUndone(moved, "1", "vgc", "Fun").folder)
+        assertEquals("New", moveUndone(moved.copy(folder = "New"), "1", "vgc", "Fun").folder)
+        assertEquals("Fun", moveUndone(teams[2], "1", "vgc", "Fun").folder) // another team
+        assertEquals("Moved Rain to Fun", movedWords("Rain", "vgc", "Fun"))
+        assertEquals("Took Rain out of vgc", movedWords("Rain", "vgc", null))
     }
 
     @Test fun folderNamesAreCleaned() {
@@ -50,12 +58,36 @@ class TeamFoldersTest {
         val vm = vm(store)
         vm.moveToFolder("2", " New ")
         folders(store, listOf("vgc", "New", "Fun", "vgc"))
-        vm.renameFolder("vgc", "Fun") // onto an existing name: the two merge
+        val saved = CompletableDeferred<String>()
+        vm.renameFolder("vgc", " Fun ") { saved.complete(it) } // onto an existing name: the two merge
+        assertEquals("Fun", withTimeout(5_000) { saved.await() }) // the list keeps the renamed folder chosen by it
         folders(store, listOf("Fun", "New", "Fun", "Fun"))
         vm.deleteFolder("Fun")
         assertEquals(listOf("1", "2", "3", "4"), folders(store, listOf(null, "New", null, null)).teams.map { it.id })
         vm.moveToFolder("2", "")
         folders(store, listOf(null, null, null, null))
+    }
+
+    /** Undo of a delete goes between the old neighbours, also after teams were added, moved or deleted. */
+    @Test fun aDeletedTeamComesBackBetweenItsNeighbours() {
+        fun list(vararg ids: String) = ids.map { Team(it, it) }
+        fun back(now: List<Team>) = restoredTo(now, removedFrom(list("a", "b", "c", "d"), "c", null)!!.second).map { it.id }
+        assertEquals(listOf("a", "b", "c", "d"), back(list("a", "b", "d")))
+        assertEquals(listOf("new", "a", "b", "c", "d"), back(list("new", "a", "b", "d")))
+        assertEquals(listOf("a", "c", "d"), back(list("a", "d")))
+        assertEquals(listOf("new", "c", "d"), back(list("new", "d")))
+        assertEquals(listOf("x", "y", "c", "z"), back(list("x", "y", "z")))
+        assertEquals(listOf("a", "c"), back(list("a", "c")))
+    }
+
+    @Test fun aFolderHasRenameAndDeleteWithWhatHappensToItsTeams() {
+        val done = mutableListOf<String>()
+        val actions = folderActions("Rename folder", "Rain", 2, { done += "rename $it" }, { done += "delete $it" })
+        assertEquals(listOf("Rename folder", "Delete folder"), actions.map { it.label })
+        assertEquals("Its 2 teams stay", actions[1].detail)
+        assertEquals("Its team stays", folderActions("Rename", "Rain", 1, {}, {})[1].detail)
+        actions.forEach { it.onClick() }
+        assertEquals(listOf("rename Rain", "delete Rain"), done)
     }
 
     @Test fun aSaverWriteNeverChangesTheStoredFolder() = runBlocking<Unit> {

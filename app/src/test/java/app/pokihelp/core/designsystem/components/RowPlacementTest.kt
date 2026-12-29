@@ -16,12 +16,12 @@ class RowPlacementTest {
     private val d = Density(1f)
     private fun m(trailing: Int = 40) = RowMeasure(full = listOf(160, 140), widest = listOf(80, 60), numberPx = 20, trailingPx = trailing)
 
-    // 40 sprite + 10 gap + 8 + number 20 = 78, and 50 more for the value and its gap.
-    @Test fun biggestStyleWhenTheNameFitsOnOneLine() = assertEquals(0, rowStyleIndex(m(), 288, d))
-    @Test fun stepsDownToKeepOneLine() = assertEquals(1, rowStyleIndex(m(), 287, d))
-    @Test fun twoLinesInTheBiggestStyleWhenNoStyleFits() = assertEquals(0, rowStyleIndex(m(), 267, d))
+    // 40 sprite + 12 gap + 6 + number 20 = 78, and 52 more for the value and its gap.
+    @Test fun biggestStyleWhenTheNameFitsOnOneLine() = assertEquals(0, rowStyleIndex(m(), 290, d))
+    @Test fun stepsDownToKeepOneLine() = assertEquals(1, rowStyleIndex(m(), 289, d))
+    @Test fun twoLinesInTheBiggestStyleWhenNoStyleFits() = assertEquals(0, rowStyleIndex(m(), 269, d))
     @Test fun smallestStyleWhenAWordIsTight() = assertEquals(1, rowStyleIndex(m(), 200, d))
-    @Test fun noValueLeavesItsRoomToTheName() = assertEquals(0, rowStyleIndex(m(trailing = 0), 238, d))
+    @Test fun noValueLeavesItsRoomToTheName() = assertEquals(0, rowStyleIndex(m(trailing = 0), 240, d))
 
     @Test fun symbolRoomCountsTheGapBeforeThemAndOnlyTheGapsBetween() {
         assertEquals(0, symbolsRoomPx(0, 18, 4, 8))

@@ -13,6 +13,7 @@ import app.pokihelp.feature.prep.setsVerdict
 import app.pokihelp.feature.prep.verdictCounts
 import app.pokihelp.feature.prep.threatFoeSets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,7 +58,13 @@ class FoeSetsRowsTest {
 
     @Test fun theSpokenRowSaysIt() {
         val row = FoeSetsFixture.threats.rows.first { it.sets != null }
-        assertTrue(threatSpoken(row).contains(row.sets!!.substringBefore(" · ")))
+        assertTrue(threatSpoken(row, FoeSetsFixture.foes).contains(row.sets!!.substringBefore(" · ")))
+        // Live data knows places only: the row and TalkBack count the sets and give no share.
+        val live = FoeSetsFixture.foes.copy(usage = FoeSetsFixture.usage.copy(rankOnly = true))
+        assertNull(sharesText(row, live))
+        val spoken = threatSpoken(row, live)
+        assertFalse(spoken, "% of" in spoken)
+        assertTrue(spoken, setCountText(row.setCount!!) in spoken)
     }
 
     @Test fun vsMetaSaysWhichItemTurnsTheResult() {
@@ -87,6 +94,6 @@ class FoeSetsRowsTest {
         val rows = FoeSetsFixture.threats.rows
         rows.zipWithNext { a, b -> assertTrue("${a.foe}, ${b.foe}", a.level < b.level || a.level == b.level && a.trouble >= b.trouble) }
         assertTrue(rows.filter { it.level == app.pokihelp.feature.teams.ThreatLevel.DANGER }.all { it.trouble > 0 })
-        assertEquals("Score 88.1 → 90.0", fixScoreLine(app.pokihelp.core.domain.brain.MatchupFix(app.pokihelp.core.domain.brain.Change(0, app.pokihelp.core.domain.brain.ChangeKind.SET, "", "", "", "") { it }, "", null, 88.12, 90.04)))
+        assertEquals("88.1 → 90.0", "${oneDecimal(88.12)} → ${oneDecimal(90.04)}")
     }
 }

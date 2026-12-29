@@ -1,15 +1,17 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,29 +25,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Ability
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PinnedChoice
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.SelectRow
+import app.pokihelp.core.designsystem.components.SelectedRow
+import app.pokihelp.core.designsystem.components.drawnHeight
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.longPressAction
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.feature.teams.PickRow
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.valueInk
 
@@ -70,44 +79,43 @@ internal fun abilityLineSpoken(a: Ability, share: Double?): String = buildString
 }
 
 /**
- * A team member's ability (wave 4): one-tap chips for the species' abilities, and under them one line with what the chosen one
- * does (its short effect, shrinking then ending in "…") and its share of the Pokémon's sets. A long press on a chip shows that
- * ability's whole effect in the line, wrapped. With four abilities or more, or when the chips would not fit one row (360 dp at
- * large text), the chips become one select row that opens [AbilityPickSheet]. [recommended] wears a small star. [onPick] null
- * (a foe's set): the chosen ability and its line only, nothing to tap.
+ * A team member's ability (T10): one chip for each of the species' abilities, and under them one caption with what the chosen one does.
+ * A long press on a chip shows that ability's whole effect there, with its share of the Pokémon's sets and what [note] adds. With four
+ * abilities or more, or when the chips would not fit one row (360 dp at large text), the chips become one select row that opens
+ * [AbilityPickSheet], where [recommended] wears its star. [source]: whose numbers the shares are.
  */
 @Composable
 internal fun AbilityChooser(
-    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: ((String) -> Unit)?, modifier: Modifier = Modifier,
+    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit, modifier: Modifier = Modifier,
+    source: String? = null, note: (Ability) -> String? = { null },
 ) {
-    val t = MaterialTheme.pokiType
     var peek by rememberSaveable(abilities.map { it.id }) { mutableStateOf<String?>(null) }
     var sheet by rememberSaveable { mutableStateOf(false) }
     val chosen = abilities.firstOrNull { it.id == selected }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (onPick == null) chosen?.let { Text(it.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-        else ChipsOrSelect(
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ChipsOrSelect(
             abilityChipsAllowed(abilities.size),
             chips = {
-                LabelGroup(pixel = false) { // the editor's option chips are all the body face (see MostUsedChips)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                LabelGroup(pixel = false) {
+                    Row(Modifier.heightIn(min = 44.dp).drawnHeight(CHIP_LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         abilities.forEach { a ->
                             PixelFilterChip(
                                 a.name, a.id == selected, { peek = null; onPick(a.id) },
-                                Modifier.longPressAction(SHOW_ABILITY_EFFECT) { peek = if (peek == a.id) null else a.id },
-                                leading = if (a.id == recommended) { { RecommendedStar() } } else null, role = Role.RadioButton,
+                                Modifier.longPressAction(SHOW_ABILITY_EFFECT) { peek = if (peek == a.id) null else a.id }, role = Role.RadioButton,
                             )
                         }
                     }
                 }
             },
-            select = { AbilitySelectRow(chosen, a = recommended == selected) { sheet = true } },
+            select = { AbilitySelectRow(chosen) { sheet = true } },
         )
-        val shown = abilities.firstOrNull { it.id == peek } ?: chosen
-        shown?.let { a -> AbilityLine(a, share[a.id], open = a.id == peek) }
+        val open = abilities.firstOrNull { it.id == peek }
+        (open ?: chosen)?.let { a -> AbilityLine(a, share[a.id], open != null, source, if (open != null) note(a) else null) }
     }
-    if (sheet && onPick != null) AbilityPickSheet(abilities, selected, share, recommended, { onPick(it); sheet = false }) { sheet = false }
+    if (sheet) AbilityPickSheet(abilities, selected, share, recommended, { onPick(it); sheet = false }, { sheet = false }, source)
 }
+/** The chips' line, less than their 48dp targets. */
+private val CHIP_LINE = 44.dp
 
 /** The chip row when it fits the width on one line ([allowed]), else [select]: measured, never guessed. */
 @Composable
@@ -124,93 +132,95 @@ private fun ChipsOrSelect(allowed: Boolean, chips: @Composable () -> Unit, selec
 
 /** The small star on the recommended ability (most used, else the one that boosts most of its moves). */
 @Composable
-private fun RecommendedStar() = PixelIcon(PixelIcons.star, "Recommended", size = 16.dp, tint = LocalContentColor.current)
+private fun RecommendedStar() = PixelIcon(PixelIcons.starFilled, "Recommended", size = 16.dp, fine = false)
 
-/** The chosen ability as one 48 dp select row ("Rough Skin ▾") that opens the sheet; "Choose an ability" when none is. */
+/** The chosen ability as one select row ("Rough Skin ▾") that opens the sheet; "Choose an ability" when none is. */
 @Composable
-private fun AbilitySelectRow(chosen: Ability?, a: Boolean, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    PixelSurface(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).semantics { contentDescription = "Ability: ${chosen?.name ?: "none"}. Choose ability" },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (a) RecommendedStar()
-            FitText(chosen?.name ?: "Choose an ability", MaterialTheme.pokiType.body, Modifier.weight(1f), color = if (chosen != null) c.onSurface else c.onSurfaceVariant)
-            PixelIcon(PixelIcons.chevronDown, null)
-        }
-    }
-}
+private fun AbilitySelectRow(chosen: Ability?, onClick: () -> Unit) = SelectRow(
+    "Ability", chosen?.name ?: "Choose an ability", onClick,
+    Modifier.clearAndSetSemantics { contentDescription = "Ability: ${chosen?.name ?: "none"}. Choose ability"; role = Role.Button; onClick { onClick(); true } },
+    labelShown = false, empty = chosen == null,
+)
 
 /**
- * The line under the chips: the ability's short effect (one line; [open] after a long press: "Name: effect", wrapped) and its
- * share at the end. "Not in Champions yet" for one the game lacks.
+ * The caption under the chips: the ability's short effect ([open] after a long press: "Name: effect", whole, with its share and the
+ * [note]). "Not in Champions yet" for one the game lacks.
  */
 @Composable
-private fun AbilityLine(a: Ability, share: Double?, open: Boolean) {
+private fun AbilityLine(a: Ability, share: Double?, open: Boolean, source: String?, note: String?) {
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = abilityLineSpoken(a, share) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val text = if (a.desc.isEmpty()) a.name else a.desc
-            if (open) Text("${a.name}: ${a.desc.ifEmpty { "no description" }}", Modifier.weight(1f), style = t.body, color = muted)
-            else FitText(text, t.body, Modifier.weight(1f), color = muted)
-            share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection = false), maxLines = 1, softWrap = false) }
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = abilityLineSpoken(a, share) + (note?.let { " $it." } ?: "") }) {
+        val text = if (open) "${a.name}: ${a.desc.ifEmpty { "no description" }}" else shortEffect(a.desc).ifEmpty { a.name }
+        Text(text, Modifier.clearAndSetSemantics {}, style = t.caption, color = soft, maxLines = if (open) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+        if (open) listOfNotNull(share?.let { "${sharePercent(it)}% of its sets" }, source.takeIf { share != null }, note).takeIf { it.isNotEmpty() }?.let {
+            Text(it.joinToString(" · "), Modifier.clearAndSetSemantics {}, style = t.caption, color = soft)
         }
-        if (!a.champions) NotInChampionsNote(muted, Modifier.clearAndSetSemantics {}, text = "${a.name}: not in Champions yet")
+        if (!a.champions) NotInChampionsNote(soft, Modifier.clearAndSetSemantics {}, text = "${a.name}: not in Champions yet")
     }
 }
 
-/**
- * The ability sheet for a Pokémon with many abilities: the same frame as the item picker (search, the chosen one pinned, then
- * the rest, each with its one-line effect and its share). An ability is always needed, so the pinned block has no ×.
- */
+/** The ability pop-up (T17): the chosen one in ink, then the others, each with its whole effect, its share and the star on the best one. */
 @Composable
 internal fun AbilityPickSheet(
-    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit, onDismiss: () -> Unit,
-) = PickerDialog("Choose ability", onDismiss) { AbilityPickBody(abilities, selected, share, recommended, onPick) }
+    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit, onDismiss: () -> Unit, source: String? = null,
+) = PickerDialog("Choose ability", onDismiss) { AbilityPickBody(abilities, selected, share, recommended, onPick, source) }
+
+/** From this many abilities on, the list has a search. */
+internal const val ABILITY_SEARCH_FROM = 7
 
 /** [AbilityPickSheet]'s content without the sheet, so a preview can show it. */
 @Composable
-internal fun ColumnScope.AbilityPickBody(abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit) {
+internal fun ColumnScope.AbilityPickBody(abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit, source: String? = null) {
     var query by rememberSaveable { mutableStateOf("") }
     val rest = remember(abilities, selected, query) {
         filterByName(abilities.filter { it.id != selected }, query) { it.name }.sortedWith(compareBy({ !it.champions }, { -(share[it.id] ?: 0.0) }))
     }
-    val chosen = abilities.firstOrNull { it.id == selected }
-    PickerSheetBody(
-        PickerControls(query, { query = it }, "Search ${abilities.size} abilities"), listOf<Pair<String?, List<Ability>>>(null to rest),
-        { it.id }, noMatchText("ability", false),
-        pinned = {
-            chosen?.let { a ->
-                PinnedChoice("Chosen: " + abilityLineSpoken(a, share[a.id]), Modifier.padding(top = 4.dp, bottom = 8.dp)) { muted ->
-                    AbilityRowText(a, share[a.id], a.id == recommended, muted, onSelection = true)
+    if (abilities.size >= ABILITY_SEARCH_FROM) PixelSearchBar(query, { query = it }, "Search ${abilities.size} abilities", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+    LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).hideKeyboardOnDrag().selectableGroup(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        abilities.firstOrNull { it.id == selected }?.let { a ->
+            item(key = "chosen") {
+                SelectedRow(abilityRowSpoken(a, share[a.id], a.id == recommended), onClick = { onPick(a.id) }, padding = PaddingValues(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 10.dp)) {
+                    AbilityRowText(a, share[a.id], a.id == recommended, onSelection = true)
                 }
             }
-        },
-    ) { a ->
-        PickRow(false, { onPick(a.id) }, minHeight = 56.dp, spoken = abilityLineSpoken(a, share[a.id]), role = Role.RadioButton) { muted ->
-            AbilityRowText(a, share[a.id], a.id == recommended, muted, onSelection = false)
+        }
+        itemsIndexed(rest, key = { _, a -> a.id }) { i, a ->
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 55.dp).pixelClickable(role = Role.RadioButton) { onPick(a.id) }
+                    .clearAndSetSemantics { contentDescription = abilityRowSpoken(a, share[a.id], a.id == recommended); role = Role.RadioButton; this.selected = false; onClick { onPick(a.id); true } }
+                    .padding(top = 7.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) { AbilityRowText(a, share[a.id], a.id == recommended, onSelection = false) }
+            if (i < rest.lastIndex) PixelDivider()
+        }
+        if (source != null && share.isNotEmpty()) item(key = "source") { ShareCaption("Share of its sets · $source", Modifier.padding(top = 8.dp)) }
+        if (rest.isEmpty() && query.isNotBlank()) item(key = "empty") {
+            Text(noMatchText("ability", false), Modifier.padding(top = 16.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** An ability row's two lines: the name (star, share at the end), then its one-line effect. */
+/** An ability's row for TalkBack: the chooser's line, and whether it is the recommended one. */
+private fun abilityRowSpoken(a: Ability, share: Double?, recommended: Boolean): String = (if (recommended) "Recommended. " else "") + abilityLineSpoken(a, share)
+
+/** An ability row: the name with "★ Recommended" and its share at the end, then its effect, never cut. */
 @Composable
-private fun AbilityRowText(a: Ability, share: Double?, recommended: Boolean, muted: Color, onSelection: Boolean) {
+private fun AbilityRowText(a: Ability, share: Double?, recommended: Boolean, onSelection: Boolean) {
     val t = MaterialTheme.pokiType
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(a.name, t.body, Modifier.weight(1f, fill = false), color = if (a.champions) Color.Unspecified else muted, fontWeight = FontWeight.SemiBold)
-            if (recommended) RecommendedStar()
+    val soft = if (onSelection) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(a.name, Modifier.weight(1f, fill = false), style = t.cardTitle, color = if (a.champions) Color.Unspecified else soft)
+            if (recommended) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RecommendedStar()
+                Text("Recommended", style = t.caption, maxLines = 1, softWrap = false)
+            }
         }
-        share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection), maxLines = 1, softWrap = false) }
+        share?.let { Text("${sharePercent(it)}%", style = t.numberDense, fontWeight = FontWeight.SemiBold, color = if (onSelection) LocalContentColor.current else valueInk(false), maxLines = 1, softWrap = false) }
     }
-    if (!a.champions) NotInChampionsNote(muted)
-    else if (a.desc.isNotEmpty()) FitText(a.desc, t.body, color = muted)
+    if (!a.champions) NotInChampionsNote(soft)
+    if (a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = soft)
 }
 
 @Composable

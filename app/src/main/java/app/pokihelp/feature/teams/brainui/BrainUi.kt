@@ -1,19 +1,15 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.SlabDepth
-import app.pokihelp.core.designsystem.pixelSurface
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,25 +20,24 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.ranked.OneLineText
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.statusIcon
-import app.pokihelp.core.designsystem.art.PixelImage
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.Color
 
 /**
  * One reason, kept light (density pass): a 12dp tone icon (decorative: the text says it) and muted 14sp body text that wraps
@@ -54,7 +49,7 @@ fun ReasonLine(reason: Reason, modifier: Modifier = Modifier, oneLine: Boolean =
     val c = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         // Wave 3 item 7: the status system's own glyphs (no yellow warning sign, no blue info circle); a plain note has none.
-        if (reason.tone != Tone.INFO) StatusGlyph(reasonTone(reason.tone), Modifier.padding(top = 1.dp))
+        if (reason.tone != Tone.INFO) StatusMark(reasonTone(reason.tone), Modifier.padding(top = 1.dp))
         if (oneLine) OneLineText(reason.text, Modifier.weight(1f), MaterialTheme.pokiType.body, c.onSurfaceVariant)
         else Text(reason.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
@@ -66,29 +61,6 @@ internal fun reasonTone(tone: Tone): StatusTone = when (tone) {
     Tone.WARN -> StatusTone.WARN
     Tone.BAD -> StatusTone.BAD
     Tone.INFO -> StatusTone.NEUTRAL
-}
-
-/** The ink of a status tone: green, amber, red, or muted for neutral. */
-@Composable
-fun toneInk(tone: StatusTone): Color = when (tone) {
-    StatusTone.GOOD -> MaterialTheme.pokiColors.success
-    StatusTone.WARN -> MaterialTheme.pokiColors.warning
-    StatusTone.BAD -> MaterialTheme.colorScheme.error
-    StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-/**
- * The status system's glyph on its own (UI audit A5, wave 3 item 7): the check, the "!" or the triangle of [statusIcon], drawn flat
- * in the tone's ink, the same shapes the [StatusBadge] carries. A neutral note gets no glyph, only its space when [keepSpace].
- * Decorative unless [spoken] is given: the words beside it say the state.
- */
-@Composable
-fun StatusGlyph(tone: StatusTone, modifier: Modifier = Modifier, size: Dp = Dense.glyph, keepSpace: Boolean = false, spoken: String? = null) {
-    if (tone == StatusTone.NEUTRAL) {
-        if (keepSpace) Spacer(modifier.size(size))
-        return
-    }
-    PixelImage(statusIcon(tone), size, spoken, modifier, tint = toneInk(tone))
 }
 
 /** Up to [max] reasons, stacked tight. */

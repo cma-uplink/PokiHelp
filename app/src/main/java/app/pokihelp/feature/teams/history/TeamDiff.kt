@@ -1,11 +1,11 @@
 package app.pokihelp.feature.teams.history
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.displayName
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -122,13 +122,68 @@ fun dayLabel(at: Long, now: Long, zone: ZoneId): String {
 fun clockLabel(at: Long, zone: ZoneId, is24h: Boolean): String =
     DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm a", Locale.ENGLISH).format(Instant.ofEpochMilli(at).atZone(zone))
 
-/** What a history row leads with: the first change, else the oldest-version line, else the kind word. */
-fun versionTitle(changes: List<String>, isOldest: Boolean, kind: String): String =
-    changes.firstOrNull() ?: if (isOldest) "The oldest saved version" else kindWord(kind)
+/** One changed part as its old and new value ("Life Orb" to "Choice Scarf"); null stands for nothing there. [what]: the part, when the values alone don't say it. */
+data class DiffLine(val from: String?, val to: String?, val what: String? = null)
 
-/** "6:51 PM · Edited · + 3 more changes": the clock, the tag, and how many more changes there are. */
-fun versionLine(clock: String, tag: String, moreChanges: Int): String =
-    "$clock · $tag" + if (moreChanges > 0) " · + $moreChanges more ${if (moreChanges == 1) "change" else "changes"}" else ""
+/** A slot's changes as lines: a new move beside the one it took the place of, every other part with its old and new value. */
+fun diffLines(changes: List<Change>): List<DiffLine> {
+    val added = changes.filter { it.field == "move" && it.kind == ChangeKind.ADDED }.map { it.text }
+    val removed = changes.filter { it.field == "move" && it.kind == ChangeKind.REMOVED }.map { it.text }
+    val moves = (0 until maxOf(added.size, removed.size)).map { DiffLine(removed.getOrNull(it), added.getOrNull(it), "move") }
+    return changes.filter { it.field != "move" }.map { c ->
+        val stat = c.field.removeSuffix(" SP").takeIf { it != c.field }
+        fun value(v: String) = when { stat != null -> "$v $stat"; c.field == "shiny" -> if (v == "on") "Shiny" else "Not shiny"; else -> v }
+        when (c.kind) {
+            ChangeKind.ADDED -> DiffLine(null, c.text, c.field)
+            ChangeKind.REMOVED -> DiffLine(c.text, null, c.field)
+            ChangeKind.CHANGED -> c.text.split(ARROW, limit = 2).let { if (it.size == 2) DiffLine(value(it[0]), value(it[1]), c.field) else DiffLine(null, c.text, c.field) }
+        }
+    } + moves
+}
+
+private const val ARROW = " → "
+
+/**
+ * What one history row says a version changed, on one line: "Rillaboom: U-turn over Protect", "Garchomp: Choice Scarf, Jolly", "Added
+ * Pelipper, Archaludon"; more than that at once is "6 changes". Empty when nothing changed.
+ */
+fun changeLine(diff: TeamDiff): String {
+    val slots = diff.slots.map { it to diffLines(it.changes).let { l -> l.filterNot(::isPoints) + l.filter(::isPoints).take(1) } } // a spread is one change
+    val count = diff.team.size + slots.sumOf { it.second.size }
+    fun only(kind: ChangeKind) = diff.team.isEmpty() && diff.slots.all { s -> s.changes.singleOrNull()?.let { it.field == "Pokémon" && it.kind == kind } == true }
+    return when {
+        count == 0 -> ""
+        diff.slots.isNotEmpty() && only(ChangeKind.ADDED) -> "Added " + diff.slots.joinToString(", ") { it.name }
+        diff.slots.isNotEmpty() && only(ChangeKind.REMOVED) -> "Removed " + diff.slots.joinToString(", ") { it.name }
+        diff.slots.isEmpty() && diff.team.size == 1 -> diff.team.single().let { c ->
+            if (c.field == "note") "Notes ${c.text}" else c.text.split(ARROW, limit = 2).let { "${c.field.replaceFirstChar(Char::uppercase)}: ${it.last()}" }
+        }
+        diff.team.isEmpty() && slots.size == 1 && count <= 2 -> {
+            val (slot, lines) = slots.single()
+            val one = lines.singleOrNull()
+            if (one?.what == "Pokémon") "${one.to} over ${one.from}"
+            else "${slot.name}: " + (one?.let(::lineWords) ?: lines.joinToString(", ") { if (isPoints(it)) "Stat Points" else it.to ?: "no ${it.what}" })
+        }
+        else -> "$count changes"
+    }
+}
+
+private fun isPoints(l: DiffLine) = l.what?.endsWith(" SP") == true
+
+private fun lineWords(l: DiffLine): String = when {
+    isPoints(l) -> "Stat Points"
+    l.what == "kept moves" -> "keeps ${l.to}"
+    l.what == "shiny" -> l.to!!.lowercase()
+    l.from == null -> "added ${l.to}"
+    l.to == null -> "removed ${l.from}"
+    else -> "${l.to} over ${l.from}"
+}
+
+/** The row's words for a version: what it changed; the first one of all is the team as it was made or, past the limit, the oldest one left. */
+fun versionText(diff: TeamDiff?, kind: String): String = when {
+    diff == null -> if (kind == "opened") "Team made" else "The oldest saved version"
+    else -> changeLine(diff).ifEmpty { kindWord(kind) }
+}
 
 /** Consecutive groups of versions by their day label; the newest-first order is kept. */
 fun versionDays(versions: List<TeamVersion>, now: Long, zone: ZoneId): List<Pair<String, List<TeamVersion>>> {

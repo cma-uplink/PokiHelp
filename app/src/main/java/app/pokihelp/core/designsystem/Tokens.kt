@@ -36,6 +36,7 @@ object Dense {
     /** Segmented track height, a minimum; Pro 36. */
     val segmentTrack = 48.dp
     val glyph = 16.dp
+    /** The box of a bar glyph (Back, Search, the bell): the drawing in it is about 22dp. */
     val glyphButton = 24.dp
     /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */
     val emptyArt = 74.dp
@@ -50,13 +51,46 @@ object AppIconSize {
     val menu = 28.dp
     val tile = 24.dp
     val button = 20.dp
+    /** Beside a settings section's label, and in a tool tile. */
+    val section = 18.dp
+    /** A small glyph in a bar, 1dp to its cell (Undo, Full screen). */
+    val bar = 16.dp
 }
 
 /** The three sprite sizes: beside text, in a list row, as a card's hero. */
 object Sprites {
     val inline = 32.dp
     val row = 40.dp
+    /** The six in a team page's header. */
+    val party = 48.dp
     val hero = 56.dp
+}
+
+/** Compare's rows and columns (D15). */
+object CompareSizes {
+    /** Between its sections. */
+    val section = 20.dp
+    /** A stat's row, and a row with a badge or large numbers. */
+    val line = 24.dp
+    val tallLine = 32.dp
+    /** The damage list's type column, and what a badge adds to its words: its mark, gap and padding. */
+    val typeColumn = 108.dp
+    val badgeExtra = 36.dp
+    /** Between symbols and the words or numbers beside them. */
+    val gap = 6.dp
+}
+
+/** The picture viewer (D16). */
+object ViewerSizes {
+    /** The frame is never larger (tablets) or smaller. */
+    val maxFrame = 480.dp
+    val minFrame = 96.dp
+    /** The line of types over the frame, and its glyph for a missing picture. */
+    val typesLine = 32.dp
+    val glyph = 36.dp
+    val largeBar = 60.dp
+    /** A window lower than this has the controls beside the picture. */
+    val lowWindow = 360.dp
 }
 
 object Motion {

@@ -12,7 +12,6 @@ import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Part
-import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
@@ -21,13 +20,14 @@ import app.pokihelp.core.domain.brain.TAILWIND_FAST
 import app.pokihelp.core.domain.brain.TeamScorer
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.speedPlan
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * "Fits my team" 2.0 (spec 2026-12-24) on the owner's Trick Room team: Farigiraf (Trick Room), slot 2 empty, Clawitzer, Meganium,
@@ -142,22 +142,35 @@ class FitsMyTeamTest {
         assertNull(gapHits(mon("garchomp", "roughskin", "rockslide"), emptyList(), data, covMax).reason) // no team moves yet: no gaps to name
     }
 
-    @Test fun aRowShowsTwoGoodLinesThenItsWorstWarning() {
+    @Test fun aRowShowsOneReasonAndTheWhyPopUpTheRest() {
         val good1 = Reason("a", "A", 3.0, Tone.GOOD)
         val good2 = Reason("b", "B", 2.0, Tone.GOOD)
-        val good3 = Reason("c", "C", 1.0, Tone.GOOD)
         val warn = Reason("w", "W", -5.0, Tone.WARN)
-        assertEquals(listOf(good1, good2, warn), pickerNotes(listOf(good1, good2, good3, warn), 2))
-        assertEquals(listOf(good1, warn), pickerNotes(listOf(good1, good2, warn), 1)) // a small phone keeps the warning
-        assertEquals(listOf(good1), pickerNotes(listOf(good1), 2))
-        assertEquals("+1 form", formsLabel(1))
-        assertEquals("+2 forms", formsLabel(2))
-        // Every row of the owner's list: at most two good lines, then at most one warning, last.
+        assertEquals(good1, rowReason(listOf(good1, good2, warn)))
+        assertEquals(warn, rowReason(listOf(warn))) // a row that only costs says what
+        assertNull(rowReason(emptyList()))
+        assertEquals(listOf("W", "B"), whyLines(listOf(good1, good2, warn))) // the fall first, then what the row had no room for
+        assertEquals("1 more form", formsLabel(1))
+        assertEquals("2 more forms", formsLabel(2))
+        // Every row of the owner's list has at most two good notes and one warning, last.
         fitNumbers(brain, owner, 1, usage = shares) {}.forEach { (id, n) ->
             val warns = n.notes.count { it.tone == Tone.WARN || it.tone == Tone.BAD }
             assertTrue(id, n.notes.size - warns <= 2 && warns <= 1)
             if (warns == 1) assertTrue(id, n.notes.last().tone == Tone.WARN || n.notes.last().tone == Tone.BAD)
         }
+    }
+
+    @Test fun neighboursGiveDifferentReasonsAndEveryCostIsMarked() {
+        fun good(text: String) = Reason("k", text, 1.0, Tone.GOOD)
+        val warn = Reason("w", "Third weak to Ice", -2.0, Tone.WARN)
+        val rows = rowReasons(listOf("a" to listOf(good("Hits Fairy"), good("Fake Out")), "b" to listOf(good("Hits Fairy"), good("Slows foes"), warn), "c" to listOf(good("Hits Fairy")), "d" to listOf(warn), "e" to emptyList()))
+        assertEquals(RowReason("Hits Fairy", null), rows["a"])
+        assertEquals(RowReason("Slows foes", "Third weak to Ice"), rows["b"])
+        assertEquals(RowReason("Hits Fairy", null), rows["c"]) // nothing else to say: the same words again
+        assertEquals(RowReason("Third weak to Ice", "Third weak to Ice"), rows["d"])
+        assertEquals(RowReason(null, null), rows["e"])
+        // The pop-up then says the reason the row left out, not the one it shows.
+        assertEquals(listOf("Third weak to Ice", "Hits Fairy"), whyLines(listOf(good("Hits Fairy"), good("Slows foes"), warn), "Slows foes"))
     }
 
     @Test fun formsThatReadTheSameFoldIntoTheBestOne() {

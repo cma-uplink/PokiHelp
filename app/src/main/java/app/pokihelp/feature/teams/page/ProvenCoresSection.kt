@@ -2,14 +2,21 @@ package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -17,20 +24,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SkeletonPopUpBody
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Core
@@ -41,6 +55,7 @@ import app.pokihelp.core.domain.brain.provenCores
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.topTournamentTeams
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.teams.brainui.EngineApply
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,6 +80,9 @@ fun styleCores(file: TournamentFile?, data: GameData): List<StyleCores> {
         cores.firstOrNull()?.takeIf { it.of >= STYLE_MIN_TEAMS }?.let { StyleCores(s, it.of, cores) }
     }
 }
+
+/** Whether there is a core to start from: real results with enough teams for one style. Without them no way in is offered. */
+fun coresOffered(file: TournamentFile?, data: GameData): Boolean = topTournamentTeams(file, data, n = STYLE_MIN_TEAMS).size >= STYLE_MIN_TEAMS
 
 /** [all] without the cores holding a Pokémon of [banned], and without styles left empty. */
 internal fun coresAllowed(all: List<StyleCores>, banned: Set<String>): List<StyleCores> =
@@ -92,7 +110,7 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
     // A core with a Pokémon the user blocked is not a suggestion they want.
     val shown = remember(found, brain) { found?.first?.let { all -> coresAllowed(all, (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty()) } }
     PickerDialog(CORES_TITLE, onDismiss) {
-        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain) { core ->
+        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain, onClose = onDismiss) { core ->
             (brain as? DefaultTeamBrain)?.let { onPick(coreTeam(it, core)) }
         }
     }
@@ -100,47 +118,59 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
 
 /**
  * The dialog's content without the app, for screenshots: one line of styles (one choice; "+N ▾" for the rest), then the chosen style's
- * cores, most teams first, each "Farigiraf + Rillaboom" with "5 of 10 teams" (and its Mega), then what happens next and the [source].
+ * cores, most teams first. A tap on a core opens it in place with the one gold button. Under them the [source].
  */
 @Composable
-internal fun ProvenCoresBody(all: List<StyleCores>?, source: String?, data: GameData, enabled: Boolean = true, onPick: (Core) -> Unit) {
+internal fun ColumnScope.ProvenCoresBody(all: List<StyleCores>?, source: String?, data: GameData, enabled: Boolean = true, onClose: () -> Unit = {}, onPick: (Core) -> Unit) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         when {
-            all == null -> Text("Counting the tournament teams…", style = t.body, color = muted)
+            all == null -> SkeletonPopUpBody(onClose)
             all.isEmpty() -> Text("No tournament teams yet: cores need real results.", style = t.body, color = muted)
             else -> {
                 val current = all.firstOrNull { it.style.name == picked } ?: all.first()
                 CompactFilterRow(
-                    "Style",
-                    all.map { s -> FilterOption(s.style.label, s === current, { picked = s.style.name }, spoken = "${s.style.label}, ${s.teams} teams") },
-                    single = true,
+                    null, all.map { s -> FilterOption(s.style.label, s === current, { picked = s.style.name; open = null }, spoken = "${s.style.label}, ${s.teams} teams") },
+                    single = true, title = "Style",
                 )
-                Text("${current.style.label}: ${current.teams} teams", style = t.caption, color = muted)
-                current.cores.forEachIndexed { i, c ->
-                    if (i > 0) PixelDivider()
-                    CoreRow(c, data, enabled) { onPick(c) }
+                current.cores.forEach { c ->
+                    val key = c.ids.joinToString()
+                    CoreRow(c, data, open == key, enabled, { open = if (open == key) null else key }) { onPick(c) }
                 }
-                Text("Its usual sets go in; then Autofill or Fit team fills the rest.", style = t.caption, color = muted)
             }
         }
-        source?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        source?.let { Text(it, Modifier.padding(top = Spacing.sm), style = t.caption, color = muted) }
     }
 }
 
+/** One core: its Pokémon, how many top teams play it, and with [open] the button that starts a team from it, on a tone of its own. */
 @Composable
-private fun CoreRow(core: Core, data: GameData, enabled: Boolean, onClick: () -> Unit) {
+private fun CoreRow(core: Core, data: GameData, open: Boolean, enabled: Boolean, onOpen: () -> Unit, onPick: () -> Unit) {
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val names = core.ids.joinToString(" + ") { id -> displayName(data, core.megaForms[id] ?: id) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(enabled = enabled, role = Role.Button, onClickLabel = "Start a team from this core", onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(names, Modifier.weight(1f), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("${core.count} of ${core.of}", style = t.numberDense, color = muted)
-        PixelIcon(PixelIcons.chevronRight, null)
+    val c = MaterialTheme.colorScheme
+    val shown = core.ids.map { core.megaForms[it] ?: it }
+    val names = shown.joinToString(", ") { displayName(data, it) }
+    val sprites: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { shown.forEach { id -> data.speciesById[id]?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) } } }
+    }
+    val large = isLargeText()
+    Column(if (open) Modifier.fillMaxWidth().drawBehind { val over = 8.dp.toPx(); drawRect(c.surfaceContainer, Offset(-over, 0f), Size(size.width + 2 * over, size.height)) } else Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onOpen).padding(top = 8.dp, bottom = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(names, style = t.cardTitle)
+                Text("Counted in ${core.count} top teams", style = t.caption, color = c.onSurfaceVariant)
+                if (large) sprites()
+            }
+            if (!large) sprites()
+        }
+        if (open) EngineApply(onPick, Modifier.padding(bottom = 10.dp), label = "Start a team from this core", blocked = "Getting the sets ready".takeUnless { enabled })
+        PixelDivider()
     }
 }

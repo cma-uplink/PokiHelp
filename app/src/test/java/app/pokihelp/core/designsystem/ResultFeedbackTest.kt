@@ -14,7 +14,7 @@ import app.pokihelp.feature.meta.COPIED_MESSAGE
 import app.pokihelp.feature.meta.UNUSABLE_MESSAGE
 import app.pokihelp.feature.ranked.FULL_TOO_OLD
 import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
-import app.pokihelp.feature.teams.TOO_MUCH_SAVED
+import app.pokihelp.feature.backup.TOO_MUCH_SAVED
 import app.pokihelp.feature.teams.share.SCANNER_DOWNLOAD_FAILED
 import app.pokihelp.feature.teams.share.SHARE_FAILED
 import java.io.File
@@ -79,9 +79,9 @@ class ResultFeedbackTest {
         assertNotEquals(Feedback.Success, snackbarFeedback(plain("Saved calcs are full (50). Delete one first.")))
     }
 
-    @Test fun resultVisualsKeepM3Defaults() {
+    @Test fun aBarWithAnActionStaysLongerAndThenLeaves() {
         assertEquals(SnackbarDuration.Short, ResultVisuals("a", ResultKind.Neutral).duration)
-        assertEquals(SnackbarDuration.Indefinite, ResultVisuals("a", ResultKind.Neutral, actionLabel = "Undo").duration)
+        assertEquals(SnackbarDuration.Long, ResultVisuals("a", ResultKind.Neutral, actionLabel = "Undo").duration)
         assertFalse(ResultVisuals("a", ResultKind.Neutral).withDismissAction)
     }
 

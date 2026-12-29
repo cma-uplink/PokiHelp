@@ -1,7 +1,6 @@
 package app.pokihelp.feature.pro
 
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.LocalProMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -33,16 +33,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.AppIconSize
-import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.components.ToolTileWide
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -61,7 +63,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.mayShowPageBeside
 
 /** The hub's flags in one place, so [proHubSections] can be tested with any mix. */
 data class ProFlags(
@@ -69,25 +73,25 @@ data class ProFlags(
     val sheet: Boolean = SHEET_READY, val ranked: Boolean = RANKED_READY, val drills: Boolean = DRILLS_READY,
 )
 
-/** One hub row. [route] null: Team sheet, which first asks which team. [words]: extra search terms. */
+/** One tile of the hub: its name and one caption of at most 19 letters. [route] null: Team sheet, which first asks which team. [words]: extra search terms. */
 enum class ProTool(val title: String, val line: String, val route: String?, val words: String = "") {
-    CALC("Damage calc", "Damage and KO chances", Routes.CALC, "calculator"),
-    SPEED("Stat tiers", "Who outspeeds whom", Routes.SPEED, "speed tiers"),
-    TYPE_CHART("Type chart", "Type matchups", Routes.TYPE_CHART, "weakness effectiveness"),
-    COUNTERS("Counters", "Who beats a Pokémon", Routes.counters(), "checks threats"),
-    BEST_SIX("Best 6", "The strongest six for you", Routes.bestSix(), "best team"),
-    MY_POKEMON("My Pokémon", "The Pokémon you own", Routes.COLLECTION, "collection owned"),
-    MATCHUP("Find by matchup", "Pokémon that resist or hit types", Routes.matchFinder(emptyList()), "resist"),
-    RULES("Rules guide", "How doubles battles work", Routes.RULES, "mechanics status priority weather terrain"),
-    TRACKER("Battle tracker", "Track a live battle and narrow their sets", Routes.tracker()),
-    BOARD("Board", "Two against two: turn order and damage", Routes.BOARD, "sandbox doubles field priority turn order"),
-    OPTIMIZER("Spread optimizer", "Stat Points that meet your goals", Routes.optimizer()),
-    MASS_CALC("Vs the meta", "One Pokémon against the top threats", Routes.massCalc()),
-    KO_ODDS("KO odds", "KO chances over two turns", Routes.KO_ODDS),
-    TEAM_SHEET("Team sheet", "Print your team or a cheat sheet", null),
-    MATCH_LOG("Match log", "Log battles and see what works", Routes.matches()),
-    SEASONS("Season goals", "Set a rating goal and track it", Routes.SEASONS),
-    DRILLS("Train", "Daily quiz, speed, OHKO and lead drills", Routes.drills(), "quiz drills practice"),
+    CALC("Damage calc", "How much it does", Routes.CALC, "calculator"),
+    SPEED("Stat tiers", "Who is faster", Routes.SPEED, "speed tiers"),
+    TYPE_CHART("Type chart", "Weak and strong", Routes.TYPE_CHART, "weakness effectiveness"),
+    COUNTERS("Counters", "Who beats it", Routes.counters(), "checks threats"),
+    BEST_SIX("Best 6", "Builds your team", Routes.bestSix(), "best team"),
+    MY_POKEMON("My Pokémon", "What you own", Routes.COLLECTION, "collection owned"),
+    MATCHUP("Find by matchup", "Answers to a foe", Routes.matchFinder(emptyList()), "resist"),
+    RULES("Rules guide", "Clauses, effects", Routes.RULES, "mechanics status priority weather terrain"),
+    TRACKER("Battle tracker", "Notes while playing", Routes.tracker()),
+    BOARD("Board", "Two against two", Routes.BOARD, "sandbox doubles field priority turn order"),
+    OPTIMIZER("Spread optimizer", "SP for your goals", Routes.optimizer()),
+    MASS_CALC("Vs the meta", "Test the top 20", Routes.massCalc()),
+    KO_ODDS("KO odds", "Hits over two turns", Routes.KO_ODDS),
+    TEAM_SHEET("Team sheet", "Print or share", null),
+    MATCH_LOG("Match log", "Wins and losses", Routes.matches()),
+    SEASONS("Season goals", "How far you are", Routes.SEASONS),
+    DRILLS("Train", "Quiz and drills", Routes.drills(), "quiz drills practice"),
 }
 
 data class ProSection(val title: String, val tools: List<ProTool>)
@@ -136,20 +140,19 @@ fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
 @Composable
 fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, data: GameData? = null) {
     var pickTeam by rememberSaveable { mutableStateOf(false) }
-    val pro = LocalProMode.current // Pro mode keeps the hub tighter
-    val dense = LocalDenseTokens.current
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = 4.dp, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else 8.dp),
-    ) {
-        sections.forEach { s ->
-            Column(verticalArrangement = Arrangement.spacedBy(if (pro) dense.headerGap else 0.dp)) {
-                SectionHeader(s.title)
-                PixelCard {
-                    s.tools.forEachIndexed { i, tool ->
-                        if (i > 0) PixelDivider()
-                        ProToolRow(tool.meaning, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
-                    }
+    val open = { tool: ProTool -> tool.route?.let(onOpen) ?: run { pickTeam = true } }
+    val wide = LocalWidthClass.current == WidthClass.Expanded && mayShowPageBeside(LocalWidthClass.current, LocalWindowHeight.current)
+    // Large text on a narrow phone needs the whole width for a tool's name.
+    val columns = if (isLargeText() && LocalNarrowWindow.current) 1 else 2
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (wide) Spacing.xl else screenPadding()).padding(top = Spacing.xs, bottom = if (wide) Spacing.xl else Spacing.lg)) {
+        if (!wide) sections.forEachIndexed { i, s -> ToolSection(s, columns, open, Modifier.padding(top = if (i == 0) Spacing.xs else Rhythm.block)) }
+        else {
+            // The first group fills four columns; the small ones after it share a line, two columns each.
+            sections.firstOrNull()?.let { ToolSection(it, 4, open, Modifier.padding(top = Spacing.xs)) }
+            sections.drop(1).chunked(2).forEach { pair ->
+                Row(Modifier.padding(top = Rhythm.block), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    pair.forEach { ToolSection(it, 2, open, Modifier.weight(1f)) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -215,24 +218,17 @@ private fun TeamSheetEmptyRow(onClick: () -> Unit) {
     }
 }
 
-/** A whole-row 56dp button: 32dp glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
+/** One group: its label over its tiles, [columns] in a row, 8dp apart. */
 @Composable
-internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).pixelClickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // A 32dp column keeps titles aligned in Pro mode, where the glyph is the smaller tile size.
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            AppIcon(icon, null, size = if (LocalProMode.current) AppIconSize.tile else AppIconSize.header)
+private fun ToolSection(section: ProSection, columns: Int, onOpen: (ProTool) -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+    SectionLabel(section.title)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        section.tools.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                row.forEach { tool -> ToolTileWide(tool.meaning, tool.title, tool.line, { onOpen(tool) }, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
-            Text(line, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-        }
-        PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
     }
 }
 

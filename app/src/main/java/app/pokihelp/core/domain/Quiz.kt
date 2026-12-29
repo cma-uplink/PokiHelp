@@ -12,10 +12,10 @@ data class QuizQuestion(
     val explanation: String,
 )
 
-/** "½×" style, used in explanations. */
+/** "×½" style, used in explanations. */
 fun multiplierText(m: Double): String = when (m) {
-    0.0 -> "0×"; 0.25 -> "¼×"; 0.5 -> "½×"; 1.0 -> "1×"; 2.0 -> "2×"; 4.0 -> "4×"
-    else -> "$m×"
+    0.0 -> "×0"; 0.25 -> "×¼"; 0.5 -> "×½"; 1.0 -> "×1"; 2.0 -> "×2"; 4.0 -> "×4"
+    else -> "×$m"
 }
 
 fun dailyQuiz(data: GameData, epochDay: Long): QuizQuestion {

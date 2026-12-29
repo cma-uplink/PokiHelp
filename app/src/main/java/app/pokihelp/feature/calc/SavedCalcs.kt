@@ -1,6 +1,11 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.components.koBadgeBand
+import app.pokihelp.core.domain.damage.koWord
+import app.pokihelp.core.domain.damage.verdictKind
+import app.pokihelp.core.domain.displayName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -11,19 +16,18 @@ const val MAX_HISTORY = 30
 const val SAVE_CALC_FAILED = "Couldn't save the calc. Try again."
 const val DELETE_CALC_FAILED = "Couldn't delete the calc. Try again."
 
-/** One saved or recent calc (spec 2). No name: the title comes from the inputs, so a data update renames it correctly. */
+/** One saved or recent calc (spec 2). Its title comes from the inputs, so a data update renames it correctly, until the player gives it a [name]. */
 @Serializable
-data class SavedCalc(val id: String, val savedAt: Long, val inputs: CalcInputs)
+data class SavedCalc(val id: String, val savedAt: Long, val inputs: CalcInputs, val name: String? = null)
 
 /** Readable entries, newest first, plus raw entries this version can't read (kept, so a save never destroys them). */
 data class SavedCalcList(val entries: List<SavedCalc> = emptyList(), val unreadable: List<JsonElement> = emptyList())
 
 enum class SaveOutcome { SAVED, DUPLICATE, FULL }
 
-/** A row on the Saved tab. */
+/** A row on the Saved tab: both builds and what the hit does. [named]: the player's own title. */
 data class SavedCalcRow(
-    val id: String, val title: String, val subtitle: String, val inputs: CalcInputs,
-    val spriteId: String? = null, val type: String = "normal", // the attacker's sprite and first type, for the row's sprite slot
+    val id: String, val title: String, val subtitle: String, val inputs: CalcInputs, val range: String = "", val ko: String = "", val band: KoBand = KoBand.SURVIVES, val named: Boolean = false,
 )
 
 // Own Json, as LastCalc: defaults are written so a later change of a default never changes what a saved calc means.
@@ -68,19 +72,35 @@ fun restoreHistory(now: SavedCalcList, cleared: SavedCalcList): SavedCalcList {
     return SavedCalcList((now.entries + cleared.entries.filter { matchup(it.inputs) !in kept }).take(MAX_HISTORY))
 }
 
-/** Rows for the entries whose ids the data still has (ids only, cheap); the rest stay stored but hidden. */
-fun savedRows(list: SavedCalcList?, data: GameData): List<SavedCalcRow> = list?.entries.orEmpty().mapNotNull { e ->
-    withKnownIds(e.inputs, data)?.let {
-        val attacker = data.speciesById.getValue(it.attacker.speciesId)
-        SavedCalcRow(e.id, calcTitle(it, data), calcSubtitle(it, data), it, attacker.spriteId, attacker.types.firstOrNull()?.lowercase() ?: "normal")
+/** The saved list with [id] called [name]; a blank name brings the made one back. Null when there is no such calc. */
+fun renamed(list: SavedCalcList, id: String, name: String): SavedCalcList? =
+    if (list.entries.none { it.id == id }) null else list.copy(entries = list.entries.map { if (it.id == id) it.copy(name = name.trim().take(MAX_CALC_NAME).ifEmpty { null }) else it })
+
+const val MAX_CALC_NAME = 60
+
+/** Rows for the entries whose ids the data still has; the rest stay stored but hidden. [recent]: titles name the move too. Works out every hit: call it off the main thread. */
+fun savedRows(list: SavedCalcList?, data: GameData, recent: Boolean = false): List<SavedCalcRow> = list?.entries.orEmpty().mapNotNull { e ->
+    withKnownIds(e.inputs, data)?.takeIf { it.attacker.moveId != null }?.let {
+        val hit = damageOf(data, it)
+        val ko = koOf(hit, it.defender.item == "sitrusberry")
+        SavedCalcRow(
+            e.id, e.name ?: calcTitle(it, data, recent), calcSubtitle(it, data), it, formatRange(hit.minPercent, hit.maxPercent), koWord(ko, uses = hit.hits.size > 1, immune = hit.effectiveness == 0.0),
+            koBadgeBand(verdictKind(ko), ko?.hits), named = e.name != null,
+        )
     }
 }
 
-/** "Garchomp Earthquake vs Incineroar". */
-fun calcTitle(i: CalcInputs, data: GameData): String =
-    "${data.speciesById.getValue(i.attacker.speciesId).name} ${data.movesById.getValue(i.attacker.moveId!!).name} vs " +
-        data.speciesById.getValue(i.defender.speciesId).name
+/** "Garchomp into Incineroar"; [withMove]: "Garchomp Dragon Claw into Garchomp". */
+fun calcTitle(i: CalcInputs, data: GameData, withMove: Boolean = false): String {
+    fun name(s: Side) = displayName(data.speciesById.getValue(s.speciesId))
+    return name(i.attacker) + (if (withMove) " ${data.movesById.getValue(i.attacker.moveId!!).name}" else "") + " into ${name(i.defender)}"
+}
 
-/** "Adamant \u00b7 Life Orb \u2192 Impish \u00b7 Sitrus Berry". */
-fun calcSubtitle(i: CalcInputs, data: GameData): String =
-    "${i.attacker.nature.displayName} \u00b7 ${itemName(data, i.attacker.item)} \u2192 ${i.defender.nature.displayName} \u00b7 ${itemName(data, i.defender.item)}"
+/** "Life Orb Adamant vs Sitrus Impish": each side's item in short, then its nature. */
+fun calcSubtitle(i: CalcInputs, data: GameData): String = "${buildWords(i.attacker, data)} vs ${buildWords(i.defender, data)}"
+
+private fun buildWords(s: Side, data: GameData): String = listOfNotNull(shortItem(data, s), s.nature.displayName).joinToString(" ")
+
+/** "Sitrus", "Scarf", "Life Orb"; null for no item and for a Mega's own stone, which its name says. */
+private fun shortItem(data: GameData, s: Side): String? =
+    if (s.item == null || isOwnMegaStone(data, s.item, data.speciesById.getValue(s.speciesId))) null else itemName(data, s.item).removeSuffix(" Berry").removePrefix("Choice ")

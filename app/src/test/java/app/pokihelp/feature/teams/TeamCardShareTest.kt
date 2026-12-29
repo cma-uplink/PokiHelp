@@ -10,11 +10,11 @@ class TeamCardShareTest {
     private val source = File("src/main/java/app/pokihelp/feature/teams/TeamsScreen.kt").readText()
 
     @Test fun theLongPressOffersTheFullShareSheet() {
-        assertTrue(source.contains("SheetAction(\"Share\", ShareIcons.share"))
-        assertTrue(source.contains("SheetAction(\"Share picture\", ShareIcons.image")) // the app's own team card, one tap
+        assertTrue(source.contains("SheetAction(\"Share\", Glyphs.external.icon) { onShare(id) }"))
+        assertTrue(source.contains("SheetAction(\"Share picture\", Glyphs.picture.icon) { onSharePicture(id) }")) // the app's own team card, one tap
         assertFalse(source.contains("SheetAction(\"Export\""))
         assertTrue(source.contains("TeamEditorWithShare(team, data, say)"))
-        assertTrue(source.contains("ActionSheet(\"Share \${team.name.ifBlank { \"team\" }}\", shareActions("))
+        assertTrue(source.contains("ActionSheet(\"Share\", shareActions("))
     }
 
     @Test fun shareActionsKeepEveryWayToShare() {

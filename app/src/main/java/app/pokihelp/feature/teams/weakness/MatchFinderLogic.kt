@@ -6,27 +6,39 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TopThreats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.multiplier
-import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.meta.liveHeaderText
+import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.abilityTypeModifier
+import app.pokihelp.feature.teams.countersAgainst
+import app.pokihelp.feature.teams.defaultBuild
+import app.pokihelp.feature.teams.threatOf
+import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.feature.teams.usageSourceLabel
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.round
+import kotlinx.serialization.Serializable
 
 /** The finder's modes; [arg] is the route's `mode` value; [phrase] fills the sentence "Show Pokémon that [phrase] …". */
-enum class FinderMode(val arg: String, val phrase: String, val detail: String) {
-    RESIST("resist", "resist", "Take ½ damage or less (immune counts)"),
-    IMMUNE("immune", "are immune to", "Take no damage"),
-    WEAK("weak", "are weak to", "Take ×2 damage or more");
+enum class FinderMode(val arg: String, val phrase: String) {
+    RESIST("resist", "resist"),
+    IMMUNE("immune", "are immune to"),
+    /** Its own types hit every chosen type for ×2. */
+    HIT("hit", "hit hard"),
+    WEAK("weak", "are weak to");
 
     fun matches(m: Double): Boolean = when (this) {
         RESIST -> m <= 0.5
         IMMUNE -> m == 0.0
-        WEAK -> m >= 2.0
+        HIT, WEAK -> m >= 2.0
     }
 
     companion object {
@@ -42,42 +54,36 @@ const val FINDER_MAX_TYPES = 4
 fun knownTypes(types: List<String>): List<String> =
     types.mapNotNull { t -> ALL_TYPES.firstOrNull { it.equals(t.trim(), ignoreCase = true) } }.distinct()
 
-/** The types blank: "Ground", "Fire, Water" (the sentence puts "all of:" before two or more); nothing picked: "pick types". */
-fun typesPhrase(types: List<String>): String = if (types.isEmpty()) "pick types" else types.joinToString(", ")
+/** The types blank: "Ground", "Fire, Water" ; nothing picked: "Any type". */
+fun typesPhrase(types: List<String>): String = if (types.isEmpty()) "Any type" else types.joinToString(", ")
 
 /**
- * One match: the multiplier from each selected type, the ability's name when the match needs it, and the types whose
+ * One match: the multiplier from each selected type (in [FinderMode.HIT] what it does to that type), the ability's name when the match needs it, and the types whose
  * multiplier that ability changed.
  */
 data class FinderRow(
     val species: Species, val multipliers: List<Pair<String, Double>>, val ability: String?, val owned: Boolean,
     val changed: Set<String> = emptySet(),
+    /** Its place in the usage at hand; null when it is not in it. */
+    val rank: Int? = null,
+    /** Its own type that hits the picked Pokémon for ×4, when that is why it is here. */
+    val hitsBack: String? = null,
+    /** The move that knocks the picked Pokémon out in one hit before it falls itself, by the damage calc. */
+    val knocksOut: String? = null,
 )
-
-/** One result group: every row whose deciding multiplier is [multiplier]. */
-data class FinderGroup(val multiplier: Double, val rows: List<FinderRow>)
 
 /** An odd ability product (Dry Skin's ×2.5, Heatproof's ×⅛) as the nearest standard step: ×0, ¼, ½, 1, 2 or 4. */
 fun snapMultiplier(m: Double): Double = if (m <= 0.0) 0.0 else 2.0.pow(round(log2(m)).coerceIn(-2.0, 2.0))
 
 /** The multiplier that decides how well a row matches: its weakest resist, or its mildest weakness (snapped to a standard step). */
 fun matchStrength(row: FinderRow, mode: FinderMode): Double =
-    snapMultiplier(if (mode == FinderMode.WEAK) row.multipliers.minOf { it.second } else row.multipliers.maxOf { it.second })
+    snapMultiplier(if (mode == FinderMode.WEAK || mode == FinderMode.HIT) row.multipliers.minOf { it.second } else row.multipliers.maxOf { it.second })
 
-/** Rows grouped by [matchStrength], best match first (immune, ¼, ½; or ×4, ×2); rows keep their order inside a group. */
-fun groupFinderRows(rows: List<FinderRow>, mode: FinderMode): List<FinderGroup> =
-    rows.groupBy { matchStrength(it, mode) }.entries
-        .sortedBy { (m, _) -> if (mode == FinderMode.WEAK) -m else m }
-        .map { (m, rs) -> FinderGroup(m, rs) }
-
-/** A group's heading word. */
-fun groupTitle(m: Double): String = when {
-    m == 0.0 -> "Immune"
-    m < 0.5 -> "Double resist"
-    m < 1.0 -> "Resist"
-    m <= 2.0 -> "Weak"
-    else -> "Very weak"
-}
+/** Owned first when asked, then the most used, then the best match, then the highest base stat total. */
+private fun finderOrder(mode: FinderMode, ownedFirst: Boolean) = compareBy<FinderRow>(
+    { ownedFirst && !it.owned }, { it.rank ?: Int.MAX_VALUE }, { if (mode == FinderMode.WEAK || mode == FinderMode.HIT) -matchStrength(it, mode) else matchStrength(it, mode) },
+    { -it.species.baseStats.total }, { it.species.num }, { it.species.name },
+)
 
 private fun phrase(type: String, raw: Double): String = snapMultiplier(raw).let { m ->
     when {
@@ -88,7 +94,7 @@ private fun phrase(type: String, raw: Double): String = snapMultiplier(raw).let 
     }
 }
 
-/** Why a row matches: "Levitate: immune to Ground", then the typing's part ("Water/Electric: resists Steel ×½"). */
+/** Why a row matches, in full for TalkBack: "Levitate: immune to Ground", then the typing's part ("Water/Electric: resists Steel ×½"). */
 fun finderReason(row: FinderRow): String {
     val (byAbility, byTyping) = row.multipliers.partition { it.first in row.changed }
     return listOfNotNull(
@@ -97,17 +103,53 @@ fun finderReason(row: FinderRow): String {
     ).joinToString(" · ")
 }
 
+/** Why a row matches, short enough for its line: "Immune to Ground, ×½ Fairy", "Levitate, ×½ Fairy", "Ground hits it for ×2". */
+fun finderWhy(row: FinderRow, mode: FinderMode): String {
+    if (mode == FinderMode.HIT) return row.multipliers.joinToString(", ") { (t, m) -> "${timesText(snapMultiplier(m))} on $t" }
+    val parts = row.multipliers.mapIndexed { i, (type, raw) ->
+        val m = snapMultiplier(raw)
+        when {
+            type in row.changed && row.ability != null -> row.ability + if (m == 0.0) "" else " (${timesText(m)} $type)"
+            m == 0.0 -> if (i == 0) "Immune to $type" else "immune to $type"
+            i > 0 -> "${timesText(m)} $type"
+            m < 1.0 -> "Resists $type ${timesText(m)}"
+            else -> "Weak to $type ${timesText(m)}"
+        }
+    }
+    return parts.distinct().joinToString(", ")
+}
+
+/** The same for an answer to one Pokémon, whose own types are [stab]: "Earthquake OHKOs it", "Immune to both its types", "Resists Fighting", "Psychic hits it for ×4". */
+fun answerWhy(row: FinderRow, stab: List<String>): String {
+    row.knocksOut?.let { return "$it OHKOs it" }
+    row.hitsBack?.let { return "$it hits it for ×4" }
+    val softer = row.multipliers.filter { it.second < 1.0 }
+    val own = softer.filter { it.first in stab }
+    val immune = own.filter { it.second == 0.0 }.map { it.first }
+    val by = row.ability?.let { " ($it)" }.orEmpty()
+    return when {
+        immune.size == 2 -> "Immune to both its types$by"
+        immune.isNotEmpty() -> "Immune to ${immune.single()}$by"
+        own.isNotEmpty() -> "Resists ${own.joinToString(" and ") { it.first }}$by"
+        else -> "Resists ${softer.joinToString(", ") { it.first }}$by"
+    }
+}
+
 /**
  * Species that take the mode's multiplier from every one of [types]. With [countAbilities], one of the species' own
  * abilities may make the match (a Pokémon has one ability in battle, so the same ability must do it for every type);
  * an ability that changes nothing is preferred, so an ability shows only when it is needed. No types: no rows.
- * Order: owned first when [ownedFirst], then highest base stat total, then dex number.
+ * Order: owned first when [ownedFirst], then the most used ([ranks], by species id), the best match and the base stat total.
  */
 fun findByMatchup(
     data: GameData, roster: List<Species>, types: List<String>, mode: FinderMode, countAbilities: Boolean,
-    owned: Set<String>, ownedFirst: Boolean,
+    owned: Set<String>, ownedFirst: Boolean, ranks: Map<String, Int> = emptyMap(),
 ): List<FinderRow> {
     if (types.isEmpty()) return emptyList()
+    if (mode == FinderMode.HIT) return roster.mapNotNull { sp ->
+        val ms = types.map { t -> t to sp.types.maxOf { own -> multiplier(data.typeChart, own, listOf(t)) } }
+        if (ms.all { mode.matches(it.second) }) FinderRow(sp, ms, null, ownedKey(sp) in owned, rank = ranks[sp.id]) else null
+    }.sortedWith(finderOrder(mode, ownedFirst))
     val rows = roster.mapNotNull { sp ->
         val byType = types.map { multiplier(data.typeChart, it, sp.types) }
         val options = if (countAbilities) abilityIds(sp).map { a -> a to types.mapIndexed { i, t -> byType[i] * (abilityTypeModifier(a, t, byType[i]) ?: 1.0) } } else emptyList()
@@ -115,9 +157,65 @@ fun findByMatchup(
             ?: (null to byType).takeIf { !countAbilities && byType.all(mode::matches) } ?: return@mapNotNull null
         val needed = abilityId?.takeIf { ms != byType }?.let { data.abilitiesById[it]?.name ?: it }
         val changed = if (needed == null) emptySet() else types.filterIndexed { i, _ -> ms[i] != byType[i] }.toSet()
-        FinderRow(sp, types.zip(ms), needed, ownedKey(sp) in owned, changed)
+        FinderRow(sp, types.zip(ms), needed, ownedKey(sp) in owned, changed, ranks[sp.id])
     }
-    return rows.sortedWith(compareBy({ ownedFirst && !it.owned }, { -it.species.baseStats.total }, { it.species.num }, { it.species.name }))
+    return rows.sortedWith(finderOrder(mode, ownedFirst))
+}
+
+/** What the damage calc and the usage add to the answers to one Pokémon: its [mainType] and the [moves] that knock it out, by species id. */
+data class FoeFacts(val mainType: String? = null, val moves: Map<String, String> = emptyMap())
+
+/**
+ * Who answers [foe]: every Pokémon that resists all it hits with ([types]), every one that resists its main attack ([FoeFacts.mainType]) and
+ * is not weak to its other own type, every one whose own type hits it for ×4 and that takes no more than ×1 from the foe's own types, and
+ * every one that knocks it out in one hit first ([FoeFacts.moves]).
+ */
+fun answersTo(
+    data: GameData, roster: List<Species>, foe: Species, types: List<String>, countAbilities: Boolean, owned: Set<String>, ownedFirst: Boolean, ranks: Map<String, Int>,
+    facts: FoeFacts = FoeFacts(),
+): List<FinderRow> {
+    val found = LinkedHashMap<String, FinderRow>()
+    fun add(rows: List<FinderRow>) = rows.forEach { if (it.species.id != foe.id) found.getOrPut(it.species.id) { it } }
+    add(findByMatchup(data, roster, types, FinderMode.RESIST, countAbilities, owned, ownedFirst, ranks))
+    // Taking the type away under "Hits with" takes its answers away too.
+    facts.mainType?.takeIf { it in types }?.let { main ->
+        val other = foe.types.filter { it != main }
+        add(findByMatchup(data, roster, listOf(main), FinderMode.RESIST, countAbilities, owned, ownedFirst, ranks).filter { r -> other.none { multiplier(data.typeChart, it, r.species.types) > 1.0 } })
+    }
+    fun plain(sp: Species, hitsBack: String?) = FinderRow(sp, foe.types.map { it to multiplier(data.typeChart, it, sp.types) }, null, ownedKey(sp) in owned, rank = ranks[sp.id], hitsBack = hitsBack)
+    add(roster.mapNotNull { sp ->
+        if (sp.id in found || foe.types.any { multiplier(data.typeChart, it, sp.types) > 1.0 }) return@mapNotNull null
+        sp.types.firstOrNull { multiplier(data.typeChart, it, foe.types) >= 4.0 }?.let { plain(sp, it) }
+    })
+    add(roster.filter { it.id in facts.moves }.map { plain(it, null) })
+    return found.values.map { it.copy(knocksOut = facts.moves[it.species.id]) }.sortedWith(finderOrder(FinderMode.RESIST, ownedFirst))
+}
+
+/** [id]'s most used real set, from the usage itself, else from its Smogon fallback; null when neither has one. */
+private fun realSet(data: GameData, best: BestUsage, id: String): TeamSlot? =
+    listOfNotNull(best, best.fallback).firstNotNullOfOrNull { b -> usageMon(b.format, id)?.let { topSet(it, data) }?.takeIf { s -> s.moves.any { it != null } } }
+
+/** The type of [foe]'s most used damaging move of its own types; null when its moves are not known. */
+fun mainAttackType(data: GameData, foe: Species, best: BestUsage): String? =
+    listOfNotNull(best, best.fallback).firstNotNullOfOrNull { b ->
+        usageMon(b.format, foe.id)?.moves.orEmpty().sortedByDescending { it.p }.mapNotNull { data.movesById[it.id] }.firstOrNull { it.category != "Status" && it.type in foe.types }?.type
+    }
+
+/** The set of [foe] the answers are worked out against. */
+fun foeSet(data: GameData, foe: Species, best: BestUsage): TeamSlot = realSet(data, best, foe.id) ?: defaultBuild(data, foe)
+
+/**
+ * The ranked Pokémon that surely knock [foe] out in one hit with their most used set and win the duel ([countersAgainst]): the move's name
+ * by species id. A Mega counts under its own id. [checkCancel] runs once per Pokémon.
+ */
+fun knockOuts(data: GameData, foe: TeamSlot, best: BestUsage, doubles: Boolean, checkCancel: () -> Unit = {}): Map<String, String> {
+    val threat = threatOf(data, foe) ?: return emptyMap()
+    val slots = best.format?.pokemon.orEmpty().mapNotNull { m -> checkCancel(); realSet(data, best, m.id) }.distinct()
+    return countersAgainst(data, slots, threat, doubles, checkCancel).mapNotNull { r ->
+        val hit = r.dealt ?: return@mapNotNull null
+        val sure = r.matchup == Matchup.WINS && hit.catch == null && hit.ko?.let { it.hits == 1 && it.chance >= SURE_KO } == true
+        if (sure) r.species.id to hit.move.name else null
+    }.toMap()
 }
 
 /** Most-used damaging moves whose types join the attack types. */
@@ -166,14 +264,11 @@ fun finderSuggestions(top: TopThreats, count: Int = FINDER_SUGGESTIONS): FinderS
 /** The advanced view (the sentence with its blanks) opens when types come with the route or the Dex entry asks for it ("1"). */
 fun initialAdvanced(types: List<String>, advancedArg: String?): Boolean = knownTypes(types).isNotEmpty() || advancedArg == "1"
 
-/** Rows split for the results: those the player owns first when [ownedFirst] (the "From your teams" section), then the rest. */
-fun splitOwned(rows: List<FinderRow>, ownedFirst: Boolean): Pair<List<FinderRow>, List<FinderRow>> =
-    if (ownedFirst) rows.partition { it.owned } else emptyList<FinderRow>() to rows
-
 /** Where a picked Pokémon's attack types came from. */
 enum class PickBasis { LOADING, TYPES_ONLY, WITH_MOVES }
 
 /** The Pokémon the player asked about; [source] is the usage line behind its moves, set only for [PickBasis.WITH_MOVES]. */
+@Serializable
 data class FinderPick(val speciesId: String, val basis: PickBasis, val source: String? = null)
 
 /**

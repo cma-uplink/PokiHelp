@@ -1,9 +1,15 @@
 package app.pokihelp.feature.tracker
 
-import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.data.pro.versionKey
+import app.pokihelp.feature.teams.share.decodeTeamCode
+import app.pokihelp.core.domain.rankByName
+import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.matchRank
+import app.pokihelp.core.domain.inDex
+import app.pokihelp.core.domain.isDirect
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.confidenceOf
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
@@ -11,15 +17,12 @@ import app.pokihelp.core.data.pro.Reveal
 import app.pokihelp.core.data.pro.teamHash
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.core.domain.pro.Action
 import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.LiveHit
-import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.MoveGuess
 import app.pokihelp.core.domain.pro.SpeedRange
 import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.cappedChance
-import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.teams.NO_ABILITY_NOTE
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
@@ -33,15 +36,6 @@ fun pct(p: Double): String = when {
     p > 0.995 -> ">99%"
     else -> "${(p * 100).roundToInt()}%"
 }
-
-/**
- * How sure a guess is, in one word that goes with its percent, judged on the percent shown (so "90%" never reads "likely").
- * Usage-based guesses are never called sure.
- */
-fun sureWord(p: Double): String = confidenceOf(p).word
-
-/** "46% (maybe)". */
-fun guess(p: Double): String = "${pct(p)} (${sureWord(p)})"
 
 fun name(data: GameData, speciesId: String?): String = speciesId?.let { displayName(data, it) } ?: ""
 fun moveName(data: GameData, id: String): String = data.movesById[id]?.name ?: id
@@ -59,38 +53,11 @@ const val NO_USAGE_TEXT = "No usage data yet: wide guesses from its abilities an
 /** Put in a short phrase to keep it on one line; only where the line is sure to be wide enough. */
 const val NBSP = '\u00A0'
 
-/** [sureWord] for the best of several guesses: it is still the likeliest one, so a low share reads "unsure", never "unlikely". */
-fun topWord(p: Double): String = sureWord(p).let { if (it == "unlikely") "unsure" else it }
-
-/** "42% maybe" for a top guess. */
-fun topGuessText(p: Double): String = "${pct(p)} ${topWord(p)}"
-
-/**
- * What a tile or row shows for an item: [id] for its picture (null = none), [name], and [note]: "seen", "gone now" or "42% maybe".
- * [guessed]: a guess, not something seen.
- */
-data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false, val sure: Double? = null) {
-    /** A guess's percent alone, for a narrow column: "42%". */
-    val percent: String? get() = if (guessed) note.substringBefore(' ') else null
-}
-
-fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = itemRead(data, belief.itemShares(), facts, gone)
-
-/** [itemRead] from item shares worked out already ([OppRead.itemShares]). */
-fun itemRead(data: GameData, shares: List<Weighted<String?>>, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
-    facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
-    gone -> ItemRead(null, "Item gone", "not seen")
-    else -> shares.first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true, sure = it.p) }
-}
-
 /** The guesses worth listing: 5% or more, at most [max], always the first. */
 fun <T> shownShares(shares: List<Weighted<T>>, max: Int = 4): List<Weighted<T>> = shares.filter { it.p >= 0.05 }.take(max).ifEmpty { shares.take(1) }
 
 /** "63-112", or one number once only one Speed fits. */
 fun speedRangeText(r: SpeedRange): String = if (r.min == r.max) "${r.min}" else "${r.min}-${r.max}"
-
-/** "Top guess 70: 22% unsure"; with one Speed left, only how sure it is. */
-fun speedNote(r: SpeedRange): String = if (r.min == r.max) topGuessText(r.likelyP) else "Top guess ${r.likely}: ${topGuessText(r.likelyP)}"
 
 /** Revealed moves first, then the likeliest others (30% or more), four in all unless more were seen. */
 fun shownMoves(belief: Belief): List<MoveGuess> {
@@ -98,49 +65,8 @@ fun shownMoves(belief: Belief): List<MoveGuess> {
     return seen + belief.moves.filter { !it.revealed && it.p >= 0.3 }.sortedByDescending { it.p }.take((4 - seen.size).coerceAtLeast(0))
 }
 
-/** "43-51%", with a "+" when another likely set does more ([LiveHit.max]). */
-fun damageText(h: LiveHit): String = "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%" + if (h.max.roundToInt() > h.likelyMax.roundToInt()) "+" else ""
-
-/** A KO chance under this gives way to how many hits it takes. */
-const val KO_SHOWN = 0.05
-
 /** "46%", or "likely" / ">90%" when only some of their sets were worked out ([cappedChance]). */
 fun koWords(h: LiveHit): String = cappedChance(h.koChance, h.share) ?: pct(h.koChance)
-
-/** "KO 46%": no second word that could contradict it. Null when a KO this hit is too unlikely to lead with. */
-fun koText(h: LiveHit): String? = if (h.koChance >= KO_SHOWN) "KO ${koWords(h)}" else null
-
-/** How many of this hit KO the likeliest set from its HP now: "1 hit", "2 hits", "2-3 hits", "5+ hits". */
-fun hitsText(h: LiveHit): String = hitsText(h.fewestHits, h.mostHits)
-
-/** [hitsText] for an answer of [app.pokihelp.core.domain.pro.live.hitsToKo]. */
-fun hitsText(fewest: Int, most: Int): String = when {
-    most >= MANY_HITS -> "$fewest+ hits"
-    fewest == most -> if (most == 1) "1 hit" else "$most hits"
-    else -> "$fewest-$most hits"
-}
-
-/** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
-data class FirstRead(val who: String, val percent: String, val confidence: Confidence?) {
-    /** The confidence in words ("very likely"); empty for a coin flip. */
-    val word: String get() = confidence?.word.orEmpty()
-}
-
-fun firstRead(theyFirst: Double): FirstRead {
-    val mine = 1 - theyFirst
-    return when {
-        pct(mine) == "50%" -> FirstRead("Even", "50%", null)
-        mine > 0.5 -> FirstRead("You first", pct(mine), confidenceOf(mine))
-        else -> FirstRead("Foe first", pct(theyFirst), confidenceOf(theyFirst))
-    }
-}
-
-/** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO in 2 hits." */
-fun hitSpoken(data: GameData, who: String, h: LiveHit?): String {
-    if (h == null) return "$who: no damaging move known."
-    val wide = if (damageText(h).endsWith("+")) ", up to ${h.max.roundToInt()}% with other sets" else ""
-    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)?.let { "$it this hit" } ?: "KO in ${hitsText(h)}"}${if (h.charges) ", charges first" else ""}."
-}
 
 /** A field effect in a word or two: "Sun", "Grassy Terrain", "Your Tailwind", "Their Reflect". */
 fun fieldName(k: FieldKey, value: String): String {
@@ -160,16 +86,6 @@ fun fieldSummary(read: TrackerRead): String =
     else read.field.keys.sortedBy { it.ordinal }.let { keys ->
         keys.joinToString(" · ") { "${fieldName(it, read.field.getValue(it).value)} ${read.turnsLeft(it)}".replace(' ', NBSP) } +
             if (keys.all { read.turnsLeft(it) == 1 }) " turn left" else " turns left"
-    }
-
-/** "Garchomp: Rock Slide · Incineroar: Fake Out → Floette". [mine]/[theirs]: names by position, [bench]: names by bench index. */
-fun actionsLine(data: GameData, actions: List<Action>, mine: List<String>, theirs: List<String>, bench: List<String>): String =
-    actions.joinToString(" · ") { a ->
-        val who = mine.getOrNull(a.user) ?: "?"
-        when (a) {
-            is Action.UseMove -> "$who: ${moveName(data, a.moveId)}" + (a.target?.let { t -> theirs.getOrNull(t)?.let { " → $it" } } ?: "")
-            is Action.Switch -> "$who: switch to ${bench.getOrNull(a.benchIndex) ?: "?"}"
-        }
     }
 
 /** A narrowed speed range worth keeping: under 40 points wide (spec 8.4). */
@@ -210,18 +126,6 @@ fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean):
     return f.label to app.pokihelp.feature.pro.usageSourceText(f.label, format)
 }
 
-/** "Garchomp: Choice Scarf, Rough Skin, Earthquake, Rock Slide · Speed 196-203"; null when nothing was seen. */
-fun factLine(data: GameData, speciesId: String, f: SeenFacts, speed: SpeedRange?): String? {
-    val bits = buildList {
-        if (f.itemKnown) add(if (f.item == null) "no item" else guessItemName(data, f.item))
-        f.ability?.let { add(abilityName(data, it)) }
-        f.moves.forEach { add(moveName(data, it)) }
-    }
-    val s = narrowSpeed(speed)?.let { if (it.min == it.max) "Speed ${it.min}" else "Speed ${it.min}-${it.max}" }
-    if (bits.isEmpty() && s == null) return null
-    return "${name(data, speciesId)}: " + listOfNotNull(bits.joinToString(", ").ifEmpty { null }, s).joinToString(" · ")
-}
-
 /** "They led Floette and Incineroar; brought Garchomp and Rillaboom". */
 fun gameLine(data: GameData, preview: List<String?>, g: GameSummary): String {
     fun names(ix: List<Int>) = ix.mapNotNull { preview.getOrNull(it) }.joinToString(" and ") { name(data, it) }
@@ -232,7 +136,7 @@ fun gameLine(data: GameData, preview: List<String?>, g: GameSummary): String {
 
 /** The finished game as a match log entry (source TRACKER): revealed facts plus speeds narrowed under 40 points. */
 fun matchRecordOf(
-    s: TrackerSession, read: TrackerRead, speeds: Map<Int, SpeedRange>, result: MatchResult, note: String, id: String, now: Long,
+    s: TrackerSession, read: TrackerRead, speeds: Map<Int, SpeedRange>, result: MatchResult, note: String, id: String, now: Long, rating: Int? = null,
 ): MatchRecord {
     val g = s.game
     fun mineIds(ix: List<Int>) = ix.mapNotNull { s.slots.getOrNull(it)?.speciesId }
@@ -246,7 +150,7 @@ fun matchRecordOf(
     }
     return MatchRecord(
         id = id, at = if (s.gameNumber == 1) s.startedAt else now, format = s.format, result = result,
-        teamId = s.teamId, teamName = s.teamName, teamHash = teamHash(s.slots),
+        teamId = s.teamId, teamName = s.teamName, teamHash = teamHash(s.slots), versionKey = versionKey(s.slots), rating = rating,
         myBrought = mineIds(g.myBrought), myLeads = mineIds(g.myLeads), oppPreview = s.oppPreview.filterNotNull(),
         oppBrought = theirIds(read.oppBrought), oppLeads = theirIds(read.oppLeads), reveals = reveals,
         note = note.trim(), source = MatchSource.TRACKER,
@@ -281,6 +185,60 @@ fun pasteTheirTeam(text: String, data: GameData): PasteResult {
         slot.moves.filterNotNull().forEach { facts += LoggedEvent.Move(ref, it) }
     }
     return PasteResult(preview + List(6 - preview.size) { null }, facts, notes)
+}
+
+private fun LoggedEvent.at(ref: Ref): LoggedEvent = when (this) {
+    is LoggedEvent.Item -> copy(ref = ref)
+    is LoggedEvent.Ability -> copy(ref = ref)
+    is LoggedEvent.Move -> copy(user = ref)
+    else -> this
+}
+
+/**
+ * [s] with a pasted team. At set up it is their whole team. Once the battle runs, the six and all that was logged stay: known items,
+ * abilities and moves go to the Pokémon they belong to, and new Pokémon only fill empty places.
+ */
+fun withPasted(s: TrackerSession, r: PasteResult, data: GameData): TrackerSession {
+    if (s.stage == TrackerStage.SETUP) return s.copy(oppPreview = r.preview, oppFacts = r.facts)
+    fun num(id: String?) = id?.let(data.speciesById::get)?.num
+    val six = s.oppPreview.toMutableList()
+    val place = r.preview.map { id ->
+        if (id == null) return@map null
+        val at = six.indexOfFirst { num(it) == num(id) }.takeIf { it >= 0 } ?: six.indexOf(null).takeIf { it >= 0 }?.also { six[it] = id }
+        at
+    }
+    val facts = r.facts.mapNotNull { f -> factRef(f)?.let { place.getOrNull(it.index) }?.let { f.at(Ref(false, it)) } }
+    val told = facts.mapNotNull { factRef(it)?.index }.toSet()
+    // A second paste about the same Pokémon takes the place of the first.
+    return s.copy(oppPreview = six, oppFacts = s.oppFacts.filterNot { factRef(it)?.index in told } + facts)
+}
+
+/** Whose fact it is: only items, abilities and moves are facts of a team sheet. */
+internal fun factRef(e: LoggedEvent): Ref? = when (e) {
+    is LoggedEvent.Item -> e.ref
+    is LoggedEvent.Ability -> e.ref
+    is LoggedEvent.Move -> e.user
+    else -> null
+}
+
+/** One name of a list ("- Garchomp", "2. rilla"): the item part goes, then the name or a nickname; never a typing guess. */
+private fun speciesByName(line: String, data: GameData): Species? {
+    val wanted = line.trim().trimStart('-', '*', '•').replace(Regex("^\\s*\\d+[.)]"), "").trim()
+    if (normalizeForSearch(wanted).isEmpty()) return null
+    val slot = parseShowdownSet(wanted, data).slot?.speciesId?.let(data.speciesById::get)
+    return slot ?: rankByName(data.species.filter { it.inDex && !it.isMega }, wanted, 1) { it.name }.firstOrNull()?.takeIf { sp -> wanted.length > 2 && matchRank(sp.name, wanted)?.let(::isDirect) == true }
+}
+
+/** A list of names without any set: one to a line, or with commas or slashes between them. */
+private fun namesOnly(text: String): Boolean = text.lines().none { l -> l.trim().let { '@' in it || it.endsWith(" Nature") || Regex("^[A-Za-z ]+: ").containsMatchIn(it) } }
+
+/** Their team from what was pasted: Showdown text, a team code, or up to six names. */
+fun readTheirTeam(raw: String, data: GameData): PasteResult {
+    val text = decodeTeamCode(raw).orEmpty()
+    val shown = pasteTheirTeam(text, data)
+    if (!namesOnly(text)) return shown
+    val six = text.split('\n', ',', '/', ';').mapNotNull { speciesByName(it, data) }.distinctBy { it.num }.take(6).map { it.id }
+    return if (six.size > shown.preview.count { it != null }) PasteResult(six + List(6 - six.size) { null }, emptyList(), emptyList()) else shown
 }
 
 /** "62%" for their HP. */

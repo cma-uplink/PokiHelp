@@ -4,6 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.parseSpread
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcSupports
@@ -14,6 +15,7 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.damageOf
+import app.pokihelp.feature.calc.dropBoosts
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.SpeedMods
@@ -39,7 +41,7 @@ object DefaultMassCalc : MassCalc {
         val myStats = slotStats(data, mine, mySpecies) ?: return emptyList()
         val me = options.applyTo(memberSide(data, mine, mySpecies), mine = true)
         val myMoves = supported(data, mine, mine.moves.filterNotNull())
-        val mySpeed = effectiveSpeed(myStats.spe, SpeedMods(scarf = mine.item == "choicescarf"))
+        val mySpeed = effectiveSpeed(myStats.spe, SpeedMods(stage = speedStage(data, me), scarf = mine.item == "choicescarf"))
         return threats.mapNotNull { threat ->
             checkCancel()
             val species = battleSpecies(data, threat.slot) ?: return@mapNotNull null
@@ -51,7 +53,7 @@ object DefaultMassCalc : MassCalc {
             val listed = threat.mon.moves.sortedByDescending { it.p }.take(THREAT_MOVES).map { it.id }
             val theirMoves = supported(data, threat.slot, listed).ifEmpty { supported(data, threat.slot, threat.slot.moves.filterNotNull()) }
             val topStats = slotStats(data, spreads.first().first, species) ?: return@mapNotNull null
-            val theirSpeed = effectiveSpeed(topStats.spe, SpeedMods(scarf = threat.slot.item == "choicescarf"))
+            val theirSpeed = effectiveSpeed(topStats.spe, SpeedMods(stage = speedStage(data, sides.first().first), scarf = threat.slot.item == "choicescarf"))
             val field = broughtField(data, me, sides.first().first, options.doubles) // as bestHit sees it
             MassRow(
                 threat,
@@ -61,6 +63,9 @@ object DefaultMassCalc : MassCalc {
             )
         }
     }
+
+    /** The Speed stage [side]'s drops leave on it (Icy Wind). */
+    private fun speedStage(data: GameData, side: Side): Int = (dropBoosts(data, side)[Stat.SPE] ?: 0).coerceIn(-6, 6)
 
     /** [ids] the slot's species learns, that exist and the calc can work out, without repeats, in order. */
     private fun supported(data: GameData, slot: TeamSlot, ids: List<String>): List<String> {

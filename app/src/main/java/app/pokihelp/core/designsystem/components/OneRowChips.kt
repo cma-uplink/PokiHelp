@@ -1,25 +1,11 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.narrowPad
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
 
 /**
  * [count] chips from [chips] (one node each) on one line, as many as fit in order; when they do not all fit, a [MoreChip] "+N"
@@ -28,21 +14,7 @@ import app.pokihelp.core.designsystem.pokiType
  */
 @Composable
 fun OneRowChips(count: Int, moreSpoken: (hidden: Int) -> String, onMore: () -> Unit, modifier: Modifier = Modifier, gap: Dp = Spacing.sm, chips: @Composable () -> Unit) =
-    OneLineChips(count, gap, chips, modifier) { hidden -> MoreChip("+$hidden", false, moreSpoken(hidden), onMore) }
-
-/** The arrow chip at the end of a one-row chip line: "+N" and a down chevron, or the up chevron alone. A chip's height, a 48dp target. */
-@Composable
-fun MoreChip(label: String?, up: Boolean, spoken: String, onClick: () -> Unit) {
-    PixelSurface(
-        Modifier, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
-        shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
-    ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (label != null) PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), spokenText = spoken)
-            PixelIcon(if (up) PixelIcons.chevronUp else PixelIcons.chevronDown, if (label == null) spoken else null)
-        }
-    }
-}
+    OneLineChips(count, gap, chips, modifier) { hidden -> MoreChip("+$hidden", false, moreSpoken(hidden), onClick = onMore) }
 
 /**
  * [count] chips from [chips] (one node each) on one line, then, when they do not all fit, [arrow] for the hidden count. Measured

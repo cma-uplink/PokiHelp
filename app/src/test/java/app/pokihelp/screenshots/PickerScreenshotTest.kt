@@ -29,6 +29,6 @@ class PickerScreenshotTest(look: Look) : ScreenshotTest(look) {
             ),
             beforeGrade = gradeOf(72.0, 6, null),
         )
-        snapScreen("check_gaps") { GapsSheet(GapsUi.Done(report, running = false), BrainFixtures.brain(), BrainFixtures.data, slots, {}, {}, {}) }
+        snapScreen("check_gaps") { GapsSheet(GapsUi.Done(report, running = false), null, BrainFixtures.brain(), BrainFixtures.data, slots, {}, { true }, {}, {}, startOpen = report.gaps.first().key) }
     }
 }

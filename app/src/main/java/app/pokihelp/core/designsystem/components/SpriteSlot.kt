@@ -1,92 +1,88 @@
 package app.pokihelp.core.designsystem.components
 
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.Dispatchers
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import androidx.compose.runtime.key
 import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import coil3.request.allowHardware
-import coil3.toBitmap
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.rememberFeedback
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.spriteFrameFill
 import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.groundShadowSpan
-import app.pokihelp.core.designsystem.snapPx
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.SlabRamp
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.MegaBadge
 import app.pokihelp.core.designsystem.art.OwnSprites
-import app.pokihelp.core.designsystem.art.PedestalSize
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
+import app.pokihelp.core.designsystem.groundShadowSpan
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.snapPx
+import app.pokihelp.core.designsystem.spriteFrameFill
 import app.pokihelp.core.domain.Sprites
 import coil3.compose.AsyncImage
-import coil3.network.HttpException
 import coil3.compose.AsyncImagePainter
-import coil3.compose.SubcomposeAsyncImage
-import app.pokihelp.core.designsystem.art.PixelIcons
+import coil3.compose.LocalPlatformContext
+import coil3.network.HttpException
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
 enum class SpriteStyle { Pixel, Smooth }
@@ -96,10 +92,9 @@ internal const val RETRY_PICTURE = "Retry picture"
 
 /**
  * Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot).
- * UI audit A9: while a picture loads, a pixel shimmer ([SkeletonBlock]) for at most [SPRITE_SHIMMER_MS], then the quiet
- * silhouette; when every source has failed, the silhouette in the type's colour with a small retry glyph, and a tap on the
- * slot tries again (TalkBack: the "Retry picture" action). Not a second clickable: a slot inside a tappable row or header
- * would else be two stops at the same spot (ATF DuplicateClickableBounds), so the tap is a gesture and TalkBack gets an action.
+ * UI audit A9: while a picture loads, the whole frame shimmers for at most [SPRITE_SHIMMER_MS], then it shows the quiet
+ * silhouette; when every source has failed, the frame holds only a retry glyph, and a tap on the slot tries again (TalkBack: the
+ * "Retry picture" action). Not a second clickable: a slot inside a tappable row or header would else be two stops at the same spot (ATF DuplicateClickableBounds), so the tap is a gesture and TalkBack gets an action.
  * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
  * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
  */
@@ -115,18 +110,24 @@ fun SpriteSlot(
     style: SpriteStyle = SpriteStyle.Pixel,
     bobUp: (() -> Boolean)? = null,
     uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
+    framed: Boolean = true, // false where the caller draws the frame itself (the picture viewer, whose picture moves inside it)
     peekable: Boolean = true, // false where a long press already means something (a drag, a long-click action)
     tapRetries: Boolean = true, // false where a tap means something else: no retry gesture and no retry glyph
     onPicture: ((SlotPicture) -> Unit)? = null, // told what became of the picture asked for
+    itemId: String? = null, // the held item, 16dp in the bottom end corner, 4dp outside; keep 8dp to the next thing
+    itemMegaTypes: List<String>? = null,
+    watch: Boolean = false, // the "!" mark in the top start corner, 4dp outside; say why in words nearby
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
+    val marked = itemId != null || watch
     // A long press opens the peek card (LocalSpritePeek); a tap stays the parent's.
     val peek = LocalSpritePeek.current.takeIf { peekable && spriteId != null }
     val fire by rememberUpdatedState(rememberFeedback())
     val latestPeek by rememberUpdatedState(peek)
     val latestShiny by rememberUpdatedState(shiny)
-    val peekModifier = if (peek == null) Modifier else remember(spriteId) {
-        Modifier.peekOnLongPress { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny) } }
+    val pressName = LocalLongPressName.current
+    val peekModifier = if (peek == null) Modifier else remember(spriteId, pressName) {
+        Modifier.peekOnLongPress(pressName) { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny) } }
     }
     // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
     // its base form's sprite under a Mega badge, then the crystal drawn in code.
@@ -168,21 +169,31 @@ fun SpriteSlot(
     }
     val retry = if (!dead || !tapRetries) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { attempt++ } }
         .semantics { customActions = listOf(CustomAccessibilityAction(RETRY_PICTURE) { attempt++; true }) }
-    Box(
-        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
-            .pixelSurface(
-                shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: spriteFrameFill(primaryType, dark),
-                borderColor = MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, MaterialTheme.colorScheme.outline),
-            ).clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4),
+    val c = MaterialTheme.colorScheme
+    val waiting = spriteId != null && !shown && !dead && !crystal
+    // Most pictures are there at once: the shimmer starts only when one is not (SKELETON_WAIT_MS), so a scrolled list never flickers.
+    var phase by remember(ownUrl, attempt) { mutableIntStateOf(0) }
+    if (waiting) LaunchedEffect(ownUrl, attempt) { delay(SKELETON_WAIT_MS); phase = 1; delay(SPRITE_SHIMMER_MS - SKELETON_WAIT_MS); phase = 2 }
+    val blank = waiting && phase == 1
+    val shape = spriteFrameShape(size)
+    val pulse = if (blank) rememberSkeletonAlpha() else null
+    val frame: @Composable (Modifier) -> Unit = { outer -> Box(
+        outer.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
+            .then(if (pulse == null) Modifier else Modifier.graphicsLayer { alpha = pulse() })
+            .then(if (!framed) Modifier else Modifier.pixelSurface(
+                shape = shape, fill = if (blank) MaterialTheme.pokiColors.track else containerColor ?: spriteFrameFill(primaryType, dark),
+                borderColor = if (blank) c.outlineVariant else c.outline, depth = SlabDepth.Raised, ramp = SlabRamp(if (blank) c.outlineVariant else t.chip),
+            ).clip(shape)),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val quiet: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
         }
-        // Loading: the shimmer first (at most SPRITE_SHIMMER_MS), then the quiet silhouette. Failed: the type-coloured one.
+        // Loading: the frame itself shimmers (at most SPRITE_SHIMMER_MS), then the quiet silhouette.
         val silhouette: @Composable () -> Unit = {
-            if (dead) PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.accent)
-            else ShimmerThen(size * 0.5f, quiet)
+            // With a retry glyph the frame is otherwise empty; too small for the glyph, the silhouette says "no picture".
+            if (dead) { if (!retryGlyph(size, tapRetries)) PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.accent) }
+            else if (phase == 2) quiet()
         }
         val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
@@ -193,7 +204,8 @@ fun SpriteSlot(
         val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
         Box(
             // The viewer's picture stands just clear of the tile's lower edge; elsewhere the ground margin is cropped off.
-            (if (uncropped) Modifier.padding(bottom = size * 0.02f).size(box) else Modifier.size(box).padding(bottom = size * 0.1f))
+            (if (itemId != null) Modifier.offset(x = -size * ITEM_SHIFT) else Modifier) // the sprite makes room, so the item never covers the face
+                .then(if (uncropped) Modifier.padding(bottom = size * 0.02f).size(box) else Modifier.size(box).padding(bottom = size * 0.1f))
                 .then(living).then(clip),
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -235,35 +247,53 @@ fun SpriteSlot(
             } }
         }
         if (stage == STAGE_BASE && !crystal && spriteId != null) MegaBadge(spriteId, size * 0.3f, Modifier.align(Alignment.BottomEnd).padding(size * 0.04f))
-        // The retry glyph sits in the top corner, only where the slot is big enough to keep the silhouette clear.
-        if (dead && tapRetries && size >= RETRY_GLYPH_MIN_SLOT) PixelIcon(
-            PixelIcons.refresh, null, Modifier.align(Alignment.TopEnd).padding(size * 0.06f), size = retryGlyphSize(size),
-        )
+        if (dead && retryGlyph(size, tapRetries)) PixelGlyph(Glyphs.retry, Modifier.align(Alignment.Center), tint = if (containerColor == c.inverseSurface) c.inverseOnSurface else c.onSurface) // readable on a selected tile too
+    } }
+    if (!marked) { frame(modifier); return }
+    Box(modifier.size(size)) {
+        frame(Modifier)
+        if (itemId != null) ItemTile(itemId, itemMegaTypes, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 2.dp), size = 16.dp, edge = c.outline)
+        if (watch) Box(
+            Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-4).dp).size(16.dp)
+                .pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.warningContainer, MaterialTheme.pokiColors.onWarningContainer),
+            contentAlignment = Alignment.Center,
+        ) { PixelGlyph(Glyphs.watch, tint = MaterialTheme.pokiColors.onWarningContainer) }
     }
+}
+
+/** A sprite frame's corners: c2 up to the 40dp list size, c4 above. */
+internal fun spriteFrameShape(size: Dp): PixelCornerShape = if (size <= app.pokihelp.core.designsystem.Sprites.row) PixelShapes.c2 else PixelShapes.c4
+
+/** How far left the sprite stands for an item badge, as a share of the frame. */
+private const val ITEM_SHIFT = 0.1f
+
+/**
+ * A slot with no Pokémon in it: the raised fill with a step, and a green plus. The caller makes it a button and says what it adds.
+ */
+@Composable
+fun EmptySlot(size: Dp, modifier: Modifier = Modifier, plus: Boolean = true, quiet: Boolean = false) {
+    val x = MaterialTheme.pokiColors
+    val c = MaterialTheme.colorScheme
+    if (quiet) Box(modifier.size(size).pixelSurface(PixelShapes.c2, c.surfaceContainer, c.outlineVariant))
+    else Box(
+        modifier.size(size).pixelSurface(spriteFrameShape(size), x.raisedFill, MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(x.slabStep)),
+        contentAlignment = Alignment.Center,
+    ) { if (plus) PixelIcon(PixelIcons.plus, null) }
 }
 
 /** How long a loading sprite shows the pixel shimmer before the quiet silhouette (UI audit A9: about a second at most). */
 internal const val SPRITE_SHIMMER_MS = 1000L
 
-/** Slots smaller than this show no retry glyph (it would cover the silhouette); a tap still retries. */
-internal val RETRY_GLYPH_MIN_SLOT = 40.dp
+/** Slots smaller than this show no retry glyph; a tap still retries. */
+internal val RETRY_GLYPH_MIN_SLOT = 32.dp
 
-/** The retry glyph: a quarter of the slot, between 12 and 20dp. */
-internal fun retryGlyphSize(slot: Dp): Dp = (slot * 0.25f).coerceIn(12.dp, 20.dp)
+private fun retryGlyph(slot: Dp, tapRetries: Boolean): Boolean = tapRetries && slot >= RETRY_GLYPH_MIN_SLOT
 
 /**
  * Whether a slot has nothing left to try: a failure other than a 404 that waits for the next retry ([passing]), or the pixel
  * sprite and the HOME render both failed (the crystal, when a form has one, is drawn instead and is not a failure).
  */
 internal fun spriteFailed(passing: Boolean, gen5Failed: Boolean, homeFailed: Boolean): Boolean = passing || (gen5Failed && homeFailed)
-
-/** A [side] pixel shimmer for [SPRITE_SHIMMER_MS], then [after]. */
-@Composable
-private fun ShimmerThen(side: Dp, after: @Composable () -> Unit) {
-    var shimmer by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(SPRITE_SHIMMER_MS); shimmer = false }
-    if (shimmer) SkeletonBlock(Modifier.size(side), PixelShapes.c2) else after()
-}
 
 internal const val STAGE_OWN = 0
 internal const val STAGE_ANI = 1
@@ -406,13 +436,3 @@ internal fun slotSource(smooth: Boolean, scale: Int, gen5Failed: Boolean, homeFa
     (smooth || scale == 0) && !homeFailed -> SlotSource.Home
     else -> SlotSource.Gen5
 }
-
-@Composable
-internal fun SpriteSlotSamples() = Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-    SpriteSlot(null, "dragon", 56.dp, contentDescription = "Garchomp")
-    SpriteSlot(null, "fire", 96.dp, contentDescription = "Incineroar")
-    SpriteSlot(null, "dragon", 144.dp, contentDescription = "Garchomp")
-}
-
-@Preview(showBackground = true) @Composable private fun SlotLight() = PokiHelpTheme(darkTheme = false) { Surface { SpriteSlotSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SlotDark() = PokiHelpTheme(darkTheme = true) { Surface { SpriteSlotSamples() } }

@@ -32,7 +32,8 @@ class PixelCornerShape(
         val rw = w - 2 * inset
         val rh = h - 2 * inset
         // Shrink stairs if the box is too small, keeping whole-pixel steps. n comes from the outer box so insets keep the same stairs.
-        val n = minOf(steps, floor(minOf(w, h) / 2f / s).toInt()).coerceAtLeast(0)
+        // An inset of whole steps takes that many stairs off the corner, so a border is equally thick along the stairs and the sides.
+        val n = (minOf(steps, floor(minOf(w, h) / 2f / s).toInt()) - floor(inset / s).toInt()).coerceAtLeast(0)
         val tl = listOf(Offset(0f, n * s)) + (1..n).flatMap { i -> listOf(Offset(i * s, (n - i + 1) * s), Offset(i * s, (n - i) * s)) }
         val top = corners != PixelCorners.Bottom
         val bottom = corners != PixelCorners.Top

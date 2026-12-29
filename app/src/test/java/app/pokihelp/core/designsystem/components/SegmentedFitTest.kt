@@ -39,16 +39,3 @@ class SegmentRowSizesTest {
     @Test fun oneColumn() = org.junit.Assert.assertEquals(listOf(1, 1, 1), segmentRowSizes(3, 1))
     @Test fun fiveInThree() = org.junit.Assert.assertEquals(listOf(3, 2), segmentRowSizes(5, 3))
 }
-
-class TabsFitTest {
-    private val tabs = listOf(100f, 120f, 140f, 90f)
-
-    @Test fun equalLayoutNeedsWidestTimesCount() {
-        assertTrue(tabsFit(560f, tabs, false, 0f))
-        assertFalse(tabsFit(559f, tabs, false, 0f))
-    }
-    @Test fun scrollableUsesNaturalSum() {
-        assertTrue(tabsFit(482f, tabs, true, 16f))
-        assertFalse(tabsFit(481f, tabs, true, 16f))
-    }
-}

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -23,7 +25,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import kotlinx.coroutines.delay
@@ -64,11 +65,13 @@ internal fun Modifier.longPressReveal(onLongPress: () -> Unit): Modifier = point
             true
         }
         if (lifted == null) {
+            lastPeekDown = down.uptimeMillis // the row's own long press leaves this one to the icon
             onLongPress()
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.forEach { it.consume() }
             } while (event.changes.any { it.pressed })
+            lastPeekDown = -1L
         }
     }
 }
@@ -86,16 +89,21 @@ internal fun TypeNameTip(type: String, onDismiss: () -> Unit) = NameTip(typeTipL
 internal fun NameTip(label: String, onDismiss: () -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
     LaunchedEffect(label) { delay(TYPE_TIP_MS); dismiss() }
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.roundToPx() }
     val position = object : PopupPositionProvider {
         override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
             tipPosition(anchorBounds, windowSize, popupContentSize, gap)
     }
-    val look = MaterialTheme.selection
     Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = PopupProperties(focusable = false)) {
-        Box(
-            Modifier.background(look.fill, PixelShapes.c2).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) { Text(label, style = MaterialTheme.pokiType.label, color = look.content, maxLines = 1) }
+        TipFace(label)
     }
+}
+
+/** The tip itself: the [label] on the selection ink. */
+@Composable
+internal fun TipFace(label: String, modifier: Modifier = Modifier) {
+    val look = MaterialTheme.selection
+    Box(
+        modifier.heightIn(min = 32.dp).background(look.fill, PixelShapes.c4).padding(horizontal = 12.dp), contentAlignment = Alignment.Center,
+    ) { Text(label, style = MaterialTheme.pokiType.label, color = look.content, maxLines = 1) }
 }

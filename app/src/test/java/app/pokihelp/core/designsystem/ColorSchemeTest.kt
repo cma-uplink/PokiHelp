@@ -30,10 +30,8 @@ class ColorSchemeTest {
     }
 
     @Test fun alphaColorsAreConvertedFromRrggbbaa() {
-        assertEquals(Color(0x8CFFFFFF), PokiLightExtended.bevelHi)
-        assertEquals(Color(0x1F000000), PokiLightExtended.bevelLo)
-        assertEquals(Color(0x24FFFFFF), PokiDarkExtended.bevelHi)
-        assertEquals(Color(0x59000000), PokiDarkExtended.bevelLo)
+        assertEquals(Color(0x8C2A1F35), PokiLightExtended.scrim)
+        assertEquals(Color(0x99000000), PokiDarkExtended.scrim)
         assertEquals(Color(0xFF1C6E31), PokiLightExtended.success)
         assertEquals(Color(0xFFFFB870), PokiDarkExtended.warning)
     }
@@ -45,6 +43,8 @@ class ColorSchemeTest {
             assertTrue(contrast(e.value, e.track) >= 3.0)
             assertTrue(contrast(e.value, e.cardFill) >= 3.0)
         }
+        assertEquals(Color(0xFF6EDAFF), PokiLightExtended.selectedValue); assertEquals(Color(0xFF00617F), PokiDarkExtended.selectedValue)
+        assertEquals(Color(0xFF341500), PokiLightExtended.onWarningContainer)
         assertEquals(Color(0xFF4A5190), PokiDarkColors.outlineVariant)
         assertEquals(Color(0xFFFFD2A1), PokiLightExtended.warningContainer); assertEquals(Color(0xFF5E3810), PokiDarkExtended.warningContainer)
     }

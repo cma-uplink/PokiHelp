@@ -1,5 +1,6 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.feature.dex.DexColumn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +34,7 @@ import app.pokihelp.feature.home.HomeTeams
 import app.pokihelp.feature.home.HomeUiState
 import app.pokihelp.ui.ListWithPageBeside
 import app.pokihelp.ui.LocalWindowHeight
-import app.pokihelp.ui.PageBesideEmpty
+import app.pokihelp.core.designsystem.components.NothingSelected
 import app.pokihelp.ui.openBesideMark
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
@@ -57,7 +58,7 @@ class ShellScreenshotTest(look: Look) : ScreenshotTest(look) {
             HomeContent(previewDetailData, HomeUiState(), HomePage(HomeTeams.Loaded(emptyList())), {}, Modifier.weight(1f), onOpenUpdate = {})
             PixelNavigationBar(tabs, 0, {})
         }
-        TourOverlay(TourSpots.boundsOf(TOUR_CARDS[index].spot), {}) { TourCardContent(index, {}, {}) }
+        TourOverlay(TourSpots.boundsOf(TOUR_CARDS[index].spot), {}, {}) { TourCardContent(index, {}, {}) }
     }
 
     @Test fun tourPointsAtBestSix() = snap("tour_best6") { HomeWithTour(0) }
@@ -73,11 +74,11 @@ class ShellScreenshotTest(look: Look) : ScreenshotTest(look) {
                     PixelNavigationRail(tabs, 1, {})
                     ListWithPageBeside(
                         "dex", onOpenPage = {}, onKeepPage = {},
-                        empty = { PageBesideEmpty("Pick a Pokémon", "Its page opens here.") },
+                        empty = { NothingSelected("Pick a Pokémon. Its page opens here.") },
                         page = { id, close -> DetailContent(previewDetailState(id = id), previewDetailData, object : DetailActions {}, close, {}, {}) },
                     ) { open ->
                         Column(Modifier.fillMaxWidth()) {
-                            species.forEach { s -> DexPokemonRow(s, null, null, owned = false, onClick = { open(s.id) }, modifier = Modifier.openBesideMark(s.id)) }
+                            species.forEach { s -> DexPokemonRow(s, DexColumn.BST, emptyMap(), owned = false, onClick = { open(s.id) }, modifier = Modifier.openBesideMark(s.id)) }
                         }
                     }
                 }

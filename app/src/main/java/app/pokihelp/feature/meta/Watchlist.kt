@@ -142,24 +142,25 @@ private const val FIXES_PER_KIND = 3
 
 /**
  * Step 4: for each STAB type the team is weak to (net > 0), the brain's resisters, berries and swaps. The first call's
- * [WeaknessDetail.teamWeakTypes] says which types are weak, so [TeamBrain.weakness] runs only for weak STAB types after it.
+ * [WeaknessDetail.teamWeakTypes] says which types are weak, so [TeamBrain.weakness] runs only for weak STAB types after it. The slots in
+ * [stay] are never the ones swapped out.
  */
-fun watchFixes(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, threat: ThreatSet, checkCancel: () -> Unit = {}): List<FixGroup> {
+fun watchFixes(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, threat: ThreatSet, checkCancel: () -> Unit = {}, stay: Set<Int> = emptySet()): List<FixGroup> {
     val types = stabTypes(data, threat)
     var weak: List<String>? = null
     return types.mapNotNull { type ->
         if (weak != null && type !in weak!!) return@mapNotNull null
         val detail = brain.weakness(slots, type, checkCancel)
         weak = detail.teamWeakTypes
-        if (type !in detail.teamWeakTypes) null else FixGroup(type, fixesOf(data, slots, detail))
+        if (type !in detail.teamWeakTypes) null else FixGroup(type, fixesOf(data, slots, detail, stay))
     }
 }
 
-private fun fixesOf(data: GameData, slots: List<TeamSlot>, d: WeaknessDetail): List<WatchFix> {
+private fun fixesOf(data: GameData, slots: List<TeamSlot>, d: WeaknessDetail, stay: Set<Int>): List<WatchFix> {
     fun name(id: String?) = id?.let { displayName(data, it) }.orEmpty()
     fun member(i: Int) = name(slots.getOrNull(i)?.speciesId)
     val why = Reason("weakness:${d.type}", "Takes ${d.type} hits well")
-    val swapOut = if (slots.any { it.speciesId == null }) null else mostExposed(d.members)
+    val swapOut = if (slots.any { it.speciesId == null }) null else mostExposed(d.members.filter { it.slot !in stay })
     val resisters = d.fixes.resisters.take(FIXES_PER_KIND).map { s ->
         val n = name(s.candidate.speciesId)
         val out = swapOut?.let(::member)

@@ -1,10 +1,10 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES
-import app.pokihelp.core.domain.CHAMPIONS_NATURES
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
+import app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 
@@ -42,17 +42,17 @@ internal fun statName(stat: Stat): String = when (stat) {
     Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"; Stat.SPA -> "Sp. Atk"; Stat.SPD -> "Sp. Def"; Stat.SPE -> "Speed"
 }
 
-private val GROUP_ORDER = listOf(Stat.ATK, Stat.SPA, Stat.SPE, Stat.DEF, Stat.SPD)
+private val GROUP_ORDER = listOf(Stat.ATK, Stat.SPA, Stat.DEF, Stat.SPD, Stat.SPE)
 
 /** Every nature for the pickers: the 21 Champions has, then the four it lacks (listed greyed, can't be picked; [inChampions]). */
 internal val PICKER_NATURES: List<Nature> = CHAMPIONS_NATURES + NOT_IN_CHAMPIONS_NATURES
 
-/** The nature search counts only what can be picked: "Search 21 natures". */
-internal fun natureSearchHint(): String = "Search ${CHAMPIONS_NATURES.size} natures"
+/** Inside a group: what most sets give up first (an attack they do not use), then the defenses, then Speed; Timid ends the Speed group. */
+private fun lowersOrder(n: Nature): Int = if (n == Nature.TIMID) 5 else listOf(Stat.ATK, Stat.SPA, Stat.DEF, Stat.SPD, Stat.SPE).indexOf(n.minus)
 
-/** Natures grouped by the stat they raise (pickers spec §3), then "No change": Serious, then the greyed ones Champions lacks. */
-internal fun natureGroups(): List<Pair<String, List<Nature>>> =
-    GROUP_ORDER.map { s -> statName(s) to PICKER_NATURES.filter { it.plus == s } } + ("No change" to PICKER_NATURES.filter { it.plus == null })
+/** Natures grouped by the stat they raise, [first]'s group before the others, then "Neutral": Serious, then the greyed ones Champions lacks. */
+internal fun natureGroups(first: Stat? = null): List<Pair<String, List<Nature>>> =
+    GROUP_ORDER.sortedBy { it != first }.map { s -> statName(s) to PICKER_NATURES.filter { it.plus == s }.sortedBy(::lowersOrder) } + ("Neutral" to PICKER_NATURES.filter { it.plus == null })
 
 /** What the raised stat is for. */
 private val ROLE = mapOf(

@@ -3,6 +3,9 @@ package app.pokihelp.feature.search
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.components.EMPTY_SLOT_NAME
+import app.pokihelp.core.domain.SearchQuery
+import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.domain.search
@@ -24,12 +27,22 @@ fun searchTools(): List<SearchTool> = listOf(
 ) + proHubSections().flatMap { it.tools }.mapNotNull { t -> t.route?.let { SearchTool(t.title, t.line, it, t.meaning, t.words) } }
 
 /** Tools whose name or extra words match [query], best first. */
-fun matchTools(query: String, tools: List<SearchTool>, limit: Int = 5): List<SearchTool> =
+fun matchTools(query: String, tools: List<SearchTool>, limit: Int = SEARCH_GROUP_LIMIT): List<SearchTool> =
     if (normalizeForSearch(query).isEmpty()) emptyList() else rankByName(tools, query, limit) { "${it.name} ${it.words}" }
 
-/** Saved teams whose name matches [query], best first. */
-fun matchTeams(query: String, teams: List<TeamListItem>, limit: Int = 5): List<TeamListItem> =
-    if (normalizeForSearch(query).isEmpty()) emptyList() else rankByName(teams, query, limit) { it.name }
+/** A saved team found by its name, or ([has]) by the name of a Pokémon on it. */
+data class FoundTeam(val team: TeamListItem, val has: String? = null)
+
+/** Saved teams whose name matches [query], best first, then the ones with a Pokémon it names. A typo finds a team name only. */
+fun matchTeams(query: String, teams: List<TeamListItem>, limit: Int = SEARCH_GROUP_LIMIT): List<FoundTeam> {
+    if (normalizeForSearch(query).isEmpty()) return emptyList()
+    val byName = rankByName(teams, query, limit) { it.name }
+    val q = SearchQuery.of(query)
+    val byMember = teams.filter { it !in byName }.mapNotNull { t ->
+        t.members.filter { it.name != EMPTY_SLOT_NAME }.mapNotNull { m -> q.rank(m.name)?.takeIf(::isDirect)?.let { it to m.name } }.minByOrNull { it.first }?.let { it.first to FoundTeam(t, it.second) }
+    }.sortedBy { it.first }.map { it.second }
+    return (byName.map { FoundTeam(it) } + byMember).take(limit)
+}
 
 /** The search that lists the Pokémon that can have [ability] (the Dex's "Has an ability" filter). */
 fun abilityQuery(ability: Ability): String = "ability:${ability.id}"

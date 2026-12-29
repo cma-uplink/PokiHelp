@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.slabRampFor
@@ -88,15 +85,3 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
         }
     }
 }
-
-@Composable
-internal fun WeaknessSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    WeaknessGroup(4.0, listOf("Ice"))
-    WeaknessGroup(2.0, listOf("Dragon", "Fairy"))
-    WeaknessGroup(0.5, listOf("Fire", "Poison", "Rock"))
-    WeaknessGroup(0.25, emptyList())
-    WeaknessGroup(0.0, listOf("Electric"))
-}
-
-@Preview(showBackground = true, heightDp = 640) @Composable private fun WeaknessLight() = PokiHelpTheme(darkTheme = false) { Surface { WeaknessSamples() } }
-@Preview(showBackground = true, heightDp = 640, backgroundColor = 0xFF121430) @Composable private fun WeaknessDark() = PokiHelpTheme(darkTheme = true) { Surface { WeaknessSamples() } }

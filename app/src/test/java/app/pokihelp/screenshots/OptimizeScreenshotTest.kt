@@ -7,10 +7,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.GoalState
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.SpreadGoal
@@ -19,21 +23,19 @@ import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
-import app.pokihelp.core.data.Stats
-import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.calc.MaxDamageCard
-import app.pokihelp.feature.calc.VS_META_TITLE
+import app.pokihelp.feature.calc.IntoDefenderBody
 import app.pokihelp.feature.calc.VsMetaBody
 import app.pokihelp.feature.calc.maxDamageView
 import app.pokihelp.feature.calc.vsMetaView
 import app.pokihelp.feature.teams.page.GoalListBody
+import app.pokihelp.feature.teams.page.GoalRow
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.OPTIMIZE_TEAM
-import app.pokihelp.feature.teams.page.OptimizePreviewBody
+import app.pokihelp.feature.teams.page.OptimizePreviewList
 import app.pokihelp.feature.teams.page.OptimizeSetupBody
+import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.autoRoles
-import app.pokihelp.feature.teams.page.makeSpreadSource
 import org.junit.Test
 
 /**
@@ -47,14 +49,12 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
         // Scrolling, as on the real surfaces: the segmented controls fill a bounded height.
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { content() }
 
-    @Test fun maxDamage() = snap("optimize_max_damage") { Body { MaxDamageCard(OptimizeFixtures2.maxEruption, {}, onVsMeta = {}) } }
+    @Test fun maxDamage() = snap("optimize_max_damage") { Body { IntoDefenderBody(OptimizeFixtures2.maxEruption) {} } }
 
-    @Test fun maxDamageRows() = snap("optimize_max_damage_rows") { Body { MaxDamageCard(OptimizeFixtures2.maxRockSlide, {}, onVsMeta = {}) } }
+    @Test fun maxDamageRows() = snap("optimize_max_damage_rows") { Body { IntoDefenderBody(OptimizeFixtures2.maxRockSlide) {} } }
 
     private fun vsMeta(name: String, mode: Int, open: Boolean = false) = snap(name) {
-        PickerDialogPreview(VS_META_TITLE, look.dark) {
-            VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), 1f, 20, {}, mode, {}, open, {}, onUse = {})
-        }
+        Body { VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), { 1f }, 20, {}, mode, {}, keepMoves = false, foesOpen = open) {} }
     }
 
     @Test fun vsMetaAttack() = vsMeta("optimize_vs_meta_attack", 0)
@@ -66,23 +66,23 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
         PickerDialogPreview(OPTIMIZE_TEAM, look.dark) {
             val team = OptimizeFixtures.ownerTeam
             val autos = autoRoles(OptimizeFixtures.data, team)
-            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, 20, {}, {}) {}
+            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, emptySet(), 20, {}, { _, _ -> }, {}) {}
         }
     }
 
     @Test fun teamPreviewBeats() = snap("optimize_team_beats") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6)
     }
 
     @Test fun teamPreviewSurvives() = snap("optimize_team_survives") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6)
     }
 
     @Test fun makeSpread() = snap("optimize_makespread") {
         PickerDialogPreview(MAKE_SPREAD, look.dark) {
             val s = OptimizeFixtures2.spread
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                MakeSpreadBody(s.options, s.chosen, s.made, s.current, makeSpreadSource(MetaBrainFixture.brain, 20), {}, {}, count = 20, onOptimize = {})
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                MakeSpreadBody(MetaBrainFixture.brain, s.team, 0, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {})
             }
         }
     }
@@ -90,7 +90,7 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun makeSpreadList() = snap("optimize_makespread_list") {
         PickerDialogPreview("Survive", look.dark) {
             val s = OptimizeFixtures2.spread
-            GoalListBody(s.options.filter { it.goal is SpreadGoal.Survive }, s.chosen, {})
+            GoalListBody(GoalRow.SURVIVE, SpreadChoices(s.options, emptyList()), s.chosen, {}, {}, {})
         }
     }
 }
@@ -107,7 +107,7 @@ internal object OptimizeFixtures2 {
     }
     val team by lazy { optimizeTeam(data, OptimizeFixtures.ownerTeam, (0..5).associateWith { RoleChoice.AUTO }, OptimizeFixtures.top(20)) }
 
-    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?, val current: Stats)
+    class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?, val team: List<TeamSlot>)
 
     /** Mega Meganium at 0 Speed on the owner's Trick Room team (the 0.43.0 report): one reachable survive goal, one met Speed goal, one met KO. */
     val spread by lazy {
@@ -119,6 +119,6 @@ internal object OptimizeFixtures2 {
             options.firstOrNull { it.goal is SpreadGoal.Outspeed && it.state == GoalState.MET }?.goal,
             options.firstOrNull { it.goal is SpreadGoal.Ko && it.state == GoalState.MET }?.goal,
         )
-        Spread(options, chosen, makeSpread(b, team, 0, chosen), team[0].sp)
+        Spread(options, chosen, makeSpread(b, team, 0, chosen), team)
     }
 }

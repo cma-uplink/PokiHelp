@@ -142,11 +142,11 @@ class SummaryPartTest {
 
     @Test fun headlinesAreTheTabsOwnAnswers() {
         val (d, o, t) = headlines(analysis(pageInput(foes = Foes.Top(listOf("garchomp", "incineroar")))))
-        assertEquals("Open to Fighting.", d.text)
-        assertEquals("Normal not hit hard.", o.text)
+        assertEquals("Open to Fighting", d.text)
+        assertEquals("Normal is not hit hard", o.text)
         assertEquals(TeamTab.THREATS, t.tab)
         val threats = analysis(pageInput(foes = Foes.Top(listOf("garchomp", "incineroar")))).threats!!
-        assertEquals(threatHeadline(threats) + ".", t.text) // the Threats tab's own words
+        assertEquals(threatHeadline(threats), t.text) // the Threats tab's own words
         assertTrue(headlines(TeamAnalysis(pageInput())).all { it.word == "Checking" })
         val empty = headlines(analysis(pageInput(emptyList())))
         assertTrue(empty.all { it.word == "Not yet" && it.tone == StatusTone.NEUTRAL })

@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.pokiColors
@@ -64,12 +64,12 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
         pressed = press, role = null,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 45.dp).padding(horizontal = 12.dp).clearAndSetSemantics {},
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(label, style = body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
             FitText(name, body, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-            PixelIcon(PixelIcons.chevronDown, null, size = 16.dp)
+            PixelGlyph(Glyphs.chevronDown)
         }
     }
     if (open) ActionSheet("Choose a team", names.mapIndexed { i, n ->

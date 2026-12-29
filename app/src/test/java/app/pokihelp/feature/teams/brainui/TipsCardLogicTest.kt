@@ -16,11 +16,11 @@ import app.pokihelp.core.domain.brain.ScorePart
 import app.pokihelp.core.domain.brain.SlotUsageLookup
 import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.feature.teams.slotUsageOf
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Plan 2 Task 11: the tips card's logic (spec B 6, B 8, B 14 and the honest-labels rules). */
 class TipsCardLogicTest {
@@ -41,7 +41,7 @@ class TipsCardLogicTest {
             val keep = (0..3).filter { mask and (1 shl it) != 0 }.toSet()
             val out = useAll(current, shown, keep); assertEquals(4, out.size); keep.forEach { assertEquals("mask=$mask", current[it], out[it]) }
         }
-        assertTrue(Regex("""useAll\([^)]*keep\s*=\s*(slot|now)\.keep""").containsMatchIn(card))
+        assertTrue(Regex("""useAll\([^\n]*keep\s*=\s*slot\.keep""").containsMatchIn(File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipRows.kt").readText()))
     }
 
     @Test fun speciesWithoutUsageSaysSo() {
@@ -76,8 +76,7 @@ class TipsCardLogicTest {
         fun m(id: String) = data.movesById.getValue(id)
         val p = PopularSet(u, emptyList(), null, null, null, null, rare = listOf(m("foulplay") to 0.01, m("earthquake") to null), missing = listOf(m("trickroom") to 0.98, m("helpinghand") to 0.62))
         assertEquals("Rare on this Pokémon: Foul Play, Earthquake", rareLine(p))
-        assertEquals("Popular, not in your set: Trick Room 98%, Helping Hand 62%", missingLine(p))
-        assertNull(rareLine(p.copy(rare = emptyList()))); assertNull(missingLine(p.copy(missing = emptyList())))
+        assertNull(rareLine(p.copy(rare = emptyList())))
         val real = usageBrainFor(true).popularFor(six(mon("farigiraf", "trickroom", "psychic", "helpinghand", "protect")), 0)!!
         assertEquals("Ability: ${real.ability!!.first.name} ${shareText(real.ability!!.second)}", popularFacts(real).first())
         assertTrue(popularSpread(real)!!.startsWith("Spread: ${real.spread!!.first.displayName} · "))
@@ -90,7 +89,7 @@ class TipsCardLogicTest {
         assertEquals(2, Regex("""GuessTag\(\)""").findAll(card).count())
         assertEquals(1, Regex("Tips are the app's reading of this team.").findAll(card).count())
         assertTrue(card.indexOf("PopularBlock(popular)") < card.indexOf("Tips are the app's reading of this team."))
-        assertTrue(card.indexOf("Tips are the app's reading of this team.") < card.indexOf("Section(\"Moves\")"))
-        assertTrue("Rebuild from scratch" in card && "Back to tips" in card && "ExpandHeader(\"Tips for this slot\"" in card)
+        assertTrue(card.indexOf("Tips are the app's reading of this team.") < card.indexOf("TipReasons(advice"))
+        assertTrue("Rebuild from scratch" in card && "Back to tips" in card && "LeadRow(MORE_TIPS" in card)
     }
 }

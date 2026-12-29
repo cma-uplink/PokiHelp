@@ -9,7 +9,6 @@ import app.pokihelp.core.domain.brain.MemberChange
 import app.pokihelp.core.domain.brain.gradeOf
 import app.pokihelp.core.domain.brain.slotChanges
 import app.pokihelp.feature.teams.page.FIT_ALL
-import app.pokihelp.feature.teams.page.FIT_TEAM
 import app.pokihelp.feature.teams.page.FitPreviewSheet
 import org.junit.Test
 
@@ -52,6 +51,6 @@ class FitPreviewScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun oneSlot() {
         val p = preview(mapOf(4 to garchomp), mapOf(4 to listOf("Halves damage from one Ice attack", "Attack 182 (was 165): hits harder", "HP 215 (was 185): takes more hits")), 70.0, 72.4)
-        snapScreen("fit_team_preview") { FitPreviewSheet(p.copy(unchanged = emptyList()), data, FIT_TEAM, null, {}, {}) }
+        snapScreen("fit_team_preview") { FitPreviewSheet(p.copy(unchanged = emptyList()), data, "Fit Garchomp", null, {}, {}) }
     }
 }

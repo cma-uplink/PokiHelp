@@ -18,7 +18,7 @@ class ControlStatesTest {
             val (c, x) = t
             val b = buttonColors(PixelButtonStyle.Primary, false, c, x)
             assertNotEquals("$name disabled primary is gold", c.primaryContainer, b.fill)
-            assertEquals(c.surfaceContainerHigh, b.fill)
+            assertEquals(c.surfaceContainer, b.fill)
             assertTrue("$name disabled ink contrast", contrast(b.ink, b.fill) >= 3.0)
         }
     }
@@ -27,7 +27,7 @@ class ControlStatesTest {
         for ((name, t) in themes) {
             val (c, x) = t
             val b = buttonColors(PixelButtonStyle.Secondary, false, c, x)
-            assertEquals(c.surfaceContainerHigh, b.fill)
+            assertEquals(c.surfaceContainer, b.fill)
             assertTrue("$name disabled ink contrast", contrast(b.ink, b.fill) >= 3.0)
         }
     }

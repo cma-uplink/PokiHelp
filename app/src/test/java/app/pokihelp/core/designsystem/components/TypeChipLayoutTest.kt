@@ -23,7 +23,7 @@ import org.junit.Test
 
 /**
  * Runs the chip layouts for real, with stand-in boxes for text and art, at 1px per dp: a letter is 7px, a symbol 12px and its
- * gap 3px. Chips have no padding here, so "Fire" is 28px, or 43px with its symbol.
+ * gap 6px. Chips have no padding here, so "Fire" is 28px, or 46px with its symbol.
  */
 class TypeChipLayoutTest {
     private class Scope(override val layoutDirection: LayoutDirection) : MeasureScope {
@@ -75,19 +75,19 @@ class TypeChipLayoutTest {
 
     @Test fun aChipShowsItsSymbolBeforeItsName() {
         val c = chip("Fire").lay(200)
-        assertEquals(43, c.measuredWidth)
+        assertEquals(46, c.measuredWidth)
         assertEquals(16, c.measuredHeight)
         assertEquals(IntOffset(0, 2), c.symbol.at)
-        assertEquals(IntOffset(15, 0), c.name.at)
+        assertEquals(IntOffset(18, 0), c.name.at)
     }
 
-    /** "Electric" needs 56 + 15 = 71px, so in a 70px column no chip shows a symbol, not even "Ice". */
+    /** "Electric" needs 56 + 18 = 74px, so in a 73px column no chip shows a symbol, not even "Ice". */
     @Test fun chipsInEqualColumnsAgree() {
         for (t in listOf("Ice", "Fire", "Electric")) {
-            assertNull(t, chip(t).lay(70).symbol.at)
-            assertEquals(t, IntOffset(0, 2), chip(t).lay(71).symbol.at)
+            assertNull(t, chip(t).lay(73).symbol.at)
+            assertEquals(t, IntOffset(0, 2), chip(t).lay(74).symbol.at)
         }
-        assertEquals("without its symbol the name starts the chip", IntOffset.Zero, chip("Ice").lay(70).name.at)
+        assertEquals("without its symbol the name starts the chip", IntOffset.Zero, chip("Ice").lay(73).name.at)
     }
 
     @Test fun aSymbolTallerThanItsChipIsLeftOut() {
@@ -97,17 +97,17 @@ class TypeChipLayoutTest {
 
     @Test fun leastWidthIsTheNameAndFullWidthAddsTheSymbol() {
         assertEquals(28, chip("Fire").minIntrinsicWidth(0))
-        assertEquals(43, chip("Fire").maxIntrinsicWidth(0))
+        assertEquals(46, chip("Fire").maxIntrinsicWidth(0))
         assertEquals(28 + 4 + 16, marked("Fire").minIntrinsicWidth(0))
-        assertEquals(43 + 4 + 16, marked("Fire").maxIntrinsicWidth(0))
+        assertEquals(46 + 4 + 16, marked("Fire").maxIntrinsicWidth(0))
     }
 
     @Test fun aFlowShowsEverySymbolOrNone() {
-        val wide = flow(Alignment.Start, chip("Fire"), chip("Ice")).lay(43 + 6 + 36) as Group
+        val wide = flow(Alignment.Start, chip("Fire"), chip("Ice")).lay(46 + 6 + 39) as Group
         assertTrue(wide.children.all { it.symbol.at != null })
         assertEquals(16, wide.measuredHeight)
-        assertEquals(IntOffset(49, 0), wide.children[1].at)
-        val tight = flow(Alignment.Start, chip("Fire"), chip("Ice")).lay(43 + 6 + 35) as Group
+        assertEquals(IntOffset(52, 0), wide.children[1].at)
+        val tight = flow(Alignment.Start, chip("Fire"), chip("Ice")).lay(46 + 6 + 38) as Group
         assertTrue(tight.children.all { it.symbol.at == null })
         assertEquals("no line added", 16, tight.measuredHeight)
         assertEquals(listOf(28, 21), tight.children.map { it.measuredWidth })
@@ -139,10 +139,10 @@ class TypeChipLayoutTest {
             scope = Scope(dir)
             return (flow(align, chip("Fire"), chip("Ice")).lay(200, min = 200) as Group).children.map { it.at!!.x }
         }
-        // 43 + 6 + 36 = 85px of chips in 200px.
-        assertEquals(listOf(0, 49), xs(LayoutDirection.Ltr, Alignment.Start))
-        assertEquals(listOf(115, 164), xs(LayoutDirection.Ltr, Alignment.End))
-        assertEquals("starts at the right", listOf(157, 115), xs(LayoutDirection.Rtl, Alignment.Start))
-        assertEquals("ends at the left", listOf(42, 0), xs(LayoutDirection.Rtl, Alignment.End))
+        // 46 + 6 + 39 = 91px of chips in 200px.
+        assertEquals(listOf(0, 52), xs(LayoutDirection.Ltr, Alignment.Start))
+        assertEquals(listOf(109, 161), xs(LayoutDirection.Ltr, Alignment.End))
+        assertEquals("starts at the right", listOf(154, 109), xs(LayoutDirection.Rtl, Alignment.Start))
+        assertEquals("ends at the left", listOf(45, 0), xs(LayoutDirection.Rtl, Alignment.End))
     }
 }

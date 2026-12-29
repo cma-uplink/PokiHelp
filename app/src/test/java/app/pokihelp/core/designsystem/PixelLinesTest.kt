@@ -23,7 +23,7 @@ class PixelLinesTest {
     }
 
     @Test fun barsSwitchSliderAndTrackDrawOneDpOutlines() {
-        for (f in listOf("BlockBar.kt", "PixelProgressBar.kt", "PixelSlider.kt", "PixelSwitch.kt", "CalcResultCard.kt", "SegmentedControl.kt", "PixelTabRow.kt")) {
+        for (f in listOf("ValueBar.kt", "PixelSwitch.kt", "SegmentedControl.kt", "PixelTabRow.kt")) {
             assertTrue("$f reads PixelLines.outline", "PixelLines.outline" in File(ds, "components/$f").readText())
         }
         assertTrue("slider focus ring reads PixelLines.focus", "PixelLines.focus" in File(ds, "components/PixelSlider.kt").readText())

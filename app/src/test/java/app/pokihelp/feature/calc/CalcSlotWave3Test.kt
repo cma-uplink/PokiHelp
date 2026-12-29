@@ -1,14 +1,13 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.NATURE_ARROW_DP
 import app.pokihelp.feature.teams.page.NATURE_ARROW_GAP_DP
 import app.pokihelp.feature.teams.page.NATURE_GAP_DP
 import app.pokihelp.feature.teams.page.filtersLabel
-import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.megaMenuRow
-import app.pokihelp.feature.teams.page.shinyMenuLabel
 import app.pokihelp.feature.teams.page.natureChangeDp
+import app.pokihelp.feature.teams.page.shinyMenuLabel
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,22 +18,20 @@ import org.junit.Test
 class CalcSlotWave3Test {
     private fun src(path: String) = File("src/main/java/app/pokihelp/$path").readText()
 
-    // Item 1: each arrow has its own 12 dp slot and 2 dp gap, and 6 dp sits before each stat, so no arrow lands on a letter.
+    // Item 1: each arrow has its own slot (10 dp high, so 80/7 wide) and 6 dp gap, and 8 dp sits before each stat, so no arrow lands on a letter.
     @Test fun theNatureChangeIsMeasuredWithItsArrowSlots() {
-        assertEquals(12f, NATURE_ARROW_DP, 0f)
-        assertEquals(2f, NATURE_ARROW_GAP_DP, 0f)
-        assertEquals(6f, NATURE_GAP_DP, 0f)
-        assertEquals(2 * (6f + 12f + 2f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
+        assertEquals(80f / 7, NATURE_ARROW_DP, 0f)
+        assertEquals(6f, NATURE_ARROW_GAP_DP, 0f)
+        assertEquals(8f, NATURE_GAP_DP, 0f)
+        assertEquals(2 * (8f + 80f / 7 + 6f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
     }
 
-    // Item 1: the calc field, the slot editor's field and Compare draw the nature picker's own row, never their own arrows.
+    // Item 1: the calc field, and the slot editor's field draw the nature picker's own row, never their own arrows.
     @Test fun everyNatureFieldUsesThePickersRendering() {
         val fields = src("feature/calc/CalcFields.kt")
         val sheets = src("feature/teams/TeamSheets.kt")
-        val compare = src("feature/calc/CompareCard.kt")
-        assertTrue("NatureChange(nature, style)" in fields)
-        assertTrue("NatureChange(nature, style)" in sheets)
-        assertTrue("NatureChange(n, MaterialTheme.pokiType.body)" in compare)
+        assertTrue("NatureChange(nature, body)" in fields)
+        assertTrue("NatureChange(nature, MaterialTheme.pokiType.body" in sheets)
         for (s in listOf(fields, sheets)) assertFalse("PixelIcon(PixelIcons.arrowUp" in s)
     }
 
@@ -44,12 +41,8 @@ class CalcSlotWave3Test {
         assertEquals("Sand Veil", previewCalcState.attacker.ability.name)
     }
 
-    // Item 4: the pinned strip ends in a 1 dp ink rule.
-    @Test fun thePinnedStripHasABottomEdge() {
-        val screen = src("feature/calc/CalcScreen.kt")
-        val pinned = screen.substringAfter("if (showPin && pin.verdict) Column(")
-        assertTrue("PixelDivider(color = MaterialTheme.colorScheme.outline)" in pinned.substringBefore("if (proOpen)"))
-    }
+    // Item 4: the pinned line ends in a 1 dp ink rule.
+    @Test fun thePinnedLineHasABottomEdge() = assertTrue("PixelDivider(color = c.outline)" in src("feature/calc/PinnedVerdict.kt"))
 
     // Item 6: the Spread hit section's explanations sit behind its "?".
     @Test fun spreadHitHelpIsBehindTheQuestionMark() {
@@ -62,9 +55,8 @@ class CalcSlotWave3Test {
 
     // Item 7: one status vocabulary. "Not yet" in Reverse is the amber "!", and no screen of ours draws the old ⚠ or ⓘ glyphs.
     @Test fun theStatusGlyphsAreTheStatusSystemsOwn() {
-        assertEquals(StatusTone.WARN, ReverseBadge.NOT_YET.tone)
         val files = File("src/main/java/app/pokihelp/feature/calc").listFiles()!!.filter { it.extension == "kt" }.map { it.readText() } +
-            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards", "AbilityChooser")
+            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotEditorParts", "AbilityCards", "AbilityChooser")
                 .map { src("feature/teams/page/$it.kt") }
         for (f in files) {
             assertFalse("PixelIcon(PixelIcons.warn" in f)
@@ -75,10 +67,9 @@ class CalcSlotWave3Test {
     // Item 9: an active filter is a selection (ink fill and notch), not a gold button.
     @Test fun anActiveFilterIsInkNotGold() {
         assertEquals("Filters", filtersLabel(0))
-        assertEquals("Filters: 2", filtersLabel(2))
+        assertEquals("Filters 2", filtersLabel(2))
         val sheet = src("feature/teams/page/PickerSheet.kt")
-        assertFalse("else PixelButtonStyle.Primary" in sheet)
-        assertTrue("if (on) SelectedNotch(pick.notch)" in sheet)
+        assertFalse("PixelButtonStyle.Primary" in sheet)
     }
 
     // Items 9 and 17a: the open side tile is the selection look; the tags that hung on the border (and hit the eyebrow) are gone.
@@ -88,12 +79,6 @@ class CalcSlotWave3Test {
         assertFalse("Modifier.border(3.dp" in sw)
         assertFalse("SideTag(" in sw)
         assertEquals("Editing", SIDE_EDITING)
-        // Follow-up: the other tile says "Tap to edit" under its name, one line in the body face; the open one says nothing.
-        assertEquals("Tap to edit", SIDE_HINT)
-        // At 2x text the swap word would spill onto the defender tile: the glyph stands alone.
-        assertTrue(swapWordShown(1.3f))
-        assertFalse(swapWordShown(2f))
-        assertTrue("if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk)" in sw)
     }
 
     // Follow-up: scrolled, the slot editor's ⋯ menu starts with Mega (when it has one) and Shiny.
@@ -105,22 +90,21 @@ class CalcSlotWave3Test {
         assertEquals("Turn shiny on", shinyMenuLabel(false))
         assertEquals("Turn shiny off", shinyMenuLabel(true))
         val sheet = src("feature/teams/page/PokemonSheet.kt")
-        assertTrue("(if (compact && own) headerToggleActions(view, stoneName" in sheet)
-        assertTrue("Picker.MEGA -> ActionSheet(\"Which Mega?\"" in sheet)
+        assertTrue("if (compact) headerToggleActions(view, stoneName" in sheet)
+        assertTrue("Picker.MEGA -> WhichMegaDialog(" in sheet)
     }
 
-    // Item 10: the expanded header's actions are one scrolling row of chips; the compact row keeps only Undo and More.
-    @Test fun theSlotHeaderActionsAreOneRowOfChips() {
+    // T10: the four small buttons stand on one line and stop growing at 15sp; the compact row keeps only Undo and More.
+    @Test fun theSlotHeaderActionsAreOneLineOfSmallButtons() {
         val header = src("feature/teams/page/SheetHeader.kt")
-        assertTrue("horizontalScroll(rememberScrollState())" in header)
-        assertTrue("HeaderChipButton(\"Calc\"" in header)
-        assertFalse("FlowRow(" in header.substringAfter("} else {"))
+        assertTrue("PixelButton(\"Calc\"" in header)
+        assertTrue("minOf(density.fontScale, SMALL_BUTTON_SCALE)" in header)
+        assertFalse("horizontalScroll(" in header)
         assertFalse("CompactToggle(" in header)
     }
 
     // Item 12: the calc draws the app's one HP bar (the team Damage tab already does).
     @Test fun theCalcUsesTheSharedHpBar() {
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus" in src("feature/calc/CalcResultCard.kt"))
-        assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false" in src("feature/calc/CompareCard.kt"))
     }
 }

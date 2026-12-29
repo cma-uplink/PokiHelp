@@ -11,12 +11,12 @@ class LiveSinglesStatusTest {
     @Test fun theOtherFormatSaysWhenItLoads() {
         val s = liveRankingsStatus("Singles", null, now, selected = false)
         assertEquals(SourceState.NONE, s.state)
-        assertEquals(listOf("Loads when you choose Singles as the format, or now with Try again.", "Until then Singles uses the Smogon file."), s.lines)
-        assertEquals(s.lines, liveRankingsStatus("Singles", LiveCacheInfo(null, null, 0, null), now, selected = false).lines)
+        assertEquals("Loads when you choose Singles as the format, or now with Try again. Until then Singles uses the Smogon file.", s.note)
+        assertEquals(s, liveRankingsStatus("Singles", LiveCacheInfo(null, null, 0, null), now, selected = false))
     }
 
     @Test fun theAppsOwnFormatKeepsItsWaitingLine() {
-        assertEquals(listOf("Nothing fetched yet. The Smogon file is shown until it arrives."), liveRankingsStatus("Doubles", null, now).lines)
+        assertEquals("Nothing fetched yet. The Smogon file is shown until it arrives.", liveRankingsStatus("Doubles", null, now).note)
     }
 
     @Test fun aFetchedOtherFormatShowsItsAgeAsBefore() {

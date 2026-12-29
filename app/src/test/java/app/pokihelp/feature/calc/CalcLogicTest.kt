@@ -167,15 +167,15 @@ class CalcLogicTest {
 
     @Test fun swapExchangesSidesUnlessTheDefenderCannotAttack() {
         val i = defaultInputs(data)
-        val swapped = swapSides(i)
+        val swapped = swapSides(i, data)
         assertEquals("incineroar", swapped.attacker.speciesId)
         assertEquals("garchomp", swapped.defender.speciesId)
         assertEquals(i.field, swapped.field)
         buildState(swapped, data) // builds without throwing
         val ditto = i.copy(defender = withSpecies(i.defender, species("ditto"), data))
         assertFalse(buildState(ditto, data).canSwap)
-        assertEquals(ditto, swapSides(ditto))
-        assertNull(swapSides(i.copy(compare = i.attacker)).compare) // A was pinned against the old defender
+        assertEquals(ditto, swapSides(ditto, data))
+        assertNull(swapSides(i.copy(compare = i.attacker), data).compare) // A was pinned against the old defender
     }
 
     @Test fun spRespectsPerStatAndTotalCaps() {

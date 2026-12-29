@@ -6,12 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TypeTilesTest {
-    @Test fun defenseCellsTwoARowOnPhones() {
-        assertEquals(2, defenseColumns(411f - 32, 180f, 6f))
-        assertEquals(1, defenseColumns(360f - 32, 200f, 6f)) // 1.3x at 360 dp: one cell a row
-        assertEquals(4, defenseColumns(800f, 180f, 6f))
-    }
-
     // Wave 3 item 12: Offense uses Defense's grid; the edge is red for a gap, teal for two or more, the count is who hits it hard.
     @Test fun offenseTilesShareTheDefenseGrid() {
         val part = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2])))
@@ -35,6 +29,12 @@ class TypeTilesTest {
         assertEquals(2, at("fakeout", "protect", "fakeout", null))
         assertEquals(3, at("fakeout", "protect", "woodhammer", null))
         assertEquals(0, at("fakeout", "protect", "woodhammer", "uturn"))
+        // A locked place is passed over, unless it is the wrong one or all are locked.
+        fun kept(vararg m: String?, keep: Set<Int>) = moveToFix(TeamSlot("rillaboom", moves = m.toList(), keep = keep), rillaboom)
+        assertEquals(1, kept("fakeout", "protect", "woodhammer", "uturn", keep = setOf(0)))
+        assertEquals(3, kept("fakeout", "icebeam", "woodhammer", "icebeam", keep = setOf(1)))
+        assertEquals(1, kept("fakeout", "icebeam", "woodhammer", null, keep = setOf(1)))
+        assertEquals(0, kept("fakeout", "protect", "woodhammer", "uturn", keep = setOf(0, 1, 2, 3)))
     }
 
     @Test fun offenseWordsSayGuesses() {

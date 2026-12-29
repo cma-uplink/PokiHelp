@@ -6,11 +6,11 @@ import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.parseUsageFile
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** 0.18.0 labels #10: the picker's "Used" order and its source note follow live ranks when they are shown, else the usage file. */
 class PickerUsedSourceTest {
@@ -40,8 +40,8 @@ class PickerUsedSourceTest {
         val used = usedNumbers(s.usageFormat)
         assertEquals(listOf("incineroar", "garchomp", "sneasler"), used.keys.toList())
         assertEquals(listOf("#1", "#2", "#3"), used.values.map { it.value })
-        assertEquals("Rank", pickerValueHead(PickSort.USED, rankOnly = true))
-        assertEquals("Share", pickerValueHead(PickSort.USED))
+        assertEquals(listOf("Rank 1", "Rank 2", "Rank 3"), rankNumbers(s.usageFormat).values.map { it.value })
+        assertEquals("Rank 2", usageCaption(s.usageFormat, "garchomp")) // live has places, never a share
         // Live ranks still weigh in on Fits my team: by rank, never all zero.
         val shares = usageShares(s.usageFormat)
         assertTrue(shares.values.all { it > 0.0 }); assertTrue(shares.getValue("incineroar") > shares.getValue("sneasler"))

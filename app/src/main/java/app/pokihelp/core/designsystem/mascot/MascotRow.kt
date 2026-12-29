@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.Spacing
@@ -24,14 +25,15 @@ fun mascotRowFits(rowWidth: Dp, minContentDp: Float = MASCOT_CONTENT_MIN_DP): Bo
  * [content] with the mascot spot at the row's end, [Spacing.sm] apart: the spot takes its own room and never covers the content.
  * It drops out, and [content] gets the whole row, under Off, in pro mode, when the row is too narrow at this font scale
  * ([mascotRowFits], with [minContentDp] for the content), or while [cue] is null (the host's data isn't settled yet).
- * [state] is the host's ([rememberMascotState]); the spot's bubble line opens directly under the row. [onSpotShown] hears each cue
+ * [state] is the host's ([rememberMascotState]); the spot's bubble line opens directly under the row, or with [bubbleOver] on top
+ * of what follows, so nothing moves (give [modifier] a zIndex then). [onSpotShown] hears each cue
  * the spot actually showed.
  */
 @Composable
 fun MascotRow(
     cue: MascotCue?, state: MascotState, modifier: Modifier = Modifier, minContentDp: Float = MASCOT_CONTENT_MIN_DP,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
-    onSpotShown: ((MascotCue) -> Unit)? = null,
+    onSpotShown: ((MascotCue) -> Unit)? = null, bubbleOver: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier) {
@@ -44,7 +46,7 @@ fun MascotRow(
                     onSpotShown?.let { heard -> LaunchedEffect(cue) { heard(cue) } }
                 }
             }
-            MascotBubbleLine(state)
+            MascotBubbleLine(state, if (!bubbleOver) Modifier else Modifier.layout { m, k -> val p = m.measure(k); layout(p.width, 0) { p.placeRelative(0, 0) } })
         }
     }
 }

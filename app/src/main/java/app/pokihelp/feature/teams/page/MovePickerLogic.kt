@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.feature.calc.boostLabel
 import app.pokihelp.feature.teams.filterByName
 
 /** A move's share mark reads "85% of its sets" (A10): the share is of this Pokémon's sets, never of all teams. */
@@ -33,12 +34,21 @@ internal fun noMatchText(what: String, filtered: Boolean): String = if (filtered
 
 /**
  * What the move picker needs to judge a move for one place. [form] is the battle form and [abilityId] its battle ability;
- * [atk] and [spa] are the set's level-50 stats (base stats with none). [teammates]: each other filled slot's name and moves.
+ * [atk] and [spa] are the set's level-50 stats (base stats with none). [teammates]: each other filled slot's name and moves. [keep]: the locked places, whose move stays.
  */
 internal data class MovePickContext(
     val form: Species, val abilityId: String?, val atk: Int, val spa: Int, val current: List<Move?>, val place: Int,
-    val teammates: List<Pair<String, List<String?>>>, val usage: SlotUsage?, val chart: TypeChart,
+    val teammates: List<Pair<String, List<String?>>>, val usage: SlotUsage?, val chart: TypeChart, val keep: Set<Int> = emptySet(),
 )
+
+/** [moves] with the places [a] and [b] changed over. */
+internal fun <T> swapped(moves: List<T>, a: Int, b: Int): List<T> =
+    if (a !in moves.indices || b !in moves.indices) moves else moves.mapIndexed { i, m -> when (i) { a -> moves[b]; b -> moves[a]; else -> m } }
+
+/** The line under a move's name: its facts, then what the tags have no room for (the ability's boost, a weaker attack stat, who else has it). Without [target] the chosen move leaves its target out, as its row is narrower. */
+internal fun moveFacts(m: Move, marks: MoveMarks, doubles: Boolean, target: Boolean = true): String = listOfNotNull(
+    moveMeta(m, doubles).let { if (target) it else it.substringBeforeLast(" · ") }, marks.boost, "Weaker attack stat".takeIf { marks.weakerStat }, marks.teammates.takeIf { it.isNotEmpty() }?.let { "On ${it.joinToString(", ")}" },
+).joinToString(" · ")
 
 /** What one row says about its move. [boost] is the ability's label; [adds] the types the move newly hits for more than ×1. */
 internal data class MoveMarks(
@@ -105,20 +115,6 @@ internal fun coverageSpoken(covered: Set<String>): String {
     val missing = ALL_TYPES.filter { it !in covered }
     if (missing.isEmpty()) return "$COVERS_ALL."
     return "Hits hard: ${ALL_TYPES.filter { it in covered }.joinToString(", ").ifEmpty { "nothing yet" }}. Missing: ${missing.joinToString(", ")}."
-}
-
-/** How a line of type icons fits: the index of the side used and how many show (the rest are counted "+N"). */
-internal data class IconLineFit(val side: Int, val shown: Int)
-
-/**
- * [count] icons on one line of [available] with [gap] between them: the largest of [sides] (largest first) at which all fit;
- * else at the last side (the floor), as many as fit with room for a "+N" of [more] width. All sizes in the same unit.
- */
-internal fun iconLineFit(count: Int, sides: List<Int>, gap: Int, available: Int, more: Int): IconLineFit {
-    if (count == 0) return IconLineFit(0, 0)
-    sides.forEachIndexed { i, side -> if (count * side + (count - 1) * gap <= available) return IconLineFit(i, count) }
-    val floor = sides.lastIndex
-    return IconLineFit(floor, chipsThatFit(List(count) { sides[floor] }, gap, available, more))
 }
 
 /** The MORE row's on/off chips. [label] is the chip's words (short, the row is one line); [spoken] what TalkBack says. */
@@ -190,8 +186,6 @@ internal data class MoveFilters(
     val count: Int get() = (if (category != null) 1 else 0) + (if (target != null) 1 else 0) + types.size + marks.size + (if (tag != null) 1 else 0)
 }
 
-/** The Filters button's words: "Filters", or with the count once some are on ("Filters · 2"). */
-internal fun moveFiltersLabel(count: Int): String = if (count == 0) "Filters" else "Filters · $count"
 
 /** The CATEGORY choices after All. */
 internal val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
@@ -249,11 +243,10 @@ internal fun sortMoves(moves: List<Move>, sort: MoveSort, usage: SlotUsage?): Li
 }
 
 /**
- * A row's second line: "Special · 80 BP · 100% · 16 PP · One foe". Priority, when not 0, follows the category ("Priority +3");
+ * A row's second line: "80 BP · 100% · 16 PP · One foe". Priority, when not 0, comes first ("Priority +3"); the category is the badge beside the name;
  * no BP for a move without power; a damaging move that never misses says so, a status move without accuracy says nothing.
  */
 internal fun moveMeta(m: Move, doubles: Boolean = true): String = listOfNotNull(
-    m.category,
     m.priority.takeIf { it != 0 }?.let { "Priority ${signed(it)}" },
     m.power.takeIf { it > 0 }?.let { "$it BP" },
     m.accuracy?.let { "$it%" } ?: NEVER_MISSES.takeIf { m.category != "Status" },

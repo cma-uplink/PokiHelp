@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -30,19 +31,22 @@ object AppFont {
 // Aligned digits (see NumberStyleTest). The phone's body font keeps tnum on digits; Monospace is fixed-width anyway.
 private const val Tnum = "tnum"
 
+/** A line is as high as its line height says, a single one too: Compose otherwise trims the first and the last line of a text. */
+private val FullLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
 private fun departure(size: Int, lineHeight: Int = size) = TextStyle(
     fontFamily = AppFont.Pixel, fontSize = size.sp, lineHeight = lineHeight.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 private fun mono(w: Int, size: Int, lh: Int) = TextStyle(
     fontFamily = AppFont.Numbers, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 private fun bodyFace(w: Int, size: Int, lh: Int) = TextStyle(
     fontFamily = AppFont.Body, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 /**
@@ -64,11 +68,15 @@ const val PixelChrome = false
 data class PokiTypography(
     val label: TextStyle, val tag: TextStyle, val eyebrow: TextStyle, val title: TextStyle, val headline: TextStyle, val display: TextStyle,
     val numberDense: TextStyle, val numberHero: TextStyle, val numberMid: TextStyle,
-    /** Long-text pages (Terms, Privacy, notices): body 16/24 and heading 18/24. */
+    /** Long-text pages (Terms, Privacy): body 14/20 and heading 16/20. */
     val textBody: TextStyle, val textHeading: TextStyle,
     val cardTitle: TextStyle, val bodyLarge: TextStyle, val body: TextStyle, val caption: TextStyle,
     /** The pixel face at the tag size (13/15, slight tracking): bottom-nav labels and type chips only (UI audit A2). */
     val pixelTag: TextStyle = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em),
+    /** One pixel letter as high as the number beside it: a grade next to its score. */
+    val pixelLetter: TextStyle = departure(22),
+    /** Machine text such as a crash log: the phone's own monospace, 12/18. */
+    val log: TextStyle = bodyFace(400, 12, 18).copy(fontFamily = FontFamily.Monospace),
 ) {
     companion object {
         private val pixelLabel = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em)
@@ -79,8 +87,8 @@ data class PokiTypography(
             eyebrow = if (PixelChrome) departure(11, lineHeight = 14).copy(letterSpacing = 0.06.em)
             else bodyFace(600, 11, 14).copy(letterSpacing = 0.04.em),
             title = bodyFace(600, TitleSp.toInt(), 22), headline = bodyFace(600, 20, 24), display = bodyFace(600, 26, 32),
-            numberDense = mono(500, 13, 18), numberHero = mono(600, 24, 28).copy(letterSpacing = (-0.03).em), numberMid = mono(600, 18, 22).copy(letterSpacing = (-0.03).em),
-            textBody = bodyFace(400, 16, 24), textHeading = bodyFace(600, 18, 24),
+            numberDense = mono(500, 13, 18), numberHero = mono(600, 24, 28), numberMid = mono(600, 18, 22),
+            textBody = bodyFace(400, 14, 20), textHeading = bodyFace(600, 16, 20),
             cardTitle = bodyFace(600, 14, 18), bodyLarge = bodyFace(400, 14, 20), body = bodyFace(400, 13, 18),
             caption = bodyFace(500, 11, 14),
             pixelTag = pixelLabel,
@@ -88,11 +96,21 @@ data class PokiTypography(
     }
 }
 
+/** The title one step down (16/20): a tab's own headline and the answer in a sheet, under the screen's title. */
+val PokiTypography.midTitle: TextStyle get() = title.scaledBy(16f / 18f).copy(lineHeight = title.lineHeight * (20f / 22f))
+
 /** [PokiTypography.label]'s and [PokiTypography.tag]'s size at font 1.0. Label step-down lists are written in sp and divide by this. */
 const val LabelSp = 13f
 
-/** Largest font scale the chrome roles (label, eyebrow, title) follow; everything else keeps the full user scale. */
-const val ChromeMaxFontScale = 1.15f
+/** Largest font scale the chrome roles (label, tag, title) follow, the design's largest; everything else keeps the full user scale. */
+const val ChromeMaxFontScale = 1.3f
+
+/** Past this font scale the taller sizes of the design's 1.3 column apply. */
+const val LargeTextFrom = 1.15f
+
+/** True when the phone's text is larger than [LargeTextFrom]: single-line bars, labels and rows then take their taller sizes (the design's 1.3 column). */
+@Composable
+fun isLargeText(): Boolean = LocalDensity.current.fontScale > LargeTextFrom
 
 /** Factor on chrome sizes so chrome renders at min(fontScale, [max]): 1 at or below the cap, below 1 above it. */
 fun chromeTextScale(fontScale: Float, max: Float = ChromeMaxFontScale): Float = minOf(fontScale, max) / fontScale
@@ -111,13 +129,13 @@ fun PokiTypography.withChromeScale(k: Float): PokiTypography {
 const val EyebrowMaxFontScale = 1.3f
 
 /**
- * [base] (the unscaled eyebrow) so it renders at min(fontScale, 1.3) times its size. Above the chrome cap (1.15) the pixel
+ * [base] (the unscaled eyebrow) so it renders at min(fontScale, 1.3) times its size. Above [LargeTextFrom] the pixel
  * face is too rough to read at that size, so it becomes the body face 600; callers already pass caps. With [PixelChrome]
  * off the eyebrow is the body face at every scale.
  */
 fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
     val scaled = base.scaledBy(chromeTextScale(fontScale, EyebrowMaxFontScale))
-    return if (fontScale <= ChromeMaxFontScale) scaled
+    return if (fontScale <= LargeTextFrom) scaled
     else scaled.copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold)
 }
 
@@ -128,7 +146,7 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
  */
 fun tabLabel(fontScale: Float, base: TextStyle, text: String, groupPixel: Boolean? = null): Pair<String, TextStyle> = when {
     base.fontFamily != AppFont.Pixel -> text to eyebrowStyle(fontScale, base)
-    fontScale <= ChromeMaxFontScale -> text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
+    fontScale <= LargeTextFrom -> text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
     else -> text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
 }
 
@@ -166,7 +184,7 @@ fun TextStyle.forLabel(text: String, groupPixel: Boolean?): TextStyle = when {
 }
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
-const val TitleSp = 17f
+const val TitleSp = 18f
 
 /** Top bar title fit (spec §1): the title, then the body face 600 15sp when it does not fit. */
 val PokiTypography.titleSteps: List<TextStyle> get() = listOf(title, title.scaledBy(15f / TitleSp))

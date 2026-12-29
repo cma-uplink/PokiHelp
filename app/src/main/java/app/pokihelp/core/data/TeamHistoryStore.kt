@@ -3,11 +3,8 @@ package app.pokihelp.core.data
 import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -34,10 +31,8 @@ const val HISTORY_NAMED_MAX = 20
 const val HISTORY_DEBOUNCE_MS = 4_000L
 const val VERSION_LABEL_MAX = 30
 
-/** A corrupt history file starts empty rather than failing every read; only history lives in it, never the teams. */
-internal fun historyCorruptionHandler() = ReplaceFileCorruptionHandler { emptyPreferences() }
-
-val Context.teamHistoryDataStore: DataStore<Prefs> by preferencesDataStore(name = "team_history", corruptionHandler = historyCorruptionHandler())
+/** Only history lives in it, never the teams, so a damaged file starts over by itself. */
+val Context.teamHistoryDataStore: DataStore<Prefs> by startsOverWhenDamaged("team_history")
 
 /**
  * The newest version's `at` in a stored history (a JSON array of [TeamVersion], oldest first) without parsing it: the last `"at":`
@@ -79,11 +74,11 @@ class TeamHistoryStore(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val debounceMs: Long = HISTORY_DEBOUNCE_MS,
-    private val keepOrphans: () -> Boolean = { false },
+    private val keepOrphans: suspend () -> Boolean = { false },
     private val io: CoroutineDispatcher = Dispatchers.Default,
 ) : TeamHistoryRecorder {
     /** The app's store; lets AppContainer wire it in one line. */
-    constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope, keepOrphans: () -> Boolean) :
+    constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope, keepOrphans: suspend () -> Boolean) :
         this(context.teamHistoryDataStore, teams, scope, keepOrphans = keepOrphans)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -93,8 +88,10 @@ class TeamHistoryStore(
         // Orphans: history of teams that no longer exist. Skipped when any team couldn't be read (its id is unknown)
         // and for a while after the teams were started fresh ([keepOrphans]): a backup may still bring those teams back.
         scope.launch {
+            // First, as it can wait: a team made meanwhile must be among the teams read below.
+            if (keepOrphans()) return@launch
             val s = try { teams.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
-            if (s.error || s.unreadable > 0 || keepOrphans()) return@launch
+            if (s.error || s.unreadable > 0) return@launch
             dropLost(s.teams.mapTo(HashSet()) { it.id })
         }
     }

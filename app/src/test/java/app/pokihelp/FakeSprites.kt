@@ -46,7 +46,7 @@ private val CREATURE = listOf(
 /** The colours in the middle of the normal creature: its body, its ink and its belly. */
 val FAKE_SPRITE_COLOURS: Set<Int> = setOf(0xFF4A6FC8.toInt(), 0xFF2A1F35.toInt(), 0xFFF4E3C0.toInt())
 
-private fun creature(shiny: Boolean): Bitmap {
+internal fun creature(shiny: Boolean): Bitmap {
     val body = if (shiny) 0xFFE8873A.toInt() else 0xFF4A6FC8.toInt()
     val colours = mapOf('.' to 0, 'k' to 0xFF2A1F35.toInt(), 'b' to body, 'c' to 0xFFF4E3C0.toInt(), 'w' to 0xFFFFFFFF.toInt())
     return Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {

@@ -5,7 +5,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.SlotUsage
-import app.pokihelp.feature.dex.StatRow
+import app.pokihelp.feature.teams.lockSpoken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,11 +39,12 @@ class SlotEditorWaveTest {
 
     @Test fun lockSaysWhatItDoes() = assertEquals("Lock Fake Out: Fit team won't change it", lockSpoken("Fake Out"))
 
-    // Wave 4: the held item is pinned over the list (with its ×), so the top group is every used item by share, without it.
-    @Test fun itemPickerTopGroupIsEveryUsedItemByShare() {
+    // Wave 4: the held item is pinned over the list (with its ×), so the top group is the three most used others, and the rest lead their own group.
+    @Test fun itemPickerTopGroupIsTheMostUsedItems() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2, "lifeorb" to 0.1, "assaultvest" to 0.08, "leftovers" to 0.05).map { i(it.first) to it.second }
         val s = itemSectionsFor(data.items.filter { it.id !in stones }, used, stones, emptySet(), current = "choicescarf")
-        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb"), i("assaultvest"), i("leftovers")), s[0])
+        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb")), s[0])
+        assertEquals(listOf(i("assaultvest"), i("leftovers")), s.first { it.first == "Defensive" }.second.take(2))
         // Every item once, and the held one in no group.
         val all = s.flatMap { it.second.map { x -> x.id } }
         assertEquals(all.size, all.toSet().size)
@@ -91,18 +92,11 @@ class SlotEditorWaveTest {
         assertEquals("90$SHARE_OF_SETS", markWords(moveMarks(mv("fakeout"), ctx.copy(place = 0))).first { it.endsWith(SHARE_OF_SETS) })
     }
 
-    @Test fun pokemonPickerPinsTheBestThreeOnlyInAPlainFitsList() {
-        assertEquals(3, pinnedPickCount(fitsOrder = true, scored = true, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = false, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = false, scored = true, filters = 0, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 1, rows = 40))
-        assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 0, rows = 3))
-    }
-
-    // B26: a stat row is a target that says how to edit it, until it is the one being edited.
-    @Test fun aStatRowSaysHowToEditIt() {
-        val row = StatRow(Stat.SPE, 160, 146, 94, 146)
-        assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = false))
-        assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = true))
+    @Test fun thePokemonPickerOpensOnSevenPicksUntilMoreIsAskedFor() {
+        val rows = (1..40).toList()
+        assertEquals(rows.take(FIRST_PICKS), firstPicks(rows, all = false, narrowed = false))
+        assertEquals(rows, firstPicks(rows, all = true, narrowed = false))
+        assertEquals(rows, firstPicks(rows, all = false, narrowed = true)) // a search or a filter shows all it finds
+        assertEquals(rows.take(3), firstPicks(rows.take(3), all = false, narrowed = false))
     }
 }

@@ -39,12 +39,13 @@ fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = Ma
 
 /**
  * Pixel glyph at the nearest whole-number scale of its art, centred in a [size] box (spec §3.1). The layout size is
- * always [size]; the art may overhang by under half a step into its own transparent margin, never clipped.
+ * always [size]; the art may overhang by under half a step into its own transparent margin, never clipped. [fine] false keeps the
+ * 16-grid drawing, as the design has it on buttons.
  */
 @Composable
-internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.glyph, tint: Color = LocalContentColor.current) {
+internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.glyph, tint: Color = LocalContentColor.current, fine: Boolean = true) {
     val density = LocalDensity.current
-    val art = HdTwins.pick(icon, size.value, density.density, nearest = true) // HD spec H2 ruling 1: the twin only where it is not smaller
+    val art = if (!fine) icon else HdTwins.pick(icon, size.value, density.density, nearest = true) // HD spec H2 ruling 1: the twin only where it is not smaller
     val artPx = art.viewportWidth.toInt()
     val side = with(density) { (PixelArt.nearestScale(artPx, size.value, density.density) * artPx).toDp() }
     Box(

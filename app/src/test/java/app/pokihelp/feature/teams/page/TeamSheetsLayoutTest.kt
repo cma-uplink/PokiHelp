@@ -21,6 +21,6 @@ class TeamSheetsLayoutTest {
     }
 
     @Test fun theSheetKeepsItsParts() {
-        for (piece in listOf("defenseCounts(", "coveredBy(", "ExposureRow(", "Find fixes", "Fixes for ", "onOpenWeakness(")) assertTrue("DefenseTab lost $piece", piece in defense)
+        for (piece in listOf("defenseCounts(", "exposureNote(", "SpriteSlot(", "Find fixes", "Fixes for ", "onOpenWeakness(")) assertTrue("DefenseTab lost $piece", piece in defense)
     }
 }

@@ -8,7 +8,6 @@ import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.search.matchTools
 import app.pokihelp.feature.search.searchTools
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.titleIconFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -26,8 +25,8 @@ class RulesLayoutTest {
 
     @Test fun theScreenKeepsEveryPart() {
         for (piece in listOf(
-            "PixelSearchBar(", "\"Search rules\"", "\"Used by\"", "HelpInTopBar(RULES_HELP)", "searchRules(", "usersByRule(", "BestSourceLine(",
-            "rememberBestUsage(", ".filled(data.rules)", "RULES_ASSET", "SpriteSlot(", "::sourceName", "LazyColumn(",
+            "PixelSearchBar(", "Search the guide", "\"Used by\"", "HelpInTopBar(RULES_HELP)", "searchRules(", "usersByRule(", "BestSourceLine(",
+            "rememberBestUsage(", ".filled(data.rules)", "RULES_ASSET", "SpriteSlot(", "sourceLabel(", "LazyColumn(",
         )) assertTrue("RulesScreen lost $piece", piece in screen)
     }
 
@@ -37,7 +36,7 @@ class RulesLayoutTest {
         assertFalse("IntrinsicSize.Min" in screen)
         assertFalse("fillMaxHeight" in screen)
         assertFalse("Wardeko" in screen) // the app name comes from AppIdentity
-        assertTrue("48.dp" in screen) // touch targets
+        assertTrue("pixelClickable(" in screen) // Compose widens its touch area to 48dp
     }
 
     @Test fun helpIsBehindOneQuestionMark() {
@@ -50,7 +49,6 @@ class RulesLayoutTest {
         assertEquals("rules", Routes.RULES)
         assertTrue("composable(Routes.RULES)" in shell)
         assertTrue("Routes.RULES -> \"Rules guide\"" in shell)
-        assertEquals(IconMeaning.Rules, titleIconFor(Routes.RULES))
         assertNotNull(gridFor(IconMeaning.Rules))
     }
 

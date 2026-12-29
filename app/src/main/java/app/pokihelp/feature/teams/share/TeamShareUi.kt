@@ -4,22 +4,31 @@ package app.pokihelp.feature.teams.share
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,28 +45,41 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelDialog
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.qr.QrCode
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.copyText
 import app.pokihelp.ui.LocalAppContainer
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
@@ -68,12 +89,14 @@ import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class ShareSheet { IMAGE, QR }
 
@@ -81,10 +104,12 @@ const val NEEDS_A_POKEMON = "Add a Pokémon first, then share the team."
 const val SCANNER_UNAVAILABLE = "Scanning needs Google Play services, which isn't available here. Paste the team as text instead."
 const val SCANNER_DOWNLOAD_FAILED = "Couldn't download the scanner. Check your connection and try again, or paste the team as text."
 const val SCANNER_DOWNLOADING = "The scanner is still downloading. Try again in a minute."
+/** What a copy says once it is on the clipboard. */
+const val COPIED = "Copied"
 const val SHARE_FAILED = "Couldn't share the picture. Try again."
 
 /**
- * Hosts the image and QR sheets for the team editor and hands [content] their openers, for the Share menu. The sheets sit
+ * Hosts the picture's preview and the QR sheet for the team editor and hands [content] their openers, for the Share menu. They sit
  * outside [content], so an open one adds nothing to the editor's layout.
  */
 @Composable
@@ -92,9 +117,11 @@ fun TeamEditorWithShare(team: Team, data: GameData, onMessage: (String) -> Unit,
     var sheet by rememberSaveable { mutableStateOf<ShareSheet?>(null) }
     fun open(s: ShareSheet) { if (team.slots.any { it.speciesId != null }) sheet = s else onMessage(NEEDS_A_POKEMON) }
     content({ open(ShareSheet.IMAGE) }, { open(ShareSheet.QR) })
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     when (sheet) {
-        ShareSheet.IMAGE -> CardPreviewSheet(team, data, onMessage) { sheet = null }
-        ShareSheet.QR -> QrSheet(team, data) { sheet = null }
+        ShareSheet.IMAGE -> TeamPicture(team, data, onMessage) { sheet = null }
+        ShareSheet.QR -> QrSheet(team, data, { code -> sheet = null; scope.launch { copyText(clipboard, team.name, code); onMessage(COPIED) } }) { sheet = null }
         null -> {}
     }
 }
@@ -102,117 +129,156 @@ fun TeamEditorWithShare(team: Team, data: GameData, onMessage: (String) -> Unit,
 private fun teamTitle(team: Team) = team.name.trim().ifEmpty { "Untitled team" }
 
 @Composable
-private fun SheetTitle(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-
-@Composable
-private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
+private fun TeamPicture(team: Team, data: GameData, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    // The card's sub-line shows the battle format, the regulation and today's date.
-    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
-    val subLine = format?.let { cardSubLine(it, data.regulation, cardDate()) }
+    val container = LocalAppContainer.current
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    val brains = remember(container, data) { container.brainHub.brains(data) }
     val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }
     CardShareSheet(
-        "Share as image", "Team picture of ${teamTitle(team)}: $names", listOf(team, data, subLine),
-        // The format setting hasn't loaded yet: one render, not two.
-        subLine?.let { sub -> { dark -> renderTeamCard(context, team, data, dark, sub) } },
+        "Team picture of ${teamTitle(team)}: $names", listOf(team, data, format),
+        // The format setting hasn't loaded yet: one picture, not two.
+        format?.let { f ->
+            { dark ->
+                // The grade the Summary shows; a brain that isn't there in time leaves it off, never the picture.
+                val grade = withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(GRADE_WAIT_MS) { brains.first() }?.let { b -> try { cardGrade(b.score(team.slots) { ensureActive() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+                }
+                renderTeamCard(context, team, data, dark, cardSubLine(f, data.regulation, null), grade)
+            }
+        },
         teamTitle(team), "Share team picture", "team-card.png", onMessage, onDismiss,
     )
 }
 
-/** Today as a card shows it: "25 Dec 2026". */
-fun cardDate(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+/** How long a picture waits for the team's scorer to be there. */
+private const val GRADE_WAIT_MS = 5_000L
+
+/** The picture in its preview (V7a), in dp. */
+private val PREVIEW = DpSize(240.dp, 300.dp)
 
 /**
- * A picture card's sheet: [title], the card drawn by [render] in the app's theme (a skeleton [aspect] wide-to-tall while it draws,
- * null while its inputs are still loading), then Share and Close. [key] redraws it when its inputs change; [description] is what
- * TalkBack reads for the picture; [shareTitle] and [chooser] go to the share sheet; [debugName] is the debug build's copy. A failed
- * share goes to [onMessage], or with none (a screen without a snackbar) shows as a note in the sheet.
+ * A picture's preview: "Share picture", the picture drawn by [render] in the app's theme (a skeleton while it draws, or while [render] is null
+ * because its inputs are still loading), a tap on it shows it as large as the screen allows, then Close and Share. [key] redraws it when its
+ * inputs change; [description] is what TalkBack reads for the picture; [shareTitle] and [chooser] go to the phone's share sheet; [debugName] is
+ * the debug build's copy. A failed share goes to [onMessage], or with none (a screen without a snackbar) shows as a note here.
  */
 @Composable
 internal fun CardShareSheet(
-    title: String, description: String, key: Any?, render: (suspend (dark: Boolean) -> Bitmap)?, shareTitle: String, chooser: String,
-    debugName: String, onMessage: ((String) -> Unit)?, onDismiss: () -> Unit, aspect: Float = 0.58f,
+    description: String, key: Any?, render: (suspend (dark: Boolean) -> Bitmap)?, shareTitle: String, chooser: String,
+    debugName: String, onMessage: ((String) -> Unit)?, onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
     var shareFailed by remember { mutableStateOf(false) }
+    var large by rememberSaveable { mutableStateOf(false) }
     fun shareProblem() { if (onMessage != null) onMessage(SHARE_FAILED) else shareFailed = true }
-    // The card follows the app's theme.
+    // The picture follows the app's theme.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     LaunchedEffect(key, dark, render != null) {
         val draw = render ?: return@LaunchedEffect
         failed = false
         // renderCard turns out-of-memory into IllegalStateException, so every failure lands here.
         card = try { draw(dark) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
-        card?.let { b -> try { writeDebugCard(context, b, debugName) } catch (e: java.io.IOException) { /* a debug aid only: never fails the sheet */ } }
+        card?.let { b -> try { writeDebugCard(context, b, debugName) } catch (e: java.io.IOException) { /* a debug aid only: never fails the preview */ } }
     }
-    PixelBottomSheet(onDismiss) {
-        // A weight inside the scrolling column measured the picture at zero height, so it is capped by the sheet's own height
-        // instead (as the QR sheet does), leaving room for the buttons below it.
-        BoxWithConstraints {
-            val cardMax = maxHeight * 0.6f
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SheetTitle(title)
-                val bmp = card
-                when {
-                    failed -> NoteRow("Couldn't make the picture. Close this and try again.")
-                    // Downscaled to fit the sheet (smoothly, so text stays readable); the shared file itself is pixel-exact.
-                    bmp != null -> Image(
-                        bmp.asImageBitmap(), description,
-                        Modifier.fillMaxWidth().heightIn(max = cardMax), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
-                    )
-                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(aspect))
+    val bmp = card
+    PixelDialog(onDismiss, Modifier.semantics { paneTitle = SHARE_PICTURE }) {
+        DialogTitle(SHARE_PICTURE, onDismiss)
+        val frame = Modifier.align(Alignment.CenterHorizontally).size(PREVIEW)
+        when {
+            failed -> NoteRow("Couldn't make the picture. Close this and try again.")
+            // Made smaller smoothly, so text stays readable; the shared file itself is pixel-exact.
+            bmp != null -> Image(
+                bmp.asImageBitmap(), description,
+                frame.border(1.dp, MaterialTheme.colorScheme.outlineVariant).pixelClickable(onClickLabel = "Show it large", role = Role.Button) { large = true },
+                contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+            )
+            else -> SkeletonBlock(frame)
+        }
+        if (shareFailed) NoteRow(SHARE_FAILED)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Close", onDismiss, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+            PixelButton("Share", {
+                val b = bmp ?: return@PixelButton
+                shareFailed = false
+                scope.launch {
+                    try {
+                        shareTeamCard(context, b, shareTitle, chooser)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
+                        shareProblem()
+                    } catch (e: OutOfMemoryError) {
+                        shareProblem()
+                    }
                 }
-                if (shareFailed) NoteRow(SHARE_FAILED)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Share", {
-                        val b = bmp ?: return@PixelButton
-                        shareFailed = false
-                        scope.launch {
-                            try {
-                                shareTeamCard(context, b, shareTitle, chooser)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
-                                shareProblem()
-                            } catch (e: OutOfMemoryError) {
-                                shareProblem()
-                            }
-                        }
-                    }, Modifier.weight(1f), enabled = bmp != null, icon = ShareIcons.image)
-                    PixelButton("Close", onDismiss, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+            }, Modifier.weight(1f), enabled = bmp != null)
+        }
+    }
+    if (large && bmp != null) LargePicture(bmp, description) { large = false }
+}
+
+private const val SHARE_PICTURE = "Share picture"
+
+/** [bitmap] over the whole screen; a tap anywhere, the cross and Back close it. */
+@Composable
+internal fun LargePicture(bitmap: Bitmap, description: String, onClose: () -> Unit) {
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pixelClickable(onClickLabel = "Close", role = Role.Button, onClick = onClose)) {
+            Image(
+                bitmap.asImageBitmap(), description, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+            )
+            PixelIconButton(PixelIcons.close, "Close", onClose, Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing))
+        }
+    }
+}
+
+/** The code's size (V8): it is drawn in whole pixels a module, so at most this. */
+private val QR_SIDE = 264.dp
+const val QR_TOO_BIG = "Too big for a QR code"
+const val QR_HINT = "Scan it with ${AppIdentity.APP_NAME}"
+
+/** The team's QR code, or for a team too big for one its code to copy ([onCopyCode]). */
+@Composable
+internal fun QrSheet(team: Team, data: GameData, onCopyCode: (String) -> Unit, onDismiss: () -> Unit) {
+    val code = remember(team, data) { encodeTeamCode(team, data) }
+    val qr = remember(code) { runCatching { QrCode.encode(code) }.getOrNull() }
+    PixelBottomSheet(onDismiss, title = shortTitle(teamTitle(team))) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (qr == null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    StatusMark(StatusTone.WARN, tight = true)
+                    Text(QR_TOO_BIG, style = MaterialTheme.pokiType.cardTitle)
                 }
+                PixelButton("Copy team code", { onCopyCode(code) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+            } else {
+                FullBrightness()
+                QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.border(1.dp, MaterialTheme.colorScheme.outline), maxSide = QR_SIDE)
+                Text(QR_HINT, Modifier.padding(bottom = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
+/** The screen at full brightness while this is shown, so a camera reads the code; the phone's own setting comes back after. */
 @Composable
-private fun QrSheet(team: Team, data: GameData, onDismiss: () -> Unit) {
-    val qr = remember(team, data) { runCatching { QrCode.encode(encodeTeamCode(team, data)) }.getOrNull() }
-    PixelBottomSheet(onDismiss) {
-        // The sheet's own height bounds the code (landscape), and the column scrolls so Close is always reachable.
-        BoxWithConstraints {
-            val qrMax = minOf(maxWidth - 32.dp, maxHeight * 0.6f, 420.dp)
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SheetTitle(teamTitle(team))
-                if (qr == null) NoteRow("This team is too big for a QR code. Copy it as Showdown text instead.")
-                else {
-                    Text("Scan it in ${AppIdentity.APP_NAME}: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
-                    QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.fillMaxWidth(), maxSide = qrMax)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        PixelIcon(PixelIcons.info, "Tip", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Turn your screen brightness up if it won't scan.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-                    }
-                }
-                PixelButton("Close", onDismiss, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
-            }
-        }
+private fun FullBrightness() {
+    val view = LocalView.current
+    val activity = LocalActivity.current
+    DisposableEffect(view, activity) {
+        // A sheet is a window of its own, and the one on top decides.
+        val window = generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window ?: (view.parent as? DialogWindowProvider)?.window ?: activity?.window
+        val before = window?.attributes?.screenBrightness
+        fun set(value: Float) { window?.run { attributes = attributes.apply { screenBrightness = value } } }
+        set(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL)
+        onDispose { if (before != null) set(before) }
     }
 }
 
@@ -286,3 +352,7 @@ fun startTeamScan(activity: Activity, incoming: MutableStateFlow<String?>, onMes
         onMessage(SCANNER_UNAVAILABLE) // never crash on a phone with odd or missing Play services
     }
 }
+
+/** An imported name can be thousands of letters long; it must not push the sheet's button off the screen. */
+private fun shortTitle(name: String): String = if (name.length <= TITLE_MAX) name else name.take(TITLE_MAX - 1).trimEnd() + "…"
+private const val TITLE_MAX = 60

@@ -1,9 +1,9 @@
 package app.pokihelp.feature.teams.page
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** The same scan as TeamPageLogicTest.everyPieceOfTheOldEditorIsStillPlaced: placed lines, not definitions, imports or comments. */
 private fun placed(dir: String) = File(dir).listFiles()!!.filter { it.extension == "kt" }.flatMap { f -> f.readLines().map { it.trim() } }
@@ -16,11 +16,12 @@ class SetBuilderPiecesTest {
     @Test fun everySetBuilderPieceIsStillPlaced() {
         val lines = placed(PAGE)
         val pieces = listOf(
-            "slotLook(", "megaAbilityLabel(", "Before it Mega Evolves", "onShiny(", "LocalSlotShiny provides", "LocalSlotShiny.current(", // Mega and shiny
-            "onKeep(", "LockToggle(", "stoneNote", "itemsForSlot(", "megaInfo(", "SlotTipsCard(", // locks (the Keep chip is the Lock toggle since B25), stones, 2+ Megas, tips
+            "slotLook(", "megaAbilityLabel(", "onShiny(", "LocalSlotShiny provides", "LocalSlotShiny.current(", // Mega and shiny
+            "onKeep(", "SetMoveRows(", "stoneNote", "itemsForSlot(", "WhichMegaDialog(", "ReplaceMoveDialog(", "SlotTipsBody(", "SetCheckBody(", "MakeSpreadPart(", // locks, stones, 2+ Megas, tips, check, spread
         )
         assertEquals(emptyList<String>(), pieces.filter { p -> lines.none { p in it } })
-        assertTrue("LoadSheetSets(" in File("$PAGE/PokemonSheet.kt").readText()) // the on-open fetch stays in the sheet
+        assertTrue("sources.LoadSets(slot, data)" in File("$PAGE/PokemonSheet.kt").readText()) // the on-open fetch stays in the editor
+        assertTrue("LoadSheetSets(slot, data)" in File("$PAGE/SlotSources.kt").readText())
     }
 
     @Test fun theTipsCardKeepsEveryPart() {
@@ -41,6 +42,6 @@ class SetBuilderPiecesTest {
 
     @Test fun everyPickerIsPlaced() {
         val src = File("$PAGE/PokemonSheet.kt").readText()
-        assertEquals(emptyList<String>(), listOf("SetMoveSheet(", "SetItemSheet(", "SetNatureSheet(", "AbilityPart(", "AbilityChooser(", "pickerUsage(", "SuggestedItems(").filter { it !in src })
+        assertEquals(emptyList<String>(), listOf("SetMoveSheet(", "SetItemSheet(", "SetNatureSheet(", "AbilityPart(", "pickerUsage(", "SuggestedItems(").filter { it !in src })
     }
 }

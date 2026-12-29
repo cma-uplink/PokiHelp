@@ -1,21 +1,16 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PokiMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import androidx.compose.ui.graphics.luminance
 
 class SkeletonFramesTest {
-    @Test fun bandStepsAQuarterPerFrameAndWraps() {
-        assertEquals(0f, skeletonBandStart(0), 0f)
-        assertEquals(0.25f, skeletonBandStart(1), 0f)
-        assertEquals(0.75f, skeletonBandStart(3), 0f)
-        assertEquals(0f, skeletonBandStart(4), 0f)
+    /** The design's fade: full to 55% and back in one round of 1200 ms, never blinking faster than twice a second. */
+    @Test fun blocksFadeInTwoStepsAndWrap() {
+        assertEquals(listOf(1f, 0.775f, 0.55f, 0.775f, 1f), (0..4).map(::skeletonAlpha))
+        assertEquals(1200, 4 * PokiMotion.skeletonFrameMs)
     }
 
-    @Test fun bandIsLighterThanTheBlockInBothThemes() {
-        for ((c, dark) in listOf(app.pokihelp.core.designsystem.PokiLightColors to false, app.pokihelp.core.designsystem.PokiDarkColors to true)) {
-            val band = skeletonBand(c.surfaceContainerHighest, c.surfaceContainerHigh, c.onSurface, dark)
-            org.junit.Assert.assertTrue("dark=$dark", band.luminance() > c.surfaceContainerHighest.luminance())
-        }
-    }
+    @Test fun aBlockNeverFadesAway() = assertTrue((0 until 4).all { skeletonAlpha(it) >= 0.55f })
 }

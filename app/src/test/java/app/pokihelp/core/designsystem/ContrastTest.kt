@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import app.pokihelp.core.domain.ALL_TYPES
 import org.junit.Assert.assertTrue
@@ -58,8 +59,9 @@ class ContrastTest {
         }
     }
 
+    /** Design 0.51 `--t-tint`: the type's own colour at 22% over the card. */
     @Test fun lightSpriteFramesKeepTheTypeTint() {
-        for (t in ALL_TYPES) assertTrue(t, spriteFrameFill(t, dark = false) == pokiTypeColors(false)[t].tint)
+        for (t in ALL_TYPES) assertTrue(t, spriteFrameFill(t, dark = false) == pokiTypeColors(false)[t].chip.copy(alpha = 0.22f).compositeOver(PokiLightExtended.cardFill))
     }
 
     @Test fun tilesAreLighterThanTheirCardInDark() {

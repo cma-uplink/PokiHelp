@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +12,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -32,10 +34,17 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.usageRegulationNote
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 
 /**
  * The line a data source gets: [source] ("Smogon · Reg M-C · Nov 2026"). When the data is another regulation's than the one
@@ -84,34 +93,40 @@ fun DataSourceFooter(
     collapsed: String? = null, details: List<String> = emptyList(), label: String? = null, format: String? = LocalFormatName.current,
 ) = DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed, details, label, format, style = SourceLineStyle.Footer)
 
+/** The live data's [LinkedSource]: the credit, the format and the date; TalkBack hears both and [BATTLE_DATA_LINK_LABEL]. */
+@Composable
+internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier, stacked: Boolean = false) =
+    LinkedSource("${lines.credit} · ${lines.detail}", "${lines.credit}, ${lines.detail}", safeLink(BATTLE_DATA_SITE), BATTLE_DATA_LINK_LABEL, modifier, if (stacked) lines else null)
+
 /**
- * The live source block: the credit (underlined) over the format and date, beside the link glyph. The whole block is one link to
- * [BATTLE_DATA_SITE]; TalkBack hears both lines and [BATTLE_DATA_LINK_LABEL].
+ * The footer data line (A9-14): the arrow that says it opens a website, then [text], underlined, on one line drawn 24dp high in a
+ * 48dp target. The whole line is one [link]. A narrow phone wraps it, so the date is never cut off.
  */
 @Composable
-internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    val link = safeLink(BATTLE_DATA_SITE)
+internal fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier, stacked: LiveSourceLines? = null) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val uri = LocalUriHandler.current
+    var textPx by remember { mutableIntStateOf(0) } // two lines take their own height, so they never touch the line below
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" }
-            .padding(vertical = 6.dp),
+        modifier.fillMaxWidth().drawnHeight(maxOf(24.dp, with(LocalDensity.current) { textPx.toDp() })).heightIn(min = 48.dp)
+            .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = linkLabel) { runCatching { uri.openUri(link) } } else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PixelIcon(PixelIcons.externalLink, null, size = 16.dp, tint = c.onSurfaceVariant)
-        Column(Modifier.weight(1f)) {
-            Text(lines.credit, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, textDecoration = TextDecoration.Underline)
-            Text(lines.detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+        PixelGlyph(Glyphs.external, tint = soft)
+        val underlined = SpanStyle(textDecoration = TextDecoration.Underline)
+        val shown = buildAnnotatedString {
+            withStyle(underlined) { append(stacked?.credit ?: text) }
+            if (stacked != null) append("\n${stacked.detail}")
         }
+        Text(shown, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft, onTextLayout = { textPx = it.size.height })
     }
 }
 
 /**
  * One caption line for [sourceLineText] with a warning glyph when [warn]. A tap opens the whole text and the [details] (the
  * wrapped text is the same words); [collapsed] is a shorter form of the source for the closed line. [url] is a separate
- * "Source" link ([label] names it for TalkBack), shown beside the line, or in the open state when the line can open.
+ * link ([label] names it for TalkBack): the whole line when it cannot open, else "Source" in the open state.
  */
 @Composable
 fun DataSourceLine(
@@ -134,6 +149,8 @@ private fun SourceLineBody(
     val c = MaterialTheme.colorScheme
     val link = safeLink(url)
     val uri = LocalUriHandler.current
+    // Nothing to open but the site itself: the same one-line link as the live data's.
+    if (link != null && !expandable) { LinkedSource(text, text, link, if (label == null) "Open the source" else "Open the source: $label", modifier); return }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
@@ -145,7 +162,7 @@ private fun SourceLineBody(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Wave 3 item 7: the status set's amber "!" for a warning, a muted info glyph otherwise (never the gold triangle or the blue circle).
-                app.pokihelp.core.designsystem.art.PixelImage(if (warn) StatusGlyphs.watch else PixelIcons.info, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
+                app.pokihelp.core.designsystem.art.PixelImage(if (warn) Glyphs.watch.icon else Glyphs.info.icon, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
                 Text(
                     if (open) text else shown, Modifier.weight(1f, fill = false),
                     style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,
@@ -153,7 +170,7 @@ private fun SourceLineBody(
                 )
                 if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
             }
-            if (link != null && (open || !expandable)) Box(
+            if (link != null && open) Box(
                 Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (label == null) "Open the source" else "Open the source: $label") { runCatching { uri.openUri(link) } },
                 contentAlignment = Alignment.Center,
             ) { Text("Source", style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }

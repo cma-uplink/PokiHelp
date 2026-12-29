@@ -41,7 +41,7 @@ import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
@@ -182,7 +182,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, caption:
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
-        SectionHeader("Other items")
+        SectionLabel("Other items")
         // Says whose item it is when the defender's panel is open, as the non-Pro "Item swaps" section does.
         caption?.let {
             Text(it, Modifier.padding(bottom = 2.dp), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)

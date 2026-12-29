@@ -52,7 +52,7 @@ class PickersWave4Test {
     @Test fun theGridKeepsEveryGroupWhole() {
         val s = natureGridSections(listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH, Nature.BOLD))
         assertEquals(FOR_THIS_SLOT to listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH), s.first())
-        assertEquals(listOf(FOR_THIS_SLOT, "Attack", "Sp. Atk", "Speed", "Defense", "Sp. Def", "No change"), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Attack", "Sp. Atk", "Defense", "Sp. Def", "Speed", "Neutral"), s.map { it.first })
         assertTrue(s.drop(1).dropLast(1).all { it.second.size == 4 }) // each raised stat: four natures, two rows of two
         assertEquals(listOf(Nature.SERIOUS), s.last().second) // the four Champions lacks: one line under the grid
         assertEquals("Not in Champions: Hardy, Docile, Bashful, Quirky", GREYED_NATURES_LINE)
@@ -66,7 +66,7 @@ class PickersWave4Test {
         val s = itemSectionsFor(plain, listOf(i("chopleberry") to 0.11, i("sitrusberry") to 0.63, i("lifeorb") to 0.2), stones, setOf("kingsrock"), "lifeorb")
         assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry")), s.first())
         assertTrue(s.none { (_, l) -> l.any { it.id == "lifeorb" } })
-        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosting", "Defensive", "Speed", "Weather/Terrain", "Other", NOT_IN_CHAMPIONS), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Defensive", "Boosting", "Speed", "Weather/Terrain", "Other", NOT_IN_CHAMPIONS), s.map { it.first })
         assertEquals(listOf(i("kingsrock")), s.last().second)
         assertEquals(s.sumOf { it.second.size }, s.flatMap { it.second }.distinctBy { it.id }.size) // every item once
         assertFalse(itemSearch(data.items, "orb", "lifeorb").any { it.id == "lifeorb" })

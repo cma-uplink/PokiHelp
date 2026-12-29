@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -39,28 +38,26 @@ import app.pokihelp.core.designsystem.Dense
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.PokiTypography
 import androidx.compose.ui.unit.Density
 
 /** Between the type symbols after a name. */
-private val SYMBOL_GAP = 4.dp
+private val SYMBOL_GAP = 6.dp
 
 /** Between the number, the name and the symbols after it. */
-internal val NAME_GAP = 8.dp
+internal val NAME_GAP = 6.dp
 
 /** What [count] type symbols take beside the name: each [iconPx] wide, [gapPx] apart, and [nameGapPx] after the name. 0 for none. */
 internal fun symbolsRoomPx(count: Int, iconPx: Int, gapPx: Int, nameGapPx: Int): Int =
     if (count == 0) 0 else nameGapPx + count * iconPx + (count - 1) * gapPx
 
 /** Gap between the sprite, the text column and the value. */
-internal val ROW_GAP = 10.dp
+internal val ROW_GAP = 12.dp
 
 /** The one list row's two heights: 48dp with a 32dp sprite, or 56dp with a 40dp sprite where the picture matters more. */
 enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline), Sprite(56.dp, Sprites.row), Dex(48.dp, Sprites.row) }
@@ -167,7 +164,7 @@ internal class RowFitCache(private val decide: (rowPx: Int) -> RowFit) {
 /** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
  * corner so it hides little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
-private fun OwnedBadge(modifier: Modifier) = Box(
+internal fun OwnedBadge(modifier: Modifier) = Box(
     modifier.size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
 ) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }
@@ -248,9 +245,9 @@ internal fun rowTextPx(rowPx: Int, trailingPx: Int, density: Density, sprite: Dp
     rowPx - (sprite + ROW_GAP).roundToPx() - if (trailingPx > 0) trailingPx + ROW_GAP.roundToPx() else 0
 }
 
-/** Room for the name: the text column less the number and the 8dp after it, and the [symbolsPx] of type symbols. */
+/** Room for the name: the text column less the number and the gap after it, and the [symbolsPx] of type symbols. */
 internal fun rowNamePx(rowPx: Int, m: RowMeasure, density: Density, sprite: Dp = Dense.listSprite, symbolsPx: Int = 0): Int =
-    rowTextPx(rowPx, m.trailingPx, density, sprite) - m.numberPx - with(density) { 8.dp.roundToPx() } - symbolsPx
+    rowTextPx(rowPx, m.trailingPx, density, sprite) - m.numberPx - with(density) { NAME_GAP.roundToPx() } - symbolsPx
 
 /** True when even the smallest style's longest word does not fit beside [symbolsPx] of type symbols: they go under the name. */
 internal fun symbolsBelow(m: RowMeasure, rowPx: Int, density: Density, sprite: Dp, symbolsPx: Int): Boolean =
@@ -261,20 +258,6 @@ internal fun rowStyleIndex(m: RowMeasure, rowPx: Int, density: Density, sprite: 
     val room = rowNamePx(rowPx, m, density, sprite, symbolsPx)
     return firstFitting(m.full, room).takeIf { it >= 0 } ?: firstFitting(m.widest, room).takeIf { it >= 0 } ?: m.widest.lastIndex
 }
-
-@Composable
-internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
-    PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), null, trailingValue = "600", trailingLabel = "BST", onClick = {})
-    PixelDivider()
-    PokemonListRow(980, "Tatsugiri-Stretchy-Mega", listOf("Dragon", "Water"), null, trailingValue = "575", trailingLabel = "BST", onClick = {})
-    PixelDivider()
-    PokemonListRow(727, "Incineroar", listOf("Fire", "Dark"), null, onClick = {}, owned = true)
-    PixelDivider()
-}
-
-@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun RowNarrowLargeText() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
-@Preview(showBackground = true) @Composable private fun RowLight() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun RowDark() = PokiHelpTheme(darkTheme = true) { Surface { PokemonRowSamples() } }
 
 /**
  * Wave 3 follow-up: what TalkBack reads for a [PokemonListRow], name first: "Garchomp", "number 445", "Dragon and Ground"

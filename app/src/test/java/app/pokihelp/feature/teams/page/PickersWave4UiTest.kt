@@ -13,18 +13,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.core.data.Ability
@@ -37,6 +37,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -46,7 +47,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
 
 /** Wave 4 pickers on screen: the pinned choice and its ×, the nature tiles, the long presses and the ability chooser. */
 @RunWith(RobolectricTestRunner::class)
@@ -93,7 +93,7 @@ class PickersWave4UiTest {
         assertEquals(1, picks)
     }
 
-    @Test fun naturesShowTheirRealEffectAndResetToSerious() {
+    @Test fun naturesShowTheirRealEffect() {
         val picked = mutableListOf<Nature>()
         show { Column(Modifier.height(1500.dp)) { SetNatureBody(Nature.JOLLY, listOf(Nature.JOLLY, Nature.ADAMANT), null, { natureEffect(base, sp, it, 32) }, { picked += it }) } }
         // The pinned block says what Jolly does to this Pokémon.
@@ -108,13 +108,12 @@ class PickersWave4UiTest {
         compose.onNodeWithText("Adamant: Atk 182 → 200 · SpA 100 → 90").assertExists()
         assertEquals(emptyList<Nature>(), picked)
         compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].performClick()
-        compose.onNodeWithContentDescription("Reset to Serious, no stat change").performClick()
+        compose.onNodeWithContentDescription("Serious, neutral").performClick() // the last group: no change
         assertEquals(listOf(Nature.ADAMANT, Nature.SERIOUS), picked)
     }
 
-    @Test fun seriousHasNoCross() {
+    @Test fun theSearchFindsTheNaturesChampionsLacks() {
         show { Column(Modifier.height(1500.dp)) { SetNatureBody(Nature.SERIOUS, emptyList(), null, null, {}) } }
-        compose.onNodeWithContentDescription("Reset to Serious, no stat change").assertDoesNotExist()
         compose.onAllNodesWithContentDescription("Serious, neutral")[0].assertExists()
         // A search still finds the four Champions lacks, greyed and not pickable.
         compose.onNode(hasSetTextAction()).performTextInput("hardy")

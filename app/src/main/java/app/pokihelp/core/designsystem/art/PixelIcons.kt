@@ -95,8 +95,7 @@ object PixelIcons {
     /** Three dots in a row: "more options" (the header's More and every row menu). */
     val more: ImageVector by lazy { PixelArt.icon("more", bold(shape(12, 2) { x, _ -> x % 5 < 2 })) }
     val externalLink by lazy {
-        b("externalLink", "......######", "..........##", "#####....#.#", "#.......#..#", "#......#...#", "#.....#....#",
-            "#....#......", "#........#..", "#........#..", "#........#..", "#........#..", "##########..")
+        i("externalLink", Glyphs.external.rows)
     }
     val settings by lazy {
         i("settings", "..##........", "############", "..##........", "............", "........##..",
@@ -155,13 +154,13 @@ object PixelIcons {
             "..###....", ".###.....", "###......")
     }
     val chevronDown by lazy {
-        b("chevron-down", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")
+        i("chevron-down", Glyphs.chevronDown.rows)
     }
     val chevronRight by lazy {
-        b("chevron-right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
+        i("chevron-right", Glyphs.chevronRight.rows)
     }
     val chevronUp by lazy {
-        b("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
+        i("chevron-up", Glyphs.chevronUp.rows)
     }
     /** Solid up arrow: the raised-stat mark, shaded greys that callers tint (always beside the stat's name). */
     val arrowUp by lazy { StatusArt.arrowUp(16) }

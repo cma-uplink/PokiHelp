@@ -69,10 +69,10 @@ class FewerTapsTest {
         assertEquals("incineroar", back[2].speciesId)
     }
 
-    @Test fun undoRefillsTheQuickTeamFirstAndCapsAtSix() {
+    @Test fun undoKeepsWhatWasAddedSinceAndCapsAtSix() {
         assertEquals(listOf("a", "b"), restoredQuick(emptyList(), listOf("a", "b")))
-        assertEquals(listOf("a", "b", "c"), restoredQuick(listOf("c", "a"), listOf("a", "b")))
-        assertEquals(6, restoredQuick(listOf("g", "h"), listOf("a", "b", "c", "d", "e", "f")).size)
+        assertEquals(listOf("c", "a", "b"), restoredQuick(listOf("c", "a"), listOf("a", "b")))
+        assertEquals(listOf("g", "h", "a", "b", "c", "d"), restoredQuick(listOf("g", "h"), listOf("a", "b", "c", "d", "e", "f")))
     }
 
     @Test fun undoPutsTheMatchBackInItsPlaceOnce() {

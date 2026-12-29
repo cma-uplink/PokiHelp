@@ -82,16 +82,6 @@ class MovePickerLogicTest {
         assertFalse(showsCoverage(ctx(sp("garchomp"), "roughskin", listOf("protect", null, null, null), 2)))
     }
 
-    @Test fun iconLineShrinksToTheFloorThenShowsAsManyAsFitWithACount() {
-        val sides = listOf(20, 18, 16)
-        assertEquals(IconLineFit(0, 5), iconLineFit(5, sides, 4, 200, 20)) // 5×20 + 4×4 = 116
-        assertEquals(IconLineFit(1, 10), iconLineFit(10, sides, 4, 216, 20)) // 20s need 236, 18s need 216
-        assertEquals(IconLineFit(2, 10), iconLineFit(10, sides, 4, 196, 20)) // 16s need exactly 196
-        // 18 at 16 need 356; in 200 with a 20 wide "+N": 16+4 each, 20 for the count, so 9 fit and "+9" follows.
-        assertEquals(IconLineFit(2, 9), iconLineFit(18, sides, 4, 200, 20))
-        assertEquals(IconLineFit(0, 0), iconLineFit(0, sides, 4, 200, 20))
-    }
-
     @Test fun theAddsWordStaysSpokenInFull() {
         val c = ctx(sp("garchomp"), "roughskin", listOf("earthquake", "dragonclaw", null, "protect"), 2)
         assertTrue("Adds Ice, Flying, Bug" in markWords(moveMarks(m("rockslide"), c)))
@@ -203,10 +193,10 @@ class MovePickerLogicTest {
     }
 
     @Test fun theMetaLineAndTheSpokenRow() {
-        assertEquals("Physical · Priority +3 · 40 BP · 100% · 10 PP · One foe", moveMeta(m("fakeout")))
-        assertEquals("Status · Priority +4 · ${m("protect").pp} PP · Self", moveMeta(m("protect")))
-        assertEquals("Special · 95 BP · 90% · 10 PP · Both foes", moveMeta(m("heatwave")))
-        assertEquals("Special · 95 BP · 90% · 10 PP · One foe", moveMeta(m("heatwave"), doubles = false))
+        assertEquals("Priority +3 · 40 BP · 100% · 10 PP · One foe", moveMeta(m("fakeout")))
+        assertEquals("Priority +4 · ${m("protect").pp} PP · Self", moveMeta(m("protect")))
+        assertEquals("95 BP · 90% · 10 PP · Both foes", moveMeta(m("heatwave")))
+        assertEquals("95 BP · 90% · 10 PP · One foe", moveMeta(m("heatwave"), doubles = false))
         assertTrue(moveMeta(m("aerialace")).contains("Never misses"))
         val c = ctx(sp("incineroar"), "intimidate", listOf(null, "flareblitz", null, null), 0, usage = usage("fakeout" to 0.9))
         val spoken = moveRowSpoken(m("fakeout"), moveMarks(m("fakeout"), c))
@@ -215,9 +205,14 @@ class MovePickerLogicTest {
         assertTrue(moveRowSpoken(m("flareblitz"), moveMarks(m("flareblitz"), c.copy(place = 3))).contains("In move 2"))
     }
 
-    @Test fun countAndFilterButtonWords() {
+    /** A move that stands in another place changes places with this one; nothing is lost or doubled. */
+    @Test fun aMoveInAnotherPlaceChangesPlaces() {
+        assertEquals(listOf("b", "a", null, "d"), swapped(listOf("a", "b", null, "d"), 0, 1))
+        assertEquals(listOf(null, "b", "a", "d"), swapped(listOf("a", "b", null, "d"), 0, 2))
+    }
+
+    @Test fun theCountSaysMoves() {
         assertEquals("52 moves", moveCountText(52)); assertEquals("1 move", moveCountText(1)); assertEquals("0 moves", moveCountText(0))
-        assertEquals("Filters", moveFiltersLabel(0)); assertEquals("Filters · 2", moveFiltersLabel(2))
         assertEquals(listOf("Fire", "Dark"), typesIn(listOf(m("knockoff"), m("flareblitz"), m("throatchop"))))
     }
 }

@@ -58,6 +58,9 @@ fun startingBoard(data: GameData, teams: List<Team>, format: UsageFormat?, usage
         autoFill(board, Spot.entries.filter { it.mine == mine }, emptySet(), autoPicks(data, teams, format, usageSource, mine))
     }
 
+/** What Clear took: the board [before] it, and the [field] it left, to see whether that was changed since. */
+class ClearedBoard(val before: SavedBoardState, val field: BoardField)
+
 /**
  * What the Board is set to; kept across rotation, and between visits once [restore]d from the saved board ([saved] is what to
  * keep). A spot the user chose or changed is never refilled; the others follow your first team and the most used ([fill]).
@@ -88,22 +91,44 @@ class BoardViewModel : ViewModel() {
 
     /**
      * Clear board: back to the starting board (your team, the two most used foes, the plain field), as on a first visit. Returns
-     * the board as it was, for [undoClear].
+     * how to take it back, for [undoClear].
      */
-    fun clear(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String): SavedBoardState {
+    fun clear(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String): ClearedBoard {
         val before = SavedBoardState(mons, field, touched)
         mons = emptyMap()
         field = BoardField()
         touched = emptySet()
         fill(data, teams, format, usageSource)
-        return before
+        return ClearedBoard(before, field)
     }
 
-    /** Undo after Clear board: [before] exactly as it was, touched spots included (and so saved again). */
-    fun undoClear(before: SavedBoardState) {
-        mons = before.mons
-        field = before.field
-        touched = before.touched
+    /**
+     * Undo after Clear board: the board as it was, touched spots included (and so saved again). What was changed since the clear
+     * stays: a spot that was chosen or edited, and the field once it was set. A data update since is taken into account.
+     */
+    fun undoClear(data: GameData, cleared: ClearedBoard) {
+        val since = touched
+        mons = Spot.entries.mapNotNull { spot ->
+            val mon = if (spot in since) mons[spot] else cleared.before.mons[spot]?.let { knownMon(data, it) }
+            mon?.let { spot to it }
+        }.toMap()
+        if (field == cleared.field) field = cleared.before.field
+        touched = since + cleared.before.touched
+    }
+
+    /** New game data: each Pokémon keeps what the data still has; one whose species is gone leaves its spot free to be filled again. */
+    fun onData(data: GameData) {
+        val gone = HashSet<Spot>()
+        mons = mons.mapNotNull { (spot, mon) -> knownMon(data, mon)?.let { spot to it } ?: null.also { gone += spot } }.toMap()
+        touched = touched - gone
+    }
+
+    /** Puts the first two of a team on your side, coming in together. */
+    fun useTeam(data: GameData, lead: List<BoardMon>) {
+        val spots = Spot.entries.filter { it.mine }
+        touched = touched + spots
+        mons = mons - spots.toSet() + spots.zip(lead)
+        field = withSettersOf(data, mons, field, spots)
     }
 
     /**

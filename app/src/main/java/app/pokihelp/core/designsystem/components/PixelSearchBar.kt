@@ -1,47 +1,48 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
-
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.slabRampFor
+
 
 /**
- * 48dp (grows with large text) field on raisedFill, c6, 1dp outline border and 2dp slab depth, 2× search icon, Inter 16 text.
+ * 48dp (grows with large text) raised c4 field: a 20dp search icon, 8dp to the 13/18 body text, the hint in soft ink, a 1dp caret.
  * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query; [onFocusChange] reports focus.
  * Item 23: every bar gets the clear button by default (it empties the query); pass null to leave it out.
  * Item 25: the keyboard's Search key closes the keyboard, then runs [onSearch].
@@ -55,14 +56,14 @@ fun PixelSearchBar(
     val ext = MaterialTheme.pokiColors
     val focus = focusRequester ?: remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
+    val text = MaterialTheme.pokiType.body.copy(color = c.onSurface)
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
-            shape = PixelShapes.c6, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
+            shape = PixelShapes.c4, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
         ).padding(start = 12.dp, end = if (onClear != null && query.isNotEmpty()) 0.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PixelIcon(PixelIcons.search, null, size = Dense.glyphButton, tint = c.onSurface)
+        PixelGlyph(Glyphs.search, 20.dp, tint = c.onSurface)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(placeholder, style = text, color = c.onSurfaceVariant, maxLines = 1)
             BasicTextField(
@@ -71,18 +72,10 @@ fun PixelSearchBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
             )
         }
-        // The bar glyph (square press, Tap feedback) instead of Material's round IconButton; the ink cross (A7: never red).
-        if (onClear != null && query.isNotEmpty()) CompositionLocalProvider(LocalContentColor provides c.onSurface) {
-            PixelIconButton(PixelIcons.close, "Clear search", onClear, boxed = false)
-        }
+        // The ink cross (A7: never red); its 48dp target does not make the field higher.
+        if (onClear != null && query.isNotEmpty()) Box(
+            Modifier.drawnHeight(24.dp).size(48.dp).pixelClickable(role = Role.Button, onClick = onClear).semantics { contentDescription = "Clear search" },
+            contentAlignment = Alignment.Center,
+        ) { PixelGlyph(Glyphs.clear, 12.dp, tint = c.onSurface) }
     }
 }
-
-@Composable
-internal fun PixelSearchBarSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    PixelSearchBar("", {}, "Search 370 Pokémon")
-    PixelSearchBar("garch", {}, "Search 370 Pokémon")
-}
-
-@Preview(showBackground = true) @Composable private fun SearchLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelSearchBarSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SearchDark() = PokiHelpTheme(darkTheme = true) { Surface { PixelSearchBarSamples() } }

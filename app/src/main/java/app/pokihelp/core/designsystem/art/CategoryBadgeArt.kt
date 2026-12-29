@@ -24,9 +24,7 @@ import kotlin.math.sqrt
 
 /**
  * Bitto's own Physical / Special / Status badges, drawn on the same pixel grids (16, 24, 32) and at the same whole-number
- * scales as [TypeIcons]. Bands are t = max(1, grid / 16) cells thick (2 on the 32 grid): a near-black ink outline with a
- * t x t notch clear at each corner; inside it t lit rows at the top and columns at the left, t dark rows at the bottom and
- * columns at the right, a flat fill, and the glyph in ink inside the fill. Our own drawing, from the scout's adventure kit: a sword
+ * scales as [TypeIcons]: a 1dp square ink edge, one flat fill in the category colour and the glyph in ink inside the fill. Our own drawing, from the scout's adventure kit: a sword
  * (Physical), a wizard's hat (Special) and a spell scroll (Status). Nothing here follows the games' own category marks.
  */
 internal object CategoryBadgeArt {
@@ -63,33 +61,49 @@ internal object CategoryBadgeArt {
             (x in 16.0..84.0 && (y in 22.0..30.0 || y in 70.0..78.0 || (y in 40.0..47.0 && x in 32.0..70.0) || (y in 54.0..61.0 && x in 32.0..60.0)))
     }
 
+    /** The three glyphs drawn by hand for the 16 grid, where the shapes above are too coarse. */
+    private val sword16 = listOf(
+        "............", "............", "........##..", ".......###..", "...#..###...", "...#####....",
+        "....###.....", "...####.....", "..###.##....", ".###........", "..#.........", "............",
+    )
+    private val hat16 = listOf(
+        "......##....", ".....####...", "....####....", "....#####...", "...######...", "...#######..",
+        "..########..", "............", "############", ".##########.",
+    )
+    private val scroll16 = listOf(
+        "............", "............", "..##....##..", "..########..", "..##....##..", "..########..",
+        "..#####.##..", "..##....##..", "..########..", "..##....##..", "............", "............",
+    )
+
+    private fun glyph16(category: String): List<String> = PixelArt.centered(
+        when (category) {
+            "Physical" -> sword16
+            "Special" -> hat16
+            else -> scroll16
+        },
+        16,
+    )
+
     private fun glyph(category: String): Shape = when (category) {
         "Physical" -> sword
         "Special" -> hat
         else -> scroll
     }
 
-    /** [category]'s badge painted on the [grid] (16, 24 or 32), as ARGB rows; 0 is clear. */
+    /** [category]'s badge painted on the [grid] (16, 24 or 32), as ARGB rows: a square ink edge, a flat fill and the glyph in ink. */
     internal fun paint(category: String, grid: Int): Array<IntArray> {
-        val s = MoveCategoryColors.shade(category)
-        val fill = s.fill.toArgb(); val light = s.light.toArgb(); val dark = s.dark.toArgb(); val ink = MoveCategoryColors.OnTile.toArgb()
+        val fill = MoveCategoryColors.fill(category).toArgb(); val ink = MoveCategoryColors.OnTile.toArgb()
+        val t = maxOf(1, grid / 16) // edge thickness in cells
         val g = glyph(category)
-        val t = maxOf(1, grid / 16) // band thickness in cells
-        val m = maxOf(grid * 3 / 16, 2 * t + 1) // margin round the glyph box: clear of both bands
+        val drawn = if (grid == 16) glyph16(category) else null
+        val m = maxOf(grid * 3 / 16, 2 * t + 1) // margin round the glyph box on the finer grids
         val box = (grid - 2 * m).toDouble()
         return Array(grid) { y ->
             IntArray(grid) { x ->
-                val edgeX = x < t || x >= grid - t; val edgeY = y < t || y >= grid - t
-                when {
-                    edgeX && edgeY -> 0
-                    edgeX || edgeY -> ink
-                    y < 2 * t -> light
-                    y >= grid - 2 * t -> dark
-                    x < 2 * t -> light
-                    x >= grid - 2 * t -> dark
-                    x >= m && y >= m && x < grid - m && y < grid - m && g((x - m + 0.5) / box * 100, (y - m + 0.5) / box * 100) -> ink
-                    else -> fill
-                }
+                val edge = x < t || x >= grid - t || y < t || y >= grid - t
+                val on = if (drawn != null) drawn[y][x] == '#'
+                else x >= m && y >= m && x < grid - m && y < grid - m && g((x - m + 0.5) / box * 100, (y - m + 0.5) / box * 100)
+                if (edge || on) ink else fill
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,10 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.segmentRowSizes
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -34,21 +37,21 @@ internal fun statGridFit(cellPx: List<Int>, availablePx: Int, gapPx: Int): StatG
     return StatGridFit(3, cellPx.lastIndex.coerceAtLeast(0))
 }
 
-/** The six final stats, label over value; "+" and "−" mark what [nature] raises and lowers. [sp] adds each stat's Stat Points under it. */
+/** The six final stats, label over value; the label [nature] raises is green and the one it lowers red, which TalkBack says in words. [sp] adds each stat's Stat Points under it. */
 @Composable
 internal fun StatGrid(stats: Stats, nature: Nature, sp: Stats? = null) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // One size: the label above each value ("SpA+", "252 SP") is at least as wide as the value, so a smaller value never narrowed a cell.
-    val numberStyles = remember(t) { listOf(t.numberDense) }
+    val numberStyles = remember(t) { listOf(t.numberDense.copy(fontWeight = FontWeight.SemiBold)) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val availablePx = with(density) { maxWidth.roundToPx() }
         val gapPx = with(density) { Spacing.xs.roundToPx() }
         // Widest cell (label over value) per style, measured with the styles they render in.
         val fit = remember(stats, sp, numberStyles, availablePx, gapPx, density, measurer) {
-            val small = Stat.entries.map { it.short + "+" } + Stat.entries.mapNotNull { st -> sp?.let { "${it[st]} SP" } }
-            val labelPx = small.maxOf { measurer.measure(it, t.numberDense, softWrap = false, maxLines = 1).size.width }
+            val small = Stat.entries.map { it.short } + Stat.entries.mapNotNull { st -> sp?.let { "${it[st]} SP" } }
+            val labelPx = small.maxOf { measurer.measure(it, t.caption, softWrap = false, maxLines = 1).size.width }
             statGridFit(
                 numberStyles.map { st -> maxOf(labelPx, Stat.entries.maxOf { measurer.measure(stats[it].toString(), st, softWrap = false, maxLines = 1).size.width }) },
                 availablePx, gapPx,
@@ -69,9 +72,9 @@ internal fun StatGrid(stats: Stats, nature: Nature, sp: Stats? = null) {
                             },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(stat.short + mark, style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            Text(stat.short, style = t.caption, color = when (mark) { "+" -> MaterialTheme.pokiColors.success; "−" -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurfaceVariant }, maxLines = 1, softWrap = false)
                             Text(stats[stat].toString(), style = numberStyles[fit.styleIndex], maxLines = 1, softWrap = false)
-                            if (sp != null) Text("${sp[stat]} SP", style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            if (sp != null) Text("${sp[stat]} SP", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                         }
                     }
                 }

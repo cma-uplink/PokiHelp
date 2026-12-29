@@ -1,1 +1,2 @@
 CHANGELOG.md merge=union
+tools/boards/run.sh text eol=lf

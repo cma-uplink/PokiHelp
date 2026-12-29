@@ -21,20 +21,27 @@ import java.io.IOException
 import java.time.LocalDate
 import androidx.datastore.preferences.core.Preferences as Prefs
 
-enum class GoalKind(val label: String) { RATING("Reach rating"), RANK("Reach rank"), WINS("Wins"), MATCHES("Matches"), WIN_RATE("Win rate") }
+enum class GoalKind(val label: String) { RATING("Rating"), RANK("Rank"), WINS("Wins"), MATCHES("Matches"), WIN_RATE("Win rate") }
 
-/** [target]: a rating, a count, or a percent (WIN_RATE). RANK keeps its text in [label] and is ticked [done] by hand. */
+/**
+ * [target]: a rating, a rank, a count, or a percent (WIN_RATE). A RANK goal saved by 0.51 and older has its text in [label] and no target: a
+ * text that is one number is read as the target ([rankTarget]), words ("Master") stay and are ticked [done] by hand.
+ */
 @Serializable
 data class Goal(val id: String, val kind: GoalKind, val target: Int = 0, val label: String = "", val done: Boolean = false)
 
 @Serializable
 data class RatingPoint(val at: Long, val value: Int)
 
-/** Spec 9. [start] and [end] are local dates, yyyy-MM-dd, both days included. */
+/**
+ * Spec 9. [start] and [end] are local dates, yyyy-MM-dd, both days included. [ranks]: the places logged, a lower one is better.
+ * [cheered]: the page has shown "All goals reached" for the goals as they are.
+ */
 @Serializable
 data class Season(
     val id: String, val name: String, val start: String, val end: String,
     val goals: List<Goal> = emptyList(), val ratings: List<RatingPoint> = emptyList(), val reminder: Boolean = false,
+    val ranks: List<RatingPoint> = emptyList(), val cheered: Boolean = false,
 ) {
     val startDate: LocalDate get() = LocalDate.parse(start)
     val endDate: LocalDate get() = LocalDate.parse(end)

@@ -2,19 +2,26 @@ package app.pokihelp.widget
 
 import androidx.compose.ui.graphics.Color
 import androidx.glance.color.ColorProvider
+import app.pokihelp.core.designsystem.PokiDarkColors
+import app.pokihelp.core.designsystem.PokiDarkExtended
+import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.PokiLightExtended
+import app.pokihelp.core.designsystem.pokiTypeColors
+import app.pokihelp.core.designsystem.spriteFrameFill
 
-/**
- * The app palette's light and dark pairs (core/designsystem/Color.kt), followed by the system theme: Glance can't read the app's own.
- * Wave 2 item 10, the new look: the card fill with an ink edge (res/drawable widget_bg), ink words, hairline rows (outlineVariant),
- * and the selection look (inverse surface: ink by day, cream by night) on the format pill. No gold: the widget has no main button.
- */
+/** The app palette's light and dark pairs, followed by the system theme: Glance can't read the app's own. No gold: the widget has no main button. */
 internal object WidgetColors {
-    val bg = ColorProvider(day = Color(0xFFFFFDF7), night = Color(0xFF1A1D40))
-    val text = ColorProvider(day = Color(0xFF2A1F35), night = Color(0xFFF6EEDA))
-    val muted = ColorProvider(day = Color(0xFF5A4C62), night = Color(0xFFCACDEB))
-    /** The hairline between rows and above the footer (outlineVariant). */
-    val rule = ColorProvider(day = Color(0xFFC4B48E), night = Color(0xFF4A5190))
-    /** The selected look (MaterialTheme.selection): the format pill's fill and words. */
-    val selectionFill = ColorProvider(day = Color(0xFF2A1F35), night = Color(0xFFF6EEDA))
-    val selectionText = ColorProvider(day = Color(0xFFFBF6EA), night = Color(0xFF0C0D26))
+    val text = pair(PokiLightColors.onSurface, PokiDarkColors.onSurface)
+    val muted = pair(PokiLightColors.onSurfaceVariant, PokiDarkColors.onSurfaceVariant)
+    /** The edge round a picture's tile. */
+    val edge = pair(PokiLightColors.outline, PokiDarkColors.outline)
+    val good = pair(PokiLightExtended.success, PokiDarkExtended.success)
+    val problem = pair(PokiLightColors.error, PokiDarkColors.error)
+    val watch = pair(PokiLightExtended.warning, PokiDarkExtended.warning)
+
+    /** A picture tile's fill for [type], and the strip of the type's own colour at its foot. */
+    fun tile(type: String) = pair(spriteFrameFill(type, false), spriteFrameFill(type, true))
+    fun strip(type: String) = pair(pokiTypeColors(false)[type].chip, pokiTypeColors(true)[type].chip)
+
+    private fun pair(day: Color, night: Color) = ColorProvider(day = day, night = night)
 }

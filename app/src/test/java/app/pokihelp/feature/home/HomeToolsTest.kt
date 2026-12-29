@@ -18,7 +18,7 @@ class HomeToolsTest {
     }
 
     @Test fun anEqualGridOfFourOrTwoByTwoAndEveryToolShows() {
-        // The tiles draw body 600 (13sp since the type scale pass), whole, on one line: four equal columns, or two rows of two.
+        // The tiles draw label 600 (13sp), whole, on one line: four equal columns, or two rows of two.
         fun labels(scale: Float) = HOME_TOOLS.map { AppFonts.roboto(it.label, PokiTypography.Default.body.fontSize.value, scale) }
         assertEquals(4, homeToolColumns(labels(1f), 411f - 32f))
         assertEquals(4, homeToolColumns(labels(1f), 360f - 32f))
@@ -29,10 +29,5 @@ class HomeToolsTest {
         assertEquals(4, homeToolColumns(List(4) { 40f }, quarter))
         assertEquals(2, homeToolColumns(List(4) { 40f }, quarter - 1f))
         assertEquals(1, homeToolColumns(List(4) { 40f }, toolTileDp(40f) + 1f))
-    }
-
-    @Test fun navLabelStepPicksFirstFitOrSmallest() {
-        assertEquals(1, app.pokihelp.core.designsystem.components.navLabelStep(listOf(90, 70, 50), 70))
-        assertEquals(2, app.pokihelp.core.designsystem.components.navLabelStep(listOf(90, 70, 50), 10))
     }
 }

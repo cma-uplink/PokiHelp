@@ -1,66 +1,130 @@
 package app.pokihelp.feature.regulation
 
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.components.FoldRow
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.ItemTile
+import app.pokihelp.core.designsystem.components.LinkedSource
+import app.pokihelp.core.designsystem.components.NotFoundPage
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.RankedDexRow
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TitleInTopBar
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.dex.realUsage
+import app.pokihelp.feature.dex.rememberUsageAtHand
+import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.feature.teams.megaTypesByItem
+import java.time.LocalDate
+
+/** How many legal Pokémon show before "Show more". */
+private const val FIRST_LEGAL = 5
+
+/** The changes' sprites: 40dp, seven in a row on a phone. */
+private const val SPRITES_PER_ROW = 7
+private val CELL = 48.dp
 
 /**
- * One regulation of the history: what it added and removed, then everything legal in it. Sources are named at the foot.
- * An id the file doesn't have (an old link, or a data update dropped it) shows "Regulation not found".
+ * One regulation of the history: what it added and removed, then everything legal in it, the most used first while it is the current one.
+ * Sources stand before the long list. An id the file doesn't have (an old link, or a data update dropped it) shows "Not found".
  */
 @Composable
-fun RegulationDetailScreen(
-    regId: String?, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier,
+fun RegulationDetailScreen(regId: String?, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier) =
+    RegulationDetailContent(regId, file, data, rememberUsageAtHand(data), onOpenSpecies, modifier)
+
+@Composable
+fun RegulationDetailContent(
+    regId: String?, file: RegulationFile, data: GameData, best: BestUsage?, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier,
+    today: LocalDate = remember { LocalDate.now() },
 ) {
     val reg = regulationById(file, regId)
-        ?: return EmptyState(BittoPose.NoResults, "Regulation not found", "It may have left the regulation list.", modifier)
-    val legalNow = data.speciesById.keys
-    val legal = remember(reg, data) { reg.legal.species.distinct().sortedBy { shownName(it, file, data).lowercase() } } // keys must be unique
-    LazyColumn(
-        modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) {
-        item { OneLineText(reg.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
-        item { Text(regulationDates(reg.start, reg.end), style = MaterialTheme.pokiType.bodyLarge) }
-        reg.added?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Added", it, file, data, onOpenSpecies) } }
-        reg.removed?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Removed", it, file, data, onOpenSpecies) } }
-        reg.added?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items added", it, file, data, null) } }
-        reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items removed", it, file, data, null) } }
-        item { Text("Legal Pokémon (${legal.size})", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
-        items(legal, key = { "legal-$it" }) { SpeciesLine(it, file, data, it in legalNow, onOpenSpecies) }
-        item { Text("Source: ${file.source} \u00B7 updated ${regulationDay(file.generatedAt)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        ?: return NotFoundPage(modifier)
+    TitleInTopBar(regulationName(reg.name))
+    HelpInTopBar(RegulationDetailHelp)
+    // Today's usage belongs to the regulation played today: an ended or coming one never shows it as its own.
+    val now = remember(file, today) { currentRegulation(file, today)?.id }
+    val usage = if (reg.id == now) realUsage(best) else null
+    val legal = remember(reg, data, usage) { legalRows(reg.legal.species, data, usage) { shownName(it, file, data) } }
+    val added = remember(reg, data, usage) { legalRows(reg.added?.species.orEmpty(), data, usage) { shownName(it, file, data) } }
+    val removed = remember(reg, data, usage) { legalRows(reg.removed?.species.orEmpty(), data, usage) { shownName(it, file, data) } }
+    val stones = remember(data) { megaTypesByItem(data.species) }
+    var query by rememberSaveable(regId) { mutableStateOf("") }
+    var all by rememberSaveable(regId) { mutableStateOf(false) }
+    val found = remember(legal, query) { searchLegal(legal, query) }
+    val shown = if (all || query.isNotBlank()) found else found.take(FIRST_LEGAL)
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg)) {
+        item {
+            RegulationDays(reg.start, reg.end, today, Modifier.heightIn(min = 32.dp).padding(vertical = 7.dp), bar = false)
+            PixelDivider()
+        }
+        if (added.isNotEmpty()) item { SpriteGroup("Added", added, onOpenSpecies, top = Spacing.sm) } // right under the line of the dates
+        if (removed.isNotEmpty()) item { SpriteGroup("Removed", removed, onOpenSpecies) }
+        reg.added?.items?.takeIf { it.isNotEmpty() }?.let { ids -> item { ItemGroup("Items added", ids.map { it to file.nameOf(it, data) }, stones) } }
+        reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { ids -> item { ItemGroup("Items removed", ids.map { it to file.nameOf(it, data) }, stones) } }
+        item {
+            Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.xs)) {
+                val source = "${file.source} · updated ${regulationDay(file.generatedAt)}"
+                LinkedSource(source, source, file.sourceUrl.ifEmpty { null }, "Open the source", Modifier.padding(bottom = Spacing.sm))
+                PixelDivider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel("Legal Pokémon") { Text("${legal.size}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                PixelSearchBar(query, { query = it }, "Search ${legal.size} Pokémon")
+                if (best != null && usage != null && legal.any { it.value != null }) BestSourceLine(best, Modifier.padding(top = Spacing.xs))
+            }
+        }
+        items(shown, key = { "legal-${it.id}" }) { r ->
+            RankedDexRow(
+                r.rank, r.name, r.species?.types.orEmpty(), r.species?.spriteId, r.value, share = usage?.rankOnly == false,
+                onClick = r.species?.let { { onOpenSpecies(it.id) } },
+            )
+        }
+        if (query.isNotBlank() && found.isEmpty()) item { Text("No Pokémon match", Modifier.padding(vertical = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (query.isBlank() && legal.size > FIRST_LEGAL) item { FoldRow(if (all) "Show less" else "Show more", all) { all = !all } }
+
     }
 }
 
@@ -69,29 +133,49 @@ private fun shownName(id: String, file: RegulationFile, data: GameData): String 
     if (id in data.speciesById) displayName(data, id) else file.nameOf(id, data)
 
 @Composable
-private fun NameCard(title: String, ids: List<String>, file: RegulationFile, data: GameData, onOpenSpecies: ((String) -> Unit)?) =
-    SectionCard("$title (${ids.size})") {
-        val shown = if (onOpenSpecies != null) ids.sortedBy { shownName(it, file, data).lowercase() } else ids
-        shown.forEach { id ->
-            if (onOpenSpecies != null) SpeciesLine(id, file, data, id in data.speciesById, onOpenSpecies)
-            else Text(file.nameOf(id, data), Modifier.heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.bodyLarge)
+private fun GroupLabel(title: String, count: Int, top: Dp = Rhythm.block) = SectionLabel(title, Modifier.padding(top = top)) {
+    Text("$count", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The Pokémon a regulation added or removed, as sprites; one the data still has opens its page. */
+@Composable
+private fun SpriteGroup(title: String, rows: List<LegalRow>, onOpen: (String) -> Unit, top: Dp = Rhythm.block) = Column {
+    GroupLabel(title, rows.size, top)
+    val compact = LocalWidthClass.current == WidthClass.Compact
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A 40dp sprite in a 48dp target; the row reaches 4dp into the edges, so the sprites still start where the text does.
+        val width = maxWidth + CELL - Dense.listSprite
+        val fits = (width / CELL).toInt().coerceAtLeast(1)
+        val n = if (compact) minOf(fits, SPRITES_PER_ROW) else fits
+        val gap = if (n > 1) (width - CELL * n) / (n - 1) else 0.dp
+        Column(Modifier.requiredWidth(width)) {
+            rows.chunked(n).forEach { line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    line.forEach { r ->
+                        val s = r.species
+                        Box(Modifier.size(CELL).then(if (s != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(s.id) } else Modifier), Alignment.Center) {
+                            SpriteSlot(s?.spriteId, s?.types?.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = r.name)
+                        }
+                    }
+                }
+            }
         }
     }
+}
 
-/** Sprite and name; opens the Dex page only when the species is in the current data. A name the data no longer has is plain text. */
+/** The items a regulation added or removed, two in a row. */
 @Composable
-private fun SpeciesLine(id: String, file: RegulationFile, data: GameData, known: Boolean, onOpen: (String) -> Unit) {
-    val s = data.speciesById[id]
-    val name = shownName(id, file, data)
-    val click = if (s != null && known) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(id) } else Modifier
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).then(click).clearAndSetSemantics {
-            contentDescription = name
-            if (s != null && known) { role = Role.Button; onClick("Open Pokémon") { onOpen(id); true } }
-        },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SpriteSlot(s?.spriteId, s?.types?.firstOrNull() ?: "Normal", Dense.listSprite, contentDescription = null)
-        OneLineText(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+private fun ItemGroup(title: String, items: List<Pair<String, String>>, stones: Map<String, List<String>>) = Column {
+    GroupLabel(title, items.size)
+    items.chunked(if (isLargeText()) 1 else 2).forEach { line ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            line.forEach { (id, name) ->
+                Row(Modifier.weight(1f).heightIn(min = 44.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    ItemTile(id, stones[id], size = 32.dp)
+                    Text(name, style = MaterialTheme.pokiType.label)
+                }
+            }
+            if (line.size == 1 && !isLargeText()) Spacer(Modifier.weight(1f))
+        }
     }
 }

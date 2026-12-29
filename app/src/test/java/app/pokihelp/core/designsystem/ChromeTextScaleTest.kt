@@ -12,14 +12,14 @@ class ChromeTextScaleTest {
     }
 
     @Test fun rendersAtTheCapAboveIt() {
-        // Effective size = sp × fontScale × k, so above the cap it equals sp × 1.15.
+        // Effective size = sp × fontScale × k, so above the cap it equals sp × 1.3, the design's largest.
         for (fs in listOf(1.3f, 1.5f, 2f)) assertEquals(ChromeMaxFontScale, fs * chromeTextScale(fs), 1e-5f)
     }
 
-    /** Spec §1: the 1.15 cap applies to label, tag, eyebrow and title; headline, display and body follow the full user scale. */
+    /** The 1.3 cap applies to label, tag, eyebrow and title; headline, display and body follow the full user scale. */
     @Test fun scalesOnlyTheChromeStyles() {
         val d = PokiTypography.Default
-        val k = chromeTextScale(1.3f)
+        val k = chromeTextScale(2f)
         val t = d.withChromeScale(k)
         assertEquals(13f * k, t.label.fontSize.value, 1e-4f)
         assertEquals(15f * k, t.label.lineHeight.value, 1e-4f)
@@ -27,7 +27,7 @@ class ChromeTextScaleTest {
         assertEquals(15f * k, t.tag.lineHeight.value, 1e-4f)
         assertEquals(13f * k, t.pixelTag.fontSize.value, 1e-4f)
         assertEquals(d.eyebrow, t.eyebrow) // eyebrow has its own 1.3x rule (eyebrowStyle)
-        assertEquals(17f * k, t.title.fontSize.value, 1e-4f)
+        assertEquals(18f * k, t.title.fontSize.value, 1e-4f)
         assertEquals(22f * k, t.title.lineHeight.value, 1e-4f)
         assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
         assertEquals(d.headline, t.headline)
@@ -38,7 +38,7 @@ class ChromeTextScaleTest {
         assertSame(d, d.withChromeScale(1f))
     }
 
-    /** Eyebrows follow the user scale to 1.3x (not the 1.15 chrome cap), so section headers grow with the setting. */
+    /** Eyebrows follow the user scale to 1.3x like the rest of the chrome, so section headers grow with the setting. */
     @Test fun eyebrowStopsAtOnePointThree() {
         val e = PokiTypography.Default.eyebrow
         // Rendered size = sp x fontScale; at 2.0 it is capped at 1.3x the base.

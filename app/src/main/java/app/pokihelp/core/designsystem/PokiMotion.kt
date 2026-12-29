@@ -10,13 +10,13 @@ object PokiMotion {
         if (f <= 0f) 0f else if (f >= 1f) 1f else ceil(f * n) / n
     }
 
-    /** Only the switch knob still uses it; Task 7 owns that. */
+    /** A pressed control comes up this long after the finger lifts; the switch knob slides for as long. */
     const val releaseMs = 80
 
     const val bobDp = 2
     const val bobFrameMs = 600
     const val bobLoopMs = 1200
-    const val skeletonFrameMs = 150
+    const val skeletonFrameMs = 300
 
     const val sharedElementMs = 200
     const val sharedElementSteps = 4
@@ -31,8 +31,12 @@ object PokiMotion {
     /** Under reduced motion the indeterminate chunk still steps, one block every half second: no glide, but never looks frozen. */
     const val reducedProgressFrameMs = 500
 
+    /** A step button held down: the first repeat after this long, then one every [repeatMs]. */
+    const val repeatStartMs = 400L
+    const val repeatMs = 80L
+
     const val tabFadeMs = 150
-    const val sheetInMs = 250
+    const val sheetInMs = 200
     const val sheetOutMs = 200
 
     const val dissolveFrames = 4

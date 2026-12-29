@@ -42,6 +42,6 @@ class TheirPasteTest {
     @Test fun nothingReadableIsEmpty() {
         assertTrue(ids("").isEmpty())
         assertTrue(ids("hello world, good luck").isEmpty())
-        assertEquals("Copy their team first: Showdown text, a team code, or their names", PASTE_NOTHING)
+        assertEquals("The clipboard has no team", PASTE_NOTHING)
     }
 }

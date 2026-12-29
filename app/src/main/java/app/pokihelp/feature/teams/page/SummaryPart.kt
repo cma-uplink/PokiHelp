@@ -5,7 +5,6 @@ import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.feature.teams.ThreatLevel
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -46,10 +45,10 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot, switchIns)
 }
 
-/** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
-data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null)
+/** One tab in a word and a sentence ([shorter]: the same with fewer names, for a narrow row); [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
+data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null, val shorter: List<String> = emptyList())
 
-private const val SHOWN = 3 // type names in a headline before "2 more"
+private const val SHOWN = 3 // type names in a headline before "+2"
 
 /** Types named in a one-line headline (wave 3 item 8): up to two by name ("Water not hit hard."), else how many ("17 types"); the tab lists them. */
 internal fun typesShort(types: List<String>): String = if (types.size <= 2) nameList(types) else "${types.size} types"
@@ -62,18 +61,24 @@ fun headlines(a: TeamAnalysis): List<Headline> = listOf(
     else a.threats?.let { threatsHeadline(it, noMoves = a.offense?.let { o -> o.filled > 0 && o.guessed.size == o.filled } == true) } ?: checking(TeamTab.THREATS),
 )
 
-private fun checking(tab: TeamTab) = Headline(tab, "Checking", StatusTone.NEUTRAL, "One moment.")
-private fun unavailable(tab: TeamTab) = Headline(tab, "Unknown", StatusTone.NEUTRAL, "This can't be worked out right now.")
+/** The word of a check that is still on its way. */
+internal const val CHECKING = "Checking"
+
+private fun checking(tab: TeamTab) = Headline(tab, CHECKING, StatusTone.NEUTRAL, "One moment")
+private fun unavailable(tab: TeamTab) = Headline(tab, "Unknown", StatusTone.NEUTRAL, "This can't be worked out right now")
 
 internal fun defenseHeadline(part: DefensePart): Headline {
     val open = part.open
     return when {
-        part.filled == 0 -> Headline(TeamTab.DEFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
-        open.isEmpty() && part.filled < TEAM_SIZE -> Headline(TeamTab.DEFENSE, "Fine so far", StatusTone.NEUTRAL, "No shared weak spot with ${part.filled} of $TEAM_SIZE picked.")
-        open.isEmpty() -> Headline(TeamTab.DEFENSE, "Solid", StatusTone.GOOD, "No shared weak spot.")
-        else -> Headline(TeamTab.DEFENSE, defenseWord(open.size), if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, "Open to ${nameList(open.map { it.type }, SHOWN)}.")
+        part.filled == 0 -> Headline(TeamTab.DEFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this")
+        open.isEmpty() && part.filled < TEAM_SIZE -> Headline(TeamTab.DEFENSE, "Fine so far", StatusTone.NEUTRAL, "No shared weak spot with ${part.filled} of $TEAM_SIZE picked")
+        open.isEmpty() -> Headline(TeamTab.DEFENSE, "Solid", StatusTone.GOOD, "No shared weak spot")
+        else -> Headline(TeamTab.DEFENSE, defenseWord(open.size), if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, openTo(open.map { it.type }, SHOWN), shorter = (minOf(SHOWN, open.size) - 1 downTo 1).map { n -> openTo(open.map { it.type }, n) })
     }
 }
+
+/** "Open to Rock, Ice", with "+2" for the types past the first [named]. */
+private fun openTo(types: List<String>, named: Int): String = "Open to ${types.take(named).joinToString(", ")}${if (types.size > named) " +${types.size - named}" else ""}"
 
 /** Defense's fixed words (UI audit A5): "Solid", then "Open to 1", "Open to 2" (Watch) and "Open to 3+" (Problem). */
 internal fun defenseWord(open: Int): String = when {
@@ -82,7 +87,7 @@ internal fun defenseWord(open: Int): String = when {
     else -> "Open to $open"
 }
 
-/** Offense's fixed words: "Covered", then "1 gap", "2 gaps" (Watch) and "3+ gaps" (Problem). */
+/** Offense's fixed words: "Covered", then "1 gap", "2 gaps" and "3+ gaps" (Problem). */
 internal fun offenseWord(gaps: Int): String = when {
     gaps <= 0 -> "Covered"
     gaps >= 3 -> "3+ gaps"
@@ -90,7 +95,7 @@ internal fun offenseWord(gaps: Int): String = when {
     else -> "$gaps gaps"
 }
 
-/** Threats' fixed words: "Handled" (Good), "1 answer" (Watch: some foe has only one) and "No answer" (Problem: some foe has none). */
+/** Threats' fixed words: "Handled" (Good), "1 answer" (Watch: some foe has only one) and "No answer" (Problem: a foe has none; the Summary counts them, "3 open"). */
 internal const val THREATS_HANDLED = "Handled"
 internal const val THREATS_ONE = "1 answer"
 internal const val THREATS_NONE = "No answer"
@@ -101,21 +106,21 @@ fun bigWeakness(defense: DefensePart?): Boolean =
 
 internal fun offenseHeadline(part: OffensePart): Headline {
     val gaps = part.gaps
-    val guess = if (part.guessed.isEmpty()) "" else if (part.guessed.size == 1) " One Pokémon is a guess." else " ${part.guessed.size} Pokémon are guesses."
+    val guess = if (part.guessed.isEmpty()) "" else if (part.guessed.size == 1) ", 1 Pokémon is a guess" else ", ${part.guessed.size} Pokémon are guesses"
     return when {
-        part.filled == 0 -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
-        !part.attacks -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Pick attacking moves to see this.")
-        gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively.$guess")
-        else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN, "${typesShort(gaps.map { it.type })} not hit hard.$guess")
+        part.filled == 0 -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this")
+        !part.attacks -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Pick attacking moves to see this")
+        gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively$guess")
+        else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), StatusTone.BAD, "${typesShort(gaps.map { it.type })} ${if (gaps.size == 1) "is" else "are"} not hit hard$guess")
     }
 }
 
 /** [noMoves]: nobody on the team has a move yet, so "no answer" would judge a choice that wasn't made. The words are the Threats tab's own ([threatHeadline]). */
 internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline = when {
-    !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
-    noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
-    part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
-    part.unanswered > 0 -> Headline(TeamTab.THREATS, THREATS_NONE, StatusTone.BAD, threatHeadline(part) + ".", foesLabel(part.foes))
-    !part.safe -> Headline(TeamTab.THREATS, THREATS_ONE, StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
-    else -> Headline(TeamTab.THREATS, THREATS_HANDLED, StatusTone.GOOD, threatHeadline(part) + ".", foesLabel(part.foes))
+    !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this")
+    noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this")
+    part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet")
+    part.unanswered > 0 -> Headline(TeamTab.THREATS, "${part.unanswered} open", StatusTone.BAD, threatHeadline(part), foesLabel(part.foes))
+    !part.safe -> Headline(TeamTab.THREATS, THREATS_ONE, StatusTone.WARN, threatHeadline(part), foesLabel(part.foes))
+    else -> Headline(TeamTab.THREATS, THREATS_HANDLED, StatusTone.GOOD, threatHeadline(part), foesLabel(part.foes))
 }

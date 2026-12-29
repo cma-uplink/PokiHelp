@@ -8,13 +8,10 @@ import app.pokihelp.core.designsystem.art.ItemIcons
  * picker's one-line filter row; every one but [POPULAR] is also a section of the list ([itemCategory] puts each item in one).
  * [POPULAR] is the live or Smogon top items for this Pokémon, by rank.
  */
-internal enum class ItemCategory(val label: String) {
-    POPULAR("Popular"), MEGA_STONE("Mega Stone"), CHOICE("Choice"), BERRIES("Berries"), BOOSTING("Boosting"), DEFENSIVE("Defensive"),
+enum class ItemCategory(val label: String) {
+    POPULAR("Popular"), CHOICE("Choice"), BERRIES("Berries"), DEFENSIVE("Defensive"), BOOSTING("Boosting"), MEGA_STONE("Mega Stones"),
     SPEED("Speed"), FIELD("Weather/Terrain"), OTHER("Other"),
 }
-
-/** The section that lists the top items when there are no shares to show (the calc): the [ItemCategory.POPULAR] chip's own name. */
-internal val POPULAR_SECTION = ItemCategory.POPULAR.label
 
 /** Items that raise damage: the 18 type boosters, the plain boosts, and the accuracy and critical-hit items. */
 internal val BOOST_ITEMS: Set<String> = ItemIcons.BOOSTER_IDS + setOf(

@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
@@ -14,29 +13,30 @@ import app.pokihelp.core.domain.brain.FieldKind
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
-import app.pokihelp.core.domain.brain.TeamScore
-import app.pokihelp.core.domain.brain.TYPE_POINTS
-import app.pokihelp.core.domain.brain.TeamScorer
-import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.domain.brain.memberFacts
-import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.core.domain.brain.SPEED_CONTROL
+import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
+import app.pokihelp.core.domain.brain.SPEED_CONTROL
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TAILWIND_FAST
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
-import app.pokihelp.core.domain.brain.Role
-import app.pokihelp.core.domain.brain.speedPlan
-import app.pokihelp.core.domain.brain.pickFit
+import app.pokihelp.core.domain.brain.TYPE_POINTS
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.TeamScorer
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.WEATHER_CANCEL_RANK
 import app.pokihelp.core.domain.brain.WEATHER_FIGHT_RANK
-import app.pokihelp.core.domain.multiplier
-import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
+import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.domain.brain.partMax
+import app.pokihelp.core.domain.brain.pickFit
+import app.pokihelp.core.domain.brain.speedPlan
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
+import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.meta.liveHeaderLines
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.brainui.gainText
@@ -50,6 +50,8 @@ enum class PickSort(val label: String, val detail: String) {
     USED("Most used", "Share of ladder teams"), // the Smogon file's shares; live ranks say so ([detailFor])
     WITH_THESE("Most used with these", "Tournament teams that share Pokémon with yours"),
     WIN_RATE("Win rate", "Tournament teams that hold it"),
+    RANK("Rank", "Place on the ladder"),
+    NAME("Name", "A to Z"),
 }
 
 /** [PickSort.detail], except "Most used" on live ranks ([rankOnly]): those have no shares, only places. */
@@ -76,12 +78,12 @@ fun pickable(roster: List<Species>, slots: List<TeamSlot>): List<Species> {
 
 /**
  * [pool] in the order of [numbers] (its keys, best first), then the ones it has nothing on, in their own order. [parsed] and
- * [mine] narrow it; a name that only matches as a typo comes last. A form folded into another row ([PickNumber.foldedInto]) is
+ * [mine] (only those) or [notMine] (all but those) narrow it; a name that only matches as a typo comes last. A form folded into another row ([PickNumber.foldedInto]) is
  * left out while that row is in the list.
  */
-fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: ParsedQuery, types: Set<String>, mine: Set<String>?): List<Species> {
+fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: ParsedQuery, types: Set<String>, mine: Set<String>?, notMine: Set<String>? = null): List<Species> {
     val rank = numbers.keys.withIndex().associate { (i, id) -> id to i }
-    val narrowed = pool.filter { it.types.containsAll(types) && (mine == null || it.id in mine) }.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    val narrowed = pool.filter { it.types.containsAll(types) && (mine == null || it.id in mine) && (notMine == null || it.id !in notMine) }.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
     val found = matchSpecies(narrowed, parsed).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
     val ids = found.mapTo(HashSet()) { it.id }
     return found.filter { s -> numbers[s.id]?.foldedInto?.let { it in ids } != true }
@@ -498,6 +500,21 @@ fun usedNumbers(format: UsageFormat?): Map<String, PickNumber> {
     if (format?.rankOnly == true) return format.pokemon.groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.minOf { it.rank } }
         .entries.sortedWith(compareBy({ it.value }, { it.key })).associate { (id, rank) -> id to PickNumber("#$rank") }
     return usageShares(format).entries.sortedWith(compareBy({ -it.value }, { it.key })).associate { (id, share) -> id to PickNumber(percent(share)) }
+}
+
+/** Every ranked Pokémon by its place on the ladder ("Rank 4"); a Mega counts with the Pokémon that holds its stone. */
+internal fun rankNumbers(format: UsageFormat?): Map<String, PickNumber> =
+    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.minOf { it.rank } }
+        .entries.sortedWith(compareBy({ it.value }, { it.key })).associate { (id, rank) -> id to PickNumber("Rank $rank") }
+
+/** [roster] from A to Z, for the Name order. */
+internal fun nameNumbers(roster: List<Species>): Map<String, PickNumber> = roster.sortedBy { displayName(it) }.associate { it.id to PickNumber("") }
+
+/** "Rank 4 · 31.3%" for [id]: the place, and the share only where the numbers have one. Null when it isn't ranked. */
+internal fun usageCaption(format: UsageFormat?, id: String): String? {
+    val forms = format?.pokemon.orEmpty().filter { (it.base ?: it.id) == id }.ifEmpty { return null }
+    val rank = "Rank ${forms.minOf { it.rank }}"
+    return if (format!!.rankOnly) rank else "$rank · ${percent(forms.sumOf { usageWeight(it, format) })} · Smogon"
 }
 
 internal fun percent(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * 100)

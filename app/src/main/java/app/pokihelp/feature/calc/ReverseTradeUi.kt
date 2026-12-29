@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -22,178 +20,169 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.KoBand
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectRow
+import app.pokihelp.core.designsystem.components.SelectValue
 import app.pokihelp.core.designsystem.components.SkeletonCard
-import app.pokihelp.core.designsystem.components.SmallFilterChip
-import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.toggleFeedback
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.displayName
 
-/** The Reverse calc's four questions (S1, S2): the two it always had, then "Hit back" (live it, then KO) and "2 foes" (two hits). */
-val REVERSE_MODES = listOf("Survive", "KO", "Hit back", "2 foes")
-
-/** A second foe for "2 foes": its set and its "Charizard · Heat Wave" label. */
-data class SecondFoe(val side: Side, val label: String)
+/** A second foe for both hits in one turn: its set, its "Basculegion-M \u00b7 Wave Crash" label and its picture. */
+data class SecondFoe(val side: Side, val label: String, val spriteId: String? = null, val type: String = "normal")
 
 fun secondFoe(data: GameData, side: Side): SecondFoe {
-    val name = data.speciesById[side.speciesId]?.let { displayName(it) } ?: side.speciesId
+    val species = data.speciesById[side.speciesId]
     val move = side.moveId?.let { data.movesById[it]?.name } ?: "no attack"
-    return SecondFoe(side, "$name · $move")
+    return SecondFoe(side, "${species?.let { displayName(it) } ?: side.speciesId} \u00b7 $move", species?.spriteId, species?.types?.firstOrNull()?.lowercase() ?: "normal")
 }
 
-/** Mode indexes for the two new questions. */
-const val MODE_TRADE = 2
-const val MODE_TWO = 3
-
-/** The trade answer's badge: done, a build gets there, or not possible. */
-internal fun tradeBadge(r: TradeResult): ReverseBadge = when {
-    r.alreadyMet -> ReverseBadge.SURVIVES
-    r.plan != null -> ReverseBadge.NOT_YET
-    else -> ReverseBadge.NOT_POSSIBLE
+/** The hit back's badge: it does both now, a change gets there, or nothing in the budget does. */
+internal fun tradeBadge(r: TradeResult): Pair<String, StatusTone> = when {
+    r.alreadyMet -> "Yes" to StatusTone.GOOD
+    r.plan != null || r.options.isNotEmpty() || r.hint != null -> "Not yet" to StatusTone.WARN
+    else -> "No" to StatusTone.BAD
 }
 
-/** "Can Incineroar live Kingambit's Kowtow Cleave and OHKO back with Flare Blitz?" */
-fun tradeQuestion(me: String, foe: String, foeMove: String, myMove: String): String = "Can $me live $foe's $foeMove and OHKO back with $myMove?"
+/** "Can Garchomp live Incineroar’s Flare Blitz and OHKO back with Earthquake?" */
+fun tradeQuestion(me: String, foe: String, foeMove: String, myMove: String): String = "Can $me live $foe’s $foeMove and OHKO back with $myMove?"
+
+/** The near miss without "To KO back:" or "To live it:" when only one of them is missing. */
+internal fun nearMissWords(hint: String): String = if (" \u00b7 To KO back: " in hint) hint else hint.removePrefix("To KO back: ").removePrefix("To live it: ")
+
+/** The hit-back card, drawn while its answer is worked out as a skeleton; gives back the answer for the details under Other ways. */
+@Composable
+internal fun HitBackPart(state: CalcUiState, actions: CalcActions, myTailwind: Boolean): TradeResult? {
+    val r by produceState<TradeResult?>(null, state.inputs, myTailwind) { value = null; value = actions.liveThenKo(state.inputs, myTailwind) }
+    val v = r
+    if (state.inputs.defender.moveId == null) Text("${displayName(state.defender.species)} has no attack to hit back with", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else if (v == null) SkeletonCard(lines = 3) else HitBackCard(v, actions)
+    return v
+}
+
+/** Live it, then OHKO back: the question, the badge with the hit back's damage, what happens now, the closest change with its Use and the near miss. */
+@Composable
+internal fun HitBackCard(r: TradeResult, actions: CalcActions) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val (badge, tone) = tradeBadge(r)
+    val band = when (tone) {
+        StatusTone.GOOD -> MaterialTheme.pokiColors.success
+        StatusTone.BAD -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.pokiColors.warning
+    }
+    CalcKeyCard(band, inner = Modifier.padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 10.dp)) {
+        Text(tradeQuestion(r.myName, r.foeName, r.foeMove, r.myMove), Modifier.semantics { heading() }, style = t.cardTitle)
+        BadgeLine(badge, tone, r.backRange?.let { "${r.myMove} does $it" } ?: "${r.myMove} has no effect", modifier = Modifier.padding(vertical = 8.dp))
+        Text(r.line, style = t.body, color = soft)
+        r.step?.let { step ->
+            PixelDivider(Modifier.padding(top = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(step.label, style = t.caption, color = soft)
+                    Text(step.title, style = t.cardTitle)
+                }
+                PixelButton(
+                    "Use", { step.plan?.let { actions.onApplyBuild(CalcSide.DEFENDER, it) } ?: actions.onSwapItem(step.item, step.title.substringBefore(" \u00b7 "), CalcSide.DEFENDER) },
+                    style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Use ${step.title}",
+                )
+            }
+        }
+        r.hint?.let { Text("Near miss: ${nearMissWords(it)}", Modifier.padding(top = 6.dp), style = t.caption, color = soft) }
+    }
+}
 
 /**
- * S1's answer card (compact: question, badge and order on top, the result line, the plan as the Reverse table with Use, then the
- * closest, the reason, Other ways and the near miss as one-line captions).
+ * Live both hits in one turn: the second foe with its attack (chosen like the calc's own Pokémon and move), my partner's Intimidate and my
+ * side's Tailwind, and the answer with the build that lives both.
  */
 @Composable
-internal fun TradeAnswer(r: TradeResult, state: CalcUiState, actions: CalcActions) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val badge = tradeBadge(r)
-    val band = when (badge.tone) {
-        StatusTone.GOOD -> MaterialTheme.scales.ko.getValue(KoBand.SURVIVES).band
-        StatusTone.BAD -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.outline
-    }
-    PixelCard(kind = CardKind.Hero, band = band) {
-        Text(tradeQuestion(r.myName, r.foeName, r.foeMove, r.myMove), Modifier.semantics { heading() }, style = t.cardTitle)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusBadge(if (badge == ReverseBadge.SURVIVES) "Does both" else badge.text, badge.tone)
-            Text(r.order.text, Modifier.weight(1f), style = t.body)
-        }
-        Text(r.line, style = t.body)
-        if (!r.alreadyMet) {
-            Text("Now: " + tradeLine(r.now, r.order.order != TradeOrder.ME_FIRST, r.foeName, r.foeMove, r.myMove, r.multiHit), style = t.caption, color = muted)
-        }
-        r.reason?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        val plan = r.plan
-        if (plan != null && !r.alreadyMet) {
-            PixelDivider()
-            val changed = setOfNotNull(Stat.HP, r.defStat, r.offStat)
-            PlanTable(SpPlan(plan.nature, plan.sp), state.defender.species.baseStats, state.maxSpPerStat, changed) {
-                PixelButton("Use", { actions.onApplyBuild(CalcSide.DEFENDER, SpPlan(plan.nature, plan.sp)) }, Modifier.widthIn(min = 88.dp), spokenText = "Use ${plan.nature.displayName} ${spWords(plan.sp)}")
-            }
-        }
-        r.closest?.let { c -> Text("Closest: ${c.nature.displayName} ${spWords(c.sp)}: lives ${c.lives} of 16, OHKOs ${c.kos} of 16", style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        r.options.forEach { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        r.hint?.let { Text("Near miss: $it", style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-    }
-}
-
-/** S1's one control row: the user's own Tailwind (the calc's Tailwind is the attacker's, the foe here). */
-@Composable
-internal fun TradeControls(myTailwind: Boolean, onTailwind: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text("Speed", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SmallFilterChip("Your Tailwind", myTailwind, { onTailwind(!myTailwind) }, spoken = "Your side has Tailwind")
-    }
-}
-
-/** S2's answer card: the question, the two-hit line, the build that lives both with Use, and the near miss. */
-@Composable
-internal fun TwoHitAnswer(r: TwoHitResult, state: CalcUiState, actions: CalcActions) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val done = r.nowLives == 256
-    val tone = when { done -> StatusTone.GOOD; r.sp != null -> StatusTone.WARN; else -> StatusTone.BAD }
-    val band = when (tone) {
-        StatusTone.GOOD -> MaterialTheme.scales.ko.getValue(KoBand.SURVIVES).band
-        StatusTone.BAD -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.outline
-    }
-    PixelCard(kind = CardKind.Hero, band = band) {
-        Text("Can ${displayName(state.defender.species)} live both hits in one turn?", Modifier.semantics { heading() }, style = t.cardTitle)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusBadge(when (tone) { StatusTone.GOOD -> "Survives"; StatusTone.WARN -> "Not yet"; else -> "Not possible" }, tone)
-            Text(if (done) "No change needed" else "Now ${r.nowLives} of 256 roll pairs", Modifier.weight(1f), style = t.body)
-        }
-        Text(r.line, style = t.body)
-        r.sp?.let { sp ->
-            PixelDivider()
-            val nature = state.inputs.defender.nature
-            PlanTable(SpPlan(nature, sp), state.defender.species.baseStats, state.maxSpPerStat, setOf(Stat.HP, Stat.DEF, Stat.SPD)) {
-                PixelButton("Use", { actions.onApplyBuild(CalcSide.DEFENDER, SpPlan(nature, sp)) }, Modifier.widthIn(min = 88.dp), spokenText = "Use ${spWords(sp)}")
-            }
-        }
-        r.hint?.let { Text("Near miss: $it", style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-}
-
-/** S2's controls on one line: the second foe as a chip opening the list, and my partner's Intimidate. */
-@Composable
-internal fun TwoHitControls(foes: List<SecondFoe>?, second: SecondFoe?, onSecond: (SecondFoe) -> Unit, intimidate: Boolean, onIntimidate: (Boolean) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text("With", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val label = second?.let { "${it.label} ▾" } ?: if (foes == null) "Reading the top foes…" else "No usage data"
-        SmallFilterChip(label, second != null, { if (!foes.isNullOrEmpty()) open = true }, Modifier.weight(1f, fill = false), role = Role.Button, spoken = "Second foe: $label. Change")
-        SmallFilterChip("Intimidate", intimidate, { onIntimidate(!intimidate) }, spoken = "Your partner's Intimidate")
-    }
-    if (open && foes != null) PickerDialog("Second foe", { open = false }) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
-            foes.forEach { f ->
-                val on = f == second
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { onSecond(f); open = false },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.body) }
-            }
-        }
-    }
-}
-
-/** The S1 / S2 part of the Reverse tab: its answer (a skeleton while it works) then its control row. */
-@Composable
-internal fun ReverseTradePart(mode: Int, state: CalcUiState, actions: CalcActions) {
-    var myTailwind by rememberSaveable { mutableStateOf(false) }
+internal fun BothHitsPart(state: CalcUiState, actions: CalcActions, myTailwind: Boolean, onTailwind: (Boolean) -> Unit) {
     var intimidate by rememberSaveable { mutableStateOf(false) }
-    var secondId by rememberSaveable { mutableStateOf<String?>(null) }
-    val data = state.inputs
-    if (mode == MODE_TRADE) {
-        val r by produceState<TradeResult?>(null, data, myTailwind) { value = null; value = actions.liveThenKo(data, myTailwind) }
-        val v = r
-        if (state.inputs.defender.moveId == null) Text("${displayName(state.defender.species)} has no attack to hit back with.", style = MaterialTheme.pokiType.body)
-        else if (v == null) SkeletonCard(lines = 3) else TradeAnswer(v, state, actions)
-        TradeControls(myTailwind) { myTailwind = it }
-    } else {
-        val foes by produceState<List<SecondFoe>?>(null, data.attacker.speciesId, data.defender.speciesId) { value = null; value = actions.secondFoes(data) }
-        val list = foes
-        val second = list?.firstOrNull { it.side.speciesId == secondId } ?: list?.firstOrNull()
-        val r by produceState<TwoHitResult?>(null, data, second, intimidate) { value = null; value = second?.let { actions.twoHits(data, it.side, intimidate) } }
-        val v = r
-        when {
-            second == null && list != null -> Text("No usage data yet: the second foe comes from the top foes.", style = MaterialTheme.pokiType.body)
-            v == null || second == null -> SkeletonCard(lines = 3)
-            else -> TwoHitAnswer(v, state, actions)
+    var foeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var foeMove by rememberSaveable { mutableStateOf<String?>(null) }
+    var picking by rememberSaveable { mutableIntStateOf(0) } // 1: the Pokémon, 2: its attack
+    val inputs = state.inputs
+    // The top foes' first until one is chosen. Null while it is looked up.
+    val second by produceState<Result<SecondFoe?>?>(null, inputs.attacker.speciesId, inputs.defender.speciesId, inputs.field, foeId, foeMove) {
+        value = Result.success(foeId?.let { actions.chosenFoe(inputs, it, foeMove) } ?: actions.secondFoes(inputs).firstOrNull())
+    }
+    val foe = second?.getOrNull()
+    val r by produceState<TwoHitResult?>(null, inputs, foe, intimidate) { value = null; value = foe?.let { actions.twoHits(inputs, it.side, intimidate) } }
+    Column {
+        SectionLabel("Live both hits in one turn", Modifier.padding(top = 8.dp))
+        SelectRow(
+            "And", { picking = 1 },
+        ) { colour ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                foe?.let { SpriteSlot(it.spriteId, it.type, 32.dp, contentDescription = null) }
+                SelectValue(foe?.label ?: if (second == null) "\u2026" else "Choose a Pokémon", if (foe == null) MaterialTheme.colorScheme.onSurfaceVariant else colour)
+            }
         }
-        TwoHitControls(list, second, { secondId = it.side.speciesId }, intimidate, { intimidate = it })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            SmallSwitch("Intimidate", "Your partner's Intimidate", intimidate, { intimidate = it }, Modifier.weight(1f))
+            SmallSwitch("Tailwind", "Your side's Tailwind", myTailwind, onTailwind, Modifier.weight(1f))
+        }
+        val v = r
+        if (foe != null && v == null) Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
+        if (foe != null && v != null) BothHitsAnswer(v, if (myTailwind) actions.turnOrder(inputs, foe.side, true) else null, state, actions)
+    }
+    if (picking == 1) SpeciesPickerSheet(state.attackerRoster, { foeId = it; foeMove = null; picking = 2 }, { picking = 0 }, title = "Choose second foe", usage = state.usage?.format)
+    if (picking == 2) foeId?.let { id ->
+        val moves = remember(id) { actions.attacksOf(id) }
+        // Closing it keeps the attack that hits hardest.
+        MovePickerSheet(moves, { foeMove = it; picking = 0 }, { picking = 0 }, doubles = inputs.field.doubles, setMoves = foe?.side?.setMoves.orEmpty(), current = foe?.side?.moveId)
+    }
+}
+
+@Composable
+internal fun BothHitsAnswer(r: TwoHitResult, order: String?, state: CalcUiState, actions: CalcActions) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val done = r.nowLives == 256
+    val sp = r.sp
+    val (badge, tone) = when { done -> "Survives" to StatusTone.GOOD; sp != null -> "Not yet" to StatusTone.WARN; else -> "Not possible" to StatusTone.BAD }
+    BadgeLine(badge, tone, if (done) "No change needed" else "Now ${r.nowLives} of 256 roll pairs", modifier = Modifier.heightIn(min = 32.dp))
+    Text(r.line, Modifier.padding(top = 4.dp), style = t.body, color = soft)
+    order?.let { Text(it, Modifier.padding(top = 4.dp), style = t.caption, color = soft) }
+    if (sp != null) {
+        val nature = state.inputs.defender.nature
+        // The points that are left over go into bulk too, so Use never leaves some unspent.
+        val needs = spNeeds(sp, listOf(Stat.HP, Stat.DEF, Stat.SPD))
+        UseRow("${nature.displayName} \u00b7 $needs", "Use ${nature.displayName}, $needs", { actions.onApplyBuild(CalcSide.DEFENDER, SpPlan(nature, sp)) }) {
+            Text("All ${sp.total} SP spent", style = t.caption, color = soft)
+        }
+    }
+    r.hint?.let { Text("Near miss: $it", Modifier.padding(top = 4.dp), style = t.caption, color = soft) }
+}
+
+/** A word and its switch in half a line, 48dp high. */
+@Composable
+internal fun SmallSwitch(text: String, spoken: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val fire = rememberFeedback()
+    Row(
+        modifier.heightIn(min = 48.dp).toggleable(on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) }.semantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelSwitch(on, null)
     }
 }

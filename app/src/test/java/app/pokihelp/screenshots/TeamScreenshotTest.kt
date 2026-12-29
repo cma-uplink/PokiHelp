@@ -1,13 +1,8 @@
 package app.pokihelp.screenshots
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamsContent
+import app.pokihelp.feature.teams.page.NoSlotSources
 import app.pokihelp.feature.teams.page.SlotEditorPage
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageNav
@@ -31,7 +26,7 @@ class TeamScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun teamDamage() = page(TeamTab.DAMAGE)
 
     @Test fun slotEditor() = snap("slot_editor") {
-        SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {})
+        SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, previewTeamData, null, TeamPageNav(), {}, {}, {}, sources = NoSlotSources)
     }
 
     private fun page(tab: TeamTab) {

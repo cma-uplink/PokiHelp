@@ -1,9 +1,10 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -22,7 +23,6 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
@@ -155,15 +155,26 @@ class EditorBrainLogicTest {
             ability = slot.ability, abilityReasons = emptyList(), nature = Nature.JOLLY, natureReasons = emptyList(),
             sp = Stats(2, 32, 0, 0, 0, 32), spReasons = emptyList(), speedTarget = null, items = ItemAdvice(emptyList(), null),
         )
-        val tips = slotTips(advice, slot)
+        val tips = slotTips(advice, slot, data)
         assertEquals(listOf("rockslide"), tips.moves.map { it.moveId })
         assertNull(tips.ability)
         assertEquals(Nature.JOLLY, tips.nature)
         assertEquals(3, tips.count)
-        assertEquals("3 tips for Garchomp's job on this team", tipsHeadline(3, "Garchomp"))
-        assertEquals("1 tip for Garchomp's job on this team", tipsHeadline(1, "Garchomp"))
         assertEquals("HP\u00A02 · Atk\u00A032 · Spe\u00A032", spreadText(advice.sp))
-        assertEquals(0, slotTips(advice, slot.copy(moves = listOf("earthquake", "rockslide", null, null), nature = Nature.JOLLY, sp = advice.sp)).count)
+        assertEquals(0, slotTips(advice, slot.copy(moves = listOf("earthquake", "rockslide", null, null), nature = Nature.JOLLY, sp = advice.sp), data).count)
+    }
+
+    @Test fun tipsNeverPutAStatusMoveOnAChoiceOrAssaultVestHolder() {
+        val slot = mon("garchomp", "earthquake", "dragonclaw")
+        fun moves(item: String?) = slotTips(
+            BuildAdvice(
+                moves = emptyList(), changes = listOf("protect", "rockslide", "trick").map { MoveSuggestion(it, 50.0, listOf(why)) },
+                ability = null, abilityReasons = emptyList(), nature = slot.nature, natureReasons = emptyList(), sp = slot.sp, spReasons = emptyList(), speedTarget = null, items = ItemAdvice(emptyList(), null),
+            ), slot.copy(item = item), data,
+        ).moves.map { it.moveId }
+        assertEquals(listOf("protect", "rockslide", "trick"), moves("lifeorb"))
+        for (choice in listOf("choicescarf", "choiceband", "choicespecs")) assertEquals(listOf("rockslide", "trick"), moves(choice)) // Trick hands the item over
+        assertEquals(listOf("rockslide"), moves("assaultvest"))
     }
 
     @Test fun useAllKeepsMovesInPlaceAndFillsTheRest() {
@@ -208,6 +219,21 @@ class EditorBrainLogicTest {
         assertEquals(listOf("meowsticite"), rows("meowstic", "meowsticite"))
         assertEquals(listOf("meowsticite"), rows("meowsticf", "meowsticite"))
         assertEquals(emptyList<String>(), rows("garchomp", "meowsticite"))
+    }
+
+    @Test fun aPartTheTeamDoesNotNeedIsNotItsStrength() {
+        val speed = PartScore(Part.SPEED_CONTROL, 7.0, 8.0, emptyList())
+        fun best(key: String) = partEnds(TeamScore(90.0, listOf(PartScore(Part.INTIMIDATE, 5.0, 5.0, listOf(Reason(key, "x"))), speed), null, 6))!!.first.part
+        assertEquals(Part.SPEED_CONTROL, best("intimidate:fine"))
+        assertEquals(Part.INTIMIDATE, best("intimidate:ok"))
+    }
+
+    @Test fun aMegaIsNotTalkedOutOfItsStone() {
+        val advice = ItemAdvice(listOf(ItemSuggestion("expertbelt", 9.0, listOf(why)), ItemSuggestion("charizarditex", 8.0, listOf(why))), null)
+        fun rows(species: String, item: String?) = suggestedItemRows(advice, teamOf(TeamSlot(species, item = item)).slots, 0, data).map { it.id }
+        assertEquals(emptyList<String>(), rows("charizard", "charizarditey"))
+        assertEquals(listOf("expertbelt", "charizarditex"), rows("charizard", "lifeorb"))
+        assertEquals(listOf("expertbelt"), rows("garchomp", "charizarditey")) // a stone it cannot use is not protected
     }
 
     @Test fun stubItemAdviceNeverSuggestsAnItemAnotherSlotHolds() {

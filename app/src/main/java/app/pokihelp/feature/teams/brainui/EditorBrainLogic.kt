@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.domain.displayName
+import androidx.compose.ui.semantics.error
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -9,8 +9,12 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.tournamentRange
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.gradeCue
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.ASSAULT_VEST
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Fix
@@ -26,12 +30,13 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.designsystem.mascot.MascotCue
-import app.pokihelp.core.designsystem.mascot.gradeCue
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.label
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm
+import app.pokihelp.feature.teams.page.bigWeakness
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -107,15 +112,20 @@ fun gradeTitle(view: GradeView): Pair<String, String?> {
  * weakest (the most points lost, owner 2026-12-26: "Weakest: Redirection 0/3" said nothing about the meta); none for an empty team.
  */
 fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
-    val parts = score.parts.filter { it.max > 0 }
-    if (score.filled == 0 || parts.isEmpty()) return emptyList()
-    val big = parts.filter { it.max >= BIG_PART }.ifEmpty { parts }
-    val best = big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max }))
-    val worst = parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
+    val (best, worst) = partEnds(score) ?: return emptyList()
     fun line(p: PartScore) = "${label(p.part)} ${subScore(p.points, p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
+}
+
+/** The strongest and the weakest part of [partHighlights]; the same one twice when there is only one. */
+internal fun partEnds(score: TeamScore): Pair<PartScore, PartScore>? {
+    val parts = score.parts.filter { it.max > 0 }
+    if (score.filled == 0 || parts.isEmpty()) return null
+    // Full points because the team needs none are no strength: "Strongest: Intimidate" on a team without one reads wrong.
+    val big = parts.filter { p -> p.max >= BIG_PART && p.reasons.none { it.key == "intimidate:fine" } }.ifEmpty { parts }
+    return big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max })) to parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
 }
 
 /** A part this big or bigger can be named strongest: a full 3-point part says little. */
@@ -256,20 +266,21 @@ data class SlotTips(val moves: List<MoveSuggestion>, val ability: String?, val n
     val count: Int get() = moves.size + listOfNotNull(ability, nature, sp).size
 }
 
-fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
-    moves = advice.changes.filter { it.moveId !in slot.moves },
+fun slotTips(advice: BuildAdvice, slot: TeamSlot, data: GameData): SlotTips = SlotTips(
+    moves = advice.changes.filter { it.moveId !in slot.moves && itemAllows(slot.item, it.moveId, data) },
     ability = advice.ability?.takeIf { it != slot.ability },
     nature = advice.nature.takeIf { it != slot.nature },
     sp = advice.sp.takeIf { it != slot.sp },
 )
 
-/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
-fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
+/** Moves that hand a Choice item over, so they belong on its holder. */
+private val ITEM_TRADES = setOf("trick", "switcheroo")
 
-fun tipsHeadline(count: Int, name: String): String = when (count) {
-    0 -> "$name's build already fits its job"
-    1 -> "1 tip for $name's job on this team"
-    else -> "$count tips for $name's job on this team"
+/** Whether a holder of [item] can use [moveId] well: Assault Vest stops every status move, and a Choice item would lock its holder into one. */
+internal fun itemAllows(item: String?, moveId: String, data: GameData): Boolean = when {
+    data.movesById[moveId]?.category != "Status" -> true
+    item == ASSAULT_VEST -> false
+    else -> item !in CHOICE_ITEMS || moveId in ITEM_TRADES
 }
 
 /** "62%": a share of sets, whole percent. */
@@ -289,9 +300,6 @@ fun popularSpread(p: PopularSet): String? = p.spread?.let { (n, sp) ->
 
 /** "Rare on this Pokémon: Foul Play, Earthquake"; null when the set has no rare move. */
 fun rareLine(p: PopularSet): String? = p.rare.takeIf { it.isNotEmpty() }?.let { r -> "Rare on this Pokémon: ${r.joinToString(", ") { it.first.name }}" }
-
-/** "Popular, not in your set: Trick Room 98%, Helping Hand 62%"; null when the set lacks none. */
-fun missingLine(p: PopularSet): String? = p.missing.takeIf { it.isNotEmpty() }?.let { m -> "Popular, not in your set: ${m.joinToString(", ") { "${it.first.name} ${shareText(it.second)}" }}" }
 
 /** "STAB · Mega Launcher ×1.5 · On 62% of sets": the pieces that added to an option's score. */
 fun partsLine(parts: List<ScorePart>): String = parts.filter { it.points > 0 }.joinToString(" · ") { it.label }
@@ -349,11 +357,16 @@ fun megaStoneUsers(data: GameData): Map<String, Set<String>> =
 fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, data: GameData, stones: Map<String, Set<String>> = megaStoneUsers(data)): List<ItemRow> {
     val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
     val species = slots.getOrNull(index)?.speciesId
+    if (holdsOwnStone(slots, index, stones)) return emptyList() // the Mega keeps its stone: nothing fits it better
     return advice.suggested.asSequence()
         .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
         .filter { s -> stones[s.itemId]?.let { species in it } ?: true }
         .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons, it.usage) }.toList()
 }
+
+/** The Pokémon in [index] holds the Mega Stone made for it. */
+fun holdsOwnStone(slots: List<TeamSlot>, index: Int, stones: Map<String, Set<String>>): Boolean =
+    slots.getOrNull(index)?.let { s -> s.item?.let(stones::get)?.contains(s.speciesId) } == true
 
 /** "Choice Scarf would fit better, but Garchomp holds it (Item Clause)." */
 fun betterButTakenText(advice: ItemAdvice, slots: List<TeamSlot>, data: GameData): String? {

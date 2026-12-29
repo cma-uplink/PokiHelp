@@ -59,19 +59,22 @@ class LabelGroupTest {
         fun read(p: String) = File("src/main/java/app/pokihelp/$p").readText()
         assertTrue("LocalLabelGroupPixel.current" in read("core/designsystem/components/PixelFilterChip.kt"))
         assertTrue("forLabel(label, groupPixel)" in read("core/designsystem/components/SegmentedControl.kt"))
-        assertTrue("labelsFitPixel(tabs)" in read("core/designsystem/components/PixelTabRow.kt"))
-        assertEquals(1, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/PokemonSheet.kt")).count())
+        assertTrue("PokiTypography.Default.tag" in read("core/designsystem/components/PixelTabRow.kt")) // the body face for every tab
+        assertEquals(1, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/SheetHeader.kt")).count()) // the four small buttons
         assertTrue("LabelGroup(pixel = false)" in read("feature/teams/page/AbilityChooser.kt")) // wave 4: the ability chips moved there
         for (p in listOf(
-            "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/CounterScreen.kt", "feature/teams/TeamDataUi.kt",
-            "feature/tracker/TrackerSheets.kt", "feature/teams/page/MovePicker.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
+            "feature/calc/FieldPanel.kt",
+            "feature/tracker/TrackerLog.kt", "feature/teams/page/MovePicker.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertTrue(p, "LabelGroup(" in read(p))
+        // The team page's chips stand in the compact row, which has one face for all; they need no group.
+        for (p in listOf("feature/teams/page/DamageTab.kt", "feature/teams/TeamDataUi.kt")) assertFalse(p, "PixelFilterChip(" in read(p))
+        assertFalse("forLabel" in read("core/designsystem/components/CompactFilterRow.kt"))
     }
 
     /** The bottom bar and the wide window's rail draw their words in the same face. */
     @Test fun barAndRailShareOneFace() {
         val src = File("src/main/java/app/pokihelp/core/designsystem/components/PixelNavigationBar.kt").readText()
-        assertTrue("Modifier.fillMaxWidth(), MaterialTheme.pokiType.pixelTag)" in src) // the rail's keys
-        assertTrue("val base = MaterialTheme.pokiType.pixelTag" in src) // the bar's steps
+        assertEquals("one key draws both", 2, Regex("""-> NavKey\(""").findAll(src).count())
+        assertFalse("the keys' words are the caption style", "pixelTag" in src)
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import java.io.File
+import androidx.compose.ui.unit.TextUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -93,7 +94,7 @@ class TypographyTest {
 
     /** Density pass: headings are semibold, never 700, so the app reads light. */
     @Test fun titleHeadlineAndDisplayAreInterSemiBold() {
-        for ((s, size, lh) in listOf(Triple(poki.title, 17f, 22f), Triple(poki.headline, 20f, 24f), Triple(poki.display, 26f, 32f))) {
+        for ((s, size, lh) in listOf(Triple(poki.title, 18f, 22f), Triple(poki.headline, 20f, 24f), Triple(poki.display, 26f, 32f))) {
             assertEquals(AppFont.Body, s.fontFamily)
             assertEquals(FontWeight.SemiBold, s.fontWeight)
             assertEquals(size, s.fontSize.value); assertEquals(lh, s.lineHeight.value)
@@ -126,14 +127,14 @@ class TypographyTest {
         }
         assertEquals(FontWeight.Medium, poki.numberDense.fontWeight); assertEquals(FontWeight.SemiBold, poki.numberHero.fontWeight)
         assertEquals(13f, poki.numberDense.fontSize.value); assertEquals(18f, poki.numberDense.lineHeight.value)
-        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value); assertEquals(-0.03f, poki.numberHero.letterSpacing.value, 0.0001f)
+        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value); assertEquals(TextUnit.Unspecified, poki.numberHero.letterSpacing) // the design tracks only section labels
         assertEquals(18f, poki.numberMid.fontSize.value); assertEquals(22f, poki.numberMid.lineHeight.value); assertEquals(FontWeight.SemiBold, poki.numberMid.fontWeight)
-        assertEquals(-0.03f, poki.numberMid.letterSpacing.value, 0.0001f)
+        assertEquals(TextUnit.Unspecified, poki.numberMid.letterSpacing)
     }
 
     @Test fun textPageStyles() {
-        assertEquals(16f, poki.textBody.fontSize.value); assertEquals(24f, poki.textBody.lineHeight.value); assertEquals(FontWeight(400), poki.textBody.fontWeight)
-        assertEquals(18f, poki.textHeading.fontSize.value); assertEquals(24f, poki.textHeading.lineHeight.value); assertEquals(FontWeight(600), poki.textHeading.fontWeight)
+        assertEquals(14f, poki.textBody.fontSize.value); assertEquals(20f, poki.textBody.lineHeight.value); assertEquals(FontWeight(400), poki.textBody.fontWeight)
+        assertEquals(16f, poki.textHeading.fontSize.value); assertEquals(20f, poki.textHeading.lineHeight.value); assertEquals(FontWeight(600), poki.textHeading.fontWeight)
         for (s in listOf(poki.textBody, poki.textHeading)) assertEquals(AppFont.Body, s.fontFamily)
     }
 

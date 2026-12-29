@@ -47,7 +47,7 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
         speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
         item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
         moveId = keep ?: slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
-        ability = ability, abilityOn = false, hits = null, boost = 0,
+        ability = ability, abilityOn = false, hits = null, boost = 0, stages = emptyMap(),
         intimidate = (ability ?: defaultAbility(species)) == "intimidate",
         shiny = false, setMoves = emptyList(), // pasted, Meta and Counters sets are never the user's own Pokémon
     )

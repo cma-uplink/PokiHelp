@@ -176,7 +176,8 @@ object NoTabMemory : TeamTabMemory {
     override suspend fun save(teamId: String, tab: TeamTab) {}
 }
 
-data class TeamFolderState(val current: String?, val all: List<String>)
+/** The folder this team is in, and every folder with how many teams it holds. */
+data class TeamFolderState(val current: String?, val counts: Map<String, Int> = emptyMap())
 
 /**
  * Edits one team in memory so sliders and typing stay instant, and hands every change to the app-wide [TeamSaver],
@@ -315,13 +316,26 @@ class TeamEditorViewModel(
     private var tabPicked = false
 
     /** Every folder in use, and this team's: the stored one always wins over an editor copy's. */
-    val folders: StateFlow<TeamFolderState> = store.teams.map { s -> TeamFolderState(s.teams.firstOrNull { it.id == teamId }?.folder, folderNames(s.teams)) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamFolderState(null, emptyList()))
+    val folders: StateFlow<TeamFolderState> = store.teams.map { s -> TeamFolderState(s.teams.firstOrNull { it.id == teamId }?.folder, folderCounts(s.teams.map { it.folder })) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamFolderState(null))
 
     /** Moves this team into [folder] (cleaned; blank is No folder). */
-    fun onMoveToFolder(folder: String, onFailed: () -> Unit) {
-        viewModelScope.launch { if (!written { list -> list.map { teamMovedTo(it, teamId, cleanFolderName(folder)) } }) onFailed() }
+    fun onMoveToFolder(folder: String, onMoved: (from: String?, to: String?) -> Unit = { _, _ -> }, onFailed: () -> Unit) {
+        val to = cleanFolderName(folder)
+        viewModelScope.launch {
+            var from: String? = null
+            if (!written { list -> from = list.firstOrNull { it.id == teamId }?.folder; list.map { teamMovedTo(it, teamId, to) } }) onFailed()
+            else if (from != to) onMoved(from, to)
+        }
     }
+
+    /** Undo for a move; a team moved again since stays where it is. */
+    fun onUndoMove(from: String?, to: String?, onFailed: () -> Unit) {
+        viewModelScope.launch { if (!written { list -> list.map { moveUndone(it, teamId, from, to) } }) onFailed() }
+    }
+
+    /** "Try again" on the line that says a change could not be saved. */
+    fun onRetrySave() = saver.retryNow()
 
     private var deleted = false // the page may still be fading out
 
@@ -346,7 +360,10 @@ class TeamEditorViewModel(
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 
     init {
-        viewModelScope.launch { tabs.load(teamId)?.let { if (!tabPicked) _tab.value = it } }
+        viewModelScope.launch {
+            tabs.load(teamId)?.let { if (!tabPicked) _tab.value = it }
+            tabs.save(teamId, _tab.value) // opened now: the kept tabs are also the order "Add to team" lists the teams in
+        }
         viewModelScope.launch {
             val s = store.teams.first()
             // An unsaved copy from an earlier editor wins over the stored one, unless the team was deleted.

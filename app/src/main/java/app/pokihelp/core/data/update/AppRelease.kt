@@ -2,6 +2,8 @@ package app.pokihelp.core.data.update
 
 import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.NoteGroup
+import app.pokihelp.core.data.parseReleaseNotes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -149,8 +151,23 @@ fun parseUpdateJson(json: String): AppRelease? {
 private val LINK = Regex("""\[([^\]]*)]\([^)]*\)""")
 private val SENTENCE_END = Regex("""[.!?](?=\s)""")
 
+/** One note without its markdown, cut after its first sentence. */
+private fun plainNote(line: String): String {
+    val t = LINK.replace(line) { it.groupValues[1] }.replace("**", "").replace("__", "").replace("`", "").trim()
+    return SENTENCE_END.find(t)?.let { t.substring(0, it.range.last + 1) } ?: t
+}
+
+/** The first [max] notes of a release under their headings ("New", "Fixed"), as the update pop-up shows them. Notes that are no list count as one group without a name. */
+fun updateNotes(release: AppRelease, max: Int = 3): List<NoteGroup> {
+    var left = max
+    val groups = parseReleaseNotes(release.versionName, release.notes).groups.mapNotNull { g ->
+        g.lines.map(::plainNote).filter { it.isNotEmpty() }.take(left).takeIf { it.isNotEmpty() }?.let { left -= it.size; NoteGroup(g.title, it) }
+    }
+    return groups.ifEmpty { listOfNotNull(whatsNew(release.notes, max).takeIf { it.isNotEmpty() }?.let { NoteGroup(null, it) }) }
+}
+
 /**
- * Short bullets for the update dialog from release notes: headings dropped, markdown stripped, one entry per
+ * Short bullets for a notification from release notes: headings dropped, markdown stripped, one entry per
  * bullet, each cut after its first sentence. At most [maxLines] entries and [maxChars] characters in all
  * (the entry that crosses the limit is cut with "…"; later ones are dropped). No notes gives an empty list.
  */
@@ -160,9 +177,7 @@ fun whatsNew(notes: String, maxLines: Int = 5, maxChars: Int = 420): List<String
     for (raw in notes.lines()) {
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("#")) continue
-        var t = line.replace(Regex("""^([-*+]|\d+[.)])\s+"""), "")
-        t = LINK.replace(t) { it.groupValues[1] }.replace("**", "").replace("__", "").replace("`", "").trim()
-        SENTENCE_END.find(t)?.let { t = t.substring(0, it.range.last + 1) }
+        var t = plainNote(line.replace(Regex("""^([-*+]|\d+[.)])\s+"""), ""))
         if (t.isEmpty()) continue
         if (out.size >= maxLines || used >= maxChars) break
         val room = maxChars - used

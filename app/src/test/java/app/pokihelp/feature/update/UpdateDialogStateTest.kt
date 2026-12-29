@@ -6,8 +6,6 @@ import app.pokihelp.core.data.update.UpdateRun
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import app.pokihelp.core.data.update.progressLine
 import org.junit.Test
 
 class UpdateDialogStateTest {
@@ -20,17 +18,17 @@ class UpdateDialogStateTest {
     }
 
     @Test fun downloadingShowsPercentAndProgressLine() {
-        val s = updateDialogState(UpdateRun.Downloading(12_400_000, 18_500_000, 768_000), canInstall = true)
-        assertEquals(UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB · 8s left"), s)
+        val s = updateDialogState(UpdateRun.Downloading(12_400_000, 18_500_000), canInstall = true)
+        assertEquals(UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB"), s)
     }
 
     @Test fun downloadingWithUnknownSizeHasNoPercent() {
-        val s = updateDialogState(UpdateRun.Downloading(3_200_000, -1, 0), canInstall = false)
+        val s = updateDialogState(UpdateRun.Downloading(3_200_000, -1), canInstall = false)
         assertEquals(UpdateDialogState.Downloading(null, "Downloading…", "3.2 MB"), s)
     }
 
     @Test fun downloadingStartsAtZero() {
-        val s = updateDialogState(UpdateRun.Downloading(0, 18_500_000, 0), canInstall = true)
+        val s = updateDialogState(UpdateRun.Downloading(0, 18_500_000), canInstall = true)
         assertEquals(UpdateDialogState.Downloading(0, "0%", "0.0 of 18.5 MB"), s)
     }
 
@@ -84,14 +82,12 @@ class UpdateDialogStateTest {
         assertEquals(UpdateDialogState.Offer, settledState(UpdateDialogState.Offer))
     }
 
-    @Test fun progressSamplesAreTheWidestText() {
-        // The fitted size holds for real updates (at most 200 MB, at least 1 KB/s): no line is longer than the sample.
-        val lines = listOf(
-            progressLine(0, 200_000_000, 1_000), progressLine(199_999_999, 200_000_000, 1), progressLine(150_500_000, 199_900_000, 1_000),
-            progressLine(3_200_000, -1, 0), "Downloading… " + progressLine(199_900_000, -1, 0),
-        )
-        for (l in lines) assertTrue(l, l.length <= PROGRESS_SAMPLE.length)
-        assertEquals("100%", (updateDialogState(UpdateRun.Downloading(10, 10, 0), true) as UpdateDialogState.Downloading).percentText)
-        assertEquals(PERCENT_SAMPLE, "100%")
+    @Test fun theTitleSaysWhereTheUpdateStands() {
+        assertEquals("Wardeko 0.18.0 is available", updateTitle("0.18.0", UpdateDialogState.Offer))
+        assertEquals("Downloading 0.18.0", updateTitle("0.18.0", null))
+        assertEquals("Android needs your permission", updateTitle("0.18.0", UpdateDialogState.NeedsPermission))
+        assertEquals("Wardeko 0.18.0 is ready", updateTitle("0.18.0", UpdateDialogState.Ready))
+        assertEquals("Installing 0.18.0", updateTitle("0.18.0", UpdateDialogState.Installing))
+        assertEquals("Update did not finish", updateTitle("0.18.0", UpdateDialogState.Failed("x", true)))
     }
 }

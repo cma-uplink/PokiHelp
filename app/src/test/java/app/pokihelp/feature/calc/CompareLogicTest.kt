@@ -2,6 +2,7 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.koByUse
@@ -56,16 +57,16 @@ class CompareLogicTest {
             t.status == "legal" && "Dragon" in t.types && compareView(data, meteor(t))!!.let { it.a.curve[0] == 1.0 && it.b.curve[0] == 1.0 }
         }
         val v = compareView(data, meteor(target))!!
-        assertEquals("B hits harder, but A always KOs in 1 use (B: 90%)", v.verdict.text)
+        assertEquals("B hits harder, but A always KOs in 1 hit (B: 90%)", v.verdict.text)
         assertEquals(CompareWinner.SAME, v.verdict.winner)
         assertEquals(listOf("B misses 10% of the time."), v.verdict.notes)
         // The same for two sure 2HKOs: 81% against 100%.
-        assertEquals("B hits harder, but A always KOs in 2 uses (B: 81%)", verdict(column("A", 500, 600, sure2), column("B", 700, 800, sure2, 90)).text)
+        assertEquals("B hits harder, but A always KOs in 2 hits (B: 81%)", verdict(column("A", 500, 600, sure2), column("B", 700, 800, sure2, 90)).text)
         // No damage lead left once misses count, and the sentence says so.
-        assertEquals("B hits harder when it lands, but A always KOs in 2 uses (B: 49%)", verdict(column("A", 500, 600, sure2), column("B", 545, 650, sure2, 70)).text)
+        assertEquals("B hits harder when it lands, but A always KOs in 2 hits (B: 49%)", verdict(column("A", 500, 600, sure2), column("B", 545, 650, sure2, 70)).text)
         // Equal damage: the safer side simply wins.
         val even = verdict(column("A", 500, 600, sure2), column("B", 500, 600, sure2, 90))
-        assertEquals("A is likelier to KO in 2 uses: 100% vs 81%" to CompareWinner.A, even.text to even.winner)
+        assertEquals("A is likelier to KO in 2 hits: 100% vs 81%" to CompareWinner.A, even.text to even.winner)
     }
     private fun meteor(t: app.pokihelp.core.data.Species) = d.copy(
         defender = withSpecies(d.defender, t, data).copy(item = null), compare = d.attacker.copy(moveId = "dragonpulse", boost = 6), attacker = d.attacker.copy(moveId = "dracometeor", boost = 6),
@@ -80,23 +81,23 @@ class CompareLogicTest {
         assertFalse(v.verdict.toString(), "100%" in v.verdict.text || "always" in v.verdict.text)
         assertEquals("Both miss 20% of the time.", v.verdict.notes.last())
         val w = verdict(column("A", 465, 554, listOf(0.0, 0.625, 1.0, 1.0, 1.0), 80), column("B", 535, 634, sure2, 80))
-        assertEquals("B is likelier to KO in 2 uses: 64% vs 40%" to CompareWinner.B, w.text to w.winner)
+        assertEquals("B is likelier to KO in 2 hits: 64% vs 40%" to CompareWinner.B, w.text to w.winner)
         assertEquals(listOf("Both miss 20% of the time."), w.notes)
         // A 10% chance on a 70% move is a 4.9% chance.
-        assertEquals("A has a 4.9% chance to KO in 2 uses, but B always KOs in 3 uses", verdict(column("A", 450, 560, listOf(0.0, 0.1, 0.9, 1.0, 1.0), 70), column("B", 300, 350, sure3)).text)
+        assertEquals("A has a 4.9% chance to KO in 2 hits, but B always KOs in 3 hits", verdict(column("A", 450, 560, listOf(0.0, 0.1, 0.9, 1.0, 1.0), 70), column("B", 300, 350, sure3)).text)
     }
 
     @Test fun aKoLeadThatMissesUndoHasNoWinner() {
         val v = verdict(column("A", 500, 600, sure2), column("B", 1000, 1200, List(5) { 1.0 }, 70))
         assertEquals("B KOs faster when it hits, but misses 30% of the time" to CompareWinner.SAME, v.text to v.winner)
-        assertEquals(listOf("A always KOs in 2 uses."), v.notes)
+        assertEquals(listOf("A always KOs in 2 hits."), v.notes)
         // Counting misses puts A ahead at every number of uses.
         val w = verdict(column("A", 500, 600, listOf(0.0, 0.6, 1.0, 1.0, 1.0)), column("B", 520, 620, listOf(0.0, 0.8, 1.0, 1.0, 1.0), 50))
-        assertEquals("B is likelier to KO in 2 uses when it hits, but misses 50% of the time" to CompareWinner.SAME, w.text to w.winner)
-        assertEquals(listOf("Counting misses, A is likelier to KO in 2 uses: 60% vs 20%."), w.notes)
+        assertEquals("B is likelier to KO in 2 hits when it hits, but misses 50% of the time" to CompareWinner.SAME, w.text to w.winner)
+        assertEquals(listOf("Counting misses, A is likelier to KO in 2 hits: 60% vs 20%."), w.notes)
         // Misses that change nothing leave the lead alone; the odds shown count them.
         val kept = verdict(column("A", 300, 340, never), column("B", 500, 600, sure2, 90))
-        assertEquals("B is likelier to KO in 2 uses: 81% vs 0%" to CompareWinner.B, kept.text to kept.winner)
+        assertEquals("B is likelier to KO in 2 hits: 81% vs 0%" to CompareWinner.B, kept.text to kept.winner)
         assertEquals(listOf("B misses 10% of the time."), kept.notes)
     }
 
@@ -133,7 +134,7 @@ class CompareLogicTest {
         val a = verdict(column("A", 500, 600, sure2), column("B", 400, 450, sure3))
         assertEquals("A KOs faster: 2HKO vs 3HKO" to CompareWinner.A, a.text to a.winner)
         val b = verdict(column("A", 465, 554, listOf(0.0, 0.078, 1.0, 1.0, 1.0)), column("B", 480, 570, listOf(0.0, 0.625, 1.0, 1.0, 1.0)))
-        assertEquals("B is likelier to KO in 2 uses: 62.5% vs 7.8%" to CompareWinner.B, b.text to b.winner)
+        assertEquals("B is likelier to KO in 2 hits: 62.5% vs 7.8%" to CompareWinner.B, b.text to b.winner)
         // A 0.02% chance one use earlier is too small to show and never becomes the headline.
         val tiny = verdict(column("A", 300, 340, listOf(0.0, 0.0, 0.0002, 1.0, 1.0)), column("B", 250, 260, listOf(0.0, 0.0, 0.0, 0.0, 1.0)))
         assertEquals("A KOs faster: 4HKO vs 5HKO", tiny.text)
@@ -142,12 +143,12 @@ class CompareLogicTest {
     @Test fun aSmallChanceIsNeverCalledACanKo() {
         val tenPercent = listOf(0.0, 0.1, 0.9, 1.0, 1.0)
         val v = verdict(column("A", 300, 560, tenPercent), column("B", 470, 499, sure3))
-        assertEquals("B hits harder, but A has a 10% chance to KO in 2 uses" to CompareWinner.SAME, v.text to v.winner)
-        assertEquals(listOf("B always KOs in 3 uses."), v.notes)
-        assertEquals("A has a 10% chance to KO in 2 uses, but B always KOs in 3 uses", verdict(column("A", 450, 560, tenPercent), column("B", 400, 450, sure3)).text)
+        assertEquals("B hits harder, but A has a 10% chance to KO in 2 hits" to CompareWinner.SAME, v.text to v.winner)
+        assertEquals(listOf("B always KOs in 3 hits."), v.notes)
+        assertEquals("A has a 10% chance to KO in 2 hits, but B always KOs in 3 hits", verdict(column("A", 450, 560, tenPercent), column("B", 400, 450, sure3)).text)
         // B's misses put it behind at 3 uses as well, so the second half is not said.
         val risky = verdict(column("A", 450, 560, tenPercent), column("B", 400, 450, sure3, 90))
-        assertEquals("A is likelier to KO in 2 uses: 10% vs 0%", risky.text)
+        assertEquals("A is likelier to KO in 2 hits: 10% vs 0%", risky.text)
     }
 
     @Test fun sitrusExplainsAWeakerHitWithTheBetterKo() {
@@ -155,23 +156,23 @@ class CompareLogicTest {
         val band = d.attacker.copy(item = "choiceband")
         val v = view(band)
         assertEquals("7.8% 2HKO" to "3.5% 2HKO", v.a.badge to v.b.badge)
-        assertEquals("B hits harder, but A has a 7.8% chance to KO in 2 uses (B: 3.5%)", v.verdict.text)
+        assertEquals("B hits harder, but A has a 7.8% chance to KO in 2 hits (B: 3.5%)", v.verdict.text)
         assertEquals(listOf("Sitrus Berry always heals after B's first hit, but not always after A's."), v.verdict.notes)
-        assertEquals("A hits harder, but B has a 7.8% chance to KO in 2 uses (A: 3.5%)", view(d.attacker, a = band).verdict.text)
+        assertEquals("A hits harder, but B has a 7.8% chance to KO in 2 hits (A: 3.5%)", view(d.attacker, a = band).verdict.text)
         // Without the berry the two agree.
         assertEquals(CompareWinner.B, view(band, d.copy(defender = d.defender.copy(item = null))).verdict.winner)
     }
 
     @Test fun sashSturdyAndHitCountsExplainAConflict() {
         val sash = verdict(hits("A", listOf(600, 600), sash = true), hits("B", listOf(1300), sash = true))
-        assertEquals("B hits harder, but A always KOs in 1 use", sash.text)
+        assertEquals("B hits harder, but A always KOs in 1 use", sash.text) // A hits twice in one use
         assertEquals(listOf("Focus Sash survives B's hit at 1 HP, but A hits more than once."), sash.notes)
         // Both first hits would KO from full HP: A's second hit is still what gets past Sturdy.
         assertEquals(listOf("Sturdy survives B's hit at 1 HP, but A hits more than once."), verdict(hits("A", listOf(1000, 200), sturdy = true), hits("B", listOf(1300), sturdy = true)).notes)
         val breaker = hits("A", listOf(1100)).copy(ability = "Mold Breaker")
         assertEquals(listOf("Sturdy survives B's hit at 1 HP, but A's Mold Breaker ignores it."), verdict(breaker, hits("B", listOf(1300), sturdy = true)).notes)
         val conflictWithNoCause = verdict(column("A", 500, 600, sure2), column("B", 700, 800, sure3))
-        assertEquals("B hits harder, but A always KOs in 2 uses" to emptyList<String>(), conflictWithNoCause.text to conflictWithNoCause.notes)
+        assertEquals("B hits harder, but A always KOs in 2 hits" to emptyList<String>(), conflictWithNoCause.text to conflictWithNoCause.notes)
     }
 
     @Test fun noEffectIsSaid() {
@@ -264,10 +265,11 @@ class CompareLogicTest {
         assertEquals(emptyList<DiffRow>(), view(d.attacker).rows)
         val b = d.attacker.copy(item = "choiceband", nature = Nature.JOLLY, sp = d.attacker.sp.copy(atk = 0, hp = 0), boost = 1, status = Status.BURN, hpPercent = 50)
         val rows = view(b).rows
-        assertEquals(listOf("Item", "Nature", "HP SP", "Atk SP", "Boost", "Status", "Current HP"), rows.map { it.label })
-        assertEquals(DiffCell("Life Orb", itemId = "lifeorb"), rows[0].a)
+        assertEquals(listOf("Item", "Nature", "HP SP", "Atk SP", "Attack boost", "Status", "Current HP"), rows.map { it.label })
+        assertEquals(DiffCell("Life Orb"), rows[0].a)
         assertEquals("32" to "0", rows[3].a.text to rows[3].b.text)
-        assertEquals(Status.BURN, rows[5].b.status)
+        assertEquals("0" to "+1", rows[4].a.text to rows[4].b.text)
+        assertEquals(Status.BURN.label, rows[5].b.text)
         // Left-over hits, switches and counters that this move and ability don't read are not differences.
         assertEquals(emptyList<DiffRow>(), rows(d.attacker, d.attacker.copy(hits = 3, abilityOn = true, timesHit = 2)))
         val shot = d.attacker.copy(moveId = "scaleshot")
@@ -276,12 +278,21 @@ class CompareLogicTest {
         assertEquals(listOf("Ability effect", "Times hit"), rows(fist, fist.copy(abilityOn = true, timesHit = 2)).map { it.label })
     }
 
-    @Test fun aNewPokemonShowsItsSpriteMoveAndStone() {
+    /** Every stage of the attacker counts, not only the one it attacks with; Foul Play's stepper is the target's. */
+    @Test fun stagesAreDifferencesToo() {
+        val fast = d.attacker.copy(stages = mapOf(Stat.SPE to 1))
+        assertEquals(listOf(DiffRow("Speed boost", DiffCell("0"), DiffCell("+1"))), rows(d.attacker, fast))
+        val foul = withSpecies(d.attacker, data.speciesById.getValue("umbreon"), data).copy(moveId = "foulplay")
+        assertEquals(listOf("Target's Attack boost"), rows(foul, foul.copy(boost = 2)).map { it.label })
+        assertEquals("B hits harder", verdictShort("B hits harder: 22.8\u201326.8% more of Incineroar's HP"))
+        assertEquals("Same damage", verdictShort("Same damage"))
+    }
+
+    @Test fun aNewPokemonNamesItsMoveAndStone() {
         val mega = data.speciesById.getValue("charizardmegay")
         val v = view(withSpecies(d.attacker, mega, data).copy(moveId = "blastburn"))
-        assertEquals(mega, v.rows.first { it.label == "Pokémon" }.b.species)
-        assertEquals("Fire", v.rows.first { it.label == "Move" }.b.moveType)
-        assertEquals("charizarditey" to mega.types, v.rows.first { it.label == "Item" }.b.let { it.itemId to it.megaTypes })
+        fun b(label: String) = v.rows.first { it.label == label }.b.text
+        assertEquals(listOf("Mega Charizard Y", "Blast Burn", "Charizardite Y"), listOf("Pok\u00e9mon", "Move", "Item").map(::b))
     }
 
     @Test fun speedLineShowsOnlyWhenTheOrderChanges() {
@@ -303,11 +314,6 @@ class CompareLogicTest {
         val v = view(d.attacker.copy(nature = Nature.JOLLY))
         assertTrue(compareSummary(v.a, "Incineroar").let { it.startsWith("A, pinned: Garchomp, Earthquake, Ground type, Life Orb. ") && "of Incineroar's HP, 7.8% chance to knock out in 2 uses." in it })
         assertEquals("Nature. A: Adamant, raises Atk, lowers SpA. B: Jolly, raises Spe, lowers SpA.", diffSpoken(v.rows.single()))
-    }
-
-    @Test fun longWordsShrinkInsteadOfBreaking() {
-        assertEquals(1f, wordScale(100, 100))
-        assertEquals(0.784f, wordScale(125, 100), 1e-4f)
     }
 
     /** Two lines at 411dp hold about 80 characters of the banner and 84 of a note; checked over real pairs with the longest name. */

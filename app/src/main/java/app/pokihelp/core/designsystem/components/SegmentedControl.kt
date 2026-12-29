@@ -1,49 +1,53 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.PixelLines
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.disabledLook
-import app.pokihelp.core.designsystem.LabelSp
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.labelsFitPixel
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scaledBy
-import androidx.compose.runtime.remember
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.selectFeedback
 import app.pokihelp.core.designsystem.selection
+import kotlin.math.roundToInt
 
 private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 3.dp
@@ -71,21 +75,28 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
     return List(count / c) { c } + listOfNotNull((count % c).takeIf { it > 0 })
 }
 
+/** How long the chosen block takes to its new place. */
+private const val SEGMENT_SLIDE_MS = 200
+
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
 private val SEGMENT_LABEL_STEPS = listOf(13, 12, 11)
 /** The row (and each segment's target) is 48dp; the visible track is [LocalDenseTokens] segmentTrack (Pro 36dp). */
 private val TARGET = 48.dp
+
+/** One option in a control of several rows; the touch area reaches 48dp past its edge. */
+private val ROW_SEGMENT = 40.dp
 
 /** Index of the first label size (biggest first) whose labels fit side by side, or -1 when even the smallest does not. */
 internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Float>>, extraPerSegmentPx: Float, trackPaddingPx: Float): Int =
     widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
 
 /**
- * Segmented control: a 48dp (Pro 36dp) c6 track (1dp outline, raisedFill, 3dp inner padding, no slab) in a 48dp-tall row, so each
- * segment is a full 48dp target. The selected block (UI audit A1) is a flat c4 block in the selection ink with cream words and
- * a corner notch ([SelectedNotch]), so selection is never colour alone; gold stays for the primary button.
+ * Segmented control: a 48dp (Pro 36dp) c4 track (1dp outline, raisedFill, 3dp inner padding, no slab) in a 48dp-tall row, so each
+ * segment is a full 48dp target. The selected block is a flat c2 block in the selection ink with cream words and
+ * a corner notch ([SelectedNotch]), so selection is never colour alone; it slides to a new choice in 200 ms (at once under reduced
+ * motion). At most four options.
  * Disabled is the quiet tile, never faded. Labels (the tag, the body face since A2) step 13 -> 12 -> 11sp
- * to stay side by side; only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
+ * to stay side by side; [rows] over 1 puts the options in that many equal rows of 40dp in one track (the six stats). Only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
 fun SegmentedControl(
@@ -99,6 +110,10 @@ fun SegmentedControl(
     /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
     allowStack: Boolean = true,
     enabled: Boolean = true,
+    rows: Int = 1,
+    /** Holding a segment, for a choice behind it; [holdLabel] is what TalkBack calls it. */
+    onHold: ((Int) -> Unit)? = null,
+    holdLabel: String? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
@@ -121,17 +136,20 @@ fun SegmentedControl(
         val labelStyle = styles[if (sideBySide) fitIndex else 0]
         val quiet = if (enabled) null else disabledLook(c)
         val trackChrome = Modifier.pixelSurface(
-            shape = PixelShapes.c6, fill = quiet?.fill ?: MaterialTheme.pokiColors.raisedFill, borderColor = quiet?.border ?: c.outline, )
+            shape = PixelShapes.c4, fill = quiet?.fill ?: MaterialTheme.pokiColors.raisedFill, borderColor = quiet?.border ?: c.outline, )
         @Composable
-        fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
+        fun Block(m: Modifier) = Box(m.pixelSurface(shape = PixelShapes.c2, fill = quiet?.fill ?: selectedContainerColor, borderColor = quiet?.border ?: selectedContainerColor)) {
+            SelectedNotch(quiet?.content ?: selectedContentColor)
+        }
+
+        @Composable
+        fun Segment(i: Int, label: String, m: Modifier, blockInset: androidx.compose.ui.unit.Dp?) {
             val on = i == selected
-            Box(m.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(
-                    Modifier.matchParentSize().padding(vertical = inset).pixelSurface(
-                        shape = PixelShapes.c4, fill = quiet?.fill ?: selectedContainerColor, borderColor = quiet?.border ?: c.outline,
-                        enabled = enabled,
-                    ),
-                ) { SelectedNotch(quiet?.content ?: selectedContentColor) }
+            val pick = { selectFeedback(on)?.let(fire); onSelect(i) }
+            val tap = if (onHold == null) Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = pick)
+            else Modifier.combinedClickable(enabled = enabled, role = Role.RadioButton, onLongClickLabel = holdLabel, onLongClick = { onHold(i) }, onClick = pick).semantics { this.selected = on }
+            Box(m.then(tap), contentAlignment = Alignment.Center) {
+                if (on && blockInset != null) Block(Modifier.matchParentSize().padding(vertical = blockInset))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
@@ -139,15 +157,31 @@ fun SegmentedControl(
                 }
             }
         }
-        val fill = if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier
-        if (sideBySide) {
+        val bounded = constraints.hasBoundedWidth
+        val fill = if (bounded) Modifier.fillMaxWidth() else Modifier
+        if (rows > 1) Column(Modifier.fillMaxWidth().selectableGroup().then(trackChrome).padding(TRACK_BORDER + TRACK_PADDING)) {
+            val perRow = (options.size + rows - 1) / rows
+            options.indices.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth()) { row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).heightIn(min = ROW_SEGMENT), 0.dp) } }
+            }
+        } else if (sideBySide) {
             val visualInset = ((TARGET - LocalDenseTokens.current.segmentTrack) / 2).coerceAtLeast(0.dp)
             // A minimum, not fixed (Q22); the min is passed down so the segments still fill 48dp.
             Box(fill.heightIn(min = TARGET).selectableGroup(), propagateMinConstraints = true) {
                 Box(Modifier.matchParentSize().padding(vertical = visualInset).then(trackChrome))
-                Row(fill.fillMaxHeight().padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
-                    // fillMaxHeight is a no-op in a scrolling page (unbounded height), so each segment also takes the 48dp minimum itself.
-                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight().heightIn(min = TARGET), visualInset + TRACK_BORDER + TRACK_PADDING) }
+                // One block for the whole track, so it can slide from the old choice to the new one.
+                val slides = bounded && selected in options.indices
+                if (slides) {
+                    val at by animateFloatAsState(selected.toFloat(), if (rememberReducedMotion()) snap() else tween(SEGMENT_SLIDE_MS), label = "segment")
+                    Box(Modifier.matchParentSize().padding(horizontal = TRACK_BORDER + TRACK_PADDING, vertical = visualInset + TRACK_BORDER + TRACK_PADDING).layout { m, k ->
+                        val w = k.maxWidth.toFloat() / options.size
+                        val block = m.measure(Constraints.fixed(w.roundToInt(), k.maxHeight))
+                        layout(k.maxWidth, k.maxHeight) { block.placeRelative((w * at).roundToInt(), 0) }
+                    }) { Block(Modifier.fillMaxSize()) }
+                }
+                Row(fill.padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
+                    // Each segment takes the 48dp minimum itself: a scrolling page has no height to fill, and any other would give all of its own.
+                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).heightIn(min = TARGET), if (slides) null else visualInset + TRACK_BORDER + TRACK_PADDING) }
                 }
             }
         } else {
@@ -164,13 +198,3 @@ fun SegmentedControl(
         }
     }
 }
-
-@Composable
-internal fun SegmentedSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    SegmentedControl(listOf("Base", "Mega", "Mega Z"), 0, {}, Modifier.fillMaxWidth())
-    SegmentedControl(listOf("Base", "Mega", "Mega Z"), 1, {}, Modifier.fillMaxWidth())
-    SegmentedControl(listOf("2v2", "1v1"), 0, {}, Modifier.width(120.dp), contentDescriptions = listOf("Doubles", "Singles"))
-}
-
-@Preview(showBackground = true) @Composable private fun SegLight() = PokiHelpTheme(darkTheme = false) { Surface { SegmentedSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SegDark() = PokiHelpTheme(darkTheme = true) { Surface { SegmentedSamples() } }

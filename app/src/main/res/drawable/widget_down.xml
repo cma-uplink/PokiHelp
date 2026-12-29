@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyphs.moveDown. White: the widget tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="7dp"
+    android:height="4dp"
+    android:viewportWidth="7"
+    android:viewportHeight="4">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0h7v1h-7zM1,1h5v1h-5zM2,2h3v1h-3zM3,3h1v1h-1z" />
+</vector>

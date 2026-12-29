@@ -17,8 +17,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -40,9 +40,9 @@ class SharedCalcViewModelTest {
 
     @Test fun theTabAndAPushedCopyShareOneCalc() = runTest(dispatcher) {
         val app = Owner()
-        val tab = calcViewModelIn(app, data, ::make)
+        val tab = calcViewModelIn(app, CalcFeed(data), ::make)
         runCurrent()
-        val pushed = calcViewModelIn(app, data) { error("the pushed Calc must reuse the tab's calc") }
+        val pushed = calcViewModelIn(app, CalcFeed(data)) { error("the pushed Calc must reuse the tab's calc") }
         assertSame(tab, pushed)
         // Team page -> Open in calc fills the pushed copy; after Back the Calc tab shows the same set.
         val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
@@ -52,11 +52,27 @@ class SharedCalcViewModelTest {
         app.viewModelStore.clear()
     }
 
-    @Test fun aNewDataVersionStartsItsOwnCalc() = runTest(dispatcher) {
+    /** New game data keeps the calc as it stands, worked out with that data; what the data no longer has starts from the defaults. */
+    @Test fun newDataReachesTheSameCalc() = runTest(dispatcher) {
         val app = Owner()
-        val old = calcViewModelIn(app, data, ::make)
-        val newer = calcViewModelIn(app, data.copy(dataVersion = data.dataVersion + 1), ::make)
-        assertNotSame(old, newer)
+        val loads = mutableListOf<String>()
+        val old = calcViewModelIn(app, CalcFeed(data), ::make)
+        runCurrent()
+        old.onMove("dragonclaw")
+        runCurrent()
+        val inputs = old.state.value!!.inputs
+        val stronger = data.copy(dataVersion = data.dataVersion + 1, moves = data.moves.map { if (it.id == "dragonclaw") it.copy(power = 100) else it })
+        val before = old.state.value!!.result.max
+        val newer = calcViewModelIn(app, CalcFeed(stronger, loadSets = { loads += "new" }), ::make)
+        runCurrent()
+        assertSame(old, newer)
+        assertEquals(inputs, newer.state.value!!.inputs)
+        assertTrue(newer.state.value!!.result.max > before)
+        assertEquals(listOf("new"), loads)
+        val without = data.copy(dataVersion = data.dataVersion + 2, moves = data.moves.filter { it.id != "dragonclaw" })
+        calcViewModelIn(app, CalcFeed(without), ::make)
+        runCurrent()
+        assertEquals("earthquake", newer.state.value!!.inputs.attacker.moveId)
         app.viewModelStore.clear()
     }
 

@@ -59,6 +59,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.CoroutineScope
@@ -77,13 +78,13 @@ val PickerDialogMaxWidth = 560.dp
 val PickerDialogMargin = 16.dp
 
 /** The tallest the card gets, as a share of the window; past it the list scrolls inside the card. */
-internal const val PICKER_DIALOG_MAX_SHARE = 0.85f
+internal const val PICKER_DIALOG_MAX_SHARE = 0.94f
 
 /** How long the card takes to fade and grow in (and out): three steps. Reduced motion: no animation. */
 internal const val PICKER_DIALOG_MS = 150
 
-/** The card's height cap: [PICKER_DIALOG_MAX_SHARE] of the [window], and never more than the [room] left beside the keyboard. */
-internal fun pickerCardMaxHeight(window: Dp, room: Dp): Dp = minOf(window * PICKER_DIALOG_MAX_SHARE, room)
+/** The card's height cap: [share] of the [window], and never more than the [room] left beside the keyboard. */
+internal fun pickerCardMaxHeight(window: Dp, room: Dp, share: Float = PICKER_DIALOG_MAX_SHARE): Dp = minOf(window * share, room)
 
 /** The scrim's opacity at [progress] 0..1 of the open, in the same whole steps as the card ([dialogPopFrame]). */
 internal fun pickerScrimAlpha(progress: Float): Float =
@@ -105,6 +106,7 @@ fun PickerDialog(
     modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleLines: Int = 1, // more for a card named by its content (a long form name), which must read in full
+    maxShare: Float = PICKER_DIALOG_MAX_SHARE, // a card drawn higher than the others
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberPickerShown()) return
@@ -125,7 +127,7 @@ fun PickerDialog(
             }
         }
         CompositionLocalProvider(LocalDensity provides density) {
-            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, titleLines = titleLines, content = content)
+            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, titleLines = titleLines, maxShare = maxShare, content = content)
         }
     }
 }
@@ -143,13 +145,14 @@ fun PickerDialogLayout(
     insets: WindowInsets = WindowInsets.safeDrawing,
     actions: (@Composable RowScope.() -> Unit)? = null,
     titleLines: Int = 1,
+    maxShare: Float = PICKER_DIALOG_MAX_SHARE,
     content: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val c = MaterialTheme.colorScheme
     val windowHeight = maxHeight
     val latestClose by rememberUpdatedState(onClose)
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = pickerScrimAlpha(progress()) }.background(c.scrim.copy(alpha = 0.55f))
+        Modifier.fillMaxSize().graphicsLayer { alpha = pickerScrimAlpha(progress()) }.background(MaterialTheme.pokiColors.scrim)
             .pointerInput(Unit) { detectTapGestures { latestClose() } }
             // TalkBack closes with the × or Back; the scrim is not a second "Close" in its list.
             .clearAndSetSemantics { testTag = PICKER_SCRIM_TAG },
@@ -160,7 +163,7 @@ fun PickerDialogLayout(
     ) {
         Column(
             modifier.testTag(PICKER_DIALOG_TAG).widthIn(max = PickerDialogMaxWidth).fillMaxWidth()
-                .heightIn(max = pickerCardMaxHeight(windowHeight, maxHeight))
+                .heightIn(max = pickerCardMaxHeight(windowHeight, maxHeight, maxShare))
                 .graphicsLayer { val f = dialogPopFrame(progress()); scaleX = f.scale; scaleY = f.scale; alpha = f.alpha }
                 .background(c.surfaceContainerLow, PixelShapes.c8).pixelBorder(color = c.outline, shape = PixelShapes.c8)
                 // A tap on the card's own padding is not a tap on the scrim beneath it.
@@ -176,7 +179,7 @@ fun PickerDialogLayout(
 /** The card's header: the title in the `title` style ([titleLines] at most), the [actions], and the bare close × in the ink. 48 dp tall. */
 @Composable
 private fun PickerDialogHeader(title: String, onClose: () -> Unit, actions: (@Composable RowScope.() -> Unit)?, titleLines: Int) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
     actions?.invoke(this)

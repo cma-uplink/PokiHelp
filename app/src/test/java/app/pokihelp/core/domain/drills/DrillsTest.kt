@@ -9,8 +9,11 @@ import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
+import app.pokihelp.feature.calc.damageOf
+import app.pokihelp.feature.calc.formatRange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -185,5 +188,56 @@ class DrillsTest {
             assertEquals("Pelipper + Basculegion", d.options[d.answer]) // the stub leads with the first two
         }
         assertTrue(drillSet(data, usage, tours, brain(true), DrillMode.LEAD, 2, mine = mine.copy(slots = mine.slots.take(5))).isEmpty())
+    }
+
+    @Test fun theDailyQuizMixesTenQuestionsTheSameForOneDay() {
+        val quiz = quizSet(data, usage, 20_000)
+        assertEquals(DRILL_COUNT, quiz.size)
+        assertEquals(quiz, quizSet(data, usage, 20_000))
+        assertNotEquals(quiz, quizSet(data, usage, 20_001))
+        assertEquals(listOf(2, 3, 5), listOf(quiz.count { it.attack != null }, quiz.count { it.mode == DrillMode.OHKO }, quiz.count { it.attack == null && it.mode == DrillMode.SPEED }))
+        // The drills of the same day ask other questions.
+        val speed = drillSet(data, usage, null, null, DrillMode.SPEED, dailySeed(20_000, DrillMode.SPEED))
+        assertNotEquals(speed.take(5).map { it.prompt }, quiz.filter { it.attack == null && it.mode == DrillMode.SPEED }.map { it.prompt })
+        quiz.filter { it.attack != null }.forEach { d ->
+            assertEquals(data.speciesById.getValue(d.sprites.single()).types.joinToString("/"), d.faces.single().caption)
+            assertTrue(d.answer in d.options.indices && d.options.all { it.toDoubleOrNull() != null })
+        }
+    }
+
+    @Test fun theSpeedTilesShowTheBuildAndTheNumberThatDecides() {
+        val two = MetaFixtures.format(usage.pokemon[1].copy(spreads = listOf(SpreadShare("Jolly:2/32/0/0/0/32", 1.0))), usage.pokemon[5].copy(spreads = listOf(SpreadShare("Timid:0/0/0/32/2/32", 1.0))))
+        val drills = drillSet(data, two, null, null, DrillMode.SPEED, 11, count = 40)
+        drills.forEach { d ->
+            assertEquals(setOf("Jolly · 32 SP", "Timid · 32 SP"), d.faces.map { it.caption }.toSet())
+            val (a, b) = d.faces.map { it.number!! }
+            val slowFirst = "Trick Room" in d.context
+            assertEquals(d.prompt, if (a == b) 2 else if ((a > b) != slowFirst) 0 else 1, d.right)
+            assertTrue(d.result, "$a" in d.result && "$b" in d.result)
+        }
+        val plain = drills.first { it.context.isEmpty() }
+        assertEquals("Dragapult has 213, Garchomp 169.", plain.result)
+        assertTrue(drills.first { "Trick Room" in it.context }.result.startsWith("Garchomp has 169, Dragapult 213."))
+        assertTrue(drills.any { it.result.contains("with Tailwind") })
+    }
+
+    @Test fun anOhkoQuestionOpensInTheCalcWithTheSameHit() {
+        set(DrillMode.OHKO, 3).forEach { d ->
+            val inputs = drillInputs(data, d)!!
+            assertEquals(d.sprites, listOf(inputs.attacker.speciesId, inputs.defender.speciesId))
+            val dmg = damageOf(data, inputs)
+            assertTrue(d.result, d.result.startsWith("${d.move} does ${formatRange(dmg.minPercent, dmg.maxPercent)}. "))
+        }
+        assertNull(drillInputs(data, set(DrillMode.SPEED, 3).first()))
+    }
+
+    @Test fun aLeadIsRightInAnyOrder() {
+        val d = set(DrillMode.LEAD, 5).first()
+        assertEquals(leadPick(d.lead[0], d.lead[1]), d.right)
+        assertEquals(leadPick(1, 4), leadPick(4, 1))
+        assertEquals(listOf(1, 4), leadOf(leadPick(4, 1)))
+        val pairs = (0 until 6).flatMap { a -> (a + 1 until 6).map { b -> leadPick(a, b) } }
+        assertEquals("every pair has its own number", 15, pairs.distinct().size)
+        assertTrue(d.context, d.context.startsWith("Your team: "))
     }
 }

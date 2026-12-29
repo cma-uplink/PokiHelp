@@ -1,14 +1,15 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavIconScaleTest {
-    @Test fun keyIsIconGapBarGapLabel() = assertEquals(32f + 3f + 1f + 3f + 16f, navKeyHeightDp(16f), 0f)
-
-    @Test fun everyKeyFitsTheBarAtTheLabelCap() = assertTrue(navKeyHeightDp(16f * ChromeMaxFontScale) <= 64f - 5f)
+    /** The rail's keys: 64dp with 4dp between; in landscape, where five of those do not fit, 66dp without a gap. */
+    @Test fun railKeysFitTheWindow() {
+        assertEquals(64.dp to 4.dp, railKey(800.dp, 5))
+        assertEquals(66.dp to 0.dp, railKey(336.dp, 5))
+    }
 
     @Test fun railTrimSitsOnTheContentEdge() {
         assertEquals(HorizontalEdge.Right, railTrimEdge(rtl = false))

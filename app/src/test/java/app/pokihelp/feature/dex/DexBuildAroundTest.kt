@@ -11,16 +11,14 @@ class DexBuildAroundTest {
     private val screen = File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText()
     private val shell = File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
 
-    @Test fun statsTabStartsWithBuildAround() {
-        val body = tabs.substringAfter("internal fun StatsTab(").substringAfter("StatBlock(state.stats)").substringBefore("TrySpreadRow(")
-        // The button sits under the stats and their total, above the spread editor (UX wave: an answer before a control).
+    @Test fun statsTabEndsWithBuildAround() {
+        val body = tabs.substringAfter("internal fun StatsTab(").substringAfter("AbilityRows(").substringBefore("PickerDialog(")
+        // The row closes the tab, under the abilities.
         assertTrue(body, "\"Build a team around it\"" in body)
-        assertTrue(body, "PixelIcons.teams" in body)
-        assertTrue(body, "PixelButtonStyle.Secondary" in body)
-        assertTrue(body, "fillMaxWidth()" in body.substringAfter("\"Build a team around it\""))
-        // Wired from the page to the shell, which opens Best 6 around the species.
+        assertTrue(body, "IconMeaning.BestSix" in body)
+        // Wired from the page to the shell, which opens the guided build around the species.
         assertTrue("onBuildAround" in screen)
-        assertTrue("onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) }" in shell)
+        assertTrue("onBuildAround = { sid -> open(entry, Routes.guided(sid)) }" in shell)
     }
 
     @Test fun onlyTeamPokemonOfferIt() {

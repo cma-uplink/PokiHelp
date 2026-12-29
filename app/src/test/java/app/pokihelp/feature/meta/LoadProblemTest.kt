@@ -1,6 +1,7 @@
 package app.pokihelp.feature.meta
 
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.components.LoadProblem
 import app.pokihelp.core.designsystem.components.loadProblemPose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,23 +19,21 @@ class LoadProblemTest {
     }
 
     @Test fun wordsMatchThePose() {
-        assertEquals(LoadProblemView(BittoPose.Offline, OFFLINE_TITLE, OFFLINE_BODY), loadProblemView(online = false, checking = false))
-        assertEquals(LoadProblemView(BittoPose.Error, LOAD_TITLE, LOAD_BODY), loadProblemView(online = true, checking = false))
-        assertEquals(BittoPose.Searching, loadProblemView(online = true, checking = true).pose)
-        assertEquals(CHECKING_TITLE, loadProblemView(online = false, checking = true).title)
+        assertEquals(BittoPose.Error, LoadProblem.Unreadable.pose)
+        assertEquals("No battle data yet" to "Connect to load data", OFFLINE_TITLE to OFFLINE_BODY)
     }
 
     @Test fun bodiesPointAtTheRightButton() {
-        assertTrue(TRY_AGAIN in OFFLINE_BODY)
-        assertFalse("Check now" in LOAD_BODY || "Check now" in OFFLINE_BODY)
+        assertFalse("Check now" in LoadProblem.Unreadable.body || "Check now" in OFFLINE_BODY)
     }
 
     @Test fun everyMetaLoadProblemGoesThroughTheOneBlock() {
         val dir = File("src/main/java/app/pokihelp/feature/meta")
-        val raw = dir.walkTopDown().filter { it.extension == "kt" }.filter { "BittoPose.Error, LOAD_TITLE" in it.readText() }.map { it.name }.toList()
+        val raw = dir.walkTopDown().filter { it.extension == "kt" }.filter { it.name != "MetaScreen.kt" && "LoadProblemState(" in it.readText() }.map { it.name }.toList()
         assertTrue("use MetaLoadProblem: $raw", raw.isEmpty())
         val screen = File(dir, "MetaScreen.kt").readText()
+        assertTrue("LoadProblemState(LoadProblem.Unreadable, onCheck" in screen && "busy = checking" in screen)
         assertTrue("PixelButton(TRY_AGAIN, onCheck" in screen)
-        assertTrue("PixelProgressBar(null" in screen)
+        assertTrue("loading = checking" in screen) // the button's dots say that a try runs
     }
 }

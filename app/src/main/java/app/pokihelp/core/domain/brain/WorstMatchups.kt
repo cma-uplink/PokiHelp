@@ -53,11 +53,14 @@ class TeamMatchups(private val brain: DefaultTeamBrain, slots: List<TeamSlot>) {
     fun underTrickRoom(slot: TeamSlot): Boolean = trickRoom && ms.any { it.slot == slot && it.slow }
 
     /** "Beats 78% of its sets · Loses to Choice Scarf (22% of sets)" for the member with the set [slot], or null when all go one way. */
-    fun setsLine(slot: TeamSlot, m: FoeMatchup): String? {
-        val me = ms.firstOrNull { it.slot == slot } ?: return null
-        if (m.foe.foeSets.size < 2) return null
+    fun setsLine(slot: TeamSlot, m: FoeMatchup): String? = setResults(slot, m).let { r -> if (r.isEmpty()) null else setsLine(brain.data, r.map { it.second }, r.map { it.first }) }
+
+    /** How the member with the set [slot] does against each common set of [m]'s foe (1 beats, 0.5 speed tie, 0 loses); empty for a foe with one set. */
+    fun setResults(slot: TeamSlot, m: FoeMatchup): List<Pair<FoeSet, Double>> {
+        val me = ms.firstOrNull { it.slot == slot } ?: return emptyList()
+        if (m.foe.foeSets.size < 2) return emptyList()
         val weather = me.speedWeather.takeIf { teamSetsSpeedWeather(me, ms) }
-        return setsLine(brain.data, setValues(brain.data, me, m.foe, brain.doubles, trickRoom && me.slow, weather), m.foe.foeSets.map { it.asSet })
+        return m.foe.foeSets.map { it.asSet }.zip(setValues(brain.data, me, m.foe, brain.doubles, trickRoom && me.slow, weather))
     }
 }
 
@@ -69,6 +72,15 @@ class TeamMatchups(private val brain: DefaultTeamBrain, slots: List<TeamSlot>) {
 data class MatchupFix(val change: Change, val fixes: String, val costs: String?, val before: Double, val after: Double) {
     /** "Heatran: Flash Cannon over Protect"; a swap reads "Heatran → Landorus". */
     val line: String get() = if (change.kind == ChangeKind.SWAP) "${change.from} → ${change.to}" else "${change.who}: ${change.to} over ${change.from}"
+}
+
+/** What a change is, to leave it out of the next search. */
+val Change.key: String get() = "$slot $kind $from $to"
+
+/** The top foes nobody beats now that somebody does once [change] is made, besides [m]'s own: "Fixes Sylveon too". */
+fun fixesToo(brain: DefaultTeamBrain, slots: List<TeamSlot>, change: Change, m: FoeMatchup): List<String> {
+    val open = worstMatchups(brain, slots).filter { it.beatenBy.isEmpty() && it.rank != m.rank }.mapTo(HashSet()) { it.rank }
+    return if (open.isEmpty()) emptyList() else worstMatchups(brain, applyChanges(slots, listOf(change))).filter { it.rank in open && it.beatenBy.isNotEmpty() }.sortedBy { it.rank }.map { it.foe.name }
 }
 
 /** A fix may look this long; the sheet then offers to keep looking, and the search carries on where it stopped. */
@@ -84,12 +96,12 @@ const val FIX_BUDGET_MS = 8000L
 fun fixFor(
     brain: DefaultTeamBrain, slots: List<TeamSlot>, m: FoeMatchup, checkCancel: () -> Unit = {},
     locked: Set<Int> = emptySet(), anchor: String? = null, onTimeOut: () -> Unit = {},
-): MatchupFix? = FixSearch(brain, slots, anchor).fix(m, checkCancel, locked, FIX_BUDGET_MS, onTimeOut)
+): MatchupFix? = FixSearch(brain, slots, anchor).fix(m, checkCancel, locked, FIX_BUDGET_MS, onTimeOut = onTimeOut)
 
 /**
  * [fixFor] with its caches kept, so a search that ran out of time carries on where it stopped. [judge]: the brain whose score and top
  * foes a change answers to, when [brain] only knows the foes of one battle ([LossSearch]); its score may then fall by [slack]. The slots
- * in [stay] are never swapped out.
+ * in [stay] are never swapped out. [FixSearch.fix] leaves out the changes in its `skip` ([Change.key]), for the next best one.
  */
 class FixSearch(
     private val brain: DefaultTeamBrain, slots: List<TeamSlot>, private val anchor: String? = null,
@@ -99,7 +111,7 @@ class FixSearch(
     private val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
     private val search by lazy { GapSearch(brain, team, anchor) }
 
-    fun fix(m: FoeMatchup, checkCancel: () -> Unit = {}, locked: Set<Int> = emptySet(), budgetMs: Long = FIX_BUDGET_MS, onTimeOut: () -> Unit = {}): MatchupFix? {
+    fun fix(m: FoeMatchup, checkCancel: () -> Unit = {}, locked: Set<Int> = emptySet(), budgetMs: Long = FIX_BUDGET_MS, skip: Set<String> = emptySet(), onTimeOut: () -> Unit = {}): MatchupFix? {
         val k = brain.threats.indexOfFirst { it.slot == m.foe.slot }.takeIf { it >= 0 } ?: return null
         val foe = brain.threats[k]
         val before = brain.membersOf(team)
@@ -130,6 +142,7 @@ class FixSearch(
         }
         for (f in search.fixesFor(k, locked, budgetMs, checkCancel, ::ok) ?: run { onTimeOut(); return null }) {
             val c = f.change
+            if (c.key in skip) continue
             val next = applyChanges(team, listOf(c))
             val out = team[c.slot]
             // The Mega, the only speed setter's job and the only priority blocker go only for a clear gain, as in Improve team.

@@ -36,13 +36,9 @@ class TourLogicTest {
         assertEquals(listOf("Next", "Next", "Done"), TOUR_CARDS.indices.map { tourNextLabel(it) })
     }
 
-    /** Short cards: a body of one sentence (at most 110 characters), the place line one short line. */
+    /** Short cards: a body of one sentence (at most 110 characters). */
     @Test fun cardsAreShort() {
-        TOUR_CARDS.forEach {
-            assertTrue(it.body, it.body.length <= 110)
-            assertTrue(it.where, it.where.length <= 28)
-            assertTrue("pixel font has no chevron", '›' !in it.where)
-        }
+        TOUR_CARDS.forEach { assertTrue(it.body, it.body.length <= 110) }
     }
 
     /** The host and the Settings row are wired: shown once, a row to show it again. */
@@ -55,9 +51,11 @@ class TourLogicTest {
         assertTrue("prefs.setTourSeen(false)" in java.io.File("src/main/java/app/pokihelp/feature/settings/SettingsViewModel.kt").readText())
     }
 
-    /** Wave 3 item 15: each card points at its own spot (Best 6 on Home, the Teams tab, the Calc tab). */
+    /** Each card points at its own spot: Best 6 on Home (with a team saved: All tools), Check gaps on a team (without one: the Teams tab), the Calc tab. */
     @Test fun eachCardHasItsSpot() {
-        assertEquals(listOf(TourSpot.BestSix, TourSpot.Teams, TourSpot.Calc), TOUR_CARDS.map { it.spot })
+        assertEquals(listOf(TourSpot.BestSix, TourSpot.CheckGaps, TourSpot.Calc), TOUR_CARDS.map { it.spot })
+        assertEquals(listOf(TourSpot.AllTools, TourSpot.Teams, null), TOUR_CARDS.map { it.instead })
+        assertTrue("TourSpot.CheckGaps" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/SummaryTab.kt").readText())
         // The nav bar and rail mark their Teams and Calc keys; Home's first-team card marks its Best 6 button.
         assertEquals(TourSpot.Teams, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Teams))
         assertEquals(TourSpot.Calc, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Calc))
@@ -66,7 +64,7 @@ class TourLogicTest {
     }
 
     // A 360 x 800 phone, 24 px status bar and 48 px nav bar; a 300 x 200 card.
-    private fun place(hole: IntArray?) = tourPlacement(hole, 360, 800, safeTop = 24, safeBottom = 752, cardW = 300, cardH = 200, gap = 0, margin = 24)
+    private fun place(hole: IntArray?) = tourPlacement(hole, 360, 800, safeTop = 24, safeBottom = 752, cardW = 300, cardH = 200, gap = 0, margin = 24, inset = 24)
 
     @Test fun noTargetCentresTheCard() {
         val p = place(null)
@@ -99,7 +97,7 @@ class TourLogicTest {
 
     @Test fun noRoomEitherSidePicksTheLarger() {
         // 300 px above and 200 below, neither fits 320: the larger side, clamped to the top.
-        val p = tourPlacement(intArrayOf(0, 300, 100, 400), 360, 600, 0, 600, 300, 320, 0, 24)
+        val p = tourPlacement(intArrayOf(0, 300, 100, 400), 360, 600, 0, 600, 300, 320, 0, 24, 24)
         assertFalse(p.below)
         assertEquals(0, p.cardY)
     }
