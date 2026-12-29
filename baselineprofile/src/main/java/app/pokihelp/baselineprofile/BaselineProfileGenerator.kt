@@ -12,6 +12,7 @@ import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
  * Walks the paths a player uses most: start, Home, Dex (scroll), a Pokémon page (each tab), Calc, Teams, then the team tools:
@@ -52,7 +53,9 @@ class BaselineProfileGenerator {
         check(tap(By.desc("Build the best 6"))) { "No Best 6 button on Teams: the walk no longer fits the app" }
         waitForIdle()
         tap(By.text("Build team"))
-        check(tap(By.desc("Save as new team"), 60_000)) { "Best 6 gave no team to save" }
+        // The result stays between visits: one saved on an earlier round only opens.
+        check(waitFor(By.desc(Pattern.compile("Save as new team|Open the saved team")), 180_000) != null) { "Best 6 gave no team to save" }
+        tap(By.desc("Save as new team"), 1_000)
         waitForIdle()
         check(tap(By.desc("Open the saved team"), 5_000)) { "The saved team can't be opened" }
         waitForIdle()
