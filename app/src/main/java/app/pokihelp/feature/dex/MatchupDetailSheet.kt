@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -135,7 +134,7 @@ internal fun MatchupDetailBody(d: MatchupDetail, onOpenCalc: (() -> Unit)?) {
             Text(d.speeds, style = t.numberDense, maxLines = 1, softWrap = false)
         }
         PixelDivider()
-        LeadRow("Sets", { sets = !sets }, value = setsWord(d), open = sets)
+        LeadRow("Sets", { sets = !sets }, value = setsWord(d), open = sets, valueBeside = true)
         if (sets) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SetRow(d.page)
             SetRow(d.other)
@@ -177,9 +176,10 @@ private fun BestHitBlock(m: MoveLine) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TypeIcon(m.type)
-            Text(m.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            CategoryBadge(m.category, size = 20.dp)
-            Spacer(Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(m.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CategoryBadge(m.category, size = 20.dp)
+            }
             if (m.effectiveness > 0.0) Text(m.range, style = t.numberDense, maxLines = 1, softWrap = false)
         }
         RollBar((m.minPercent / 100).toFloat(), (m.maxPercent / 100).toFloat(), MaterialTheme.scales.ko.getValue(m.band).band)

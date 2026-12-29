@@ -145,7 +145,7 @@ internal fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFaile
             PixelTextField(state.build.label, vm::onLabel, "Build name", item ?: "e.g. Scarf set", Modifier.padding(top = 4.dp, bottom = 12.dp))
             PixelDivider()
             // The team editor's ability chooser: chips with the chosen one's effect under them (a select row when they don't fit).
-            SetSection("Ability") { AbilityChooser(abilities, slot.ability, emptyMap(), null, vm::onAbility) }
+            SetSection("Ability") { AbilityChooser(abilities, slot.ability, emptyMap(), null, vm::onAbility, twoLines = true) }
             SetSection("Item") { ItemField(slot.item, item ?: "No item", slot.item?.let(megaTypes::get), { sheet = BuildSheet.ITEM }, bare = true) }
             SetSection("Nature") { NatureField(slot.nature, { sheet = BuildSheet.NATURE }, bare = true) }
             SetSection("Moves", trailing = { SetMoveHeads() }) { SetMoveRows(data, slot.moves, { moveIndex = it; sheet = BuildSheet.MOVE }, vm::onMoveOrder) }

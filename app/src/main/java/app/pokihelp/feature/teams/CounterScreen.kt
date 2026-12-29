@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -194,6 +195,9 @@ fun rankedThreats(usage: BestUsage?, roster: List<Species>): List<RankedThreat> 
 /** The Pokémon that beat the threat, best first: [rows] point into [slots], the sets they were tested with. */
 data class BestCounters(val rows: List<CounterRow>, val slots: List<TeamSlot>)
 
+/** Moves this inaccurate (the one-hit KO moves) decide no "best counter". */
+private const val LUCKY_ACCURACY = 30
+
 /** How many of the best counters are worked out and can be shown. */
 const val BEST_COUNTERS = 10
 
@@ -205,7 +209,9 @@ fun bestCounters(data: GameData, build: TeamSlot, doubles: Boolean, roster: List
     val threat = threatOf(data, build) ?: return null
     val slots = roster.filter { it.id !in skip && it.baseSpecies !in skip }.mapNotNull { prefillBuild(data, it.id, format)?.first }
         .distinctBy { battleSpecies(data, it)?.id }
-    val wins = judged(data, slots, threat, doubles, countersAgainst(data, slots, threat, doubles, checkCancel), checkCancel).filter { it.matchup == Matchup.WINS }
+    val wins = judged(data, slots, threat, doubles, countersAgainst(data, slots, threat, doubles, checkCancel), checkCancel)
+        // A win by a move that lands three times in ten is no counter (Fissure).
+        .filter { it.matchup == Matchup.WINS && (it.dealt?.move?.accuracy ?: 100) > LUCKY_ACCURACY }
     // The team's own order ([countersAgainst]), on the hits the judge settled on.
     return BestCounters(
         wins.sortedWith(compareBy({ it.dealt?.turns ?: Int.MAX_VALUE }, { -(it.taken?.turns ?: Int.MAX_VALUE) }, { it.taken?.damage?.maxPercent ?: 0.0 })).take(BEST_COUNTERS), slots,
@@ -495,14 +501,14 @@ fun CounterContent(
         } else {
             val team = state.team
             val two = state.compare && t != null && build != null && state.rows.isNotEmpty() // its heads name the team's column instead
-            if (!two) SectionLabel("Your team", Modifier.padding(top = Rhythm.block), onToggle = { over = CounterOver.TEAM }, caption = team?.let { teamLabel(it.name) })
+            if (!two) SectionLabel("Your team", Modifier.padding(top = Rhythm.block), onToggle = { over = CounterOver.TEAM }, trailing = team?.let { { Text(teamLabel(it.name), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } })
             if (t != null && state.rows.isEmpty()) Text("This team has no Pokémon yet.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
             if (two) {
                 val a = itemName(data, build?.item)
                 val b = itemName(data, state.itemB)
                 TwoItemHead(a, b) { over = CounterOver.TEAM }
-                state.rows.forEachIndexed { i, r -> TwoItemRow(r, state.rowsB.getOrNull(i), a, b) { pair = CounterPair(r, state.rowsB.getOrNull(i), team!!.slots[r.index]) } }
-            } else if (t != null) state.rows.forEach { r -> CounterRowView(r, displayName(t)) { pair = CounterPair(r, null, team!!.slots[r.index]) } }
+                state.rows.forEachIndexed { i, r -> TwoItemRow(r, state.rowsB.getOrNull(i), a, b, divider = i < state.rows.lastIndex) { pair = CounterPair(r, state.rowsB.getOrNull(i), team!!.slots[r.index]) } }
+            } else if (t != null) state.rows.forEachIndexed { i, r -> CounterRowView(r, displayName(t), divider = i < state.rows.lastIndex) { pair = CounterPair(r, null, team!!.slots[r.index]) } }
             if (team?.id == QUICK_TEAM_ID) {
                 if (t == null) Text(quickNames(data, team), Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {

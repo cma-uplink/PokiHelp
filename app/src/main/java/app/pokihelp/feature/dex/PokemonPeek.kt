@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.isLargeText
@@ -195,8 +196,11 @@ internal fun PeekBody(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = if (onDontSuggest != null) 4.dp else 16.dp)) {
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.pixelClickable(onClickLabel = SEE_BIGGER, role = Role.Button, onClick = onOpenPicture)) {
-                ShinySprite(card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, shiny, card.name, tapRetries = false) { picture = it }
+            Box {
+                ShinySprite(
+                    card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, shiny, card.name,
+                    Modifier.pixelClickable(onClickLabel = SEE_BIGGER, role = Role.Button, onClick = onOpenPicture), tapRetries = false,
+                ) { picture = it }
                 ZoomMark(Modifier.align(Alignment.BottomEnd))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -248,7 +252,7 @@ private fun PeekStatLine(label: String, value: Int, bar: Boolean, spoken: String
     ) {
         val large = isLargeText()
         Text(label, Modifier.width(if (large) 48.dp else 32.dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        Text(value.toString(), Modifier.width(if (large) 40.dp else 28.dp), style = t.numberDense.copy(fontWeight = if (bar) FontWeight.Normal else FontWeight.SemiBold), maxLines = 1, softWrap = false)
+        Text(value.toString(), Modifier.width(if (large) 40.dp else 28.dp), style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
         if (bar) StatBar(value, Modifier.weight(1f))
     }
 }

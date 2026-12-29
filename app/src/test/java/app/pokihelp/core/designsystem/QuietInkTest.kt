@@ -18,6 +18,10 @@ class QuietInkTest {
             val t = pokiTypeColors(dark)[type]
             val ratio = contrast(quietInk(t.onTint, t.tint), t.tint)
             assertTrue("$type dark=$dark: $ratio", ratio >= 4.5)
+            // The Pokémon page's header: the sprite frame's fill with the page's ink.
+            val fill = spriteFrameFill(type, dark)
+            val ink = (if (dark) PokiDarkColors else PokiLightColors).onSurface
+            assertTrue("header $type dark=$dark", contrast(ink, fill) >= 4.5 && contrast(quietInk(ink, fill), fill) >= 4.5)
         }
     }
 

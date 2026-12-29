@@ -1,5 +1,6 @@
 package app.pokihelp.boards
 
+import androidx.compose.ui.platform.LocalInspectionMode
 import app.pokihelp.feature.dex.addRows
 import app.pokihelp.feature.dex.metaRowHits
 import app.pokihelp.feature.dex.movesTab
@@ -75,17 +76,18 @@ class DetailBoardsTest(look: String) : BoardTest(look) {
     private val none = object : DetailActions {}
 
     private fun state(id: String, tab: DetailTab = DetailTab.STATS, sp: Stats = Stats.ZERO, nature: Nature? = null, meta: DetailMeta = DetailMeta()): DetailUiState =
-        buildDetail(DetailInputs(id, tab = tab, sp = sp, plus = nature?.plus, minus = nature?.minus, picked = nature), data, meta, emptySet(), setOf("garchomp", "raichu", "zeraora"))
+        buildDetail(DetailInputs(id, tab = tab, sp = sp, plus = nature?.plus, minus = nature?.minus, picked = nature), data, meta, emptySet(), setOf("garchomp", "raichu", "zeraoramega"))
 
     @Composable
-    private fun Page(s: DetailUiState) = DetailContent(s, data, none, {}, {}, {}, onBuildAround = {})
+    // Inspection: the "Have it" tile needs no app container then.
+    private fun Page(s: DetailUiState) = CompositionLocalProvider(LocalInspectionMode provides true) { DetailContent(s, data, none, {}, {}, {}, onBuildAround = {}) }
 
     private fun page(id: String) = board { Page(state(id)) }
 
     @Test @Board("P1-pokemon-header") fun header() = page("garchomp")
     @Test @Board("P1a-pokemon-header-small") fun headerSmall() = board { Column { CollapsedHeader(state("garchomp"), none, HeroTaps()); DetailTabRow(DetailTab.STATS) {} } }
     @Test @Board("P1b-pokemon-header-forms") fun headerForms() = page("raichu")
-    @Test @Board("P1c-pokemon-header-upcoming") fun headerUpcoming() = page("zeraora")
+    @Test @Board("P1c-pokemon-header-upcoming") fun headerUpcoming() = page("zeraoramega")
 
     private fun stats() = board { DexSubPage(bar = false) { Page(state("garchomp")) } }
     @Test @Board("P2-pokemon-stats") fun statsTab() = stats()

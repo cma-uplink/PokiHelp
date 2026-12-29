@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.drawnHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import app.pokihelp.feature.teams.shareText
 import app.pokihelp.core.designsystem.components.ActionRow
 import androidx.compose.foundation.background
@@ -196,7 +199,7 @@ internal fun CollectionContent(
     // Ids this data doesn't have stay on disk and out of the list (spec 6.8).
     val shown = remember(entries, data) { sortedEntries(entries).mapNotNull { e -> data.speciesById[e.speciesId]?.let { it to e } } }
     val chosen = shown.firstOrNull { it.second.speciesId == open }
-    if (tab == 0 && shown.isNotEmpty()) EndOfTopBar { AddButton(actions::onAdd, Modifier.padding(end = 4.dp), PixelButtonSize.Compact) }
+    if (tab == 0 && shown.isNotEmpty()) EndOfTopBar { AddButton(actions::onAdd, Modifier.padding(end = 12.dp), PixelButtonSize.Compact) }
     Row(Modifier.fillMaxSize()) {
         Column(if (wide) Modifier.width(LIST_PANE) else Modifier.weight(1f)) {
             PixelTabRow(TABS, tab, { tab = it })
@@ -225,7 +228,7 @@ internal fun CollectionContent(
 }
 
 @Composable
-private fun AddButton(onAdd: () -> Unit, modifier: Modifier, size: PixelButtonSize) = PixelButton("Add", onAdd, modifier, icon = Glyphs.plus.icon, size = size, spokenText = "Add Pokémon")
+private fun AddButton(onAdd: () -> Unit, modifier: Modifier, size: PixelButtonSize) = PixelButton("Add", onAdd, modifier, icon = PixelIcons.plus, size = size, spokenText = "Add Pokémon")
 
 /** The owned Pokémon: a search, then a row each. Adding from teams and the order stand under the list. */
 @Composable
@@ -236,7 +239,7 @@ private fun OwnedList(shown: List<Pair<Species, OwnedEntry>>, builds: Int, chose
     val rows = remember(shown, query, sort) { filterByName(sortOwned(shown, sort), query) { it.first.name } }
     val pad = screenPadding()
     val motion = rememberItemMotion() // item 13: a removed or restored Pokémon steps out of or into the list
-    if (shown.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = Spacing.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+    if (shown.isEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = pad, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         EmptyState(BittoPose.Idle, null, "Mark the Pokémon you have. Team suggestions use them first.") {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AddButton(actions::onAdd, Modifier, PixelButtonSize.Regular)
@@ -300,7 +303,8 @@ internal fun EntryBody(data: GameData, species: Species, entry: OwnedEntry, acti
     if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
     entry.builds.forEachIndexed { i, b ->
         Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            // 40dp in the layout, as the buttons are drawn; their 48dp targets reach past it.
+            Row(if (isLargeText()) Modifier else Modifier.drawnHeight(40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(buildName(b, i), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 PixelButton("Edit", { onLeave(); actions.onOpenBuild(species.id, b.id) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Edit ${buildName(b, i)}")
                 // Closed first, so the message with Undo is in reach.
@@ -311,8 +315,8 @@ internal fun EntryBody(data: GameData, species: Species, entry: OwnedEntry, acti
         PixelDivider()
     }
     ButtonPair(Modifier.padding(top = Rhythm.block, bottom = 4.dp)) { m ->
-        PixelButton("New build", { onLeave(); actions.onOpenBuild(species.id, null) }, m, style = PixelButtonStyle.Secondary, icon = Glyphs.plus.icon)
-        PixelButton("Open page", { onLeave(); actions.onOpenPokemon(species.id) }, m, style = PixelButtonStyle.Secondary, icon = Glyphs.note.icon)
+        PixelButton("New build", { onLeave(); actions.onOpenBuild(species.id, null) }, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
+        PixelButton("Open page", { onLeave(); actions.onOpenPokemon(species.id) }, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex)
     }
     ActionRow(SheetAction("Remove from My Pokémon", Glyphs.trash.icon, null, null, destructive = true) {}, onClick = onRemove)
 }
@@ -367,15 +371,15 @@ private fun ProgressPage(data: GameData, p: CollectionProgress?, missing: List<R
             PixelDivider()
         }
         if (missing == null || missing.isNotEmpty()) {
-            SectionLabel("Missing picks", Modifier.padding(top = Rhythm.block), caption = "Most used first")
+            SectionLabel("Missing picks", Modifier.padding(top = Rhythm.block), trailing = { Text("Most used first", style = t.caption, color = soft, maxLines = 1) })
             if (missing == null) SkeletonRows(count = 3)
-            missing.orEmpty().forEach { r ->
+            missing.orEmpty().forEachIndexed { i, r ->
                 val name = displayName(r.species)
                 RankedPokemonRow(
                     r.rank, name, r.species.types, r.species.spriteId, "$name, rank ${r.rank}" + r.share?.let { ", ${shareText(it)}" }.orEmpty(), { actions.onOpenPokemon(r.species.id) }, arrow = false,
                     value = r.share?.let { v -> { Text(shareText(v), style = t.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) } },
                 )
-                PixelDivider()
+                if (i < missing.orEmpty().lastIndex || picks == null || picks.isNotEmpty()) PixelDivider()
             }
         }
         if (picks == null || picks.isNotEmpty()) {
@@ -393,7 +397,9 @@ private fun ProgressPage(data: GameData, p: CollectionProgress?, missing: List<R
                 Modifier.fillMaxWidth().heightIn(min = 28.dp).clearAndSetSemantics { contentDescription = "${r.type}, ${r.owned} of ${r.total}" },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.width(if (isLargeText()) 128.dp else 104.dp)) { TypeChip(r.type, size = ChipSize.Full) }
+                Box(Modifier.width(if (isLargeText()) 128.dp else 104.dp)) {
+                    TypeChip(r.type, Modifier.wrapContentWidth(Alignment.Start, unbounded = true), size = ChipSize.Full) // the longest name fits with its picture, to the pixel
+                }
                 StatBar(r.owned, Modifier.weight(1f), max = r.total.coerceAtLeast(1))
                 Text("${r.owned}/${r.total}", Modifier.widthIn(min = 48.dp), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
             }

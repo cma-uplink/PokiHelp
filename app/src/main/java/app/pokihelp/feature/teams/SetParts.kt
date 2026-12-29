@@ -82,7 +82,7 @@ internal fun SetMoveRows(data: GameData, moves: List<String?>, onMove: (index: I
         }
     }
     val empty = moves.indices.filter { it !in chosen }
-    if (chosen.isNotEmpty()) PixelDivider()
+    if (chosen.isNotEmpty() && empty.isNotEmpty()) PixelDivider()
     Column(Modifier.padding(top = if (empty.isEmpty()) 0.dp else Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         empty.forEach { i -> SelectRow("Move ${i + 1}", "Add a move", { onMove(i) }, labelShown = false, empty = true) }
     }

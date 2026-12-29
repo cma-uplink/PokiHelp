@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.spriteFrameFill
+import androidx.compose.ui.graphics.luminance
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.text.TextAutoSize
@@ -84,11 +86,9 @@ import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.quietInk
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.AppIcon
@@ -139,7 +139,11 @@ internal fun tabTopScroll(heroHeightPx: Int, collapsedHeightPx: Int): Int = (her
 
 /** The header tint follows the opened species, not the form picked (html 107: a Mega X keeps Charizard's tint). */
 @Composable
-internal fun headerTint(state: DetailUiState): TypeColor = LocalPokiTypeColors.current[state.group.first().types.first()]
+internal fun headerTint(state: DetailUiState): Color = spriteFrameFill(state.group.first().types.first(), dark = MaterialTheme.colorScheme.background.luminance() < 0.5f)
+
+/** The dex number on the header: muted ink, but 4.5:1 on every type's fill. */
+@Composable
+private fun headerSoftInk(state: DetailUiState): Color = quietInk(MaterialTheme.colorScheme.onSurface, headerTint(state))
 
 private val COLLAPSED_SPRITE = 32.dp
 private const val ICON_BUTTON_DP = 48f
@@ -170,10 +174,9 @@ internal fun HeroHeader(
     state: DetailUiState, actions: DetailActions, taps: HeroTaps, modifier: Modifier = Modifier,
     canAdd: Boolean = true, // false: no team can hold it (upcoming); "Add" is grey and says why
 ) {
-    val tint = headerTint(state)
-    CompositionLocalProvider(LocalContentColor provides tint.onTint) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
-            modifier.fillMaxWidth().background(tint.tint).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            modifier.fillMaxWidth().background(headerTint(state)).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
@@ -185,10 +188,9 @@ internal fun HeroHeader(
 
 @Composable
 private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTaps, canAdd: Boolean) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val tint = headerTint(state)
     val t = MaterialTheme.pokiType
     val number = dexNumber(state.species.num)
-    val numberColor = quietInk(tint.onTint, tint.tint) // muted, but 4.5:1 on every type tint (Electric at 70% was 3.2:1)
+    val numberColor = headerSoftInk(state)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val width = maxWidth.value
@@ -205,7 +207,7 @@ private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTa
         if (fit.ownLine) Text(
             breakAfterHyphen(state.name),
             Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
-            style = t.title, color = tint.onTint,
+            style = t.title,
         )
         Column(Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -229,14 +231,13 @@ private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTa
 private fun WideHero(state: DetailUiState, actions: DetailActions, taps: HeroTaps, canAdd: Boolean) = Column(
     Modifier.fillMaxWidth().padding(horizontal = Spacing.xl, vertical = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
 ) {
-    val tint = headerTint(state)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         HeroSprite(state, taps.onViewer)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            NameAndNumber(state, dexNumber(state.species.num), MaterialTheme.pokiType.title, quietInk(tint.onTint, tint.tint))
+            NameAndNumber(state, dexNumber(state.species.num), MaterialTheme.pokiType.title, headerSoftInk(state))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
-                LegalLine(state.species.isUpcoming, null, tint.onTint)
+                LegalLine(state.species.isUpcoming, null, LocalContentColor.current)
             }
         }
         if (state.group.size > 1) FormControl(state, actions, Modifier.width(if (state.group.size == 2) 176.dp else 232.dp))
@@ -298,12 +299,11 @@ private fun LegalLine(upcoming: Boolean, number: String?, numberColor: Color) =
 @Composable
 internal fun CollapsedHeader(state: DetailUiState, actions: DetailActions, taps: HeroTaps, modifier: Modifier = Modifier) {
     val s = state.species
-    val tint = headerTint(state)
     val number = dexNumber(s.num)
     var menu by rememberSaveable { mutableStateOf(false) }
-    CompositionLocalProvider(LocalContentColor provides tint.onTint) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
-            modifier.fillMaxWidth().background(tint.tint).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            modifier.fillMaxWidth().background(headerTint(state)).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
             contentAlignment = Alignment.TopCenter,
         ) {
             Row(
@@ -316,7 +316,7 @@ internal fun CollapsedHeader(state: DetailUiState, actions: DetailActions, taps:
                     SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
                     Text(
                         state.name, Modifier.weight(1f, fill = false).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
-                        style = MaterialTheme.pokiType.title, color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.pokiType.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     s.types.forEach { TypeIcon(it) }
                 }
@@ -370,7 +370,7 @@ private fun ActionTile(
     val style = MaterialTheme.pokiType.label.let { if (tall && it.fontSize.value * scale > ACTION_LABEL_MAX) it.copy(fontSize = (ACTION_LABEL_MAX / scale).sp) else it }
     PixelSurface(
         modifier.heightIn(min = if (tall) 56.dp else 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken; if (!enabled) disabled(); if (on) selected = true },
-        shape = PixelShapes.c4, color = if (on) pick.fill else colors.fill, contentColor = if (on) pick.content else colors.ink, border = if (on) pick.fill else colors.border,
+        shape = PixelShapes.c4, color = when { on -> pick.fill; tall && !primary && enabled && !faded -> MaterialTheme.pokiColors.tileFill; else -> colors.fill }, contentColor = if (on) pick.content else colors.ink, border = if (on) pick.fill else colors.border,
         depth = SlabDepth.Raised, onClick = if (enabled) onClick else null, feedback = feedback,
     ) {
         if (on) SelectedNotch(pick.notch)

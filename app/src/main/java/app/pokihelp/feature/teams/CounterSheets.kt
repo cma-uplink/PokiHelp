@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.feature.dex.Duelist
 import app.pokihelp.feature.dex.moveLine
 import app.pokihelp.feature.dex.koWord
@@ -77,7 +79,6 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -180,7 +181,9 @@ internal fun quickNames(data: GameData, team: Team): String = team.slots.mapNotN
 
 /** The threat on its page: a tap on it edits its set, "Change" picks another. */
 @Composable
-internal fun ThreatCard(data: GameData, t: Species, build: TeamSlot, onSet: () -> Unit, onChange: () -> Unit) = PixelCard(contentPadding = PaddingValues(0.dp)) {
+internal fun ThreatCard(data: GameData, t: Species, build: TeamSlot, onSet: () -> Unit, onChange: () -> Unit) = PixelSurface(
+    Modifier.fillMaxWidth(), shape = PixelShapes.c6, color = MaterialTheme.colorScheme.surfaceContainer, border = MaterialTheme.colorScheme.outline,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val name = displayName(t)
         Row(
@@ -201,7 +204,7 @@ internal fun ThreatCard(data: GameData, t: Species, build: TeamSlot, onSet: () -
 
 /** One Pokémon against the threat: name and verdict, your best hit, its best hit, and who moves first. */
 @Composable
-internal fun CounterRowView(r: CounterRow, threat: String, onOpen: () -> Unit) {
+internal fun CounterRowView(r: CounterRow, threat: String, divider: Boolean = true, onOpen: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -220,7 +223,7 @@ internal fun CounterRowView(r: CounterRow, threat: String, onOpen: () -> Unit) {
             Text(firstLine(r, threat), style = t.caption, color = soft)
         }
     }
-    PixelDivider()
+    if (divider) PixelDivider()
 }
 
 @Composable
@@ -244,7 +247,7 @@ private fun resultColumn(): Dp = 84.dp * LocalDensity.current.fontScale.coerceIn
 
 /** One Pokémon against the threat with each of two items: the verdict and the damage it takes. */
 @Composable
-internal fun TwoItemRow(r: CounterRow, b: CounterRow?, itemA: String, itemB: String, onOpen: () -> Unit) {
+internal fun TwoItemRow(r: CounterRow, b: CounterRow?, itemA: String, itemB: String, divider: Boolean = true, onOpen: () -> Unit) {
     val spoken = "${displayName(r.species)}. With $itemA: ${verdictWord(r)}, ${takes(r)}. With $itemB: " + (b?.let { "${verdictWord(it)}, ${takes(it)}" } ?: "No result")
     Row(
         Modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(role = Role.Button, onClickLabel = "Open the matchup", onClick = onOpen).peekOnRow(r.species.spriteId)
@@ -263,7 +266,7 @@ internal fun TwoItemRow(r: CounterRow, b: CounterRow?, itemA: String, itemB: Str
             }
         }
     }
-    PixelDivider()
+    if (divider) PixelDivider()
 }
 
 /** "Takes 41–49%"; "Takes nothing" when the threat can't hit it. */
@@ -277,7 +280,8 @@ internal fun BestCountersPart(best: BestCounters?, threat: String, all: Boolean,
         best == null -> repeat(BEST_SHOWN) { SkeletonBlock(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(72.dp)) }
         best.rows.isEmpty() -> Text("No Pokémon wins against this set one against one.", style = MaterialTheme.pokiType.body)
         else -> {
-            best.rows.take(if (all) best.rows.size else BEST_SHOWN).forEach { r -> CounterRowView(r, threat) { onOpen(r, best.slots[r.index]) } }
+            val rows = best.rows.take(if (all) best.rows.size else BEST_SHOWN)
+            rows.forEachIndexed { i, r -> CounterRowView(r, threat, divider = i < rows.lastIndex) { onOpen(r, best.slots[r.index]) } }
             if (!all && best.rows.size > BEST_SHOWN) TextLink("Show all ${best.rows.size}", onAll, atEnd = false)
         }
     }
@@ -436,7 +440,7 @@ internal fun ThreatSetSheet(data: GameData, state: CounterUiState, t: Species, b
     fun edit(change: (TeamSlot) -> TeamSlot) { notes = emptyList(); actions.onEdit(change) }
     val close = { pick = null }
     val scope = rememberCoroutineScope() // outlives the Showdown menu, which closes before its action runs
-    PixelBottomSheet(
+    if (pick != SetPick.SP) PixelBottomSheet( // the SP sheet takes its place
         onDismiss, title = "${possessive(displayName(t))} set",
         titleAction = { PixelIconButton(PixelIcons.more, "Copy or paste a Showdown set", { pick = SetPick.SHOWDOWN }, boxed = false) },
     ) {
@@ -447,13 +451,17 @@ internal fun ThreatSetSheet(data: GameData, state: CounterUiState, t: Species, b
             AbilitySelect(data, build, t) { pick = SetPick.ABILITY }
             NatureField(build.nature, { pick = SetPick.NATURE })
             SelectRow("SP", spSummary(build.sp), { pick = SetPick.SP })
-            SectionLabel("Moves")
-            build.moves.forEachIndexed { i, id ->
-                val m = id?.let(data.movesById::get)
-                SelectRow(
-                    "Move ${i + 1}", m?.name ?: "Add a move", { moveIndex = i; pick = SetPick.MOVE }, labelShown = false, empty = m == null,
-                    leading = m?.let { { TypeIcon(it.type) } },
-                )
+            Column {
+                SectionLabel("Moves")
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    build.moves.forEachIndexed { i, id ->
+                        val m = id?.let(data.movesById::get)
+                        SelectRow(
+                            "Move ${i + 1}", m?.name ?: "Add a move", { moveIndex = i; pick = SetPick.MOVE }, labelShown = false, empty = m == null,
+                            leading = m?.let { { TypeIcon(it.type) } },
+                        )
+                    }
+                }
             }
             if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

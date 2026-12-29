@@ -151,6 +151,22 @@ class CounterScreenTest {
         assertTrue(bestCounters(data, build, true, few, format, skip = setOf(first))!!.rows.none { it.species.id == first })
     }
 
+    /** A one-hit KO move lands three times in ten: a win by it is no counter. */
+    @Test fun bestCountersNeverRestOnLuck() {
+        val build = state(CounterChoice("garchomp", null)).build!!
+        // Every Pokémon that learns one plays Fissure or Sheer Cold and nothing else.
+        val luckOnly = roster.mapNotNull { s ->
+            listOf("fissure", "sheercold").firstOrNull { it in s.learnset }?.let { chompMon.copy(id = s.id, moves = listOf(Share(it, 1.0))) }
+        }
+        val format = format.copy(pokemon = listOf(chompMon) + luckOnly)
+        val slots = roster.mapNotNull { prefillBuild(data, it.id, format)?.first }
+        val threat = threatOf(data, build)!!
+        val wins = judged(data, slots, threat, true, countersAgainst(data, slots, threat, true)).filter { verdictWord(it) == "Wins" }
+        fun lucky(r: CounterRow) = (r.dealt?.move?.accuracy ?: 100) <= 30
+        assertTrue("some Pokémon wins by a one-hit KO move only", wins.any(::lucky))
+        assertTrue(bestCounters(data, build, true, roster, format)!!.rows.none(::lucky))
+    }
+
     /** The sheet a row opens says the same verdict and numbers as the row. */
     @Test fun theDetailAgreesWithTheRow() {
         val s = state(CounterChoice("garchomp", "a"))

@@ -244,7 +244,7 @@ fun DetailContent(
         }
     }
     // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.
-    val heroTint = headerTint(state).tint
+    val heroTint = headerTint(state)
     Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(heroTint))
     }
     }

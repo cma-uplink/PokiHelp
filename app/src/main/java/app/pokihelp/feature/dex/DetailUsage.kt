@@ -75,7 +75,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false,
     }
     val e = usage.entry
     if (e == null) {
-        EmptyState(BittoPose.Thinking, "No usage data yet", "Too few teams use it")
+        EmptyState(BittoPose.NoResults, "No usage data yet", "Too few teams use it")
         return
     }
     var source by rememberSaveable { mutableIntStateOf(0) }
@@ -84,7 +84,8 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false,
     Column(Modifier.fillMaxWidth().padding(start = detailPad(), end = detailPad(), top = 12.dp)) {
         when {
             cup && tour != null -> HeadLines("On ${tour.teams} of ${tour.ofTeams} top teams") { HeadCaption(lastTournaments(tour.latest)) }
-            usage.rankOnly -> HeadLines("Rank ${e.rank} on the ladder") { HeadCaption("Percentages are not available"); RankMoved(e.mover) }
+            // Only places moved here: a change in share points would be a percentage after all.
+            usage.rankOnly -> HeadLines("Rank ${e.rank} on the ladder") { HeadCaption("Percentages are not available"); RankMoved(e.mover?.takeIf { it.places }) }
             else -> HeadLines("Used on ${percentText(e.usage)} of ${usage.formatName} teams") { HeadCaption("Rank ${e.rank} on the ladder"); RankMoved(e.mover) }
         }
         SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -181,7 +182,7 @@ private fun RankedLine(place: Int, l: ShareLine) = UsageLine(Modifier.clearAndSe
 /** One option and its share: the shared usage row, with a teammate's sprite before the name. The full name and share are spoken. */
 @Composable
 internal fun UsageShareRow(l: ShareLine, sprite: Boolean) = UsageBar(
-    l.shown, l.p.toFloat(), percentText(l.p), "${l.label}, ${percentText(l.p).replace("<", "under ")}", if (sprite) Modifier.heightIn(min = 40.dp) else Modifier,
+    l.shown, l.p.toFloat(), shareText(l.p), "${l.label}, ${shareText(l.p).replace("<", "under ")}", if (sprite) Modifier.heightIn(min = 40.dp) else Modifier,
     leading = if (sprite && l.spriteId != null) ({ SpriteSlot(l.spriteId, l.type ?: "normal", Sprites.inline, contentDescription = null) }) else null,
 )
 

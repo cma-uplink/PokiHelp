@@ -129,7 +129,8 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
     var legend by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType.caption
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(modifier.fillMaxWidth().zIndex(1f).drawnHeight(24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth().zIndex(1f)) {
+    Row(Modifier.fillMaxWidth().drawnHeight(23.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the key") { legend = true }.clearAndSetSemantics { contentDescription = "Key"; role = Role.Button },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -138,6 +139,8 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
             PixelGlyph(Glyphs.help, 11.dp, tint = ink)
         }
         MoveListHeader(Modifier.width(IntrinsicSize.Max))
+    }
+    PixelDivider(color = MaterialTheme.colorScheme.outline)
     }
     if (legend) PixelBottomSheet({ legend = false }, title = "Key") {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

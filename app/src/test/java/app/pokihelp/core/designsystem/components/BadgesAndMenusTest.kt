@@ -48,9 +48,14 @@ class BadgesAndMenusTest {
 
     @Test fun confirmSheetsPutTheDestructiveRowBelowKeep() {
         val root = "src/main/java/app/pokihelp/feature/"
-        listOf("collection/BulkAddScreen.kt" to "SheetAction(\"Remove\"", "collection/OwnedToggle.kt" to "SheetAction(\"Remove\"", "teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
+        listOf("collection/OwnedToggle.kt" to "SheetAction(\"Remove\"", "teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
             val line = File(root + f).readLines().first { key in it }
             assertTrue("$f: $line", "destructive = true" in line)
+        }
+        // The dialogs: Cancel first, then the button in red.
+        listOf("collection/BulkAddScreen.kt", "collection/CollectionScreen.kt").forEach { f ->
+            val line = File(root + f).readLines().first { "ConfirmDialog(" in it && "\"Remove\"" in it }
+            assertTrue("$f: $line", "delete = true" in line)
         }
     }
 

@@ -217,7 +217,7 @@ private fun MetaRow(id: String, rank: Int, name: String, spriteId: String, type:
     RankedPokemonRow(
         rank, name, emptyList(), spriteId, spoken, { onOpen?.invoke(id) }, frameType = type,
         caption = best?.let { it.hit.move ?: "${it.hit.type} type" }, captionType = best?.hit?.type, clickLabel = META_ROW_ACTION,
-        value = best?.let { { Text("×" + decimalText(it.factor), style = MaterialTheme.pokiType.numberMid, maxLines = 1, softWrap = false) } },
+        value = best?.let { { Text("×" + decimalText(it.factor), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, softWrap = false) } },
     )
     PixelDivider()
 }

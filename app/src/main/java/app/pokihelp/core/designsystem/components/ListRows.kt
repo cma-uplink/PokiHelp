@@ -146,10 +146,10 @@ fun NameCaptionRow(
 
 /**
  * A 48dp row of the page that leads on: [title] with [value] in soft ink at the end and the arrow. [open] null: it opens another page or sheet;
- * true or false: what it holds opens under it, in place.
+ * true or false: what it holds opens under it, in place. [valueBeside]: the value starts beside the title, in the column a label of 56dp leaves.
  */
 @Composable
-fun LeadRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, open: Boolean? = null, leading: (@Composable () -> Unit)? = null, spoken: String? = null, strongValue: Boolean = false) = Row(
+fun LeadRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, value: String? = null, open: Boolean? = null, leading: (@Composable () -> Unit)? = null, spoken: String? = null, strongValue: Boolean = false, valueBeside: Boolean = false) = Row(
     modifier.fillMaxWidth().heightIn(min = 48.dp)
         .pixelClickable(role = Role.Button, onClickLabel = when (open) { null -> null; true -> "Close"; false -> "Open" }, onClick = onClick)
         .semantics(mergeDescendants = true) { if (open != null) stateDescription = if (open) "Open" else "Closed"; if (spoken != null) contentDescription = spoken },
@@ -157,8 +157,8 @@ fun LeadRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, v
 ) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     leading?.let { Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { it() } }
-    Text(title, Modifier.weight(1f).padding(start = if (leading != null) 4.dp else 0.dp).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier), style = MaterialTheme.pokiType.cardTitle)
-    if (value != null) Text(value, style = if (strongValue) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.body, color = if (strongValue) Color.Unspecified else soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(title, (if (valueBeside) Modifier.widthIn(min = 56.dp) else Modifier.weight(1f)).padding(start = if (leading != null) 4.dp else 0.dp).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier), style = MaterialTheme.pokiType.cardTitle)
+    if (value != null) Text(value, if (valueBeside) Modifier.weight(1f) else Modifier, style = if (strongValue) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.body, color = if (strongValue) Color.Unspecified else soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     PixelGlyph(when (open) { null -> Glyphs.chevronRight; true -> Glyphs.chevronUp; false -> Glyphs.chevronDown }, tint = soft)
 }
 
