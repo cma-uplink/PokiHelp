@@ -34,7 +34,7 @@ class PickerDialogSitesTest {
         "core/designsystem/components/TypePickerSheet.kt" to "TypePickerSheet",
         "feature/teams/brainui/BuildAroundParts.kt" to "ChoicePickerSheet",
         "feature/collection/OwnedBuildActions.kt" to "BuildPickSheet",
-        "feature/speed/SpeedScreen.kt" to "PickerSheet",
+        "feature/speed/SpeedSheets.kt" to "ChoosePokemon",
     )
 
     @Test fun everyChooserIsTheCentredCard() = choosers.forEach { (path, name) ->

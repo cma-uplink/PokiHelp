@@ -13,7 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Frame 26: which filters and bottom-bar buttons show, when the bar names its source, and when the stat tabs share the width. */
+/** Frame 26: which bottom-bar buttons show, and when the bar names its source. */
 class TierControlsTest {
     private val data = RealData.data
     private val usage = usageFile(
@@ -23,18 +23,12 @@ class TierControlsTest {
     private val m: MetaSpeedShare = buildSpeedState(data, garchomp, usage = usage.asBestPair()).meta!!
     private val usageWithFormat = BestUsage(format(mon("garchomp", 1, 0.3)), "Smogon")
 
-    @Test fun filtersFollowStatAndMode() {
-        assertEquals(listOf(TierFilter.TYPES, TierFilter.MODIFIERS, TierFilter.MY_TEAM), tierFilters(StatKind.SPE, teamMode = false))
-        assertEquals(listOf(TierFilter.TYPES, TierFilter.MY_TEAM), tierFilters(StatKind.ATK, teamMode = false))
-        assertEquals(listOf(TierFilter.MODIFIERS, TierFilter.MY_TEAM), tierFilters(StatKind.SPE, teamMode = true))
-    }
-
     @Test fun barActionsFollowModeAndPin() {
-        assertEquals(listOf("Compare Pokémon"), tierBarActions(teamMode = false, pinned = false, hasTeam = false))
-        assertEquals(listOf("Change", "Adjust", "Unpin"), tierBarActions(teamMode = false, pinned = true, hasTeam = false))
-        assertEquals(listOf("Pick opponent"), tierBarActions(teamMode = true, pinned = false, hasTeam = true))
-        assertEquals(listOf("Change", "Adjust", "Unpin"), tierBarActions(teamMode = true, pinned = true, hasTeam = true))
-        assertEquals(emptyList<String>(), tierBarActions(teamMode = true, pinned = false, hasTeam = false))
+        assertEquals(listOf("Compare Pokémon"), tierBarActions(teamMode = false, pinned = false))
+        assertEquals(listOf("Change", "Adjust", "Unpin"), tierBarActions(teamMode = false, pinned = true))
+        // My team: the foe stands in the "Against" row, which changes it.
+        assertEquals(emptyList<String>(), tierBarActions(teamMode = true, pinned = false))
+        assertEquals(emptyList<String>(), tierBarActions(teamMode = true, pinned = true))
     }
 
     @Test fun creditShowsWheneverThePinShowsUsage() {
@@ -43,15 +37,9 @@ class TierControlsTest {
         assertTrue(tierCreditShown(m, usageWithFormat))
     }
 
-    @Test fun sevenStatsShareTheWidthAt411AndScrollAt320() {
-        assertTrue(statCellsFit(387f, 7))
-        assertFalse(statCellsFit(296f, 7))
-    }
-
-    @Test fun holdHintIsAllPokemonOnly() {
-        assertTrue(tierHintShown(teamMode = false))
-        assertFalse(tierHintShown(teamMode = true))
-    }
-
     @Test fun helpNamesTheBottomBar() = assertTrue(SPEED_HELP.lines.any { "Change, Adjust and Unpin" in it })
+
+    @Test fun helpNamesWhatHoldingAndTappingDo() {
+        for (piece in listOf("Hold it to compare", "Tap You", "Rank by", "Hold My team")) assertTrue(piece, SPEED_HELP.lines.any { piece in it })
+    }
 }

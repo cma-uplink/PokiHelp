@@ -79,7 +79,8 @@ class SpeedViewModelTest {
 
     /** Review: in My team the pin is the opponent, so its row must not say "You". */
     @Test fun thePinIsLabelledByItsRole() {
-        assertEquals("You", pinLabel(teamMode = false))
-        assertEquals("Foe", pinLabel(teamMode = true))
+        assertEquals(emptyList<String>(), tierBarActions(teamMode = true, pinned = true)) // no "yours" bar
+        val screen = java.io.File("src/main/java/app/pokihelp/feature/speed/SpeedScreen.kt").readText()
+        assertEquals(true, "\"Against\"" in screen.substringAfter("fun LazyListScope.teamRows(").substringBefore("fun PinPane("))
     }
 }

@@ -1,17 +1,22 @@
 package app.pokihelp.feature.speed
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures.format
+import app.pokihelp.core.data.meta.MetaFixtures.mon
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.slotStats
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import app.pokihelp.feature.teams.snorlaxSlot
 import app.pokihelp.feature.teams.teamOf
 import app.pokihelp.feature.teams.weavileSlot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeedLogicTest {
@@ -76,23 +81,98 @@ class SpeedLogicTest {
     @Test fun pinPlacementAndTieLabel() {
         val rows = listOf("garchomp", "incineroar").map { row(it, StatKind.SPE) }
         val g = sp("garchomp")
-        val tied = buildEntries(rows, false, false, g, StatKind.SPE, 169)
-        val t = tied.filterIsInstance<SpeedEntry.Tier>().first { it.row.species.id == "garchomp" }
+        val tied = buildEntries(rows, false, false, 169)
+        val t = tied.first { it.row.species.id == g.id }
         assertEquals(Order.TIE, t.vsPinned)
         assertEquals("Max 169", t.tie)
-        assertEquals("garchomp", (tied[tied.indexOfFirst { it is SpeedEntry.Pinned } - 1] as SpeedEntry.Tier).row.species.id)
-        assertTrue(buildEntries(rows, false, false, g, StatKind.SPE, 999).first() is SpeedEntry.Pinned)
+        assertTrue(buildEntries(rows, false, false, 999).all { it.vsPinned == Order.FIRST && it.tie == null })
+        assertTrue(buildEntries(rows, false, false, null).all { it.vsPinned == null && it.diff == null })
+    }
+
+    @Test fun equalValuesShareARankAndTheNextOneCountsThem() {
+        // Garchomp twice (a tie), then the slower Incineroar.
+        val rows = listOf("incineroar", "garchomp", "garchomp").map { row(it, StatKind.SPE) }
+        assertEquals(listOf("garchomp" to 1, "garchomp" to 1, "incineroar" to 3), buildEntries(rows, false, false, null).map { it.row.species.id to it.rank })
+        assertEquals(listOf(1, 2, 2), buildEntries(rows, true, false, null).map { it.rank })
+    }
+
+    @Test fun theSearchKeepsTheRanksOfTheWholeTable() {
+        val all = buildSpeedState(data, SpeedInputs()).entries.first { it.row.species.id == "garchomp" }.rank
+        val st = buildSpeedState(data, SpeedInputs(query = "garchomp", pin = PinConfig("garchomp")))
+        assertTrue(all > 1)
+        assertEquals(all, st.entries.first { it.row.species.id == "garchomp" }.rank)
+        assertEquals(all, st.pinnedRank)
+        assertNull(buildSpeedState(data, SpeedInputs()).pinnedRank)
+    }
+
+    @Test fun youCanCompareWithThe32SpColumn() {
+        val rows = listOf(row("garchomp", StatKind.SPE)) // 122, 154, 169
+        assertEquals(-19, buildEntries(rows, false, false, 150).single().diff)
+        assertEquals(-4, buildEntries(rows, false, false, 150, versus32 = true).single().diff)
+    }
+
+    @Test fun modifiersForEveryoneCountOnEveryRowOnThePinAndOnTheTeam() {
+        val scarf = SpeedMods(scarf = true)
+        assertEquals(253, statRow(sp("garchomp"), StatKind.SPE, everyone = scarf).key)
+        assertEquals(row("garchomp", StatKind.ATK).shown, statRow(sp("garchomp"), StatKind.ATK, everyone = scarf).shown) // Speed only
+        val st = buildSpeedState(data, SpeedInputs(pin = PinConfig("garchomp"), everyone = scarf))
+        assertEquals(253, st.pinnedValue)
+        assertEquals(Order.TIE, st.entries.first { it.row.species.id == "garchomp" }.vsPinned)
+        // A Scarf of its own counts once, stages add up.
+        assertEquals(scarf, scarf + scarf)
+        assertEquals(6, (SpeedMods(stage = 5) + SpeedMods(stage = 4)).stage)
+        val slots = teamOf(snorlaxSlot, weavileSlot).slots
+        assertEquals(listOf(97, 37), teamSpeedRows(data, slots, null, myTailwind = false, trickRoom = false, everyone = SpeedMods(paralyzed = true)).map { it.speed })
+    }
+
+    @Test fun electricTerrainDoublesSurgeSurfer() {
+        val raichu = data.species.first { fieldRush(it, Weather.NONE, electric = true) }
+        assertFalse(fieldRush(raichu, Weather.NONE, electric = false))
+        assertEquals(statRow(raichu, StatKind.SPE).key * 2, statRow(raichu, StatKind.SPE, electric = true).key)
+        assertFalse(fieldRush(sp("garchomp"), Weather.NONE, electric = true))
+    }
+
+    @Test fun theLineUnderATeamCountsWhoMovesFirst() {
+        val slots = teamOf(snorlaxSlot, weavileSlot).slots
+        assertEquals("1 of 2 moves first", movesFirstLine(teamSpeedRows(data, slots, opponent = 169, myTailwind = false, trickRoom = false)))
+        assertEquals("2 of 2 move first", movesFirstLine(teamSpeedRows(data, slots, opponent = 20, myTailwind = false, trickRoom = false)))
+        assertNull(movesFirstLine(teamSpeedRows(data, slots, opponent = null, myTailwind = false, trickRoom = false)))
+        assertNull(movesFirstLine(emptyList()))
+    }
+
+    @Test fun aRealNatureDecidesTheStatAndTheNameShown() {
+        val jolly = PinConfig("garchomp", natureOf = Nature.JOLLY, spread = Stats(2, 32, 0, 0, 0, 32))
+        assertEquals(listOf(SpeedNature.PLUS, SpeedNature.MINUS, SpeedNature.NEUTRAL, SpeedNature.NEUTRAL), listOf(StatKind.SPE, StatKind.SPA, StatKind.ATK, StatKind.HP).map(jolly::natureFor))
+        assertEquals(listOf(32, 32, 2, 0), listOf(StatKind.SPE, StatKind.ATK, StatKind.HP, StatKind.DEF).map(jolly::spFor))
+        assertEquals(Nature.JOLLY, shownNature(jolly, sp("garchomp"), StatKind.SPE))
+        assertEquals(Stat.SPE, shownNature(PinConfig("garchomp"), sp("garchomp"), StatKind.SPE).plus) // "+10%" named as a nature
+        assertEquals(Stat.SPE, shownNature(PinConfig("garchomp", nature = SpeedNature.MINUS), sp("garchomp"), StatKind.SPE).minus)
+        assertNull(shownNature(PinConfig("garchomp", nature = SpeedNature.NEUTRAL), sp("garchomp"), StatKind.SPE).plus)
+    }
+
+    @Test fun aTeamMemberBringsItsBuildToTheComparison() {
+        val picks = teamPicks(data, listOf(teamOf(snorlaxSlot, weavileSlot), teamOf(weavileSlot)), StatKind.SPE)
+        assertEquals(listOf("snorlax" to 75, "weavile" to 194), picks.map { it.species.id to it.value }) // the same Weavile counts once
+        assertTrue(picks[0].pin.mods.scarf)
+        assertEquals(75, buildSpeedState(data, SpeedInputs(pin = picks[0].pin)).pinnedValue)
+    }
+
+    @Test fun theMostUsedStandFirstWhenChoosing() {
+        val usage = format(mon("incineroar", 1, 0.5), mon("garchomp", 2, 0.4))
+        val roster = listOf("weavile", "garchomp", "incineroar").map(::sp)
+        assertEquals(listOf("incineroar", "garchomp", "weavile"), byUsage(roster, usage).map { it.first.id })
+        assertEquals(listOf(null, null, null), byUsage(roster, null).map { it.second })
     }
 
     @Test fun trickRoomPinPlacement() {
         val rows = listOf("garchomp", "incineroar").map { row(it, StatKind.SPE) } // 169 and 112
-        val g = sp("garchomp")
-        // Trick Room: list ascending; a 140 pinned sits between them and moves after the 112 one, before the 169 one.
-        val e = buildEntries(rows, true, true, g, StatKind.SPE, 140)
-        assertEquals(listOf("incineroar", "pinned", "garchomp"), e.map { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" })
-        assertEquals(Order.LAST, (e[0] as SpeedEntry.Tier).vsPinned)
-        assertEquals(Order.FIRST, (e[2] as SpeedEntry.Tier).vsPinned)
-        assertNull((e[0] as SpeedEntry.Tier).tie)
+        // Trick Room: list ascending; a 140 pinned moves after the 112 one, before the 169 one.
+        val e = buildEntries(rows, true, true, 140)
+        assertEquals(listOf("incineroar", "garchomp"), e.map { it.row.species.id })
+        assertEquals(Order.LAST, e[0].vsPinned)
+        assertEquals(Order.FIRST, e[1].vsPinned)
+        assertTrue(e.all { it.reversed })
+        assertNull(e[0].tie)
     }
 
     @Test fun stateEndToEnd() {
@@ -101,7 +181,7 @@ class SpeedLogicTest {
         assertEquals(169, st.pinnedBase)
         assertEquals(338, st.pinnedValue)
         val tr = buildSpeedState(data, inputs.copy(tailwind = false, trickRoom = true, lowestFirst = false))
-        val keys = tr.entries.filterIsInstance<SpeedEntry.Tier>().map { it.row.key }
+        val keys = tr.entries.map { it.row.key }
         assertEquals(keys.sorted(), keys) // Trick Room forces slowest first
         val hp = buildSpeedState(data, inputs.copy(kind = StatKind.HP))
         assertEquals(215, hp.pinnedValue) // Tailwind ignored off Spe
