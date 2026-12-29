@@ -52,13 +52,14 @@ fun wholeFitLine(fit: WholeFit): String = when {
 /**
  * Fit whole team (owner 2026-12-25): [fitTeam] for each member in slot order, each on the team as already fitted. Kept moves and Mega
  * Stones stay as Fit team keeps them; a member whose set already fits stays as it is. [onMember] hears (member number, members)
- * before each one. Null when the brain is not the real one or the team has fewer than two members. CPU work: call it off the main
+ * before each one. [stop]: true ends the run before the next member and keeps the sets found so far. Null when the brain is not the real one or the team has fewer than two members. CPU work: call it off the main
  * thread; [checkCancel] ends it.
  */
 fun wholeFit(
     brain: TeamBrain, slots: List<TeamSlot>, budgetMs: Long = FIT_BUDGET_MS, onMember: (Int, Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {},
     /** The Calc's top N foes for the one-judge check ([fitMetaSeeds]); null reads the brain's own. */
     threats: List<ThreatSet>? = null,
+    stop: () -> Boolean = { false },
 ): WholeFit? {
     val b = brain as? DefaultTeamBrain ?: return null
     val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
@@ -69,6 +70,7 @@ fun wholeFit(
     var total = b.score(team).total
     filled.forEachIndexed { n, i ->
         checkCancel()
+        if (stop()) return@forEachIndexed
         onMember(n + 1, filled.size)
         val r = fitTeam(b, team, i, budgetMs, checkCancel, threats) ?: return@forEachIndexed
         if (r.slot == team[i]) return@forEachIndexed

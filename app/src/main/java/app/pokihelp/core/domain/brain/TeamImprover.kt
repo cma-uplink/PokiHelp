@@ -52,6 +52,20 @@ data class Improvement(
     val setFixes: List<Change> = emptyList(),
 )
 
+/** What Improve team tries right now: a Pokémon ([swap]) or a new set or item for the one that is there, in place [slot] (from 0). */
+data class ImproveTry(val name: String, val slot: Int, val swap: Boolean)
+
+/** A running [improveTeam], seen and stopped from another thread. It changes nothing about the search itself. */
+class ImproveWatch {
+    /** Set to end the search now, as its time limit does: what was found so far is the answer. */
+    @Volatile var stop = false
+    @Volatile var trying: ImproveTry? = null
+        internal set
+    /** How many changes were tried. */
+    @Volatile var tried = 0
+        internal set
+}
+
 /** Improve team's whole search runs about this long at most (as Check gaps); "Keep looking" gets this much again. */
 const val IMPROVE_BUDGET_MS = 8000L
 
@@ -147,17 +161,18 @@ private data class Tried(val slot: Int, val next: TeamSlot)
  * score is dropped, and each one left gets the line that says what it adds. Last, [Improvement.options] and [Improvement.heldBack]
  * say what else could be done and what holds the score back, so a filled team never gets an empty answer.
  *
- * [checkCancel] runs between units of work; its exception (a cancelled coroutine) ends the run. CPU work: call it off the main thread.
+ * [checkCancel] runs between units of work; its exception (a cancelled coroutine) ends the run. [watch] shows what is tried and can stop
+ * the search with what it has. CPU work: call it off the main thread.
  */
 fun improveTeam(
-    brain: TeamBrain, slots: List<TeamSlot>, locked: Set<Int>, anchor: String?, budgetMs: Long = IMPROVE_BUDGET_MS, checkCancel: () -> Unit,
+    brain: TeamBrain, slots: List<TeamSlot>, locked: Set<Int>, anchor: String?, budgetMs: Long = IMPROVE_BUDGET_MS, watch: ImproveWatch? = null, checkCancel: () -> Unit,
 ): Improvement {
     val data = brain.context.data
     val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
     val frozen = locked + listOfNotNull(anchorSlot(data, start, anchor))
     val before = brain.score(start).total
     val deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
-    val tick: () -> Unit = { checkCancel(); if (System.nanoTime() > deadline) throw TimeUp() }
+    val tick: () -> Unit = { checkCancel(); if (watch?.stop == true || System.nanoTime() > deadline) throw TimeUp() }
     val team = start.toMutableList()
     var best = before
     // The same team by the quick estimate: a change is tried on it first, and only the best few get the full score.
@@ -196,6 +211,7 @@ fun improveTeam(
             val next = team.toMutableList().also { it[i] = s }
             if (!allowed(next, capSwaps = false)) continue
             tick()
+            watch?.let { w -> w.trying = ImproveTry(s.speciesId?.let { displayName(data, it) }.orEmpty(), i, s.speciesId != team[i].speciesId); w.tried++ }
             val v = brain.estimate(next).total
             Tried(i, s).also { tried += it to v; seen += it }
             if (v > bestQuick && allowed(next)) open += next to v
@@ -207,7 +223,7 @@ fun improveTeam(
     val gapFixes: List<Change> by lazy {
         val left = (deadline - System.nanoTime()) / 1_000_000
         if (left <= 0) emptyList()
-        else GapCheck.fresh(brain, start, anchor).own(minOf(GAP_SEED_MS, left / 3), checkCancel).gaps
+        else GapCheck.fresh(brain, start, anchor).own(minOf(GAP_SEED_MS, left / 3), checkCancel = checkCancel).gaps
             .flatMap { g -> g.fixes.filter { it.kind != FixKind.SWAP }.map { it.change } }
     }
 
@@ -251,6 +267,7 @@ fun improveTeam(
             val next = team.toMutableList().also { it[x.slot] = x.next; it[y.slot] = y.next }
             if (!allowed(next)) continue
             tick()
+            watch?.let { it.tried++ }
             val v = brain.estimate(next).total
             // The plan check builds member facts: only for a pair that could be kept.
             if (v > bestQuick && fitsPlan(data, next, x.slot, team) && fitsPlan(data, next, y.slot, team)) open += next to v
@@ -272,10 +289,10 @@ fun improveTeam(
     // TeamSearch's target as one more candidate (coordinator ruling 6): whole-member swaps with live sets from the team as it came
     // in, at most [MAX_MEMBER_SWAPS]. It is kept only under Improve's own rules ([allowed], [fitsPlan]) and only when it beats what
     // the local search found, so every floor and line below still applies to it.
-    val searchLeft = (deadline - System.nanoTime()) / 1_000_000
+    val searchLeft = if (watch?.stop == true) 0L else (deadline - System.nanoTime()) / 1_000_000
     if (brain is DefaultTeamBrain && searchLeft >= SEARCH_MIN_MS && start.all { it.speciesId != null }) {
         val held = frozen + start.indices.filter { start[it].keep.isNotEmpty() }
-        val target = runCatching { improveTargetViaSearch(brain, start, held, null, MAX_MEMBER_SWAPS, budgetMs = searchLeft, checkCancel = checkCancel) }
+        val target = runCatching { improveTargetViaSearch(brain, start, held, null, MAX_MEMBER_SWAPS, budgetMs = searchLeft, checkCancel = { checkCancel(); if (watch?.stop == true) throw TimeUp() }) }
             .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
         if (target != null && target.size == TEAM_SIZE && allowed(target)) {
             val changed = target.indices.filter { target[it].speciesId != start[it].speciesId }

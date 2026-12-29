@@ -118,7 +118,7 @@ fun shiftFix(b: TeamBrain, team: List<TeamSlot>, note: ShiftNote, budgetMs: Long
     if (note.delta >= 0) return null
     val name = (b as? DefaultTeamBrain)?.let { db -> db.threats.firstOrNull { it.id == note.threatId }?.name }
     // Its changes first; with none, its options that still raise the score (scored against the team as it is).
-    val r = improveTeam(b, team, emptySet(), null, budgetMs, checkCancel)
+    val r = improveTeam(b, team, emptySet(), null, budgetMs, checkCancel = checkCancel)
     val changes = r.changes.ifEmpty { r.options.filter { it.gain > 0.0 } }
     return changes.firstOrNull { c -> name != null && name in c.reason } ?: changes.firstOrNull()
 }

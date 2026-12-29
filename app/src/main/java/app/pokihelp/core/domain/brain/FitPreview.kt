@@ -27,8 +27,11 @@ data class FieldChange(
     val oldId: String? = null, val newId: String? = null, val cost: String? = null,
 )
 
-/** One Pokémon whose set would change: its slot, its name and each changed field. */
-data class MemberChange(val slot: Int, val name: String, val changes: List<FieldChange>)
+/**
+ * One Pokémon whose set would change: its slot, its name and each changed field. [gain]: what its new set adds to the score of the team
+ * with every change, against that team with its old set (null when it was not worked out).
+ */
+data class MemberChange(val slot: Int, val name: String, val changes: List<FieldChange>, val gain: Double? = null)
 
 /**
  * What Fit team or Fit whole team would do, shown before anything changes: the team as it is ([original]) and as proposed
@@ -110,7 +113,7 @@ fun fitPreview(brain: TeamBrain, original: List<TeamSlot>, proposed: List<TeamSl
     val members = changed.mapNotNull { i ->
         checkCancel()
         val fields = slotChanges(data, was[i], now[i]).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        MemberChange(i, nameOf(data, now[i]), explain(brain, now, i, was[i], fields, after, checkCancel))
+        MemberChange(i, nameOf(data, now[i]), explain(brain, now, i, was[i], fields, after, checkCancel), after.total - brain.score(now.toMutableList().also { it[i] = was[i] }).total)
     }
     val shown = members.mapTo(HashSet()) { it.slot }
     val unchanged = now.indices.filter { it !in shown && now[it].speciesId != null }.map { nameOf(data, now[it]) }
