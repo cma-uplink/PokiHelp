@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.ResultKind
 import androidx.activity.compose.LocalActivity
@@ -31,7 +35,6 @@ import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.LiveRankings
 import app.pokihelp.core.data.sprites.Missing
@@ -69,6 +72,7 @@ import kotlinx.coroutines.launch
 fun TeamEditorScreen(
     newestData: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
     onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
+    openOn: TeamTab? = null, // the tab a link asked for (Home's "Weak to …"); null: the team's own last one
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -92,6 +96,8 @@ fun TeamEditorScreen(
             }
         },
     )
+    var openedOn by rememberSaveable { mutableStateOf(false) } // once: a rotation or coming back keeps the tab picked since
+    LaunchedEffect(vm) { if (openOn != null && !openedOn) { openedOn = true; vm.onTab(openOn) } }
     SuggestionsForTeam(teamId)
     val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()

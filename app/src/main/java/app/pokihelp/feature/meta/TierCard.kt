@@ -130,8 +130,8 @@ object TierCardSpec {
     const val FRAME = 3
     const val TILE = 104 // a 96 px gen5 sprite at 1x, inside its frame
     const val TILE_GAP = 8
-    const val APP_ICON = 108
-    const val FOOTER_ICON = 72
+    const val APP_ICON = 96
+    const val FOOTER_ICON = 48
     val FOOTER = "Made with ${AppIdentity.APP_NAME}"
 }
 

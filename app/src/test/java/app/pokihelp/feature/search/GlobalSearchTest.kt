@@ -1,6 +1,7 @@
 package app.pokihelp.feature.search
 
 import app.pokihelp.RealData
+import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.domain.search
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.ui.Routes
@@ -38,9 +39,17 @@ class GlobalSearchTest {
 
     @Test fun `teams match by name`() {
         val teams = listOf(TeamListItem("a", "Rain team", emptyList()), TeamListItem("b", "Trick Room", emptyList()))
-        assertEquals(listOf("a"), matchTeams("rain", teams).map { it.id })
-        assertEquals(listOf("b"), matchTeams("trick", teams).map { it.id })
+        assertEquals(listOf("a"), matchTeams("rain", teams).map { it.team.id })
+        assertEquals(listOf("b"), matchTeams("trick", teams).map { it.team.id })
         assertTrue(matchTeams(" ", teams).isEmpty())
+    }
+
+    @Test fun `teams match by a Pokémon on them, after the ones with the name`() {
+        fun member(name: String) = TeamMember(name, "dragon", name)
+        val teams = listOf(TeamListItem("a", "Rain", listOf(member("Garchomp"), member("Gastly"))), TeamListItem("b", "Ga team", emptyList()), TeamListItem("c", "Sun", listOf(member("Empty slot"))))
+        assertEquals(listOf(FoundTeam(teams[1]), FoundTeam(teams[0], "Garchomp")), matchTeams("ga", teams))
+        assertTrue(matchTeams("garchmop", teams).none { it.has != null }) // a typo never claims a member
+        assertTrue(matchTeams("empty", teams).isEmpty())
     }
 
     @Test fun `train is found by what it holds`() {

@@ -124,6 +124,9 @@ fun seasonDatesProblem(start: LocalDate, end: LocalDate): String? = when {
     else -> null
 }
 
+/** "Wins 12 of 30": the first goal not done yet, null when there is none. */
+fun reminderGoal(season: Season, inSeason: List<MatchRecord>): String? = season.goals.map { goalProgress(it, season, inSeason) }.firstOrNull { !it.done }?.text
+
 /** "4 days left in Season Dec 2026: 12 wins to go." — the first goal not done yet. */
 fun reminderText(season: Season, inSeason: List<MatchRecord>, today: LocalDate): String {
     val left = ChronoUnit.DAYS.between(today, season.endDate)

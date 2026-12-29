@@ -96,7 +96,7 @@ class OwnSpritesTest {
         assertTrue(TestData.darkraiMega.isUpcoming)
         assertTrue(!TestData.darkraiMega.copy(status = "legal").isUpcoming)
         assertTrue(TestData.garchompMega.copy(id = "newmega", spriteId = "new-mega", status = "upcoming").isUpcoming)
-        val ui = File("src/main/java").walk().filter { it.extension == "kt" && "NotInChampionsNote(" in it.readText() && "isUpcoming" in it.readText() }.map { it.name }.toSet()
+        val ui = File("src/main/java").walk().filter { it.extension == "kt" && it.readText().let { t -> ("NotInChampionsNote(" in t || "Not in Champions yet" in t) && "isUpcoming" in t } }.map { it.name }.toSet()
         assertTrue("$ui", ui.containsAll(listOf("DetailTabs.kt", "SearchScreen.kt", "CalcPickers.kt", "SpriteViewer.kt")))
     }
 }

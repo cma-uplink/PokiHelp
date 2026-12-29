@@ -28,13 +28,25 @@ class FirstRunLogicTest {
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
     }
 
-    /** No count while the data loads, never "0 pictures"; the size joins only once measured. */
-    @Test fun offerLineHidesUntilThereIsACount() {
-        assertEquals(null, picturesOfferLine(null, null))
-        assertEquals(null, picturesOfferLine(0, 25))
-        assertEquals("1236 pictures", picturesOfferLine(1236, null))
-        assertEquals("1236 pictures · about 25 MB", picturesOfferLine(1236, 25))
-        assertEquals("1485 pictures · about 18 MB", picturesOfferLine(1485, OFFLINE_PICTURES_APPROX_MB)) // measured full pass
+    /** Back shows the question before; answering it goes on to the next one, and to the stored step once that is reached. */
+    @Test fun backGoesOneQuestionBack() {
+        assertEquals(null, stepBefore(FirstRunStep.FORMAT))
+        assertEquals(FirstRunStep.VIEW, stepBefore(FirstRunStep.PICTURES))
+        assertEquals(FirstRunStep.VIEW, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.PICTURES))
+        assertEquals(null, stepAfter(FirstRunStep.VIEW, stored = FirstRunStep.PICTURES))
+        assertEquals(null, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.FORMAT)) // not stored yet: the flags move it on
+    }
+
+    /** The sample rows come from the app's data; ranks and places only, and nothing is made up while the ranks load. */
+    @Test fun samplesAreRealAndNeverInvented() {
+        assertEquals(emptyList<DetailSample>(), detailSamples(null, null, null))
+        val data = app.pokihelp.TestData.data()
+        // The small test data has one of the two samples; the other is left out, not made up.
+        val bare = detailSamples(data, null, null)
+        assertEquals(listOf("Garchomp"), bare.map { it.name })
+        assertEquals(listOf(108, 130, 95, 80, 85, 102), bare[0].stats)
+        assertEquals(listOf(null), bare.map { it.rank })
+        assertEquals(listOf(null), bare.map { it.item })
     }
 
     @Test fun updateIsUpgrade() {

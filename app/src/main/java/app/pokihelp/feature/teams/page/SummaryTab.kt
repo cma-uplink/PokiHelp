@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import androidx.compose.runtime.produceState
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
@@ -73,10 +75,8 @@ import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.components.statusIcon
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
@@ -145,7 +145,7 @@ internal fun SummaryTab(
         if (showGaps || showFit) BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side = maxWidth >= SUMMARY_PAIR_MIN * LocalDensity.current.fontScale
             val gapsButton: @Composable (Modifier) -> Unit = { m ->
-                PixelButton(GAPS_BUTTON, { gaps = true }, m, style = if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
+                PixelButton(GAPS_BUTTON, { gaps = true }, m.tourSpot(TourSpot.CheckGaps), style = if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
             }
             // Always secondary: Check gaps is the one gold action when there is one. While it runs, the same place stops it.
             val fitButton: @Composable (Modifier) -> Unit = { m ->

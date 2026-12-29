@@ -33,7 +33,9 @@ Everywhere else the app's own rules and limits stay (list below).
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
 | 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
-| 2 to 13 | Batches 1 to 12 | not started |
+| 2 | Batch 1, Home | built, review findings being fixed (branch design-b1) |
+| 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
+| 4 to 13 | Batches 3 to 12 | in work in their own branches design-b3, b4, b5, b9, b11, b12; 6, 7, 8 and 10 not started |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
@@ -114,37 +116,71 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| H1 | H1-home | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Battle row and last calc row together; today one row only. Taps go to Defense and Threats. Percent with change needs Smogon data. | no |
-| H1 | H1-home-font-1.3 | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same changes as H1; tools already fall to two columns at large text. | no |
-| H1 | H1-home-tablet | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt, ui/PokiHelpAppUi.kt | change | Rail exists; Home is one capped column today, the two panes that scroll separately are a new layout. | no |
-| H1a | H1a-home-no-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same text and three buttons; mascot 74 instead of 48 and a new card layout. | no |
-| H1b | H1b-home-one-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | restyle | State and text exist: no open weakness, answers all top threats. | no |
-| H1c | H1c-home-loading | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Today one six-line skeleton card and no tools; design draws tools at once and shaped skeletons after 200 ms. | no |
-| H1d | H1d-home-teams-error | feature/home/HomeScreen.kt, feature/home/HomeViewModel.kt | needs logic | Error state exists without retry; "Try again" needs a reload of the team store from Home. | no |
-| H1e | H1e-home-offline | feature/home/HomeScreen.kt, core/designsystem/Online.kt | new | No offline line on Home; rememberOnline and the data date exist. Hide the update card while offline. | no |
-| H2 | H2-whats-new | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Notes have no New, Better, Fixed groups and no version dates; the parser ends a release at any other heading. | no |
-| H2a | H2a-whats-new-version-open | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Older versions open all together today; opening one is simple, but its groups and date do not exist. | no |
-| H2b | H2b-whats-new-no-notes | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | change | Text differs; a version without notes shows the newest notes today, so this state rarely appears. Dates are missing. | no |
-| H3 | H3-format | ui/PokiHelpAppUi.kt, feature/regulation/RegulationLogic.kt | change | Bottom sheet becomes a pop-up; regulation dates exist but are not shown here, and an end date can be missing. | no |
-| H4 | H4-search | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | change | Tips differ; app keeps 8 recent searches and also shows a Recent Pokémon shelf that the board lacks. | no |
-| H4a | H4a-search-results | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt, feature/dex/DexViewModel.kt | needs logic | Teams match by name only, not by member; "Show all" opens only the Pokémon tab; three-row limit and usage order missing. | no |
-| H4b | H4b-search-nothing | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | restyle | Same state and text. | no |
-| H5a | H5a-first-run-format | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | "Continue" becomes "Next", cards get pictures, and Back goes one step back instead of accepting the answer. | no |
-| H5b | H5b-first-run-detail | feature/firstrun/ViewChoiceScreen.kt, feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | Previews get items, usage and change as fixed samples; pictures are not downloaded yet at this point. | no |
-| H5c | H5c-first-run-pictures | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | App measured 18 MB and shows the picture count; board says 16 MB. "Later" loses "Wi-Fi only". | no |
-| H6a | H6a-tour-best-6 | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Tap on the lit control means Next; today the overlay swallows taps. The place line and step squares go away. | no |
-| H6b | H6b-tour-check-gaps | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | needs logic | Card points at the Teams tab today; design opens a team page and lights the real button, which the tour cannot do. | no |
-| H6c | H6c-tour-calc | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Same step; text, tap behaviour and the missing Skip on the last card differ. | no |
-| H7a | H7a-update-available | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/UpdatePrompt.kt | change | Later asks again after 3 days, not once per version; five notes instead of three; no New group; mascot goes away. | no |
-| H7b | H7b-update-downloading | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/ApkUpdater.kt | needs logic | Dialog exists; the progress notification while hidden does not. Seconds left and the walking mascot go away. | no |
-| H7c | H7c-update-ready | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | State exists. | no |
-| H7d | H7d-update-permission | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | State exists and installing already continues by itself after permission. | no |
-| H7e | H7e-update-failed | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | change | App shows the exact reason, Later, Skip, and a version with only "Release page"; the board has fewer parts. | no |
-| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | Two extra paragraphs go away. Report opens a GitHub issue today; the handoff says the mail app. | no |
-| H9a | H9a-launch | ../../../res/values/themes.xml, ../../../res/drawable | change | Splash shows another picture today; the orb at 128 replaces it. | no |
-| H9b | H9b-app-icon | ../../../res/drawable/ic_launcher_background.xml, ../../../res/mipmap-anydpi-v26/ic_launcher.xml | restyle | Adaptive and monochrome layers exist; the background is dark green now instead of navy. | no |
-| H9c | H9c-widget | widget/MetaNowWidget.kt, widget/WidgetLogic.kt | needs logic | Changes per Pokémon, five columns, a 4 by 1 size and new taps are missing; the obligatory credit is not drawn. | no |
-| H9d | H9d-notifications | core/notify/NotifyRun.kt, core/notify/Notifier.kt, feature/ranked/SeasonReminderReceiver.kt | change | All six kinds exist; titles and texts differ. Watchlist speaks in rank places, because live data has no percentages. | no |
+| H1 | H1-home | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Movers show the rank and the places moved; a percent only with labelled Smogon data. The credit keeps its full wording, so it takes two lines. In the app the mascot stands in the header of the first team card, about 58 dp wide, and once per start a bubble lies over the sprites for 4 seconds; the card is as high as drawn. The mascot goes at large text. | yes |
+| H1 | H1-home-font-1.3 | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | The grade letter keeps its size at large text. | yes |
+| H1 | H1-home-tablet | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt, ui/PokiHelpAppUi.kt | change | A row opens its page full width beside the rail, not in the right pane. | yes |
+| H1a | H1a-home-no-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same; the mascot is drawn at a whole pixel scale, 64 dp in its 74 dp box. | yes |
+| H1b | H1b-home-one-team | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | restyle | Same, the mascot too. | yes |
+| H1c | H1c-home-loading | feature/home/HomeScreen.kt, feature/home/HomeCards.kt, feature/home/HomeLogic.kt | change | Same. The blocks fade between full and 55% strength; at full strength they match. | yes |
+| H1d | H1d-home-teams-error | feature/home/HomeScreen.kt, feature/home/HomeViewModel.kt | needs logic | Same. "Try again" reads the team store again. | yes |
+| H1e | H1e-home-offline | feature/home/HomeScreen.kt, core/designsystem/Online.kt | new | Same. | yes |
+| H2 | H2-whats-new | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | "Send feedback" stays as a link at the end of the sheet, so the sheet is taller. | yes |
+| H2a | H2a-whats-new-version-open | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | needs logic | Same as H2. | yes |
+| H2b | H2b-whats-new-no-notes | feature/home/WhatsNewSheet.kt, core/data/Changelog.kt | change | Same as H2. | yes |
+| H3 | H3-format | ui/PokiHelpAppUi.kt, feature/regulation/RegulationLogic.kt | change | The page behind follows H1. The dates come from the data and are left out when it has none. | yes |
+| H4 | H4-search | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | change | Recent Pokémon stays, under the tips. | yes |
+| H4a | H4a-search-results | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt, feature/dex/DexViewModel.kt | needs logic | The value is the live rank, not a percent. "Show all" for moves, abilities, items, tools and teams opens the rest in place. Descriptions are the app's own, longer ones, on up to two lines. | yes |
+| H4b | H4b-search-nothing | feature/search/SearchScreen.kt, feature/search/GlobalSearch.kt, feature/dex/SearchUi.kt | restyle | Same; mascot 64 dp. | yes |
+| H5a | H5a-first-run-format | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | Same; mascot 64 dp. | yes |
+| H5b | H5b-first-run-detail | feature/firstrun/ViewChoiceScreen.kt, feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | The samples show rank and places instead of percent. | yes |
+| H5c | H5c-first-run-pictures | feature/firstrun/FirstRunScreens.kt, feature/firstrun/FirstRunLogic.kt | change | 18 MB, the measured size, where the board has 16 MB. | yes |
+| H6a | H6a-tour-best-6 | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | The card stands about 2 dp lower. With a team saved there is no Best 6 button on Home, so the card points at "All tools". | yes |
+| H6b | H6b-tour-check-gaps | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | needs logic | The page behind belongs to the team batch. | yes |
+| H6c | H6c-tour-calc | feature/firstrun/FirstRunTour.kt, feature/firstrun/TourLogic.kt | change | Same as drawn, the card about 1 dp lower. | yes |
+| H7a | H7a-update-available | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/UpdatePrompt.kt | change | "Later" stays 3 days (owner's rule). | yes |
+| H7b | H7b-update-downloading | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt, core/data/update/ApkUpdater.kt | needs logic | Same; no time left any more. While hidden, a silent notification shows the progress. | yes |
+| H7c | H7c-update-ready | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. The step "Installing" has no board and stays. | yes |
+| H7d | H7d-update-permission | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. | yes |
+| H7e | H7e-update-failed | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | change | The exact reason stays above "Your version still works". Without a retry only a gold "Release page" is shown. | yes |
+| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | "Report bug" first says what the log holds and who sends it (a second step, until page S6 exists), then opens the prepared GitHub issue (owner's rule), not mail. | yes |
+| H9a | H9a-launch | ../../../res/values/themes.xml, ../../../res/drawable | change | Same drawing as the app icon. | yes |
+| H9b | H9b-app-icon | ../../../res/drawable/ic_launcher_background.xml, ../../../res/mipmap-anydpi-v26/ic_launcher.xml | restyle | Text and picture of H9b disagree: the text says orb 72 of 108, the picture draws it at 48 of the 72 a launcher shows. The app follows the picture, because it is what the owner saw. Compared in app/build/boards/icon-compare.png, not on a phone. | yes |
+| H9c | H9c-widget | widget/MetaNowWidget.kt, widget/WidgetLogic.kt | needs logic | The credit line stays, so the pictures stand higher. Changes are places. The loading picture is one layout for both sizes: at 4 × 1 the blocks are smaller with the bar under them, and a grey bar stands for the format, which is not known yet. | yes |
+| H9d | H9d-notifications | core/notify/NotifyRun.kt, core/notify/Notifier.kt, feature/ranked/SeasonReminderReceiver.kt | change | Texts done and tested, with the small orb of the board; Android draws the notification itself, so there is no picture to compare. | no |
+
+### Batch 1: differences and notes
+
+Compared: 30 of 31. H9d has no picture of its own.
+
+General
+- The mascot is always drawn at a whole pixel scale: 64 dp where a board has 74 dp. In dark mode it has a grey outline.
+- Live data has ranks and places only, so every percent of a board is a rank or places in the app.
+
+Kept, on no board
+- The mascot in the header of the first team card on Home. The board tests leave it out; extra pictures show it (H1-home-mascot, H1b-home-one-team-mascot, also at 1.3x and 320 dp).
+- "Back to" the last Pokémon on Home, when there is neither a battle nor a calculation to go back to.
+- The winner's record and "Copy team": on the tournament page, one tap from Home.
+- Search: recent Pokémon, the filter chips, "Open in Dex" and "Pokémon with" an ability.
+- Updates: the installing step and the exact reason of a failure. The cross on a failure means "Later".
+- "Send feedback": at the end of What's new.
+
+Gone
+- The walking mascot in the update pop-up, the format question as a bottom sheet, the time left of a download, the names in the widget (still spoken).
+
+Widget and notifications
+- A tap on an old date in the widget loads new data there ("Loading…" while it does). A fresh date opens Data status, as before; anywhere else opens Movers.
+- A taller widget shows more rows of five. Some launchers round its corners.
+- A watchlist alert and the widget open Meta on Movers.
+
+For other batches
+- `HideBottomBar()` (ui/PokiHelpAppUi.kt) hides the bar on a full page. The slot editor uses it; the foe set page of the Damage tab does not yet.
+- "Show all" in Search can open the Dex lists once batch 2 is merged.
+- `CrashReportStep` (core/crash/CrashNotice.kt) stands in for page S6: `onReport` in `CrashNoticeHost` is the one place to change once that page exists.
+- Search opens a move with the Dex's sheet; batch 2 makes its own callable from there.
+- The share cards carry the new app icon at one or two pixels a cell; the V7 boards draw a small orb: batch 8.
+
+Not checked
+- Nothing was run on a device or emulator: the launch picture on a real start, the widget in a launcher, real notifications and a real update.
 
 ## 2. Dex, lists, filters (31)
 

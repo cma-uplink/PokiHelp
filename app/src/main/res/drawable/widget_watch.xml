@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyphs.watch. White: the widget tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="4dp"
+    android:height="9dp"
+    android:viewportWidth="4"
+    android:viewportHeight="9">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,0h4v1h-4zM0,1h4v1h-4zM0,2h4v1h-4zM0,3h4v1h-4zM1,4h2v1h-2zM1,5h2v1h-2zM1,7h2v1h-2zM1,8h2v1h-2z" />
+</vector>

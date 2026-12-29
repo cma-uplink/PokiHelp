@@ -159,6 +159,8 @@ class SeasonsTest {
         val today = LocalDate.parse("2026-12-27")
         val s = dec.copy(goals = listOf(Goal("a", GoalKind.MATCHES, 1), Goal("b", GoalKind.WINS, 13)), reminder = true)
         assertEquals("4 days left in Season Dec 2026: 12 wins to go.", reminderText(s, listOf(m(MatchResult.WIN, "2026-12-02")), today))
+        assertEquals("Wins 1 of 13", reminderGoal(s, listOf(m(MatchResult.WIN, "2026-12-02"))))
+        assertNull(reminderGoal(dec, emptyList()))
         assertEquals("Last day of Season Dec 2026.", reminderText(dec, emptyList(), LocalDate.parse("2026-12-31")))
         assertEquals("4 days left in Season Dec 2026: every goal done.", reminderText(s.copy(goals = s.goals.take(1)), listOf(m(MatchResult.WIN, "2026-12-02")), today))
         assertEquals(s, reminderSeason(listOf(s), today))

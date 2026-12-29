@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,6 +136,7 @@ fun MetaScreen(
     onOpenCounters: (threat: String, team: String) -> Unit,
     onPlanAgainst: (foe: String) -> Unit = {}, // Teams: "Plan against this team", a [foeKey] for the battle planner
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Meta tab tapped again
+    moversAsked: MutableState<Boolean>? = null, // the widget and the watchlist alerts open Movers; read once
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -178,6 +180,7 @@ fun MetaScreen(
     val writing by vm.writing.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(0) }
+    if (moversAsked?.value == true) LaunchedEffect(Unit) { tab = META_TABS.indexOf("Movers"); moversAsked.value = false }
     // Item 33: kept here, next to the tab, so the Usage search survives a visit to another tab.
     var usageQuery by rememberSaveable { mutableStateOf("") }
     // Wisp idea 9: List or Tiers, kept here for the same reason.

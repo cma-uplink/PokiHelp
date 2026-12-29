@@ -70,7 +70,8 @@ object SeasonReminders {
 
     fun canNotify(context: Context) = Notifier.canNotify(context)
 
-    internal fun post(context: Context, text: String) {
+    /** [line]: the goal in short; [text]: the days left and what is still to do, when the notification is opened. */
+    internal fun post(context: Context, line: String, text: String) {
         if (!canNotify(context)) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         // A weekly nudge: low importance, no sound or buzz.
@@ -84,8 +85,8 @@ object SeasonReminders {
         val n = NotificationCompat.Builder(context, SEASON_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_season)
             .setContentTitle("Season goals")
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentText(line)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (line == text) text else "$line\n$text"))
             .setSilent(true)
             .setContentIntent(open)
             .setAutoCancel(true)
@@ -106,7 +107,11 @@ class SeasonAlarmReceiver : BroadcastReceiver() {
                 plan.post?.let { s ->
                     // An unreadable match log posts nothing: "30 wins to go" from zero matches would be wrong.
                     val log = runCatching { MatchLogStore(app.matchesDataStore).state.first() }.getOrNull()?.takeIf { !it.error }
-                    if (log != null) SeasonReminders.post(app, reminderText(s, seasonMatches(s, log.matches, ZoneId.systemDefault()), today))
+                    if (log != null) {
+                        val played = seasonMatches(s, log.matches, ZoneId.systemDefault())
+                        val text = reminderText(s, played, today)
+                        SeasonReminders.post(app, reminderGoal(s, played) ?: text, text)
+                    }
                 }
                 SeasonReminders.setArmed(app, plan.arm)
             } finally {

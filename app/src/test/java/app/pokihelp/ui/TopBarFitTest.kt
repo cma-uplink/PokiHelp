@@ -54,7 +54,7 @@ class TopBarFitTest {
             for ((i, t) in tabs.withIndex()) {
                 // The title may step down to 16sp when room is short, so the bar is checked with that width.
                 val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(BarTab.entries[i]).size, chevron, scale > LargeTextFrom)
-                assertTrue("$t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
+                assertTrue("$t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.spare(scale > LargeTextFrom) <= width)
             }
         }
     }
@@ -75,7 +75,7 @@ class TopBarFitTest {
             val (text, chevron) = pillFor(BattleFormat.DOUBLES, "M-D", pad(width), width.toFloat(), topBarSpecs(tabs, back) { title(it, scale) }, scale > LargeTextFrom) { label(it, scale) }
             val t = tabs[back.ordinal]
             val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(back, pushed = true).size + 1, chevron, scale > LargeTextFrom)
-            assertTrue("pushed $t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
+            assertTrue("pushed $t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.spare(scale > LargeTextFrom) <= width)
         }
     }
 

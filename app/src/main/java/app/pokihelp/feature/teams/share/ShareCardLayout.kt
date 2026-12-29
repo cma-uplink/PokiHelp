@@ -138,8 +138,8 @@ object CardSpec {
     const val ICON = 32 // a 32-grid item icon at 1x
     const val GLYPH = 24 // type and category art on their 24 grid at 1x
     const val SHINY = 32 // the 16-grid shiny mark at 2x
-    const val APP_ICON = 108 // the Data orb icon's 36 cells at 3 px
-    const val FOOTER_ICON = 72 // the same at 2 px
+    const val APP_ICON = 96 // the Data orb icon's 48 cells at 2 px
+    const val FOOTER_ICON = 48 // the same at 1 px
     const val CHIP_H = 36
     const val PILL_H = 44
     const val PILL_GAP = 8

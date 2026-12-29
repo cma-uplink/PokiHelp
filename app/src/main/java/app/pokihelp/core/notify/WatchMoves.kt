@@ -9,6 +9,8 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.IsoFields
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Places among species both days list, so a data update that adds species never pushes the others down. */
 const val WATCH_MIN_PLACES = 3
@@ -50,16 +52,18 @@ fun dailyWatchMoves(
         .sortedWith(compareBy({ -kotlin.math.abs(it.places) }, { it.id }))
 }
 
-/** "Garchomp up 4 places, Rillaboom down 3 and 1 more": up to [WATCH_MAX_NAMES] names. */
-fun watchText(moves: List<WatchMove>, nameOf: (String) -> String): String {
-    val shown = moves.take(WATCH_MAX_NAMES)
-    val parts = shown.mapIndexed { i, m ->
-        val way = if (m.places > 0) "up" else "down"
-        "${nameOf(m.id)} $way ${kotlin.math.abs(m.places)}" + if (i == 0) " places" else ""
-    }
-    val more = moves.size - shown.size
-    return parts.joinToString(", ") + if (more > 0) " and $more more" else ""
+/** The biggest move, whose Pokémon the title names, as "#4, up 4 places", then the next ones: "#4, up 4 places · Rillaboom −3 · 1 more". Live data has ranks only, so never a percentage. */
+fun watchText(moves: List<WatchMove>, ranks: Map<String, Int>, nameOf: (String) -> String): String {
+    val first = moves.first()
+    val n = kotlin.math.abs(first.places)
+    val lead = listOfNotNull(ranks[first.id]?.let { "#$it" }, "${if (first.places > 0) "up" else "down"} $n ${if (n == 1) "place" else "places"}").joinToString(", ")
+    val next = moves.drop(1).take(WATCH_MAX_NAMES - 1).map { "${nameOf(it.id)} ${signedPlaces(it.places)}" }
+    val more = moves.size - 1 - next.size
+    return (listOf(lead) + next + listOfNotNull(if (more > 0) "$more more" else null)).joinToString(" · ")
 }
+
+/** "+4" or "−3". */
+private fun signedPlaces(places: Int) = if (places < 0) "−${-places}" else "+$places"
 
 /** ISO week text such as "2026-W52", the key of the once-a-week summary. */
 fun isoWeek(now: ZonedDateTime): String =
@@ -75,12 +79,13 @@ fun weeklyDue(now: ZonedDateTime, lastSentWeek: String?): Boolean {
     return isoWeek(now) > lastSentWeek
 }
 
-/** "Rising: A, B, C. Falling: D." from live mover rows (top [perKind] each); null when neither list has a row. */
-fun weeklySummary(rows: List<MoverRow>, nameOf: (String) -> String, perKind: Int = 3): String? {
-    fun names(kind: Mover) = rows.filter { it.kind == kind }.take(perKind).map { nameOf(it.mon.id) }
-    val parts = listOf("Rising" to names(Mover.RISING), "Falling" to names(Mover.FALLING)).filter { it.second.isNotEmpty() }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ") { (label, n) -> "$label: ${n.joinToString(", ")}." }
-}
+/** "Kingambit +4 · Sneasler +3 · Rillaboom −3" from live mover rows: the top [perKind] up, then down; null when neither list has a row. */
+fun weeklySummary(rows: List<MoverRow>, nameOf: (String) -> String, perKind: Int = 3): String? =
+    listOf(Mover.RISING, Mover.FALLING).flatMap { kind -> rows.filter { it.kind == kind }.take(perKind) }.takeIf { it.isNotEmpty() }
+        ?.joinToString(" · ") { r -> "${nameOf(r.mon.id)} ${if (r.places) signedPlaces(r.delta.roundToInt()) else shareChange(r.delta)}" }
+
+/** A Smogon change in share points: "+6.8". */
+private fun shareChange(delta: Double): String = "%+.1f".format(Locale.US, delta * 100).replace('-', '−')
 
 /** Favourites plus every species on a saved team. */
 fun watchedSet(favourites: Set<String>, teams: List<Team>): Set<String> =

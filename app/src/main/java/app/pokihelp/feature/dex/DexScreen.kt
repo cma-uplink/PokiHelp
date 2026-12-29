@@ -457,6 +457,3 @@ private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme =
 @Preview(showBackground = true, widthDp = 411) @Composable private fun DexTwoFilters() = PreviewDex(false, DexFilters(pokemonTypes = listOf("Fire", "Water"), ownedOnly = true, query = "spe>100"))
 @Preview(showBackground = true) @Composable private fun DexAbilitiesLight() = PreviewDex(false, DexFilters(tab = DexTab.ABILITIES))
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexItemsDark() = PreviewDex(true, DexFilters(tab = DexTab.ITEMS, query = "zzz"))
-@Preview(showBackground = true) @Composable private fun MoveSheetLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { MoveSheet(previewDetailData.movesById.getValue("earthquake"), legalLearners(previewDetailData, "earthquake"), onOpen = {}) }
-}
