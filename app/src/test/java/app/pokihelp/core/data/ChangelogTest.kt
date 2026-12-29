@@ -46,7 +46,7 @@ class ChangelogTest {
     }
 
     @Test fun windowsLineEndsAndEmptyTextParse() {
-        assertEquals(listOf(Release("1.0.0", listOf("A", "B"))), parseChangelog("## 1.0.0\r\n\r\n- A\r\n- B\r\n"))
+        assertEquals(listOf(Release("1.0.0", listOf(NoteGroup(null, listOf("A", "B"))))), parseChangelog("## 1.0.0\r\n\r\n- A\r\n- B\r\n"))
         assertEquals(emptyList<Release>(), parseChangelog(""))
         assertEquals(emptyList<Release>(), parseChangelog("just words\n- a bullet with no release"))
     }
@@ -61,11 +61,24 @@ class ChangelogTest {
         assertEquals(releases.drop(1), older)
     }
 
-    @Test fun notesForPicksTheVersionElseTheNewest() {
+    @Test fun notesForPicksTheVersionAndTheOlderOnes() {
         val r = parseChangelog(sample)
         assertEquals("0.28.1" to listOf("0.27.0"), notesFor(r, "0.28.1").let { (c, o) -> c?.version to o.map { it.version } })
-        assertEquals("0.29.0" to listOf("0.28.1", "0.27.0"), notesFor(r, "9.9.9").let { (c, o) -> c?.version to o.map { it.version } })
+        assertEquals(null to listOf("0.29.0", "0.28.1", "0.27.0"), notesFor(r, "9.9.9").let { (c, o) -> c?.version to o.map { it.version } })
+        assertEquals(null to listOf("0.28.1", "0.27.0"), notesFor(r, "0.28.5").let { (c, o) -> c?.version to o.map { it.version } }) // no notes: never another version's as its own
         assertEquals(null to emptyList<Release>(), notesFor(emptyList(), "1.0.0"))
+    }
+
+    @Test fun aReleaseCanHaveADayAndGroups() {
+        val r = parseChangelog("## 0.51.0 (2026-12-28)\n- Loose note.\n### New\n- A\n### Empty\n### Fixed\n- B\n  goes on\n## 0.50.0\n- C")
+        assertEquals(listOf("0.51.0" to "2026-12-28", "0.50.0" to null), r.map { it.version to it.date })
+        assertEquals(listOf(NoteGroup(null, listOf("Loose note.")), NoteGroup("New", listOf("A")), NoteGroup("Fixed", listOf("B goes on"))), r[0].groups)
+        assertEquals(listOf("Loose note.", "A", "B goes on"), r[0].lines)
+    }
+
+    @Test fun aNewerVersionsNotesReadTheSameWay() {
+        assertEquals(Release("0.52.0", listOf(NoteGroup("New", listOf("A")), NoteGroup("Fixed", listOf("B")))), parseReleaseNotes("0.52.0", "## New\r\n- A\r\n\r\n### Fixed\r\n- B"))
+        assertEquals(Release("0.52.0", emptyList()), parseReleaseNotes("0.52.0", ""))
     }
 
     @Test fun versionsCompareByNumberNotText() {

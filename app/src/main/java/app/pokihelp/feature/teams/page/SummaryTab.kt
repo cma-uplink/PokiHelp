@@ -6,19 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
-import androidx.compose.runtime.produceState
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
-import app.pokihelp.core.domain.brain.GamePlan
-import app.pokihelp.core.domain.brain.Invite
-import app.pokihelp.core.domain.brain.Invites
-import app.pokihelp.core.domain.brain.gamePlan
-import app.pokihelp.core.domain.brain.invites
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import app.pokihelp.feature.teams.teamLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +30,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -56,6 +45,7 @@ import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -73,16 +63,21 @@ import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.components.statusIcon
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.domain.brain.CheckKind
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.domain.brain.Invite
+import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.brain.invites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.SourceLine
@@ -96,9 +91,14 @@ import app.pokihelp.feature.teams.brainui.ExpandHeader
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.brainui.rememberEditorBrain
 import app.pokihelp.feature.teams.megaInfo
+import app.pokihelp.feature.teams.teamLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * The grade, what the other tabs found, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -145,7 +145,7 @@ internal fun SummaryTab(
         if (showGaps || showFit) BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side = maxWidth >= SUMMARY_PAIR_MIN * LocalDensity.current.fontScale
             val gapsButton: @Composable (Modifier) -> Unit = { m ->
-                PixelButton(GAPS_BUTTON, { gaps = true }, m, style = if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
+                PixelButton(GAPS_BUTTON, { gaps = true }, m.tourSpot(TourSpot.CheckGaps), style = if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
             }
             // Always secondary: Check gaps is the one gold action when there is one. While it runs, the same place stops it.
             val fitButton: @Composable (Modifier) -> Unit = { m ->

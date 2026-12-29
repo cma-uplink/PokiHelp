@@ -1,7 +1,5 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +11,13 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
@@ -29,23 +31,23 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.LiveRankings
+import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.sprites.Missing
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
-import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.PickerSources
 import app.pokihelp.feature.teams.page.TeamBar
@@ -53,6 +55,7 @@ import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
@@ -69,6 +72,7 @@ import kotlinx.coroutines.launch
 fun TeamEditorScreen(
     newestData: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
     onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
+    openOn: TeamTab? = null, // the tab a link asked for (Home's "Weak to …"); null: the team's own last one
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -92,6 +96,8 @@ fun TeamEditorScreen(
             }
         },
     )
+    var openedOn by rememberSaveable { mutableStateOf(false) } // once: a rotation or coming back keeps the tab picked since
+    LaunchedEffect(vm) { if (openOn != null && !openedOn) { openedOn = true; vm.onTab(openOn) } }
     SuggestionsForTeam(teamId)
     val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()

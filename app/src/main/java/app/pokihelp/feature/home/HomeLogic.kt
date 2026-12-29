@@ -1,35 +1,37 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.LiveMovers
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
-import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.feature.meta.UsageRow
-import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.meta.buildMetaState
-import app.pokihelp.feature.meta.liveMoverSections
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.liveHeaderText
+import app.pokihelp.feature.meta.liveMoverSections
 import app.pokihelp.feature.meta.shownTeams
 import app.pokihelp.feature.meta.usageRows
+import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.Season
@@ -39,22 +41,22 @@ import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.feature.ranked.seasonMatches
 import app.pokihelp.feature.ranked.winLoss
 import app.pokihelp.feature.teams.ThreatLevel
-import app.pokihelp.feature.teams.page.AnalysisInput
-import app.pokihelp.feature.teams.page.Foes
-import app.pokihelp.feature.teams.page.foesLabel
-import app.pokihelp.feature.teams.page.threatsPart
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.TypeCoverage
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.gradeView
+import app.pokihelp.feature.teams.page.AnalysisInput
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.foesLabel
+import app.pokihelp.feature.teams.page.threatsPart
 import app.pokihelp.feature.teams.teamDefenders
 import app.pokihelp.feature.teams.teamDefense
 import app.pokihelp.feature.tracker.TrackerSession
 import app.pokihelp.feature.tracker.TrackerStage
 import app.pokihelp.ui.Routes
-import kotlin.coroutines.cancellation.CancellationException
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 
 /** Teams Home pages through; with more than this, the last page leads to all of them. */
@@ -88,6 +90,8 @@ data class Attention(val text: String, val route: String)
 data class TeamGlance(
     val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null,
     val top: Int = 0, val liveDate: String? = null, val usageLabel: String? = null,
+    /** The slots weak to the first type of the weak-spot line, marked on the card; empty when that line is not shown. */
+    val weakSlots: Set<Int> = emptySet(),
 )
 
 /** Where a glance's threats come from, so the card puts the right source line under the team (the live credit is only for live data). */
@@ -108,23 +112,30 @@ const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check
 internal const val MAX_OPEN_TYPES = 3
 
 /**
- * Every weak spot in one line, worst first: one type "Open to Ice (2 of 5)" ([filled] Pokémon on the team), several with one
- * count "Open to Ground, Rock (2 each)", else "Open to Rock (3), Ice (2)"; past [MAX_OPEN_TYPES] types, "+N more". Null when there is none.
+ * Every weak spot in one line, worst first: one type "Weak to Rock: 2 of 6" ([filled] Pokémon on the team), several with one
+ * count "Weak to Ground, Rock: 2 each", else "Weak to Rock: 3, Ice: 2"; past [MAX_OPEN_TYPES] types, "+N more". Null when there is none.
  */
-fun openToLine(weak: List<TypeCoverage>, filled: Int): String? {
+fun weakToLine(weak: List<TypeCoverage>, filled: Int): String? {
     if (weak.isEmpty()) return null
     val shown = weak.take(MAX_OPEN_TYPES)
     val more = (weak.size - shown.size).takeIf { it > 0 }?.let { " +$it more" }.orEmpty()
     val names = when {
-        shown.size == 1 -> "${shown[0].type} (${shown[0].weak} of $filled)"
-        shown.map { it.weak }.distinct().size == 1 -> shown.joinToString { it.type } + " (${shown[0].weak} each)"
-        else -> shown.joinToString { "${it.type} (${it.weak})" }
+        shown.size == 1 -> "${shown[0].type}: ${shown[0].weak} of $filled"
+        shown.map { it.weak }.distinct().size == 1 -> shown.joinToString { it.type } + ": ${shown[0].weak} each"
+        else -> shown.joinToString { "${it.type}: ${it.weak}" }
     }
-    return "Open to $names$more"
+    return "Weak to $names$more"
 }
 
+/** The team's weak spots, the ones half the team or more is weak to first; [defense] comes worst first. */
+private fun weakSpots(defense: List<TypeCoverage>): List<TypeCoverage> = defense.filter { it.weakSpot }.partition { it.weak * 2 >= TEAM_SIZE }.let { (big, small) -> big + small }
+
+/** The slots of [slots] whose Pokémon is weak to [type], counted as the team's defense is (types and ability). */
+internal fun slotsWeakTo(data: GameData, slots: List<TeamSlot>, type: String): Set<Int> =
+    slots.indices.filterTo(LinkedHashSet()) { i -> teamDefense(data.typeChart, teamDefenders(data, listOf(slots[i]))).any { it.type == type && it.weak > 0 } }
+
 /**
- * At most [MAX_ATTENTION] lines, worst first: the team's weak spots merged into one "Open to …" line (first when half the team
+ * At most [MAX_ATTENTION] lines, worst first: the team's weak spots merged into one "Weak to …" line (first when half the team
  * or more is weak to one of them), the most used Pokémon nobody beats, empty slots, then further unanswered threats.
  * [defense] and [unanswered] come worst first.
  */
@@ -132,12 +143,11 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
     val empty = TEAM_SIZE - filled
     val slots = Attention(if (empty == 1) "1 slot empty" else "$empty slots empty", Routes.team(teamId)).takeIf { empty > 0 }
     if (filled == 0) return listOfNotNull(slots)
-    val (big, small) = defense.filter { it.weakSpot }.partition { it.weak * 2 >= TEAM_SIZE }
-    val weak = big + small
-    // One line for every weak spot; it opens the Defense view of the worst one.
-    val open = openToLine(weak, filled)?.let { Attention(it, Routes.weakness(teamId, weak.first().type)) }
-    val threats = unanswered.map { Attention("No answer to ${displayName(it)}", Routes.counters(it.id, teamId)) }
-    val lead = if (big.isNotEmpty()) listOfNotNull(open, threats.firstOrNull(), slots) else listOfNotNull(threats.firstOrNull(), slots, open)
+    val weak = weakSpots(defense)
+    // One line for every weak spot; it opens the team's Defense tab, a foe without an answer the Threats tab.
+    val open = weakToLine(weak, filled)?.let { Attention(it, Routes.team(teamId, TeamTab.DEFENSE)) }
+    val threats = unanswered.map { Attention("No answer to ${displayName(it)}", Routes.team(teamId, TeamTab.THREATS)) }
+    val lead = if (weak.any { it.weak * 2 >= TEAM_SIZE }) listOfNotNull(open, threats.firstOrNull(), slots) else listOfNotNull(threats.firstOrNull(), slots, open)
     return (lead + threats.drop(1)).take(MAX_ATTENTION)
 }
 
@@ -172,36 +182,45 @@ fun teamGlance(
     val score = try { brain.score(team.slots, checkCancel) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
     val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }
+    val defense = teamDefense(data.typeChart, teamDefenders(data, team.slots))
+    val lines = attentionLines(team.id, filled, defense, unanswered)
+    val worst = weakSpots(defense).firstOrNull()?.type?.takeIf { lines.any { l -> l.text.startsWith("Weak to ") } }
     return TeamGlance(
-        score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source,
+        score?.let(::gradeView), lines, if (threats.isEmpty()) FINE_UNCHECKED else FINE, source,
         sourceUrl = BATTLE_DATA_SITE.takeIf { updated != null && source != null },
         top = threats.size, liveDate = updated?.let { dateText(it) }, usageLabel = label,
+        weakSlots = worst?.let { slotsWeakTo(data, team.slots, it) }.orEmpty(),
     )
 }
 
 enum class PickUpKind { BATTLE, CALC, POKEMON }
 
-/** "Pick up where you left off". [wordings]: longest first, the card shows the first that fits one line; [species]: the Pokémon's sprite. */
+/** "Pick up where you left off". [wordings]: longest first, the card shows the first that fits two lines; [species]: the Pokémon's sprite. */
 data class PickUp(val kind: PickUpKind, val wordings: List<String>, val route: String, val species: Species? = null)
 
 /** Two wins for a side, or three games played. */
 private fun setOver(s: TrackerSession): Boolean =
     s.gameNumber >= 3 || listOf(MatchResult.WIN, MatchResult.LOSS).any { r -> s.games.count { it.result == r } >= 2 }
 
-/** A battle being tracked, else the last calc, else the last Pokémon opened; null when there is none of them. */
-fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, data: GameData): PickUp? {
-    if (battle != null && battle.game.result != null) { // a Best of 3 between games, or over and not closed yet
-        if (!setOver(battle)) return PickUp(PickUpKind.BATTLE, listOf("Continue set, game ${battle.gameNumber + 1}"), Routes.tracker())
-    } else if (battle != null && battle.stage != TrackerStage.SETUP) {
-        val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
-        return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
-    }
+/** The battle being tracked: its turn, or the next game of its set. Null when there is none to go on with. */
+fun battlePickUp(battle: TrackerSession?): PickUp? {
+    if (battle == null) return null
+    if (battle.game.result != null) // a Best of 3 between games, or over and not closed yet
+        return if (setOver(battle)) null else PickUp(PickUpKind.BATTLE, listOf("Continue set, game ${battle.gameNumber + 1}"), Routes.tracker())
+    if (battle.stage == TrackerStage.SETUP) return null
+    val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
+    return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
+}
+
+/** The last calc, else the last Pokémon opened when there is no battle to go on with either; null when there is none of them. */
+fun pickUp(calc: CalcInputs?, lastSpecies: String?, data: GameData, battle: Boolean = false): PickUp? {
     val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.let(::displayName) }
     val defender = calc?.let { data.speciesById[it.defender.speciesId]?.let(::displayName) }
     if (attacker != null && defender != null) {
         val move = calc.attacker.moveId?.let { data.movesById[it]?.name }
         return PickUp(PickUpKind.CALC, listOfNotNull(move?.let { "$attacker, $it vs $defender" }, "$attacker vs $defender"), Routes.CALC)
     }
+    if (battle) return null
     return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${displayName(it)}", displayName(it)), Routes.pokemon(it.id), it) }
 }
 
@@ -303,6 +322,12 @@ fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, dou
     return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, format.regulation, winnerSource = winnerSource, winnerUrl = winnerUrl)
     else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label, winnerSource = winnerSource, winnerUrl = winnerUrl)
 }
+
+/** How old the data on the page is, for the offline line: the live data's date, else the usage month; null when neither is known. */
+fun homeDataDate(credits: List<HomeCredit>): String? =
+    credits.firstNotNullOfOrNull { (it as? HomeCredit.Live)?.updated } ?: credits.firstNotNullOfOrNull { c -> (c as? HomeCredit.Usage)?.let { USAGE_MONTH.find(it.source)?.value } }
+
+private val USAGE_MONTH = Regex("""(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}""")
 
 /** What a ladder row shows at its right: a rank, places moved, or (Smogon) the percent with its trend and no bar (Q53). */
 sealed interface LadderValue {

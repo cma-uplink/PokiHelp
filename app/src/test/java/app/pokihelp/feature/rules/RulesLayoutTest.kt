@@ -8,13 +8,12 @@ import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.search.matchTools
 import app.pokihelp.feature.search.searchTools
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.titleIconFor
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Spec 13: the Rules guide screen, its route and its All tools row (source scan, like BestSixLayoutTest). */
 class RulesLayoutTest {
@@ -50,7 +49,6 @@ class RulesLayoutTest {
         assertEquals("rules", Routes.RULES)
         assertTrue("composable(Routes.RULES)" in shell)
         assertTrue("Routes.RULES -> \"Rules guide\"" in shell)
-        assertEquals(IconMeaning.Rules, titleIconFor(Routes.RULES))
         assertNotNull(gridFor(IconMeaning.Rules))
     }
 

@@ -60,19 +60,13 @@ import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LabelGroup
@@ -87,22 +81,14 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.ReorderColumn
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpSlider
-import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.components.TypeChipFlow
-import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
@@ -121,7 +107,6 @@ import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
 import app.pokihelp.feature.dex.statRows
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.feature.settings.blockTargets
@@ -131,7 +116,6 @@ import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
@@ -139,10 +123,9 @@ import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.SlotTipsCard
 import app.pokihelp.feature.teams.brainui.SuggestedItems
-import app.pokihelp.feature.teams.history.UndoButton
 import app.pokihelp.feature.teams.itemsForSlot
 import app.pokihelp.feature.teams.legalSp
-import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.ui.HideBottomBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -183,6 +166,7 @@ internal fun SlotEditorPage(
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
     doubles: Boolean = true, brain: TeamBrain? = null, own: Boolean = true, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
 ) {
+    HideBottomBar()
     BackHandler(onBack = onDismiss)
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)

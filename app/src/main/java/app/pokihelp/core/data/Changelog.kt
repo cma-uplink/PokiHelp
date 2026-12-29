@@ -3,33 +3,51 @@ package app.pokihelp.core.data
 /** The bundled copy of CHANGELOG.md: app/build.gradle.kts copies it into the generated assets at build time. */
 const val CHANGELOG_ASSET = "changelog.md"
 
-/** One "## x.y.z" section of the changelog: its version and its bullet lines, in file order. */
-data class Release(val version: String, val lines: List<String>)
+/** The notes under one "### New" heading of a release; [title] null for notes before any heading. */
+data class NoteGroup(val title: String?, val lines: List<String>)
 
-private val versionHeader = Regex("""^##\s+(\d+(?:\.\d+)+)\b.*""")
+/** One "## x.y.z" section of the changelog: its version, its notes in groups, in file order, and its day (yyyy-MM-dd) when the heading has one. */
+data class Release(val version: String, val groups: List<NoteGroup>, val date: String? = null) {
+    /** Every note, without the groups. */
+    val lines: List<String> get() = groups.flatMap { it.lines }
+}
+
+private val versionHeader = Regex("""^##\s+(\d+(?:\.\d+)+)\b(.*)""")
+private val headerDay = Regex("""\b\d{4}-\d{2}-\d{2}\b""")
 private val bullet = Regex("""^[-*]\s*(.*)$""")
 
 /**
  * The releases of a changelog, newest first as the file lists them. A "## " heading whose first word is a version starts a
- * release; "- " or "* " lines are its notes, and an indented line goes on the end of the note above it. Anything else (the
- * title, intro text, a heading that isn't a version and the notes under it) is left out.
+ * release, with its day when that is written after it; "- " or "* " lines are its notes, "### New" starts a group of them, and an
+ * indented line goes on the end of the note above it. Anything else (the title, intro text, a heading that isn't a version and the
+ * notes under it) is left out.
  */
 fun parseChangelog(text: String): List<Release> {
     val releases = mutableListOf<Release>()
     var version: String? = null
+    var date: String? = null
+    var title: String? = null
+    val groups = mutableListOf<NoteGroup>()
     val lines = mutableListOf<String>()
     var open = false // the last line was a note, so an indented line continues it
+    fun closeGroup() {
+        lines.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { groups += NoteGroup(title, it) }
+        lines.clear(); title = null; open = false
+    }
     fun close() {
-        version?.let { v -> releases += Release(v, lines.filter { it.isNotBlank() }) }
-        lines.clear()
+        closeGroup()
+        version?.let { v -> releases += Release(v, groups.toList(), date) }
+        groups.clear()
     }
     for (raw in text.lines()) {
         val line = raw.trimEnd('\r', ' ', '\t')
         when {
+            line.startsWith("###") -> { closeGroup(); title = line.trimStart('#').trim().ifEmpty { null } }
             line.startsWith("#") -> {
                 close()
-                version = versionHeader.matchEntire(line)?.groupValues?.get(1)
-                open = false
+                val header = versionHeader.matchEntire(line)?.groupValues
+                version = header?.get(1)
+                date = header?.get(2)?.let { headerDay.find(it)?.value }
             }
             version == null -> Unit
             bullet.matches(line) -> { lines += bullet.matchEntire(line)!!.groupValues[1].trim(); open = true }
@@ -41,10 +59,14 @@ fun parseChangelog(text: String): List<Release> {
     return releases
 }
 
-/** This version's notes (the newest when it has none) and every release after it. */
+/** The [notes] a newer version came with (its text on GitHub), read as the changelog is; any heading in them starts a group. */
+fun parseReleaseNotes(version: String, notes: String): Release =
+    parseChangelog("## $version\n" + notes.lines().joinToString("\n") { if (it.startsWith("#")) "###" + it.trimStart('#') else it }).first()
+
+/** This version's notes, null when the changelog has none, and every release before it. */
 fun notesFor(releases: List<Release>, current: String): Pair<Release?, List<Release>> {
-    val i = releases.indexOfFirst { it.version == current }.takeIf { it >= 0 } ?: 0
-    return releases.getOrNull(i) to releases.drop(i + 1)
+    val i = releases.indexOfFirst { it.version == current }
+    return if (i >= 0) releases[i] to releases.drop(i + 1) else null to releases.filter { isNewerVersion(current, it.version) }
 }
 
 private fun versionParts(v: String): List<Int>? = v.split(".").map { it.toIntOrNull() ?: return null }

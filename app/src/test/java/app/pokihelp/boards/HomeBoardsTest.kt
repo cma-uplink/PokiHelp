@@ -1,14 +1,57 @@
 package app.pokihelp.boards
 
-import app.pokihelp.feature.dex.previewDetailData
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Release
+import app.pokihelp.core.data.update.UpdateState
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.feature.home.HomeContent
+import app.pokihelp.feature.home.HomePage
+import app.pokihelp.feature.home.HomeTeams
 import app.pokihelp.feature.home.HomeUiState
-import app.pokihelp.screenshots.ScreenFixtures
+import app.pokihelp.feature.home.WhatsNewSheet
+import app.pokihelp.feature.regulation.regulationDates
 import app.pokihelp.ui.BarTab
+import app.pokihelp.ui.BattleFormatDialog
+import app.pokihelp.ui.LocalWindowHeight
 import org.junit.Test
 
 class HomeBoardsTest(look: String) : BoardTest(look) {
-    @Test @Board("H1-home") fun home() = board {
-        TabPage(BarTab.Home, newsDot = true) { HomeContent(previewDetailData, HomeUiState(), ScreenFixtures.homePage, {}, onOpenUpdate = {}) }
+    private val f = HomeFixtures
+
+    @Composable private fun Home(page: HomePage?, update: UpdateState = UpdateState.Idle, offline: Boolean = false, news: Boolean = false, rail: Boolean = false, bars: Boolean = true) =
+        TabPage(BarTab.Home, newsDot = news, rail = rail, bars = bars) { HomeContent(f.data, HomeUiState(update), page, {}, onOpenUpdate = {}, offline = offline) }
+
+    @Test @Board("H1-home") fun home() = board { Home(f.page, f.update, news = true) }
+    @Test @Board("H1-home-font-1.3") fun largeText() = board { Home(f.page.copy(meta = f.smogon), f.update, news = true) }
+    @Test @Board("H1-home-tablet") fun tablet() = board {
+        CompositionLocalProvider(LocalWidthClass provides WidthClass.Expanded, LocalWindowHeight provides 800.dp) { Home(f.page.copy(meta = f.smogon), f.update, news = true, rail = true) }
+    }
+    @Test @Board("H1a-home-no-team") fun noTeam() = board { Home(HomePage(HomeTeams.Loaded(emptyList()), meta = f.smogon)) }
+    @Test @Board("H1b-home-one-team") fun oneTeam() = board {
+        val one = f.teams.take(1)
+        Home(HomePage(HomeTeams.Loaded(one), f.calc, one.associateWith { f.glance() }, f.live, f.season))
+    }
+    @Test @Board("H1c-home-loading") fun loading() { compose.mainClock.autoAdvance = false; show { Home(null) }; compose.mainClock.advanceTimeBy(1_000); save() }
+    @Test @Board("H1d-home-teams-error") fun teamsError() = board { Home(f.page.copy(teams = HomeTeams.Error, battle = null), bars = false) }
+    @Test @Board("H1e-home-offline") fun offline() = board { Home(f.page.copy(battle = null), f.update, offline = true, bars = false) }
+
+    /** Home with the what's new sheet over it. */
+    private fun whatsNew(notes: Release? = f.notes) = show {
+        Home(f.page.copy(battle = null, season = null, meta = f.smogon), news = true)
+        WhatsNewSheet("0.51.0", notes to f.older, {}, {})
+    }
+    @Test @Board("H2-whats-new") fun whatsNewNotes() { whatsNew(); save() }
+    @Test @Board("H2a-whats-new-version-open") fun olderVersionOpen() { whatsNew(); compose.onNodeWithText("0.50.0").performClick(); save() }
+    @Test @Board("H2b-whats-new-no-notes") fun noNotes() { whatsNew(null); save() }
+
+    @Test @Board("H3-format") fun battleFormat() = board {
+        Home(f.page.copy(battle = null, season = null, meta = f.smogon), news = true)
+        BattleFormatDialog(BattleFormat.DOUBLES, "M-D", regulationDates("2026-12-01", "2027-01-31"), {}, {}, {})
     }
 }

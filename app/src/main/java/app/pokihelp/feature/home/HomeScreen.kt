@@ -1,27 +1,22 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.components.SkeletonCard
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import app.pokihelp.core.designsystem.components.ScrollToTopOn
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,46 +37,55 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TourTeam
-import app.pokihelp.core.data.meta.UsageMon
-import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.components.OfflineLine
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelVerticalDivider
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
-import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.core.designsystem.rememberOnline
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.previewDetailData
+import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.tracker.TrackerStore
 import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.paneLayoutFor
 import java.time.LocalTime
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -90,6 +94,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier,
+    onWhatsNew: (AppRelease) -> Unit = {}, // the notes of the newer version on the update card
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Home tab tapped again
 ) {
     val container = LocalAppContainer.current
@@ -142,7 +147,7 @@ fun HomeScreen(
                 if (text.isNullOrBlank()) snackbar.showResult("Copy a Showdown team first, then tap Paste", ResultKind.Failure) else container.incoming.value = text
             }
         },
-        onCopy = vm::onCopy,
+        onWhatsNew = onWhatsNew, onRetryTeams = vm::onRetryTeams, offline = !rememberOnline(),
         mascot = mascot,
         onMascotShown = { if (homeGreetedBy(it, spotShown = true)) homeGreeted = true },
     )
@@ -179,66 +184,91 @@ fun HomeContent(
     writing: Boolean = false,
     onDismissUpdate: () -> Unit = {},
     onOpenUpdate: () -> Unit,
-    onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
+    onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onWhatsNew: (AppRelease) -> Unit = {}, onRetryTeams: () -> Unit = {},
+    offline: Boolean = false, // no network: a line on top says how old the data is, and no update is offered
     mascot: MascotCue? = null, // the docked mascot's cue; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
     list: LazyListState = rememberLazyListState(),
 ) {
-    val pad = screenPadding()
-    val h = Modifier.padding(horizontal = pad)
     // Kept here, not in the card, so scrolling back never replays a reaction.
     val mascotState = rememberMascotState(MascotScreen.HOME)
     // A8: the mascot has no row of its own; it docks in the first team card's corner (empty states keep their own).
     val docked = mascot?.let { HomeMascot(it, mascotState, onMascotShown) }
-    LazyColumn(
-        modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) {
-        if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h) }
-        if (page == null) item(key = "loading") { SkeletonCard(h, lines = 6) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy, docked)
+    val glances = (page?.teams as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS).mapNotNull { page?.glances?.get(it) }
+    val credits = homeCredits(glances, page?.meta)
+    fun LazyListScope.next(pad: Dp, wide: Boolean) {
+        val h = Modifier.padding(horizontal = pad)
+        if (offline) item(key = "offline") { OfflineLine(homeDataDate(credits), h, divider = false) }
+        else state.update.shownRelease()?.let { release -> item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, { onWhatsNew(release) }, h, wide) } }
+        if (page == null) item(key = "loading") { HomeSkeleton(h) }
+        else doNext(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onRetryTeams, docked)
+    }
+    val widthClass = LocalWidthClass.current
+    val windowHeight = LocalWindowHeight.current
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Wide enough for two panes: what to do next on the left, what changed on the right, each with its own scroll.
+        if (paneLayoutFor(widthClass, maxWidth, windowHeight).two) Row(Modifier.fillMaxSize()) {
+            val padding = PaddingValues(top = 4.dp, bottom = 24.dp)
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { next(24.dp, wide = true) }
+            PixelVerticalDivider()
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                whatChanged(page, data, credits, Modifier.padding(horizontal = 24.dp), Modifier, onOpen)
+            }
+        } else {
+            val pad = screenPadding()
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                next(pad, wide = false)
+                whatChanged(page, data, credits, Modifier.padding(horizontal = pad), Modifier.padding(top = 12.dp), onOpen)
+            }
+        }
     }
 }
 
-/** Home itself, top to bottom: your team, pick up, tools, meta now, my season, then one credit footer for the page's data. */
-private fun LazyListScope.home(
+/** What to do next: the battle to go on with, your team, and what you did last. */
+private fun LazyListScope.doNext(
     page: HomePage, data: GameData, h: Modifier, pad: Dp, onOpen: (String) -> Unit, writing: Boolean,
-    onNewTeam: () -> Unit, onPaste: () -> Unit, onCopy: (Tournament, TourTeam) -> Unit, mascot: HomeMascot?,
+    onNewTeam: () -> Unit, onPaste: () -> Unit, onRetryTeams: () -> Unit, mascot: HomeMascot?,
 ) {
+    page.battle?.let { item(key = "battle") { PickUpRow(it, onOpen, h) } }
     item(key = "team") {
         when (val t = page.teams) {
-            HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart ${AppIdentity.APP_NAME} to try again.", h)
+            HomeTeams.Error -> TeamsErrorCard(onRetryTeams, h)
             is HomeTeams.Loaded ->
                 if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.bestSix()) }, enabled = !writing, modifier = h)
-                else TeamPager(t.teams, page.glances, onOpen, pad, mascot)
+                else TeamPager(t.teams, page.glances, data, onOpen, pad, mascot)
         }
     }
     page.pickUp?.let { item(key = "pickup") { PickUpRow(it, onOpen, h) } }
-    item(key = "tools") { HomeTools(onOpen, h) }
-    page.meta?.let { m ->
-        item(key = "meta") {
-            Column(h) {
-                // Movers are named in the header, so the rows don't read as the most used; the live top ranks say "#1" themselves.
-                LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", { onOpen(Routes.META) }, caption = m.moversTitle?.takeIf { m.movers.isNotEmpty() }?.let(::moversCaption))
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    // A mover's page opens on its Usage tab, as from the Meta tab. The sources are in the footer.
-                    LadderRows(m, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) })
-                    m.winner?.let { (t, team) -> WinnerCard(t, team, data, writing, { onOpen(Routes.tournament(it)) }, onCopy) }
+}
+
+/** What changed: tools, meta now, my season, then one credit footer for the page's data. [section] is the extra space over a section. */
+private fun LazyListScope.whatChanged(page: HomePage?, data: GameData, credits: List<HomeCredit>, h: Modifier, section: Modifier, onOpen: (String) -> Unit) {
+    item(key = "tools") { HomeTools(onOpen, h.then(section)) }
+    val meta = page?.meta
+    if (meta != null || page == null || page.metaLoading) item(key = "meta") {
+        Column(h.then(section)) {
+            // The header says for TalkBack what the rows are (movers since a date, or the top of the ladder).
+            LinkHeader("Meta now", "Open Meta", { onOpen(Routes.META) }, spoken = meta?.moversTitle?.takeIf { meta.rows.isNotEmpty() }?.let(::moversCaption))
+            if (meta == null) SkeletonRows(count = 3) else {
+                // A mover's page opens on its Usage tab, as from the Meta tab. The sources are in the footer.
+                LadderRows(meta, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) })
+                meta.winner?.let { (t, team) ->
+                    if (meta.rows.isNotEmpty()) PixelDivider()
+                    WinnerCard(t, team, data, { onOpen(Routes.tournament(it)) })
                 }
             }
         }
     }
-    page.season?.let { s ->
+    page?.season?.let { s ->
         item(key = "season") {
-            Column(h) {
-                LinkHeader("My season", IconMeaning.Seasons, "Open Season goals", { onOpen(Routes.SEASONS) })
-                SeasonCard(s, { onOpen(Routes.SEASONS) })
+            Column(h.then(section)) {
+                LinkHeader("My season", "Open Season goals", { onOpen(Routes.SEASONS) })
+                SeasonBlock(s)
             }
         }
     }
     // The credit stays on the page whenever live data shows; Home is short, so the footer is a short scroll.
-    val glances = (page.teams as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS).mapNotNull { page.glances[it] }
-    val credits = homeCredits(glances, page.meta)
-    if (credits.isNotEmpty()) item(key = "credit") { HomeCreditFooter(credits, data.regulation, h) }
+    if (credits.isNotEmpty()) item(key = "credit") { HomeCreditFooter(credits, data.regulation, h.then(section)) }
 }
 
 // Previews use hand-made values; nothing here ships in a production path.

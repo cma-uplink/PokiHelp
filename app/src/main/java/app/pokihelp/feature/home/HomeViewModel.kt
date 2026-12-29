@@ -1,6 +1,5 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.core.data.meta.UsageFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
@@ -8,14 +7,13 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
+import app.pokihelp.core.data.meta.LiveMovers
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TopThreats
-import app.pokihelp.core.data.meta.LiveMovers
-import app.pokihelp.core.data.meta.TourTeam
-import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
@@ -28,11 +26,17 @@ import app.pokihelp.feature.ranked.SeasonsState
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.feature.tracker.TrackerLoad
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,12 +63,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** A saved team on Home: what its card draws, and the slots its glance is worked out from. */
 data class HomeTeam(val item: TeamListItem, val slots: List<TeamSlot>) { val id: String get() = item.id }
@@ -75,9 +73,14 @@ sealed interface HomeTeams {
     data object Error : HomeTeams
 }
 
-/** Everything under the mascot line. [glances] fill in per team as they are worked out; an edited team has none until its new one is ready. */
+/**
+ * Everything under the update card. [glances] fill in per team as they are worked out; an edited team has none until its new one is
+ * ready. [battle] and [pickUp]: the battle to go on with over the team card, the last calc (or Pokémon) under it. [metaLoading]: the
+ * usage and tournament data have not been read yet, so [meta] null does not mean there is none.
+ */
 data class HomePage(
     val teams: HomeTeams, val pickUp: PickUp? = null, val glances: Map<HomeTeam, TeamGlance> = emptyMap(), val meta: MetaNow? = null, val season: SeasonNow? = null,
+    val battle: PickUp? = null, val metaLoading: Boolean = false,
 )
 
 /** The update card. */
@@ -128,14 +131,19 @@ class HomeViewModel(
 
     private val doubles = from.format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
 
-    private val teams: Flow<HomeTeams> = combine(from.teams, from.pending, from.editedAt.catch { emit(emptyMap()) }) { s, pending, editedAt ->
+    /** Counts "Try again" on the teams that could not load: each reads the store afresh. */
+    private val teamReads = MutableStateFlow(0)
+    fun onRetryTeams() { teamReads.value++ }
+
+    private val teams: Flow<HomeTeams> = combine(teamReads.flatMapLatest { from.teams.catch { emit(TeamsState(emptyList(), error = true)) } }, from.pending, from.editedAt.catch { emit(emptyMap()) }) { s, pending, editedAt ->
         if (s.error) HomeTeams.Error
         else recentTeams(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, editedAt).let { list -> HomeTeams.Loaded(teamListItems(list, data).zip(list) { i, t -> HomeTeam(i, t.slots) }) }
     }.catch { emit(HomeTeams.Error) }.distinctUntilChanged()
 
-    private val pickUps: Flow<PickUp?> = combine(
+    /** The battle to go on with, and the last calc or Pokémon. */
+    private val pickUps: Flow<Pair<PickUp?, PickUp?>> = combine(
         from.battle.map { it.session }.catch { emit(null) }, from.lastCalc.catch { emit(null) }.map { decodeLastCalc(it, data) }, from.recent.catch { emit(emptyList()) },
-    ) { battle, calc, recent -> pickUp(battle, calc, recent.firstOrNull { it in data.speciesById }, data) }.distinctUntilChanged()
+    ) { battle, calc, recent -> battlePickUp(battle).let { it to pickUp(calc, recent.firstOrNull { id -> id in data.speciesById }, data, battle = it != null) } }.distinctUntilChanged()
 
     /** The usage file once it is loaded, or null when it still isn't after the grace time. */
     private val usage: Flow<UsageFile?> = combine(from.usage, flow { emit(false); delay(LOAD_GRACE_MS); emit(true) }) { u, late -> u to (u != null || late) }
@@ -204,8 +212,9 @@ class HomeViewModel(
 
     /** Null until the teams and the pick-up row are known; coming back to Home starts from what it showed last, so nothing jumps. */
     val page: StateFlow<HomePage?> = combine(
-        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) }, belowTheFold(meta) { page.value?.meta }, belowTheFold(season) { page.value?.season }, ::HomePage,
-    ).flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) },
+        belowTheFold(meta.map { it to false }) { page.value?.meta.let { it to (it == null && page.value?.metaLoading != false) } }, belowTheFold(season) { page.value?.season },
+    ) { t, (battle, last), g, (m, loading), s -> HomePage(t, last, g, m, s, battle, loading) }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)
     val messages: SharedFlow<MetaMessage> = _messages
@@ -217,6 +226,5 @@ class HomeViewModel(
     }
 
     fun onNewTeam(onCreated: (String) -> Unit) = writer.newTeam(onCreated)
-    fun onCopy(t: Tournament, team: TourTeam) = writer.copy(t, team)
     fun onDismissUpdate() = updates.dismiss()
 }

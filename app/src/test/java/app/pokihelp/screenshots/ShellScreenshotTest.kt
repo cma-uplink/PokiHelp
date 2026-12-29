@@ -57,7 +57,7 @@ class ShellScreenshotTest(look: Look) : ScreenshotTest(look) {
             HomeContent(previewDetailData, HomeUiState(), HomePage(HomeTeams.Loaded(emptyList())), {}, Modifier.weight(1f), onOpenUpdate = {})
             PixelNavigationBar(tabs, 0, {})
         }
-        TourOverlay(TourSpots.boundsOf(TOUR_CARDS[index].spot), {}) { TourCardContent(index, {}, {}) }
+        TourOverlay(TourSpots.boundsOf(TOUR_CARDS[index].spot), {}, {}) { TourCardContent(index, {}, {}) }
     }
 
     @Test fun tourPointsAtBestSix() = snap("tour_best6") { HomeWithTour(0) }

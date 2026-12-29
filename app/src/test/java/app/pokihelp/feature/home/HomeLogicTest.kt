@@ -1,49 +1,50 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.feature.teams.page.judge
-import app.pokihelp.feature.teams.page.foeThreats
-import app.pokihelp.feature.teams.threatOf
-import app.pokihelp.feature.teams.broughtField
-import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.page.Foes
-import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import app.pokihelp.core.designsystem.components.sourceLineText
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.liveSourceLines
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.data.meta.sourceLabel
-import app.pokihelp.feature.meta.UsageRow
-import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.components.sourceLineText
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.ranked.Goal
 import app.pokihelp.feature.ranked.GoalKind
 import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.feature.search.searchTools
+import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.TypeCoverage
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.foeThreats
+import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.teamListItems
+import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.tracker.GameLog
 import app.pokihelp.feature.tracker.TrackerSession
 import app.pokihelp.feature.tracker.TrackerStage
 import app.pokihelp.ui.Routes
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 class HomeLogicTest {
     private val data = RealData.data
@@ -65,25 +66,25 @@ class HomeLogicTest {
 
     @Test fun worstComesFirstAndOnlyTwoShow() {
         val lines = attentionLines("t", 5, listOf(rock3, ice2, fire4), listOf(chomp, incin))
-        assertEquals(listOf("Open to Rock (3), Ice (2)", "No answer to Garchomp"), lines.map { it.text })
-        assertEquals(listOf(Routes.weakness("t", "Rock"), Routes.counters("garchomp", "t")), lines.map { it.route })
+        assertEquals(listOf("Weak to Rock: 3, Ice: 2", "No answer to Garchomp"), lines.map { it.text })
+        assertEquals(listOf(Routes.team("t", TeamTab.DEFENSE), Routes.team("t", TeamTab.THREATS)), lines.map { it.route })
     }
 
     @Test fun emptySlotsComeBeforeASmallWeakSpot() {
         assertEquals(listOf("No answer to Garchomp", "2 slots empty"), attentionLines("t", 4, listOf(ice2), listOf(chomp)).map { it.text })
-        assertEquals(listOf("1 slot empty", "Open to Ice (2 of 5)"), attentionLines("t", 5, listOf(ice2), emptyList()).map { it.text })
+        assertEquals(listOf("1 slot empty", "Weak to Ice: 2 of 5"), attentionLines("t", 5, listOf(ice2), emptyList()).map { it.text })
         assertEquals(Routes.team("t"), attentionLines("t", 5, emptyList(), emptyList()).single().route)
     }
 
-    @Test fun weakSpotsMergeIntoOneOpenToLine() {
+    @Test fun weakSpotsMergeIntoOneWeakToLine() {
         val ground2 = TypeCoverage("Ground", 2, 0, 0)
         val rock2 = TypeCoverage("Rock", 2, 0, 0)
-        assertEquals("Open to Ground, Rock (2 each)", openToLine(listOf(ground2, rock2), 6))
-        assertEquals("Open to Rock (3), Ice (2)", openToLine(listOf(rock3, ice2), 6))
-        assertEquals("Open to Rock (3), Ice (2), Ground (2) +1 more", openToLine(listOf(rock3, ice2, ground2, rock2.copy(type = "Steel")), 6))
-        assertEquals(null, openToLine(emptyList(), 6))
+        assertEquals("Weak to Ground, Rock: 2 each", weakToLine(listOf(ground2, rock2), 6))
+        assertEquals("Weak to Rock: 3, Ice: 2", weakToLine(listOf(rock3, ice2), 6))
+        assertEquals("Weak to Rock: 3, Ice: 2, Ground: 2 +1 more", weakToLine(listOf(rock3, ice2, ground2, rock2.copy(type = "Steel")), 6))
+        assertEquals(null, weakToLine(emptyList(), 6))
         // Two weak spots of two each are one line, so a threat still gets the second line.
-        assertEquals(listOf("No answer to Garchomp", "Open to Ground, Rock (2 each)"), attentionLines("t", 6, listOf(ground2, rock2), listOf(chomp)).map { it.text })
+        assertEquals(listOf("No answer to Garchomp", "Weak to Ground, Rock: 2 each"), attentionLines("t", 6, listOf(ground2, rock2), listOf(chomp)).map { it.text })
     }
 
     @Test fun moreOfAKindFillsTheSecondLine() =
@@ -109,7 +110,8 @@ class HomeLogicTest {
         val g = teamGlance(team("charizard", "talonflame", "pelipper", "volcarona", "garchomp", "incineroar"), data, true, brain, listOf("garchomp", "missingno"))
         assertNotNull(g.grade)
         assertEquals("Grade", g.grade!!.headline.substringBefore(' '))
-        assertTrue(g.attention.first().text, g.attention.first().text.startsWith("Open to Rock (5"))
+        assertTrue(g.attention.first().text, g.attention.first().text.startsWith("Weak to Rock: 5"))
+        assertEquals(setOf(0, 1, 2, 3, 5), g.weakSlots) // all but Garchomp carry the mark
     }
 
     @Test fun aTeamWithNoMovesHasNoAnswers() {
@@ -146,25 +148,29 @@ class HomeLogicTest {
     private fun battle(stage: TrackerStage, turns: Int = 1) =
         TrackerSession("s", 0, BattleFormat.DOUBLES, stage = stage, games = listOf(GameLog(turns = List(turns) { emptyList() })))
 
-    @Test fun aBattleBeatsACalcBeatsAPokemon() {
-        val b = pickUp(battle(TrackerStage.BATTLE, 3), calc, "garchomp", data)!!
+    @Test fun aBattleGoesOnAndACalcBeatsAPokemon() {
+        val b = battlePickUp(battle(TrackerStage.BATTLE, 3))!!
         assertEquals("Continue battle, turn 3" to Routes.tracker(), b.wordings.first() to b.route)
-        assertEquals("Continue battle, team preview", pickUp(battle(TrackerStage.PREVIEW), calc, null, data)!!.wordings.first())
-        val c = pickUp(battle(TrackerStage.SETUP), calc, "garchomp", data)!! // nothing to continue before the battle is set up
+        assertEquals("Continue battle, team preview", battlePickUp(battle(TrackerStage.PREVIEW))!!.wordings.first())
+        assertNull(battlePickUp(battle(TrackerStage.SETUP))) // nothing to continue before the battle is set up
+        assertNull(battlePickUp(null))
+        val c = pickUp(calc, "garchomp", data)!!
         assertEquals(listOf("Garchomp, Earthquake vs Incineroar", "Garchomp vs Incineroar"), c.wordings)
         assertEquals(Routes.CALC, c.route)
-        assertEquals(Routes.pokemon("garchomp"), pickUp(null, null, "garchomp", data)!!.route)
-        assertNull(pickUp(null, null, "missingno", data))
-        assertNull(pickUp(null, null, null, data))
+        assertEquals(c, pickUp(calc, "garchomp", data, battle = true)) // the last calc keeps its row under the team
+        assertEquals(Routes.pokemon("garchomp"), pickUp(null, "garchomp", data)!!.route)
+        assertNull(pickUp(null, "garchomp", data, battle = true)) // the Pokémon only when there is nothing else to go on with
+        assertNull(pickUp(null, "missingno", data))
+        assertNull(pickUp(null, null, data))
     }
 
     @Test fun aSavedGameIsNeverABattleToContinue() {
         fun set(vararg results: MatchResult) =
             TrackerSession("s", 0, BattleFormat.DOUBLES, stage = TrackerStage.BATTLE, bestOf3 = true, games = results.map { GameLog(result = it) })
-        assertEquals(listOf("Continue set, game 2"), pickUp(set(MatchResult.WIN), calc, null, data)!!.wordings)
-        assertEquals(listOf("Continue set, game 3"), pickUp(set(MatchResult.WIN, MatchResult.LOSS), calc, null, data)!!.wordings)
-        assertEquals(PickUpKind.CALC, pickUp(set(MatchResult.LOSS, MatchResult.LOSS), calc, null, data)!!.kind) // the set is over
-        assertEquals(PickUpKind.CALC, pickUp(set(MatchResult.WIN, MatchResult.TIE, MatchResult.LOSS), calc, null, data)!!.kind)
+        assertEquals(listOf("Continue set, game 2"), battlePickUp(set(MatchResult.WIN))!!.wordings)
+        assertEquals(listOf("Continue set, game 3"), battlePickUp(set(MatchResult.WIN, MatchResult.LOSS))!!.wordings)
+        assertNull(battlePickUp(set(MatchResult.LOSS, MatchResult.LOSS))) // the set is over
+        assertNull(battlePickUp(set(MatchResult.WIN, MatchResult.TIE, MatchResult.LOSS)))
     }
 
     // --- Meta now
@@ -287,6 +293,12 @@ class HomeLogicTest {
         assertEquals(listOf(HomeCredit.Usage(smogon.label, smogon.source, smogon.sourceUrl, smogon.dataRegulation)), credits)
     }
 
+    @Test fun theOfflineLineSaysHowOldTheDataIs() {
+        assertEquals("22 Dec 2026", homeDataDate(homeCredits(listOf(liveGlance, smogonGlance), null)))
+        assertEquals("Nov 2026", homeDataDate(homeCredits(listOf(smogonGlance), null)))
+        assertNull(homeDataDate(homeCredits(listOf(sampleGlance), null)))
+        assertNull(homeDataDate(emptyList()))
+    }
     @Test fun theMoversCaptionIsShort() {
         assertEquals("Movers since last month", moversCaption(MOVERS_TITLE))
         assertEquals("Movers since 15 Dec 2026", moversCaption(liveMoversTitle("2026-12-15")))
