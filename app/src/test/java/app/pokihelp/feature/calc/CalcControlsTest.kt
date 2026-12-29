@@ -62,7 +62,6 @@ class CalcControlsTest {
 
     @Test fun theOneTargetSwitchSaysWhatItDoes() = assertEquals("Only one target (full damage)", ONE_TARGET_LABEL)
 
-    @Test fun theOpenSideIsSaidAsEditing() = assertEquals("Editing", SIDE_EDITING)
 
 
 
@@ -137,7 +136,7 @@ class CalcControlsTest {
     }
 
     @Test fun toolsReadPlainly() {
-        // "Reverse", not "Reverse calc": the three tabs that stay on this screen must fit beside "?" on a phone (review: "Sa…").
-        assertEquals(listOf("Damage", "Reverse", "Saved"), CalcTool.entries.map { it.label })
+        // The reverse calc is named after what it answers (owner 2026-12-29: "Reverse" told nobody what it does).
+        assertEquals(listOf("Damage", "Survive / KO", "Saved"), CalcTool.entries.map { it.label })
     }
 }

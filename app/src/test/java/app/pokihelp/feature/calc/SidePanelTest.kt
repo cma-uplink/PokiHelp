@@ -6,14 +6,9 @@ import app.pokihelp.core.domain.damage.Status
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Side switch and panel (task 3): spoken tiles, which pairs fit, the move chip, sprite size and the Guess tag. */
+/** The open set: the move's facts and what More conditions names. */
 class SidePanelTest {
     private val data = RealData.data
-
-    @Test fun sideTilesStillSayItemAndNature() {
-        assertEquals("Attacker, Garchomp, Life Orb, Adamant", sideTileSpoken(CalcSide.ATTACKER, "Garchomp", "Life Orb", "Adamant"))
-        assertEquals("Defender, Incineroar, Sitrus Berry, Impish", sideTileSpoken(CalcSide.DEFENDER, "Incineroar", "Sitrus Berry", "Impish"))
-    }
 
     @Test fun theMoveSaysItsPowerAndSpread() {
         val eq = data.movesById.getValue("earthquake")

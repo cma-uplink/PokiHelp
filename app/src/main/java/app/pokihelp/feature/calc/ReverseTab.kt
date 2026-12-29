@@ -33,20 +33,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.teams.page.NatureChange
 
 /** "What does Garchomp need to survive 3 hits of Incineroar’s Darkest Lariat?", "What does Garchomp need to OHKO Incineroar with Earthquake?" */
@@ -58,28 +58,24 @@ fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String
 }
 
 /**
- * Reverse (C10): the same two sides and move, what is asked (survive or KO, in how many hits), and the answer as one table of natures.
- * Under it whether the defender can live the hit and OHKO back, and whether it lives a second foe's hit in the same turn. The searches run
+ * Survive / KO (C10): what is wanted, the same three questions as Damage, in how many hits, and the answer as one table of natures.
+ * Under it, closed: other ways, whether the defender can live the hit and OHKO back, and whether it lives two attackers. The searches run
  * off the main thread; produceState stops a running one whenever a key changes, so they never overlap.
  */
 @Composable
 internal fun ReverseTab(
-    state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, onPickMove: () -> Unit = {}, onChangePokemon: (CalcSide) -> Unit = {}, startHits: Int = 1,
-    onOpenOptimizer: (() -> Unit)? = null,
+    state: CalcUiState, actions: CalcActions, openSet: CalcSide?, entry: EntryActions, modifier: Modifier = Modifier, startHits: Int = 1,
+    onOpenOptimizer: (() -> Unit)? = null, slotUsage: (Species) -> SlotUsage? = { null }, openAtStart: Set<CalcPart> = emptySet(),
 ) {
     var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
     var hits by rememberSaveable { mutableIntStateOf(startHits) }
     var myTailwind by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // The side that is searched is the picked one: the defender survives, the attacker KOs.
-        SideSwitch(
-            state, if (goal == ReverseGoal.SURVIVE) CalcSide.DEFENDER else CalcSide.ATTACKER, { goal = if (it == CalcSide.DEFENDER) ReverseGoal.SURVIVE else ReverseGoal.KO },
-            onChangePokemon, actions::onSwap,
-        )
-        if (state.noMove) SelectRow("Move", "Choose a move", onPickMove, labelShown = false, empty = true)
-        else SelectRow("Move", state.move.name, onPickMove, labelShown = false, leading = { TypeIcon(state.move.type, size = 16.dp, nameOnLongPress = false) })
-        SegmentedControl(listOf("Survive", "KO"), goal.ordinal, { goal = ReverseGoal.entries[it] }, Modifier.fillMaxWidth(), allowStack = false)
+        // What is wanted comes first: it decides what is asked next, and in which order.
+        SegmentedControl(listOf("Survive a hit", "Knock it out"), goal.ordinal, { goal = ReverseGoal.entries[it] }, Modifier.fillMaxWidth(), allowStack = false)
+        CalcEntry(state, actions, goal, openSet, entry, slotUsage = slotUsage)
+        Question(4, if (goal == ReverseGoal.SURVIVE) "How many hits must it survive?" else "In how many hits?")
         SegmentedControl(listOf("1 hit", "2 hits", "3 hits"), hits - 1, { hits = it + 1 }, Modifier.fillMaxWidth(), allowStack = false)
         if (state.noMove) return@Column
         Text(
@@ -95,12 +91,14 @@ internal fun ReverseTab(
         }
         val a = answer
         if (a == null) SkeletonCard(lines = 3) else ReverseAnswer(a.second, state, actions)
-        val back = HitBackPart(state, actions, myTailwind)
-        BothHitsPart(state, actions, myTailwind) { myTailwind = it }
+        // More questions about the same hit, each behind its own row and worked out only while it is open.
         Column {
             PixelDivider()
-            ReverseOtherWays(a, back, state, actions)
-            PixelDivider()
+            More("Other ways to get there") { ReverseOtherWays(a, state, actions) }
+            if (goal == ReverseGoal.SURVIVE) {
+                More("Can it survive and KO back?", CalcPart.HitBack in openAtStart) { HitBackPart(state, actions, myTailwind) }
+                More("Can it survive two attackers?", CalcPart.BothHits in openAtStart) { BothHitsPart(state, actions, myTailwind) { myTailwind = it } }
+            }
         }
         onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Optimizer), spokenText = "Open Spread optimizer") }
     }
@@ -175,14 +173,18 @@ internal fun BadgeLine(badge: String, tone: StatusTone, text: String, weight: Fo
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = weight)
 }
 
-/** Other ways to the goal (one change each, worked out once it is open) and what else would let the defender hit back. */
+/** One more question behind a row; [content] is there only while it is open. */
 @Composable
-private fun ReverseOtherWays(answer: Pair<CalcInputs, ReverseResult>?, back: TradeResult?, state: CalcUiState, actions: CalcActions) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    ExpandRow("Other ways", open, { open = !open }, "other ways")
-    if (!open) return
-    val t = MaterialTheme.pokiType
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+private fun More(title: String, initiallyOpen: Boolean = false, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(initiallyOpen) }
+    ExpandRow(title, open, { open = !open }, title.lowercase())
+    if (open) Column(Modifier.padding(bottom = 8.dp)) { content() }
+    PixelDivider()
+}
+
+/** Other ways to the goal, one change each. */
+@Composable
+private fun ReverseOtherWays(answer: Pair<CalcInputs, ReverseResult>?, state: CalcUiState, actions: CalcActions) {
     // Null while it works; the answer's own null (nothing to try) reads as no rows.
     val others by produceState<Result<OtherWays?>?>(null, answer) {
         value = null
@@ -191,12 +193,4 @@ private fun ReverseOtherWays(answer: Pair<CalcInputs, ReverseResult>?, back: Tra
     val done = others
     if (done == null) Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
     else OtherWaysRows(done.getOrNull(), (if (done.getOrNull()?.side == CalcSide.DEFENDER) state.defender else state.attacker).species.baseStats, state.maxSpPerStat) { w -> done.getOrNull()?.let { actions.onApplyWay(it, w) } }
-    val lines = back?.let { listOfNotNull(it.order.text, it.reason) + it.options }.orEmpty()
-    if (lines.isNotEmpty()) {
-        PixelDivider()
-        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Hit back", style = t.cardTitle)
-            lines.forEach { Text(it, style = t.caption, color = soft) }
-        }
-    }
 }

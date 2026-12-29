@@ -89,19 +89,19 @@ import kotlinx.coroutines.launch
 val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
-        "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP. Scroll and a short version stays pinned; tap it to see it in full.",
-        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. The button beside the spread fills the most used set, pastes or copies a Showdown set, and shares the calc.",
-        "Open Field for weather, screens and ally effects, and More conditions for HP, status and stat stages. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
+        "Answer three questions from top to bottom: who attacks, with which move, and who gets hit. The card under them shows the damage as a share of the target's HP.",
+        "Each Pokémon comes with a common set, written in one line under it. Tap Edit set to change its Stat Points, item, ability and nature. While you change things, the result stays in sight as one line.",
+        "Weather and field holds weather, screens and ally effects. HP, status and stat stages are in a Pokémon's set, under More conditions. Ways to do more damage lists better items and other changes.",
     ),
-    "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
+    "Garchomp's Earthquake into Incineroar: the card shows the damage range, the KO odds and who moves first.",
 )
 
 val REVERSE_HELP = HelpTopic(
-    "Reverse calc",
+    "Survive / KO",
     listOf(
-        "Turns the calc around: it finds the fewest Stat Points that meet a goal.",
-        "Pick Survive or KO, then 1 hit or 2 hits. The card on top asks the full question and lists a nature and the SP for each stat, with the final stats.",
-        "Tap Use to put that build into the calc. A second build with a nature that boosts the stat can follow it. If no build works, it says how close you can get.",
+        "The calc the other way round: you say what must happen, and it finds the fewest Stat Points that do it.",
+        "Choose Survive a hit or Knock it out, then answer the four questions. The table lists a nature, the Stat Points it needs and how often it works.",
+        "Tap Use to put that build into the set. If no build works, it says how close you can get.",
     ),
     "Pick \"survive 2 hits of Earthquake\": the table shows a nature and the fewest HP and Def SP that do it.",
 )
@@ -162,7 +162,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions,
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    PixelIconButton(PixelIcons.copy, "Paste, copy or fill the $who's set", { menu = true }, modifier, boxed = false, iconSize = Dense.glyph)
+    TextLink("Load or copy a set", { menu = true }, modifier, spoken = "Paste, copy or fill the $who's set")
     if (menu) ActionSheet(
         "${displayName(view.species)}'s set",
         listOfNotNull(

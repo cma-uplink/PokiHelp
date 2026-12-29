@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -211,6 +212,10 @@ private enum class Picker { ATTACKER, DEFENDER, MOVE, FOE2, ALLY }
 /** The result line stands under the tabs from the moment the number has scrolled under them. Pro never pins (Q30). */
 internal fun pinned(scrollPx: Int, numberBottomPx: Int, pro: Boolean): Boolean = !pro && scrollPx >= numberBottomPx
 
+/** The same line stands at the bottom while the number is still under the fold, so a change shows what it does at once. */
+internal fun pinnedBelow(scrollPx: Int, viewportPx: Int, numberBottomPx: Int, pro: Boolean): Boolean =
+    !pro && viewportPx > 0 && numberBottomPx != Int.MAX_VALUE && numberBottomPx > scrollPx + viewportPx
+
 /** From this width Damage has two panes: the answer and its inputs, and what to try next. */
 internal val TWO_PANES_FROM = 960.dp
 private val LEFT_PANE = 520.dp
@@ -228,7 +233,7 @@ fun CalcContent(
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
     onRenameSaved: (SavedCalcRow, String) -> Unit = { _, _ -> },
     initialTool: CalcTool = CalcTool.DAMAGE,
-    initialSide: CalcSide = CalcSide.ATTACKER,
+    initialSide: CalcSide? = null,               // whose set stands open; none at first
     onOpenTool: (String) -> Unit = {},           // a pro tool's route
     prepReady: Boolean = PREP_READY,             // the prep tools (Optimize SP, Vs the meta, KO odds) show in the Pro tools sheet
     onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
@@ -242,7 +247,7 @@ fun CalcContent(
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
-    var side by rememberSaveable { mutableStateOf(initialSide) }
+    var openSet by rememberSaveable { mutableStateOf(initialSide) }
     val tabMotion = rememberTabMotion(tool.ordinal)
     val scroll = rememberScrollState()
     val rightScroll = rememberScrollState()
@@ -260,11 +265,13 @@ fun CalcContent(
     var numberBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
     val page = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val pin by remember(pro) { derivedStateOf { pinned(scroll.value, numberBottom, pro) } }
+    val pinBelow by remember(pro) { derivedStateOf { pinnedBelow(scroll.value, scroll.viewportSize, numberBottom, pro) } }
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
-    val toTop: () -> Unit = { scope.launch { if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0, tween(Motion.glideMs)) } }
-    val shownSpecies = (if (side == CalcSide.ATTACKER) state.attacker else state.defender).species
-    val sideUsage = remember(slotUsage, shownSpecies) { slotUsage(shownSpecies) }
-    val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
+    val toAnswer: () -> Unit = {
+        val to = (numberBottom - scroll.viewportSize / 3).coerceIn(0, scroll.maxValue)
+        scope.launch { if (reduced) scroll.scrollTo(to) else scroll.animateScrollTo(to, tween(Motion.glideMs)) }
+    }
+    val entry = EntryActions({ picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }, { picker = Picker.MOVE }, { openSet = it })
     val sections = rememberCalcSections()
     CompositionLocalProvider(LocalCalcSections provides sections) { BoxWithConstraints(modifier.fillMaxSize()) {
         val two = maxWidth >= TWO_PANES_FROM && tool == CalcTool.DAMAGE && !pro
@@ -279,18 +286,19 @@ fun CalcContent(
             // The one credit, at the end of the tab: live (linked, dated), Smogon or Sample; nothing without usage.
             HeroSource(state, m)
         }
-        val left: @Composable () -> Unit = {
+        val left: @Composable BoxScope.() -> Unit = {
             Column(
                 Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }, motion = tabMotion).verticalScroll(scroll)
                     .onPlaced { page[0] = it }.padding(bottom = if (two) 24.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (tool) {
-                    CalcTool.REVERSE -> ReverseTab(state, actions, card, { picker = Picker.MOVE }, onChangePokemon, startHits, onOpenOptimizer)
+                    CalcTool.REVERSE -> ReverseTab(state, actions, openSet, entry, card, startHits, onOpenOptimizer, slotUsage, openAtStart)
                     CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card, onRenameSaved, { open(CalcTool.DAMAGE) })
                     CalcTool.DAMAGE -> {
                         // What the calc doesn't count sits behind the top bar's "?", after the tool's and Compare's topics.
                         HelpInTopBar(CALC_FOOTNOTE_HELP, order = 2)
+                        CalcEntry(state, actions, null, openSet, entry, card, slotUsage, CalcPart.Conditions in openAtStart)
                         if (pro) {
                             ProResultCard(state, card)
                             ProStatsTable(state, card)
@@ -301,20 +309,19 @@ fun CalcContent(
                         // Compare takes the result's place; a set without an attack has nothing to compare.
                         if (state.inputs.compare != null && !state.noMove) CompareCard(state, actions, card, CalcPart.Different in openAtStart, onNumber)
                         else if (!pro) ResultCard(state, card, rollsOpen = CalcPart.Rolls in openAtStart, onNumberPlaced = onNumber)
-                        SideSwitch(state, side, { side = it }, onChangePokemon, actions::onSwap, card)
-                        // The panel's last row and the first suggestion share one line, without a gap.
-                        Column {
-                            SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card, conditionsOpen = CalcPart.Conditions in openAtStart, usage = sideUsage)
-                            if (!two && !pro) more(card)
-                        }
-                        if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, itemSwapsCaption(side, displayName(state.attacker.species), state.move.name)) { actions.onItem(CalcSide.ATTACKER, it) }
+                        if (!two && !pro) more(card)
+                        if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, itemSwapsCaption(CalcSide.ATTACKER, displayName(state.attacker.species), state.move.name)) { actions.onItem(CalcSide.ATTACKER, it) }
                         if (pro) more(card)
                         if (!two) finish(card)
                     }
                 }
             }
             // The result as one line over the page. A drag that starts on it still scrolls the page under it.
-            if (tool == CalcTool.DAMAGE && !state.noMove && pin) PinnedVerdict(state, toTop, Modifier.scrollable(scroll, Orientation.Vertical, reverseDirection = true))
+            if (tool == CalcTool.DAMAGE && !state.noMove) {
+                val drag = Modifier.scrollable(scroll, Orientation.Vertical, reverseDirection = true)
+                if (pin) PinnedVerdict(state, toAnswer, drag)
+                else if (pinBelow) PinnedVerdict(state, toAnswer, drag.align(Alignment.BottomCenter), atBottom = true)
+            }
         }
         val tools: @Composable () -> Unit = {
             // The row keeps its 56dp; its 4dp above and below show once the page moves under it.
@@ -359,11 +366,11 @@ fun CalcContent(
 }
 
 /** What can stand open when the screen is drawn for a picture. */
-enum class CalcPart { Rolls, Different, Conditions, OtherWays, MaxDamage }
+enum class CalcPart { Rolls, Different, Conditions, OtherWays, MaxDamage, HitBack, BothHits }
 
 /**
- * Item swaps, Other ways, Max damage, Spread hit and Field, one under the other with a line between. A set without an attack has only the
- * field, and nothing changes the damage of a hit the target is immune to.
+ * What can be added once the answer is there, one line each: the field, a spread hit's targets, and everything that would do more damage
+ * behind one row (open on a tablet, which has the room). A set without an attack has only the field.
  */
 @Composable
 private fun Suggestions(
@@ -371,28 +378,29 @@ private fun Suggestions(
     onPickPartner: (Partner) -> Unit,
 ) {
     val works = !state.noMove && !state.immune
+    val asked = CalcPart.OtherWays in openAtStart || CalcPart.MaxDamage in openAtStart
+    var open by rememberSection("more", tablet || asked)
     Column(modifier.fillMaxWidth()) {
         if (!tablet) PixelDivider()
-        if (works && !LocalProMode.current) {
-            val swaps = bestSwaps(state.itemStrip, state.inputs.attacker.item).isNotEmpty()
-            ItemSwaps(state, { actions.onSwapItem(it.id, it.name) }, spaceAbove = if (tablet) 0.dp else 12.dp)
-            if (swaps) PixelDivider()
-        }
-        if (works) {
-            // There is room beside the answer on a tablet, so the list is open there.
-            DamageWaysSection(state, actions, initiallyOpen = tablet || CalcPart.OtherWays in openAtStart)
-            PixelDivider()
-            MaxDamageSection(state, actions, foeCount, onFoeCount, initiallyOpen = CalcPart.MaxDamage in openAtStart)
-            PixelDivider()
-        }
+        FieldPanel(state.inputs, actions, initiallyOpen = fieldOpen, title = "Weather and field")
+        PixelDivider()
         if (!state.noMove && state.spread != null) {
             SpreadCard(state, onPickPartner, { actions.onPartner(it, null) }, { actions.onField(withOneTarget(state.inputs.field, it)) })
             PixelDivider()
         }
-        FieldPanel(state.inputs, actions, initiallyOpen = fieldOpen)
+        if (!works) return@Column
+        ExpandRow(MORE_DAMAGE, open, { open = !open }, MORE_DAMAGE.lowercase())
+        if (open) {
+            if (!LocalProMode.current) ItemSwaps(state, { actions.onSwapItem(it.id, it.name) }, spaceAbove = 0.dp)
+            DamageWaysSection(state, actions, initiallyOpen = tablet || CalcPart.OtherWays in openAtStart)
+            PixelDivider()
+            MaxDamageSection(state, actions, foeCount, onFoeCount, initiallyOpen = CalcPart.MaxDamage in openAtStart)
+        }
         PixelDivider()
     }
 }
+
+internal const val MORE_DAMAGE = "Ways to do more damage"
 
 @Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcLight() =
     PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }

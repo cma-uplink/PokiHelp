@@ -233,7 +233,6 @@ internal fun MoreConditionsBody(state: CalcUiState, which: CalcSide, shown: Stat
             }
         }
         if (attacker) {
-            if (state.hitRange?.let { it.min < it.max } == true) { PixelDivider(); Box(Modifier.heightIn(min = 64.dp), contentAlignment = Alignment.Center) { MoveHits(state, actions) } }
             state.counter?.let { k ->
                 PixelDivider()
                 PixelStepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false, look = StepperLook.Wide)

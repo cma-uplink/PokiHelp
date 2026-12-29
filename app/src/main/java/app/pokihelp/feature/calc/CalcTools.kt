@@ -33,8 +33,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.ui.Routes
 
 /** The three tabs that stay on this screen; Stat tiers and Counters moved into the Pro tools sheet (C2). */
-// "Reverse", not "Reverse calc": the three choices must fit beside the Pro tools button on a phone.
-enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved") }
+// The reverse calc is named after its two questions: what it takes to survive a hit, or to knock the target out.
+enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Survive / KO"), SAVED("Saved") }
 
 enum class ProToolTarget { STAT_TIERS, COUNTERS, OPTIMIZER, VS_META, KO_ODDS }
 

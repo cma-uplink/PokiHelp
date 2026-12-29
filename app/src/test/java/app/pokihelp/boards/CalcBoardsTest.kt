@@ -68,7 +68,7 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     }
 
     private fun calc(
-        inputs: CalcInputs = rain, tool: CalcTool = CalcTool.DAMAGE, side: CalcSide = CalcSide.ATTACKER, bars: Boolean = false, rail: Boolean = false, open: Set<CalcPart> = emptySet(),
+        inputs: CalcInputs = rain, tool: CalcTool = CalcTool.DAMAGE, side: CalcSide? = null, bars: Boolean = false, rail: Boolean = false, open: Set<CalcPart> = emptySet(),
         fieldOpen: Boolean = false, scrollTo: String? = null, actions: CalcActions = real, saved: List<SavedCalcRow> = emptyList(), history: List<SavedCalcRow> = emptyList(), hits: Int = 1,
     ) {
         show {
@@ -90,8 +90,9 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C1-damage-tablet") fun damageTablet() { calc(bars = true, rail = true); save() }
     /** Wider than one column and too narrow for two panes. */
     @Test @Board("C1-damage-tablet", extra = "one-pane", width = 980) fun damageOnePane() { calc(bars = true, rail = true); save() }
+    @Test @Board("C1a-damage-defender", extra = "attacker") fun damageAttackerOpen() { calc(side = CalcSide.ATTACKER); save() }
     @Test @Board("C1a-damage-defender") fun damageDefender() { calc(side = CalcSide.DEFENDER); save() }
-    @Test @Board("C1b-damage-pinned") fun damagePinned() { calc(scrollTo = "Atk"); save() }
+    @Test @Board("C1b-damage-pinned") fun damagePinned() { calc(open = setOf(CalcPart.OtherWays), scrollTo = "Ways to do more damage"); save() }
     @Test @Board("C1c-damage-immune") fun damageImmune() {
         calc(rain.copy(
             attacker = rain.attacker.copy(speciesId = "raichumegay", moveId = "thunderbolt", item = "raichunitey", ability = null, sp = Stats(2, 0, 0, 32, 0, 32), nature = Nature.TIMID),
@@ -102,15 +103,15 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C1e-damage-rolls") fun damageRolls() { calc(open = setOf(CalcPart.Rolls)); save() }
     @Test @Board("C1f-damage-multi-hit") fun damageMultiHit() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null))); save() }
     @Test @Board("C1g-damage-other-ways") fun damageOtherWays() { calc(open = setOf(CalcPart.OtherWays), scrollTo = "Other ways"); save() }
-    @Test @Board("C2-field") fun field() { calc(fieldOpen = true, scrollTo = "Field"); save() }
+    @Test @Board("C2-field") fun field() { calc(fieldOpen = true, scrollTo = "Weather and field"); save() }
     @Test @Board("T18c-options-screens") fun screens() {
         calc(fieldOpen = true, bars = true)
         compose.onNodeWithContentDescription("Screens", substring = true).performSemanticsAction(SemanticsActions.OnClick); save()
     }
-    @Test @Board("C3-more-conditions") fun moreConditions() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null)), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save() }
+    @Test @Board("C3-more-conditions") fun moreConditions() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null)), side = CalcSide.ATTACKER, open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save() }
     @Test @Board("C3a-more-conditions-special", height = 520) fun moreConditionsSpecial() {
         // Last Respects counts fainted allies and Stakeout has its switch: both of the board's rows at once.
-        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "kingambit", ability = "stakeout", moveId = "lastrespects", fainted = 2, abilityOn = true)), open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save()
+        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "kingambit", ability = "stakeout", moveId = "lastrespects", fainted = 2, abilityOn = true)), side = CalcSide.ATTACKER, open = setOf(CalcPart.Conditions), scrollTo = "All SP"); save()
     }
 
     // ---- The pop-ups: opened with a tap on their field, over the tab ----
@@ -136,7 +137,7 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
             TabPage(BarTab.Calc, CALC_FOOTNOTE_HELP) {
                 CalcContent(
                     state, actions, teamPicks = mapOf(CalcSide.ATTACKER to calcTeamPicks(data, teams, true, state.attackerRoster)),
-                    slotUsage = { lookup(it.id) },
+                    slotUsage = { lookup(it.id) }, initialSide = CalcSide.ATTACKER,
                 )
             }
         }
@@ -144,7 +145,7 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
         fields.forEach { compose.onAllNodes((hasContentDescription(it, substring = true) or hasText(it, substring = true)) and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick) }
     }
 
-    @Test @Board("C4-choose-pokemon") fun choosePokemon() { picker("Attacker, Garchomp"); save() }
+    @Test @Board("C4-choose-pokemon") fun choosePokemon() { picker("Who attacks?"); save() }
     @Test @Board("C5-choose-move") fun chooseMove() { picker("100 BP"); save() }
     @Test @Board("C6-choose-ability") fun chooseAbility() { picker("Sand Veil"); save() }
     @Test @Board("C7-choose-item") fun chooseItem() { picker("Life Orb"); save() }
@@ -175,6 +176,7 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     }
 
     @Test @Board("C10-reverse") fun reverse() { calc(turned, CalcTool.REVERSE, bars = true, hits = 3, actions = reverse); save() }
+    @Test @Board("C10-reverse", extra = "more") fun reverseMore() { calc(turned, CalcTool.REVERSE, actions = reverse, open = setOf(CalcPart.HitBack, CalcPart.BothHits), scrollTo = "Other ways to get there"); save() }
     @Test @Board("C10a-reverse-not-possible") fun reverseNotPossible() {
         calc(turned.copy(
             attacker = turned.attacker.copy(speciesId = "froslassmega", ability = "snowwarning", item = "froslassite", moveId = "icebeam", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)),
