@@ -37,7 +37,8 @@ Everywhere else the app's own rules and limits stay (list below).
 | 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
 | 4 | Batch 12, Settings | done 2026-12-29: 4,774 logic tests (one time-budget test failed on the busy machine, passed when repeated) and 560 picture tests (0 failed) on the merge |
 | 5 | Batch 9, Meta | done 2026-12-29: 4,785 logic tests on the merge (1 failed: two tests set the main dispatcher at the same time; repeated on its own) and 566 picture tests (3 failed, one row too low, fixed, repeated: 999 tests, 0 failed) |
-| 6 to 13 | Batches 3 to 8, 10, 11 | in work in their own branches: b3, b4, b5, b10, b11 fixing review findings; b6, b7 (two builders), b8 being built |
+| 6 | Batch 11, Tracker | done 2026-12-29: 4,812 logic tests on the merge (1 failed: a time-limited Best 6 search on the busy machine, passed when repeated alone) and 590 picture tests (0 failed). To watch: the board test of K4l timed out once and then passed four times |
+| 7 to 13 | Batches 3 to 8, 10 | in work in their own branches: b3, b4, b5, b10 fixing review findings; b6, b7 (two builders), b8 being built |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
