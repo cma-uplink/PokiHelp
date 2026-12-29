@@ -191,7 +191,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val held = others.mapNotNullTo(HashSet()) { it.slot.item }
         val megas = others.count { it.m.isMega }
         val stones = brain.megaStones
-        val slot = if (f.usage == null) brain.proposed(species).copy(item = null).let { s ->
+        val slot = if (f.usage == null) brain.proposed(species, f.stone?.takeIf { megas < maxMegas && it !in held }).let { s ->
             if (drop.isEmpty() || s.moves.none { it in drop }) s else s.copy(moves = s.moves.map { if (it in drop) null else it })
         } else {
             val u = f.usage

@@ -145,9 +145,11 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             .mapNotNull { e -> b.member(e.candidate.slot.let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s })?.let { e.candidate.slot to b.soloValue(it) } }
             .maxByOrNull { it.second }?.first
         if (saved != null) return if (t.megaStone != null) saved.copy(item = t.megaStone) else saved
-        val usage = b.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: b.usageFor(species.id)?.takeIf { it.moves.isNotEmpty() }
+        // A Mega without usage of its own borrows the plain form's only when that one is played as this Mega.
+        val usage = b.usageFor(id)?.takeIf { it.moves.isNotEmpty() }
+            ?: b.usageFor(species.id)?.takeIf { it.moves.isNotEmpty() && (t.megaStone == null || it.items.isEmpty() || it.items.first().first.id == t.megaStone) }
         val live = usage?.let { liveSlot(species, it, t.megaStone, emptySet()) }
-        return live ?: b.proposed(species).copy(item = t.megaStone)
+        return live ?: b.proposed(species, t.megaStone)
     }
 
     /**

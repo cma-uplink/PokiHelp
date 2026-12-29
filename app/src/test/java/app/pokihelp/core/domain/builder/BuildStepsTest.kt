@@ -36,6 +36,17 @@ class BuildStepsTest {
     private fun step(r: BuilderRequest, s: BuildStep, b: DefaultTeamBrain = brain) = builderStep(b, r, s, { req, _, _ -> asked += req; none })
     private fun set(slot: TeamSlot) = step(around(slot), BuildStep.SET).slots[0]
 
+    /** Aerilate and Pixilate turn Normal moves into the Mega's own type: a set without one leaves its best attack at home. */
+    @Test fun aMegaThatChangesNormalMovesGetsOne() {
+        val megas = data.species.filter { it.isMega && it.abilities.slot0 in setOf("aerilate", "pixilate", "refrigerate") }
+        assertTrue("${megas.map { it.id }}", megas.any { it.id == "pinsirmega" })
+        for (m in megas) {
+            val base = m.baseSpecies ?: continue
+            val s = set(TeamSlot(base, item = m.megaItem, locks = SlotLocks(pokemon = true)))
+            assertTrue("${m.id}: ${s.moves}", s.moves.any { id -> data.movesById[id]?.let { it.type == "Normal" && it.category != "Status" } == true })
+        }
+    }
+
     @Test fun theSetIsFilledAroundWhatIsLocked() {
         val v = step(around(pinsir), BuildStep.SET)
         val s = v.slots[0]

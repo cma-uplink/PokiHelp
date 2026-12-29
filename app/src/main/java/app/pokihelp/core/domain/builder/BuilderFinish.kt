@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BEST_KINDS_SHARED
@@ -202,12 +204,19 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
             val plan = gamePlan(b, slots, cancel)
             val lead = plan?.leads?.firstOrNull()?.names?.replace(" + ", " and ")
             FinishedTeam(
-                slots, score, listOfNotNull(plays(slots), lead?.let { "start with $it" }).joinToString(": "), if (i == 0) null else differs(first, slots),
+                slots, score, listOfNotNull(plays(slots), lead?.let { startLine(ms, it) }).joinToString(": "), if (i == 0) null else differs(first, slots),
                 listOf("Has an answer to $beaten of the top ${worst.size}, one against one") + listOfNotNull(ms.maxByOrNull { m -> m.cells.count { it >= 0.75 } }?.let { m -> "${m.name} beats the most: ${m.cells.count { it >= 0.75 }}" }), listOfNotNull(off) + risks,
             )
         }
         onProgress(BuilderProgress(1f))
         return FinishedTeams(out, fewer(out.size), timedOut)
+    }
+
+    /** "start with Whimsicott and Garchomp"; when the one that sets the team's speed mode is not in that lead, who sets it comes first. */
+    private fun startLine(ms: List<Member>, lead: String): String {
+        val setters = ms.filter { Role.TAILWIND in it.roles || Role.TRICK_ROOM in it.roles }
+        val away = setters.isNotEmpty() && setters.none { it.name in lead }
+        return if (away) "${setters.first().name} sets it, and most games start with $lead" else "start with $lead"
     }
 
     private fun plays(slots: List<TeamSlot>) = styleLabel(stylesOf(b.data, slots)).ifEmpty { TeamStyle.BALANCE.label }

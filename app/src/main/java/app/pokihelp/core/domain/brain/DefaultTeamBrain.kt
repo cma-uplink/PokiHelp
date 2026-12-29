@@ -197,11 +197,15 @@ class DefaultTeamBrain(
 
     internal fun cachedMembers(): Int = synchronized(lock) { members.size }
 
-    /** A context-free proposed build (no item) for [species], cached. */
-    internal fun proposed(species: Species): TeamSlot {
-        synchronized(lock) { proposals[species.id]?.let { return it } }
-        val slot = builds.propose(slotWithSpecies(TeamSlot(), species), emptyList()).slot
-        synchronized(lock) { proposals.putIfAbsent(species.id, slot) }
+    /**
+     * A context-free proposed build for [species], cached: with no item, or with its Mega [stone]. A Mega fights with another ability, other
+     * types and stats, so its set is read with the stone on: Aerilate wants a Normal move that plain Pinsir has no use for.
+     */
+    internal fun proposed(species: Species, stone: String? = null): TeamSlot {
+        val key = if (stone == null) species.id else "${species.id}@$stone"
+        synchronized(lock) { proposals[key]?.let { return it } }
+        val slot = builds.propose(slotWithSpecies(TeamSlot(), species).copy(item = stone), emptyList()).slot
+        synchronized(lock) { proposals.putIfAbsent(key, slot) }
         return slot
     }
 
