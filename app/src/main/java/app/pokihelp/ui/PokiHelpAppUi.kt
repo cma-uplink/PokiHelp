@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -234,6 +235,8 @@ import app.pokihelp.feature.teams.TeamsScreen
 import app.pokihelp.feature.teams.brainui.BestSixScreen
 import app.pokihelp.feature.teams.brainui.GuidedBuildScreen
 import app.pokihelp.feature.teams.brainui.STEP_BY_STEP
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.brainui.bestSixEndedText
 import app.pokihelp.feature.teams.brainui.bestSixTitle
 import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
@@ -515,6 +518,14 @@ fun PokiHelpAppUi(
     val moversAsked = remember { mutableStateOf(false) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
+    // A Best 6 that finished while its page was closed.
+    val named by rememberUpdatedState(data)
+    LaunchedEffect(container) {
+        container.bestSixSearch.ended.collect { e ->
+            val words = bestSixEndedText(e) { id -> named?.let { displayName(it, id) } ?: id }
+            if (snackbar.showSnackbar(words, actionLabel = "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nav.navigate(Routes.bestSix(e.around)) { launchSingleTop = true }
+        }
+    }
 
     // Every re-rooting path (bar, rail, tools, shortcuts, notification targets, Home's cards) comes through here. Pushed tab copies on
     // top are dropped first, so the stack saved under a tab never ends with one (a later tap on that tab would land on the copy).
@@ -700,7 +711,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), and Home its two panes, so they take the whole width.
-                modifier = if (detail || ((opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || ((usesWholeWidth(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,

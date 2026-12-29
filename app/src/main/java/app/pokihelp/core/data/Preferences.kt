@@ -82,6 +82,7 @@ class Preferences(
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
     private val lastBoardKey = stringPreferencesKey("last_board")
+    private val guidedDraftKey = stringPreferencesKey("guided_draft")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
@@ -133,6 +134,9 @@ class Preferences(
 
     /** The Board as last left, as JSON (see feature/board/BoardSave.kt); null when none was saved. */
     val lastBoard: Flow<String?> = data.map { it[lastBoardKey] }.distinctUntilChanged()
+
+    /** The step-by-step build that is not saved yet, as JSON (see feature/teams/brainui/GuidedDraft.kt); null or blank when none. */
+    val guidedDraft: Flow<String?> = data.map { it[guidedDraftKey] }.distinctUntilChanged()
 
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
     val savedCalcs: Flow<String?> = data.map { it[savedCalcsKey] }.distinctUntilChanged()
@@ -281,6 +285,8 @@ class Preferences(
     suspend fun setLastCalc(json: String) = edit { it[lastCalcKey] = json }
 
     suspend fun setLastBoard(json: String) = edit { it[lastBoardKey] = json }
+
+    suspend fun setGuidedDraft(json: String) = edit { it[guidedDraftKey] = json }
 
     /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
     suspend fun updateSavedCalcs(change: (String?) -> String?) { store.editFully { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
