@@ -122,6 +122,29 @@ class WorstMatchupsTest {
         assertEquals(fixFor(brain, owner, m)?.line, search.fix(m)?.line)
     }
 
+    /** "Next fix" leaves out the changes it has shown: every answer is a new one, none better than the one before. */
+    @Test
+    fun theNextFixIsAnother() {
+        val m = worstMatchups(brain, owner).first { fixFor(brain, owner, it) != null }
+        val search = FixSearch(brain, owner)
+        val seen = mutableListOf<MatchupFix>()
+        while (seen.size < 3) seen += search.fix(m, skip = seen.mapTo(HashSet()) { it.change.key }) ?: break
+        assertEquals(fixFor(brain, owner, m)?.line, seen.first().line)
+        assertEquals(seen.size, seen.map { it.change.key }.toSet().size)
+    }
+
+    /** "Fixes Sylveon too" names only foes nobody beat before and somebody beats after. */
+    @Test
+    fun fixesTooNamesFoesNobodyBeatBefore() {
+        for (m in worstMatchups(brain, owner).filter { it.trouble > 0 }.take(4)) {
+            val f = fixFor(brain, owner, m) ?: continue
+            val before = worstMatchups(brain, owner).filter { it.beatenBy.isEmpty() }.map { it.foe.name }
+            val after = worstMatchups(brain, applyChanges(owner, listOf(f.change))).filter { it.beatenBy.isNotEmpty() }.map { it.foe.name }
+            val too = fixesToo(brain, owner, f.change, m)
+            assertEquals((before.toSet() intersect after.toSet()) - m.foe.name, too.toSet())
+        }
+    }
+
     @Test
     fun aLockedMemberAndKeptMovesStay() {
         val team = owner.mapIndexed { i, s -> if (i == 0) s.copy(keep = setOf(0, 1, 2, 3)) else s }

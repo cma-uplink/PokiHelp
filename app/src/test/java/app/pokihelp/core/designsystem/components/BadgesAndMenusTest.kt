@@ -38,7 +38,7 @@ class BadgesAndMenusTest {
     }
 
     @Test fun theEditorsDeleteIsDestructiveAndLast() {
-        val rows = teamMenu(false, "", null) {}
+        val rows = teamMenu(false) {}
         assertEquals("Delete", rows.last().label)
         assertTrue(rows.last().destructive)
         assertEquals(1, rows.count { it.destructive })

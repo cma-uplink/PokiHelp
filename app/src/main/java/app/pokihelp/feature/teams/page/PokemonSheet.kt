@@ -165,6 +165,7 @@ internal fun SlotEditorPage(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
     doubles: Boolean = true, brain: TeamBrain? = null, own: Boolean = true, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
+    incoming: String? = null, // a move to put in: the page opens on the choice of its place
 ) {
     HideBottomBar()
     BackHandler(onBack = onDismiss)
@@ -172,7 +173,7 @@ internal fun SlotEditorPage(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
     ) {
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = own, doubles = doubles, brain = brain, page = true, mostUsedOf = mostUsedOf)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = own, doubles = doubles, brain = brain, page = true, mostUsedOf = mostUsedOf, incoming = incoming)
     }
 }
 
@@ -203,7 +204,7 @@ internal fun ColumnScope.PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
     scroll: ScrollState = rememberScrollState(), doubles: Boolean = true, brain: TeamBrain? = null, page: Boolean = false,
-    mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
+    mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null }, incoming: String? = null,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -217,9 +218,9 @@ internal fun ColumnScope.PokemonSheetContent(
     val battleMoves = view.moves.filterNotNull()
     var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
     var picker by rememberSaveable {
-        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
+        mutableStateOf(if (incoming != null) Picker.REPLACE else when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
     }
-    var replacement by rememberSaveable { mutableStateOf<String?>(null) } // a most used move waiting for a place
+    var replacement by rememberSaveable { mutableStateOf(incoming) } // a most used move waiting for a place
     // Item Clause by hand: an item another member holds moves here after a confirm, never a second copy (owner, 2026-12-26).
     var moving by remember { mutableStateOf<ItemMove?>(null) }
     var afterMove by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -500,9 +501,17 @@ internal fun ColumnScope.PokemonSheetContent(
                 { actions.onMove(index, moveIndex, it); close() }, close, doubles, data,
             )
         } else MoveSheet(view.learnable, slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close)
-        Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
-            SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
-        }, close)
+        Picker.REPLACE -> ActionSheet(
+            data?.movesById?.get(replacement)?.takeIf { it.id == incoming }?.let { "Where does ${it.name} go?" } ?: "Replace which move?",
+            view.moves.mapIndexed { i, m ->
+                when {
+                    m == null -> SheetAction("Move ${i + 1}", PixelIcons.plus, "Empty") { actions.onMove(index, i, replacement) }
+                    // A suggested move never pushes out a locked one: the first tap unlocks it, and the list stays.
+                    replacement == incoming && i in slot.keep -> SheetAction(m.name, PixelIcons.cross, "Locked. Tap to unlock it first.") { actions.onKeep(index, i, false); picker = Picker.REPLACE }
+                    else -> SheetAction(m.name, PixelIcons.swap) { actions.onMove(index, i, replacement) }
+                }
+            }, close,
+        )
         Picker.MORE -> ActionSheet(
             displayName(species),
             // B24: Reset to most used moved here from beside Fit team, with its own ↺ (one Undo step, like Autofill).

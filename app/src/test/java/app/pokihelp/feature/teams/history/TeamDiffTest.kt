@@ -95,13 +95,38 @@ class TeamDiffTest {
         }
     }
 
-    @Test fun aRowSaysWhatChangedThenWhen() {
-        assertEquals("Garchomp: item Life Orb → Choice Scarf", versionTitle(listOf("Garchomp: item Life Orb → Choice Scarf", "x"), false, "edit"))
-        assertEquals("The oldest saved version", versionTitle(emptyList(), true, "opened"))
-        assertEquals("Restored", versionTitle(emptyList(), false, "restore"))
-        assertEquals("6:51 PM · Edited · + 3 more changes", versionLine("6:51 PM", "Edited", 3))
-        assertEquals("5:39 PM · Opened", versionLine("5:39 PM", "Opened", 0))
-        assertEquals("9:00 · Before the Rain swap · + 1 more change", versionLine("9:00", "Before the Rain swap", 1))
+    private fun line(a: TeamSlot, b: TeamSlot) = changeLine(diffTeams(teamOf(a), teamOf(b), data))
+
+    @Test fun aRowSaysWhatChangedInOneLine() {
+        assertEquals("Garchomp: Choice Scarf over Life Orb", line(chomp, chomp.copy(item = "choicescarf")))
+        assertEquals("Garchomp: Adamant over Jolly", line(chomp, chomp.copy(nature = Nature.ADAMANT)))
+        assertEquals("Garchomp: Rock Slide over Dragon Claw", line(chomp, chomp.copy(moves = listOf("earthquake", "rockslide", null, null))))
+        assertEquals("Garchomp: Choice Scarf, Adamant", line(chomp, chomp.copy(item = "choicescarf", nature = Nature.ADAMANT)))
+        assertEquals("Garchomp: Stat Points", line(chomp, chomp.copy(sp = Stats(32, 2, 0, 0, 0, 32)))) // a spread is one change
+        assertEquals("Garchomp: added Rock Slide", line(chomp, chomp.copy(moves = listOf("earthquake", "dragonclaw", "rockslide", null))))
+        assertEquals("Garchomp: removed Life Orb", line(chomp, chomp.copy(item = null)))
+        assertEquals("Incineroar over Garchomp", line(chomp, TeamSlot("incineroar")))
+        assertEquals("Added Garchomp, Incineroar", changeLine(diffTeams(teamOf(), teamOf(chomp, TeamSlot("incineroar")), data)))
+        assertEquals("Removed Garchomp", line(chomp, TeamSlot()))
+        assertEquals("3 changes", line(chomp, chomp.copy(item = "choicescarf", nature = Nature.ADAMANT, moves = listOf("earthquake", "rockslide", null, null))))
+        assertEquals("Name: Sun", changeLine(diffTeams(Team("t", "Rain"), Team("t", "Sun"), data)))
+        assertEquals("Notes edited", changeLine(diffTeams(Team("t", "Rain"), Team("t", "Rain", note = "x"), data)))
+        assertEquals("", line(chomp, chomp))
+        // The first version, and one without a change.
+        assertEquals("Team made", versionText(null, "opened"))
+        assertEquals("The oldest saved version", versionText(null, "edit"))
+        assertEquals("Restored", versionText(diffTeams(teamOf(chomp), teamOf(chomp), data), "restore"))
+    }
+
+    @Test fun comparePairsANewMoveWithTheOneItReplaced() {
+        val after = chomp.copy(item = "choicescarf", ability = null, sp = Stats(2, 32, 0, 0, 0, 30), moves = listOf("earthquake", "rockslide", null, null), shiny = true)
+        assertEquals(
+            listOf(
+                DiffLine("Life Orb", "Choice Scarf", "item"), DiffLine("Rough Skin", null, "ability"), DiffLine("32 Spe", "30 Spe", "Spe SP"),
+                DiffLine("Not shiny", "Shiny", "shiny"), DiffLine("Dragon Claw", "Rock Slide", "move"),
+            ),
+            diffLines(diffTeams(teamOf(chomp), teamOf(after), data).slots.single().changes),
+        )
     }
 
     @Test fun versionsGroupByDayNewestFirst() {

@@ -50,17 +50,14 @@ class UxTeamsListWaveTest {
     @Test fun listItemsCarryGradeAndLines() {
         val grade = GradeView("S", "Grade S · 91 of 100", "Grade S, 91 of 100", StatusTone.GOOD)
         val teams = listOf(Team("a", "Rain"), Team("b", ""))
-        val items = teamListItems(teams, previewTeamData, mapOf("a" to grade)) { listOf("line ${it.id}") }
+        val warning = ListWarning("Rock", StatusTone.WARN)
+        val items = teamListItems(teams, previewTeamData, mapOf("a" to grade), mapOf("a" to warning)) { listOf("line ${it.id}") }
+        assertEquals(warning, items[0].warning)
+        assertNull(items[1].warning)
         assertEquals(grade, items[0].grade)
         assertNull(items[1].grade)
         assertEquals(listOf("line b"), items[1].lines)
         assertEquals("Untitled team", items[1].name)
-    }
-
-    @Test fun topButtonSaysWhatItDoes() {
-        assertEquals("Auto-build (Best 6)", AUTO_BUILD)
-        val menu = teamsMenu({}, {}, {}, null, null, null)
-        assertEquals(AUTO_BUILD, menu.first().label)
     }
 
     @Test fun stampsChangeOnlyForChangedOrNewTeams() {

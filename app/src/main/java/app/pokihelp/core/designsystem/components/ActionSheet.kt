@@ -70,6 +70,8 @@ class SheetAction private constructor(
     fun withPicture(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart, content)
     /** This row with [content] under it, lined up with the label. Tapping [content] does not close the sheet; it closes it itself if it should. */
     fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart, picture)
+    /** This row doing [onClick] instead. */
+    internal fun withClick(onClick: () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart, picture)
     /** This row under a line of its own. */
     fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true, picture)
 
@@ -93,12 +95,13 @@ internal fun menuOrder(actions: List<SheetAction>): List<SheetAction> = actions.
 
 /** A titled list of full-width actions; choosing one closes the sheet first, so the action may open a sheet of its own. */
 @Composable
-fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = ActionSheet(title, actions, divided = false, onDismiss = onDismiss)
+fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = ActionSheet(title, actions, null, onDismiss = onDismiss)
 
-/** The same; [divided] puts a line between all rows (Pro tools). */
+/** The same with [about], one line on what the title names, over the rows; [divided] puts a line between all rows (Pro tools). */
 @Composable
-fun ActionSheet(title: String, actions: List<SheetAction>, divided: Boolean, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
-    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), divided)
+fun ActionSheet(title: String, actions: List<SheetAction>, about: String? = null, divided: Boolean = false, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+    about?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), divided)
 }
 
 /** [actions] in [menuOrder], one [ActionRow] each; a divider only before what deletes, or between all rows when [divided]. */
@@ -121,7 +124,7 @@ private val ACTION_GAP = 12.dp
 internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val ink = if (a.destructive) c.error else c.onSurface
-    val soft = if (a.destructive) c.error else c.onSurfaceVariant
+    val soft = c.onSurfaceVariant
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { a.selected?.let { selected = it } }.pixelClickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,

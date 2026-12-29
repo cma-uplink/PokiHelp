@@ -67,6 +67,48 @@ class DamageTabLogicTest {
         assertEquals(0.9f to 1f, barFill(90.0, 130.0)) // past 100% fills the bar
     }
 
+    @Test fun aRowSaysHowManyHitsAndWhatMattersMost() {
+        fun line(fewest: Int, most: Int, sure: Boolean = true, spread: Boolean = false) = DamageLine(hit(2), fewest, most, 0, null, spread = spread, sure = sure)
+        assertEquals("1 hit", hitsWords(line(1, 1)))
+        assertEquals("2 hits", hitsWords(line(2, 2)))
+        assertEquals("4 or 5 hits", hitsWords(line(4, 5)))
+        assertEquals("3 to 5 hits", hitsWords(line(3, 5)))
+        assertEquals("4+ hits", hitsWords(line(4, 5, sure = false)))
+        assertEquals("spread ×0.75", rowNote(line(2, 2, spread = true)))
+        assertEquals("", rowNote(line(2, 2)))
+        // Knock Off names its bonus only while the target holds an item it can lose.
+        val knock = slot("krookodile", "intimidate", Nature.ADAMANT, fast, "knockoff")
+        assertEquals("item ×1.5", rowNote(part(knock, sneasler).duel!!.deals.single()))
+        assertEquals("", rowNote(part(knock, garchomp).duel!!.deals.single()))
+        // Five of a weak attack are not surely enough; five of 24.8% and up are.
+        val weak = part(slot("incineroar", "intimidate", Nature.CALM, Stats(32, 0, 0, 0, 32, 2), "fakeout"), flyer).duel!!.deals.single()
+        assertFalse(weak.sure)
+        assertTrue(part(garchomp, sneasler).duel!!.deals.first().sure)
+    }
+
+    @Test fun theFoeRowShowsWhatFitsAndKeepsThePickedOne() {
+        val foes = damagePart(AnalysisInput(data, emptySet(), listOf(garchomp), true, null, Foes.Top(listOf("garchomp", "incineroar", "sneasler", "corviknight", "rillaboom")))) {}.list
+        assertEquals(5, foes.size)
+        assertEquals(foes, foesShown(foes, null, places = 6, more = true)) // room for all and the "+"
+        assertEquals(foes.take(3), foesShown(foes, foes[1].key, places = 4, more = true))
+        assertEquals(foes.take(2) + foes[4], foesShown(foes, foes[4].key, places = 4, more = true)) // the picked one takes the last place
+        assertEquals(foes, foesShown(foes, null, places = 5, more = false))
+    }
+
+    @Test fun theFoeLineNamesItemNatureAndPoints() {
+        val foe = part(garchomp, sneasler).foe!!
+        assertEquals("White Herb · Adamant · 32 Atk 32 Spe", foeSetLine(data, foe)) // the leftover 2 HP stays on its own page
+        assertEquals("Your changes · White Herb · Adamant · 32 Atk 32 Spe", foeSetLine(data, foe.copy(edited = true)))
+        assertEquals("2 HP · 32 Atk · 32 Spe", spRowText(sneasler.sp))
+        assertEquals("None", spRowText(Stats(0, 0, 0, 0, 0, 0)))
+    }
+
+    @Test fun aWeatherChipTurnsOnAndOff() {
+        assertEquals("sun", pickedOrOff("sun", "none", "none", brought = false))
+        assertNull(pickedOrOff("sun", "sun", "none", brought = false)) // back to what the abilities set: nothing
+        assertEquals("none", pickedOrOff("sun", "sun", "none", brought = true)) // an ability would bring it back, so it is off by hand
+    }
+
     @Test fun theSummaryNamesTheSetAndWhoMovesFirst() {
         assertEquals("most common set (Floettite, Flower Veil, Modest)", setPhrase(SetOrigin.USAGE, listOf("Floettite", "Flower Veil", "Modest")))
         assertEquals("hard-hitting build", setPhrase(SetOrigin.BUILD, emptyList()))

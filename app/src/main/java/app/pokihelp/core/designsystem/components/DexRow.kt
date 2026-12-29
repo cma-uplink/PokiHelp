@@ -180,7 +180,7 @@ private fun Modifier.narrower(by: Dp): Modifier = layout { m, k ->
 }
 
 /** The content is [by] wider on each side than the room it takes. */
-private fun Modifier.wider(by: Dp): Modifier = layout { m, k ->
+internal fun Modifier.wider(by: Dp): Modifier = layout { m, k ->
     val more = by.roundToPx()
     val p = m.measure(k.offset(horizontal = 2 * more).copy(minWidth = k.maxWidth + 2 * more))
     layout(k.maxWidth, p.height) { p.placeRelative(-more, 0) }

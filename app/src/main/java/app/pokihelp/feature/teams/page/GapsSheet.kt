@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
@@ -416,7 +417,7 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
 
 /** A fix row's small sprite (the battle form: a Mega shows as one), or nothing for an empty slot. Decorative: the line names it. [greyed]: the one a swap takes out. */
 @Composable
-internal fun FixSprite(data: GameData, slot: TeamSlot?, greyed: Boolean = false) {
+internal fun FixSprite(data: GameData, slot: TeamSlot?, greyed: Boolean = false, size: Dp = Sprites.inline) {
     val form = slot?.let { battleSpecies(data, it) } ?: return
-    SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)
+    SpriteSlot(form.spriteId, form.types.first(), size, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)
 }

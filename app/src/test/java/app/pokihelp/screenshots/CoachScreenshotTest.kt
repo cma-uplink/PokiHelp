@@ -3,16 +3,13 @@ package app.pokihelp.screenshots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest
@@ -39,11 +36,12 @@ import app.pokihelp.feature.battle.sixSlots
 import app.pokihelp.feature.battle.teamsToCheck
 import app.pokihelp.feature.battle.topMatchups
 import app.pokihelp.feature.teams.page.CORES_TITLE
-import app.pokihelp.feature.teams.page.GamePlanRows
+import app.pokihelp.feature.teams.page.GamePlanBlock
 import app.pokihelp.feature.teams.page.ImproveBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
-import app.pokihelp.feature.teams.page.MetaShiftBody
+import app.pokihelp.feature.teams.page.MetaShiftBlock
+import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.ProvenCoresBody
 import app.pokihelp.feature.teams.page.SetCheckBody
 import app.pokihelp.feature.teams.page.ShiftShown
@@ -66,12 +64,11 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun gamePlan() = snap("coach_game_plan") {
         Body {
-            GamePlanRows(CoachFixtures.plan, emptyList(), working = false)
-            Text(gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), style = MaterialTheme.pokiType.caption)
+            GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()))
         }
     }
 
-    @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanRows(CoachFixtures.plan, emptyList(), working = false, startOpen = true) } }
+    @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), startOpen = true) } }
 
     @Test fun bringFour() = snap("coach_bring_four") { PlannerContent(CoachFixtures.data, CoachFixtures.planner, object : PlannerActions {}, CoachFixtures.roster) }
 
@@ -95,7 +92,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun metaShift() = snap("coach_meta_shift") {
-        Body { MetaShiftBody(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}") {} }
+        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true) {} }
     }
 }
 

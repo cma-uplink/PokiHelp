@@ -366,62 +366,110 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| T1 | T1-teams | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | needs logic | Missing: worst open type or threat per team for the list. Folder headings become filter chips. | no |
-| T1 | T1-teams-font-1.3 | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | needs logic | As T1: the warning word per team is missing. | no |
-| T1 | T1-teams-tablet | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt, ui/Panes.kt | needs logic | Two cards per row on a wide screen today; the team beside the list is new. Warning word missing as in T1. | no |
-| T1a | T1a-teams-empty | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | change | Empty state exists; text and buttons differ. | no |
-| T1b | T1b-teams-unread | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | restyle | Same message exists. | no |
-| T1c | T1c-teams-row-menu | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | change | Same nine actions in another order. | no |
-| T1d | T1d-teams-folder-menu | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt, feature/teams/TeamDataUi.kt | change | Opens from the folder heading today; design opens it from the chip. | no |
-| T1e | T1e-teams-deleted | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | restyle | Message with Undo exists; it stays about 10 seconds, design 8. | no |
-| T2 | T2-team-header | feature/teams/page/TeamPage.kt, feature/teams/page/TeamCards.kt, feature/teams/page/TeamTabs.kt | change | Tap on the name to rename is new; the warning mark means an unfinished set. | no |
-| T2f | T2f-team-header-empty-slots | feature/teams/page/TeamCards.kt | restyle | Empty slots exist. | no |
-| T2a | T2a-team-header-small | feature/teams/page/TeamPage.kt, feature/teams/page/TeamCards.kt | change | Shrunk header exists, with the name bar and a mini strip under it. | no |
-| T2b | T2b-team-header-drag | feature/teams/page/TeamCards.kt | restyle | Hold and drag to swap and Move to slot exist. | no |
-| T2c | T2c-team-header-save-failed | feature/teams/page/TeamPage.kt | change | The app retries by itself with a note; the Try again button is new. | no |
-| T3 | T3-summary | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/page/LearnRow.kt, feature/teams/page/SetCheckCard.kt | change | Foes choice, Learn row, Improve button and team set check move here. Fit whole team is not drawn. | no |
-| T3 | T3-summary-font-1.3 | feature/teams/page/TeamTabs.kt, feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt | change | The +2 tab button at large text is new; the row shrinks and scrolls today. | no |
-| T3 | T3-summary-tablet | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, ui/Panes.kt | new | One column today; two panes are new. | no |
-| T3a | T3a-summary-game-plan | feature/teams/page/GamePlanSection.kt, feature/teams/page/SummaryTab.kt | change | Style, Win, Lead, Or lead, Back exist. Draws in and Keeps home exist in w-foevariants, not merged. | no |
-| T3e | T3e-summary-game-plan-warning | feature/teams/page/GamePlanSection.kt, feature/teams/page/SpeedTab.kt, core/domain/brain/OwnOrder.kt | change | In w-foevariants, not merged: Fix for a drawn foe on Summary; tie warning sits on the Speed tab. | no |
-| T3f | T3f-summary-learn-states | feature/teams/page/LearnRow.kt | change | All states exist (0.50.0, now merged in rd-int); it sits in the Top N pop-up, not on Summary. | no |
-| T3g | T3g-summary-checks-open | feature/teams/page/MetaShiftCard.kt, feature/teams/page/SetCheckCard.kt, core/domain/brain/SetCheck.kt | needs logic | Missing: points gained per set check fix; SetFlag.gain is text. Team check and Apply fix exist. | no |
-| T3h | T3h-summary-switch-ins-open | feature/teams/page/SwitchInsRow.kt | change | Rows per threat exist. Switch loops are not drawn and would be lost. | no |
-| T3i | T3i-summary-left-to-do | feature/teams/page/SummaryTab.kt | restyle | List with fixes, broken rules first and All chosen exist. | no |
-| T3b | T3b-summary-not-complete | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/brainui/SuggestPokemon.kt | change | Suggest a Pokémon exists in Left to do; design puts it on top. | no |
-| T3c | T3c-summary-calculating | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt | change | Loading placeholders exist; text differs. | no |
-| T3d | T3d-summary-unavailable | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/brainui/EditorBrainLogic.kt | change | The sentence exists; the button is new. | no |
-| T4 | T4-defense | feature/teams/page/DefenseTab.kt, feature/teams/page/DefensePart.kt, feature/teams/TeamCoverage.kt | needs logic | Missing: how many of the top 20 attack with a type. App rule: two weak and more than resist or immune. | no |
-| T4a | T4a-defense-type | feature/teams/page/DefenseTab.kt, feature/teams/page/DefensePart.kt, feature/teams/page/MatchupFixSheet.kt | change | Type sheet with Find fixes exists. unsure: T7 works per foe, a fix per type uses another search. | no |
-| T5 | T5-offense | feature/teams/page/OffenseTab.kt | change | Teal edge from two hitters in the app, three in the design. Gap rows and Find moves move. | no |
-| T5a | T5a-offense-type | feature/teams/page/OffenseTab.kt | change | Best move per member exists; moves that would close the gap sit in a separate sheet today. | no |
-| T6 | T6-threats | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | change | Groups and Fix exist. Handled is not folded, usage is not on rows, order is by trouble, tap opens Damage. | no |
-| T6 | T6-threats-font-1.3 | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | change | Same changes as T6 at large text. | no |
-| T6a | T6a-threats-open | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | needs logic | Missing: every member's duel (calculated, then only the best kept) and sets beaten as a count, not percent. | no |
-| T6 | T6-threats-tablet | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt, ui/Panes.kt | new | One column today; the detail pane is new and needs T6a. | no |
-| T7a | T7a-fix-looking | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/WorstMatchups.kt | needs logic | Missing: progress count 12 of 40; the bar has no value today. | no |
-| T7b | T7b-fix-found | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/WorstMatchups.kt | needs logic | Missing: Next fix; the search returns one fix. Before, after and cost exist. | no |
-| T7c | T7c-fix-none | feature/teams/page/MatchupFixSheet.kt | change | Text exists; the Improve team button is new. | no |
-| T7d | T7d-fix-timeout | feature/teams/page/MatchupFixSheet.kt | restyle | Keep looking exists. The failed state has no board. | no |
-| T8 | T8-speed | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt, feature/teams/page/SpeedLineChart.kt | needs logic | Missing: count of pairs where you move first. Stat cards per member move into opened rows. | no |
-| T8a | T8a-speed-conditions | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt | needs logic | Missing: Icy Wind and Paralysis; the other switches exist as inline chip rows. | no |
-| T8b | T8b-speed-full | feature/teams/page/SpeedLineSheet.kt | change | A sheet with zoom exists; Trick Room is shown there but cannot be switched. | no |
-| T8c | T8c-speed-tapped | feature/teams/page/SpeedLineChart.kt, feature/teams/page/SpeedLineSheet.kt | change | Tapping yours opens its editor, anything else the big chart; the tapped line in place is new. | no |
-| T9 | T9-damage | feature/teams/page/DamageTab.kt, feature/teams/page/DamageMoves.kt | change | Same content; the foes row scrolls sideways today, design folds it into +14. | no |
-| T9a | T9a-damage-foe-set | feature/teams/page/DamageTab.kt | change | Foe set page exists; layout differs. | no |
-| T-Ma | TMa-menu | feature/teams/page/TeamMenu.kt | restyle | Same ten rows in the same order. | no |
-| T-Mb | TMb-menu-tools | feature/teams/page/TeamMenu.kt | restyle | Same six tools. | no |
-| T-Mc | TMc-menu-rename | feature/teams/TeamSheets.kt | change | Sheet becomes a pop-up; Save is disabled when blank, there is no error text. | no |
-| T-Md | TMd-menu-notes | feature/teams/TeamDataUi.kt | change | Saves while typing today. unsure: whether a separate Save button is wanted. | no |
-| T-Me | TMe-menu-move | feature/teams/TeamDataUi.kt | change | Chips and a new folder field in one sheet today; design lists rows. | no |
-| T-Me2 | TMe2-menu-new-folder | feature/teams/TeamDataUi.kt | change | The new folder field is part of the move sheet today; design gives it its own pop-up. | no |
-| T-Mf | TMf-menu-check-against | feature/teams/page/FoesControl.kt, feature/teams/page/LearnRow.kt | change | Top 10 to 50, tournament, own, pasted and scanned teams exist; Learn sits in the same pop-up. | no |
-| T-E | TE-team-empty | feature/teams/page/TeamPage.kt | change | Same four actions; layout differs. | no |
-| T-H | TH-history | feature/teams/history/HistoryScreen.kt, feature/teams/history/HistoryViewModel.kt, core/data/TeamHistoryStore.kt | change | App keeps 40 unnamed and 20 named versions, design 50. Tap on a row is new. | no |
-| T-H2 | TH2-history-row-menu | feature/teams/history/HistoryScreen.kt | change | Actions exist; Compare asks for a second version today, design compares with now. Undo after Restore is new. | no |
-| T-Ha | THa-history-compare | feature/teams/history/TeamDiffScreen.kt | change | Comparison exists; the Restore this version button is new. | no |
-| T-Hb | THb-history-name | feature/teams/history/HistoryScreen.kt | change | Naming exists as a sheet; Remove name is a button there today. | no |
-| T-Hc | THc-history-empty | feature/teams/history/HistoryScreen.kt | restyle | Empty state exists. | no |
+| T1 | T1-teams | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | needs logic | Only data and real sprites differ. Folders are sorted by name. | yes |
+| T1 | T1-teams-font-1.3 | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | needs logic | As T1; rows are 2dp taller because the sprites keep their size. | yes |
+| T1 | T1-teams-tablet | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt, ui/Panes.kt | needs logic | As T1; one more folder chip fits. | yes |
+| T1a | T1a-teams-empty | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | change | The mascot is the shared 64dp size, 74 on the board. | yes |
+| T1b | T1b-teams-unread | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | restyle | Only data differs. | yes |
+| T1c | T1c-teams-row-menu | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | change | Battle plan, Meta check and Compare keep the icons the app already has. | yes |
+| T1d | T1d-teams-folder-menu | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt, feature/teams/TeamDataUi.kt | change | "Its 5 teams stay" stands right under "Delete folder", as in every menu. | yes |
+| T1e | T1e-teams-deleted | feature/teams/TeamsScreen.kt, feature/teams/TeamsViewModel.kt | restyle | The message stays about 10 seconds, as every Undo message. | yes |
+| T2 | T2-team-header | feature/teams/page/TeamPage.kt, feature/teams/page/TeamCards.kt, feature/teams/page/TeamTabs.kt | change | Real items and sprites; the title starts 8dp further right, as on every sub page. | yes |
+| T2f | T2f-team-header-empty-slots | feature/teams/page/TeamCards.kt | restyle | The plus is the app's own green one. | yes |
+| T2a | T2a-team-header-small | feature/teams/page/TeamPage.kt, feature/teams/page/TeamCards.kt | change | Only data differs. | yes |
+| T2b | T2b-team-header-drag | feature/teams/page/TeamCards.kt | restyle | Only data differs. | yes |
+| T2c | T2c-team-header-save-failed | feature/teams/page/TeamPage.kt | change | Only data differs. | yes |
+| T3 | T3-summary | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/page/LearnRow.kt, feature/teams/page/SetCheckCard.kt | change | Weather and Terrain are one row and there is no "Fairy cover": the score has no such part. The cells of What your team brings are 48dp high, 40 on the board, for the touch target. The sources stay at the end. | yes |
+| T3 | T3-summary-font-1.3 | feature/teams/page/TeamTabs.kt, feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt | change | As T3; the tab row is 56dp at large text, as everywhere. | yes |
+| T3 | T3-summary-tablet | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, ui/Panes.kt | new | As T3; the app's own plan texts are longer, so the right pane scrolls. | yes |
+| T3a | T3a-summary-game-plan | feature/teams/page/GamePlanSection.kt, feature/teams/page/SummaryTab.kt | change | The engine's texts are longer than the samples; Draws in and Keeps home count the top teams that have it. | yes |
+| T3e | T3e-summary-game-plan-warning | feature/teams/page/GamePlanSection.kt, feature/teams/page/SpeedTab.kt, core/domain/brain/OwnOrder.kt | change | As T3a. | yes |
+| T3f | T3f-summary-learn-states | feature/teams/page/LearnRow.kt | change | Only data differs. | yes |
+| T3g | T3g-summary-checks-open | feature/teams/page/MetaShiftCard.kt, feature/teams/page/SetCheckCard.kt, core/domain/brain/SetCheck.kt | needs logic | The gain is the team score with the fix; it can be below zero. | yes |
+| T3h | T3h-summary-switch-ins-open | feature/teams/page/SwitchInsRow.kt | change | "takes up to 46%": the engine works out the highest hit only. Switch loops stay below. | yes |
+| T3i | T3i-summary-left-to-do | feature/teams/page/SummaryTab.kt | restyle | Only data differs. | yes |
+| T3b | T3b-summary-not-complete | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/brainui/SuggestPokemon.kt | change | "Open to 3+" and "3+ gaps" for three or more; the other blocks stay below. | yes |
+| T3c | T3c-summary-calculating | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt | change | Only the placeholder shade differs. | yes |
+| T3d | T3d-summary-unavailable | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/brainui/EditorBrainLogic.kt | change | Only data differs. | yes |
+| T4 | T4-defense | feature/teams/page/DefenseTab.kt, feature/teams/page/DefensePart.kt, feature/teams/TeamCoverage.kt | needs logic | A type counts as open by the app's rule (weak members against resisting ones), so two weak alone is red without the word "open". | yes |
+| T4a | T4a-defense-type | feature/teams/page/DefenseTab.kt, feature/teams/page/DefensePart.kt, feature/teams/page/MatchupFixSheet.kt | change | Find fixes opens the app's weakness page. | yes |
+| T5 | T5-offense | feature/teams/page/OffenseTab.kt | change | Teal from two hitters, the app's rule. | yes |
+| T5a | T5a-offense-type | feature/teams/page/OffenseTab.kt | change | Only data differs. | yes |
+| T6 | T6-threats | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | change | Fix shows for foes the engine can judge; the sample data has no Megas. The source line stays at the end. | yes |
+| T6 | T6-threats-font-1.3 | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | change | As T6. | yes |
+| T6a | T6a-threats-open | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt | needs logic | Only data differs. | yes |
+| T6 | T6-threats-tablet | feature/teams/page/ThreatsTab.kt, feature/teams/page/ThreatsPart.kt, ui/Panes.kt | new | As T6. | yes |
+| T7a | T7a-fix-looking | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/WorstMatchups.kt | needs logic | No "12 of 40": the search does not know how many it will try, so the bar moves without a value. | yes |
+| T7b | T7b-fix-found | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/WorstMatchups.kt | needs logic | One line more: "Beats" and the foe's name. | yes |
+| T7c | T7c-fix-none | feature/teams/page/MatchupFixSheet.kt | change | Only data differs. | yes |
+| T7d | T7d-fix-timeout | feature/teams/page/MatchupFixSheet.kt | restyle | Only data differs. The failed state has no board and looks like this one. | yes |
+| T8 | T8-speed | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt, feature/teams/page/SpeedLineChart.kt | needs logic | Rows of your own Pokémon are 48dp high for the touch target, 44 on the board. | yes |
+| T8a | T8a-speed-conditions | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt | needs logic | More rows: terrain, who to check against and the turn 1 notes. | yes |
+| T8b | T8b-speed-full | feature/teams/page/SpeedLineSheet.kt | change | Only data differs. | yes |
+| T8c | T8c-speed-tapped | feature/teams/page/SpeedLineChart.kt, feature/teams/page/SpeedLineSheet.kt | change | Only data differs. | yes |
+| T9 | T9-damage | feature/teams/page/DamageTab.kt, feature/teams/page/DamageMoves.kt | change | More conditions behind the "+" chip; "5+ hits" when more than four are needed. | yes |
+| T9a | T9a-damage-foe-set | feature/teams/page/DamageTab.kt | change | No bottom bar, as on every editor page; the board draws one. | yes |
+| T-Ma | TMa-menu | feature/teams/page/TeamMenu.kt | restyle | The app's own icons. | yes |
+| T-Mb | TMb-menu-tools | feature/teams/page/TeamMenu.kt | restyle | The app's own icons. | yes |
+| T-Mc | TMc-menu-rename | feature/teams/TeamSheets.kt | change | The field opens with its text selected. | yes |
+| T-Md | TMd-menu-notes | feature/teams/TeamDataUi.kt | change | The app also shows the number of characters and a Standings link when there is one. | yes |
+| T-Me | TMe-menu-move | feature/teams/TeamDataUi.kt | change | Folders are sorted by name. | yes |
+| T-Me2 | TMe2-menu-new-folder | feature/teams/TeamDataUi.kt | change | Only data differs. | yes |
+| T-Mf | TMf-menu-check-against | feature/teams/page/FoesControl.kt, feature/teams/page/LearnRow.kt | change | "A tournament team" shows only when tournament teams are loaded. | yes |
+| T-E | TE-team-empty | feature/teams/page/TeamPage.kt | change | The mascot is the shared 64dp size. | yes |
+| T-H | TH-history | feature/teams/history/HistoryScreen.kt, feature/teams/history/HistoryViewModel.kt, core/data/TeamHistoryStore.kt | change | Keeps 40 unnamed and 20 named versions, the app's limits. Rows are under 1dp taller. | yes |
+| T-H2 | TH2-history-row-menu | feature/teams/history/HistoryScreen.kt | change | One row more: "Compare with another version". | yes |
+| T-Ha | THa-history-compare | feature/teams/history/TeamDiffScreen.kt | change | "Why the score changed" is an extra closed row. | yes |
+| T-Hb | THb-history-name | feature/teams/history/HistoryScreen.kt | change | The field opens with its text selected. | yes |
+| T-Hc | THc-history-empty | feature/teams/history/HistoryScreen.kt | restyle | The mascot is the shared 64dp size. | yes |
+
+### Batch 5: differences and notes
+
+Differences on several boards
+- Numbers, names, sprites and items are the app's own. The app writes straight apostrophes.
+- The title of a team page starts 8dp further right than on the boards, as on every sub page of the shell.
+- At large text the tab row is 56dp high, as in the other batches.
+- What can be tapped is 48dp high where the board draws rows of 34 to 44dp right under each other: the two rows of Learn from my games, the GAME PLAN line and the pairs in Conditions (T8a).
+- The six small sprites of the shrunk header (T2a) are one 48dp target back to the top: no board gives one of them a tap of its own.
+- In the charts of the Speed line sprites can stand closer than 48dp. Each target takes the room its neighbours leave, and a tap goes to the nearest sprite. Every one of yours also has its row under the chart.
+- Menus use the icon the app already has for a function: Battle plan, Meta check, Match stats and Team sheet are drawn with the icons of Season goals, Type chart, Stat tiers and so on, and one icon has one meaning in the app.
+- Types count as open, resisted and hit hard by the app's own rules. A tile on Defense is red only for a type the line above the grid counts as open, and teal only when fewer than two are weak to it.
+- A side that has no room for its whole line says a shorter one instead of ending in dots: "Open to Rock, Ice +2", the closed plan's "Win" line.
+- "Find fixes" on a type (T4a) opens the weakness page. The fix search works against one foe, not against a type, and that page has the changes for a type.
+- The team page uses the whole width where it draws two panes, by the rule of the shell (fillsWindow). The slot editor, the foe's set and the Speed line stay one column.
+- "Edited 2 h ago", format and regulation of a team stand at the head of its row menu (T1c).
+- T3a, T3c to T3i show one block alone. The page around it is drawn as extra pictures (T3a-…-page and so on); the Meta shift row needs live ranks and stays a sample.
+
+Controls and pictures left out or changed
+- "12 of 40" while a fix is looked for: the search does not know how many changes it will try.
+- "Fairy cover" and a Terrain row of its own in What your team brings: the score has no such parts.
+- The mascot no longer stands on the Summary; the "?" of Learn from my games is in the foes choice only.
+- The bar at the bottom is hidden on the foe's set page.
+
+Features no board shows, and where they are
+- Back up and Restore: in the menu of the Teams bar.
+- Score details, with Fit whole team: a tap on the grade.
+- Switch loops: under the open Switch-ins row. Sources: at the end of Summary and Threats.
+- The needs, sets and turn 1 notes of a foe: in its opened row on Threats.
+- Terrain, who to check against and turn 1 notes for Speed: in the Conditions sheet.
+- A foe's page and the Calc from Damage: hold a foe, or tap an attack.
+- Compare two older versions: last row of a version's menu.
+
+New logic
+- One warning per team for the list, worked out off the main thread (ListWarning.kt).
+- Fix can look for the next change and names other foes the same change answers (WorstMatchups.kt); its limits are unchanged.
+- The points a set check fix is worth are the difference of two team scores.
+- Every member's duel per foe, the count of common sets beaten and the count of pairs in which you move first are kept for the screen.
+- Icy Wind and paralysis on Speed respect the abilities and items that block them.
+- A change that could not be saved can be tried again at once (TeamSaver.retryNow), also while an attempt is running.
+- A suggested change that would lower the team score is not offered: set check, meta shift, ties on Speed and in the plan, moves against a type.
+- Moves against a type (T5a) leave out who already hits it hard, moves that cost their user HP, and moves on the weaker attacking stat.
+- A deleted team comes back between its old neighbours, and a renamed folder stays chosen.
+
+Not checked
+- On a phone or emulator, and with TalkBack itself.
+- At 320 dp wide and in landscape: the boards are drawn at their own sizes only.
+- "A tournament team" in the Check against sheet with real teams: its picture uses a sample team.
 
 ## 6. Slot editor and pickers (38)
 

@@ -141,7 +141,7 @@ fun TeamEditorScreen(
             }
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
-                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
+                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, onRetrySave = vm::onRetrySave, owned = owned,
                     mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists, live), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
@@ -161,7 +161,16 @@ fun TeamEditorScreen(
                             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) }, onShareImage = onShareImage, onShowQr = onShowQr,
                         ),
                         folders = folders,
-                        onMoveToFolder = { vm.onMoveToFolder(it) { onMessage(SAVE_FAILED_MESSAGE) } },
+                        onMoveToFolder = { folder ->
+                            val failed = { onMessage(SAVE_FAILED_MESSAGE) }
+                            vm.onMoveToFolder(folder, { from, to ->
+                                scope.launch {
+                                    undoBar.currentSnackbarData?.dismiss()
+                                    val words = movedWords(s.ui.team.name.ifBlank { "the team" }, from, to)
+                                    if (undoBar.showResult(words, ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.onUndoMove(from, to, failed)
+                                }
+                            }, failed)
+                        },
                         onDelete = { vm.onDelete(onDeleted) { onMessage(SAVE_FAILED_MESSAGE) } },
                     ),
                     pair = pair, damage = remember(vm) { DamageActions(vm::onMine, vm::onFoe, vm::onConditions, vm::onFoeSet) },

@@ -18,27 +18,26 @@ import app.pokihelp.core.designsystem.AppFont
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiType
 
-/** The two grade tiles: Small in a list row or a card, Large as a page's anchor. [letter] is the pixel letter, a whole step of its font. */
-enum class GradeSize(val side: Dp, val letter: Dp) { Small(40.dp, 22.dp), Large(56.dp, 33.dp) }
+/** The two grade tiles: Small in a list row or a card, Large as a page's anchor. [letter] is the pixel letter, a whole step of its font; [count] is "4/6" in the same face. */
+enum class GradeSize(val side: Dp, val letter: Dp, val count: Dp) { Small(40.dp, 22.dp, 13.dp), Large(56.dp, 33.dp, 22.dp) }
 
 /**
  * A team's grade in its tone's fill, ink and edge (S and A good, B and C watch, D problem; never gold). The letter is the pixel face,
- * sized to the tile and not to the font scale, so it always fills it; a team without a grade shows its count ("4/6") as a number.
+ * sized to the tile and not to the font scale, so it always fills it; a team without a grade shows its count ("4/6") in the same face.
  * Decorative to TalkBack: the score beside it speaks the whole grade.
  */
 @Composable
 fun GradeTile(text: String, tone: StatusTone, size: GradeSize, modifier: Modifier = Modifier) {
-    val k = toneColors(tone)
-    val sp = with(LocalDensity.current) { size.letter.toSp() }
+    // A count or "–" is no grade: it stands on the quiet tile the empty slots have.
+    val k = if (tone == StatusTone.NEUTRAL) MaterialTheme.colorScheme.let { ToneColors(it.surfaceContainer, it.onSurface, it.outlineVariant) } else toneColors(tone)
+    val sp = with(LocalDensity.current) { (if (text.length == 1) size.letter else size.count).toSp() }
     Box(
         modifier.sizeIn(minWidth = size.side, minHeight = size.side)
             .pixelSurface(shape = if (size == GradeSize.Small) PixelShapes.c2 else PixelShapes.c4, fill = k.fill, borderColor = k.edge)
             .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        if (text.length == 1) Text(text, style = TextStyle(fontFamily = AppFont.Pixel, fontSize = sp, lineHeight = sp, fontSynthesis = FontSynthesis.None), color = k.ink, maxLines = 1, softWrap = false)
-        else Text(text, style = if (size == GradeSize.Small) MaterialTheme.pokiType.label else MaterialTheme.pokiType.numberMid, color = k.ink, maxLines = 1, softWrap = false)
+        Text(text, style = TextStyle(fontFamily = AppFont.Pixel, fontSize = sp, lineHeight = sp, fontSynthesis = FontSynthesis.None), color = k.ink, maxLines = 1, softWrap = false)
     }
 }

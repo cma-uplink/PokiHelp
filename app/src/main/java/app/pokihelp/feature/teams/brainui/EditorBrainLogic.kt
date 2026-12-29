@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -9,6 +8,9 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.tournamentRange
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.gradeCue
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -26,12 +28,11 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.designsystem.mascot.MascotCue
-import app.pokihelp.core.designsystem.mascot.gradeCue
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm
+import app.pokihelp.feature.teams.page.bigWeakness
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -107,15 +108,19 @@ fun gradeTitle(view: GradeView): Pair<String, String?> {
  * weakest (the most points lost, owner 2026-12-26: "Weakest: Redirection 0/3" said nothing about the meta); none for an empty team.
  */
 fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
-    val parts = score.parts.filter { it.max > 0 }
-    if (score.filled == 0 || parts.isEmpty()) return emptyList()
-    val big = parts.filter { it.max >= BIG_PART }.ifEmpty { parts }
-    val best = big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max }))
-    val worst = parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
+    val (best, worst) = partEnds(score) ?: return emptyList()
     fun line(p: PartScore) = "${label(p.part)} ${subScore(p.points, p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
+}
+
+/** The strongest and the weakest part of [partHighlights]; the same one twice when there is only one. */
+internal fun partEnds(score: TeamScore): Pair<PartScore, PartScore>? {
+    val parts = score.parts.filter { it.max > 0 }
+    if (score.filled == 0 || parts.isEmpty()) return null
+    val big = parts.filter { it.max >= BIG_PART }.ifEmpty { parts }
+    return big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max })) to parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
 }
 
 /** A part this big or bigger can be named strongest: a full 3-point part says little. */

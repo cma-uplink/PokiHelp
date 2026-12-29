@@ -52,6 +52,7 @@ class TeamPageLogicTest {
         assertEquals("Slot 1, empty. Pick a Pokémon", cardWords(0, null, null, false))
         assertEquals("Slot 2, Incineroar, Sitrus Berry", cardWords(1, "Incineroar", "Sitrus Berry", false))
         assertEquals("Slot 3, Weavile, no item, unfinished", cardWords(2, "Weavile", null, true))
+        assertEquals("Slot 2, Incineroar, Sitrus Berry, its set has something to check", cardWords(1, "Incineroar", "Sitrus Berry", false, check = true))
     }
 
     @Test fun theTabsAreOneRowInTabOrder() =
@@ -68,11 +69,11 @@ class TeamPageLogicTest {
         assertEquals(4, dropTarget(2, -120f, 60f, rtl = true))
     }
 
-    @Test fun namesShowOnlyWhenTheLongestFitsItsCell() {
-        assertTrue(stripShowsNames(widestNamePx = 55f, cellPx = 55f))
-        assertFalse(stripShowsNames(57f, 55f))  // 2 px over: no names, never cut mid-letter
-        assertFalse(stripShowsNames(60f, 55f))  // a gap's width over
-        assertFalse(stripShowsNames(75f, 55f))  // 1.3x
+    @Test fun theStripFillsAPhoneAndGivesWayOnANarrowOne() {
+        assertEquals(48, stripSprite(328f, StripPlace.ROW)) // six of 48 and five gaps of 8: a 360dp phone's page exactly
+        assertEquals(42, stripSprite(296f, StripPlace.ROW))
+        assertEquals(48, stripSprite(900f, StripPlace.ROW))
+        assertEquals(32, stripSprite(212f, StripPlace.BAR))
     }
 
     @Test fun theShrinkKnowsItsSavingBeforeTheCompactHeaderIsMeasured() {
@@ -91,11 +92,11 @@ class TeamPageLogicTest {
     /** Spec section 7: nothing the old editor held may become unreachable. The tabs hold the rest. */
     @Test fun everythingTheOldEditorHeldIsInAMenu() {
         val opened = mutableListOf<String>()
-        val menu = teamMenu(canRedo = true, note = "", folder = null, canImprove = true) { opened += it.name }
+        val menu = teamMenu(canRedo = true, canImprove = true) { opened += it.name }
         assertEquals(listOf("Redo", "Improve team", "Rename", "Share", "Notes", "History", "Tools", "Move to folder", "Print", "Delete"), menu.map { it.label })
         menu.forEach { it.onClick() }
         assertEquals(TeamMenuPick.entries.map { it.name }, opened)
-        assertEquals("Rename", teamMenu(canRedo = false, note = "", folder = null) {}.first().label)
+        assertEquals("Rename", teamMenu(canRedo = false) {}.first().label)
         val routes = mutableListOf<String>()
         val tools = toolsMenu("t1", onPlan = { routes += "plan" }, onMetaCheck = { routes += "meta" }, onOpen = { routes += it })
         assertEquals(listOf("Battle plan", "Meta check", "Compare teams", "Team sheet", "Track a battle", "Match stats"), tools.map { it.label })
@@ -111,8 +112,8 @@ class TeamPageLogicTest {
             .flatMap { f -> f.readLines().map { it.trim() } }.filterNot { it.startsWith("import ") || it.startsWith("*") || it.startsWith("/") || "fun " in it.substringBefore("(") }
         val pieces = listOf(
             "ItemSheet(", "NatureSheet(", "MoveSheet(", "SpSlider(", "StatGrid(", "SlotTipsCard(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
-            "GradeCard(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
-            "toolsMenu(", "TeamNoteCard(", "RenameSheet(", "MoveToFolderSheet(", "shareActions", "UndoButton(", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
+            "GradeRow(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
+            "toolsMenu(", "TeamNotesSheet(", "RenameDialog(", "MoveToFolderSheet(", "shareActions", "actions::onUndo", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
     }

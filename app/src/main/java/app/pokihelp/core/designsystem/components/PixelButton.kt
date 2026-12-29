@@ -103,6 +103,10 @@ private val ICON_GAP = 8.dp
 /** The same in a tight button. */
 private val TIGHT_ICON = 10.dp
 
+/** The same with a side padding of its own ([PixelButton]'s pad). */
+private val TIGHT_ICON_COLUMN = 16.dp
+private val TIGHT_GAP = 6.dp
+
 /**
  * c4, a 3dp step, at least 48dp tall (40dp [PixelButtonSize.Compact]; Pro mode 36dp), 16dp of side padding (12dp compact); see [PixelButtonStyle].
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
@@ -112,6 +116,8 @@ private val TIGHT_ICON = 10.dp
  * [loading]: three dots take the icon's place, the width stays what it was and taps do nothing; a button without an icon shows them
  * before its label, or before the first of [shorter] that leaves room for them ("Try again" becomes dots and "Try"). It grows only when
  * no wording leaves room, and shows the dots alone when it cannot grow.
+ * [pad]: the design's tight form for several buttons on one line: this side padding, and 6dp from the words to the icon or the
+ * chevron. [opensList] draws "▾" after the words: the button opens a menu or a list.
  */
 @Composable
 fun PixelButton(
@@ -129,14 +135,16 @@ fun PixelButton(
     size: PixelButtonSize = PixelButtonSize.Regular,
     loading: Boolean = false,
     feedback: Feedback? = Feedback.Tap, // Success for an action that changes the team at once (Apply, Autofill, Fit team)
+    pad: Dp? = null,
+    opensList: Boolean = false,
     tight: Boolean = false, // 10dp of side padding and the icon at its own width with a 6dp gap, for a button that shares its line with text
 ) {
     val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val compact = size == PixelButtonSize.Compact
     val dense = LocalDenseTokens.current
-    val padH = if (tight) 10.dp else if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
-    val iconRoom = if (tight) TIGHT_ICON else ICON_COLUMN
-    val iconGap = if (tight) 6.dp else ICON_GAP
+    val padH = pad ?: if (tight) 10.dp else if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
+    val iconRoom = if (tight) TIGHT_ICON else if (pad != null) TIGHT_ICON_COLUMN else ICON_COLUMN
+    val iconGap = if (tight || pad != null) TIGHT_GAP else ICON_GAP
     val tile = if (compact) minOf(dense.buttonTile, Dense.buttonCompact) else dense.buttonTile
     val reason = disabledReason?.takeIf { !enabled }
     val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
@@ -160,6 +168,7 @@ fun PixelButton(
             }
             lead?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
+            if (opensList) PixelGlyph(Glyphs.chevronDown)
         }
         @Composable
         fun Face(label: String) {
@@ -181,7 +190,7 @@ fun PixelButton(
             val widths = remember(labels, labelStyle, measurer, groupPixel) { labels.map { measurer.measure(it, labelStyle.forLabel(it, groupPixel), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
-                val chromePx = with(density) { (padH * 2 + if (icon != null) iconRoom + iconGap else 0.dp).roundToPx() }
+                val chromePx = with(density) { (padH * 2 + (if (icon != null) iconRoom + iconGap else 0.dp) + if (opensList) iconGap + Glyphs.chevronDown.width.dp else 0.dp).roundToPx() }
                 val room = if (constraints.hasBoundedWidth) constraints.maxWidth - chromePx else Int.MAX_VALUE
                 Face(labels[pickButtonLabel(widths, room)])
             }

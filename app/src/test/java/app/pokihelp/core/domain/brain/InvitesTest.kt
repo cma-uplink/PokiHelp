@@ -5,7 +5,6 @@ import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.feature.teams.page.inviteLine
-import app.pokihelp.feature.teams.page.inviteSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -69,11 +68,9 @@ class InvitesTest {
     @Test fun theRowSaysTheNumbers() {
         val sneasler = brain.threats.first { it.id == "sneasler" }
         val won = Invite(sneasler, 9, 10, 0.62, beaten = true, top = true)
-        assertEquals("Draws in Sneasler: 9 of 10 top teams with it bring it, usually 62%. You beat it", inviteLine(won, true))
-        assertEquals("Draws in Sneasler: 9 of 10 top teams with it bring it, usually 62%. You don't beat it", inviteLine(won.copy(beaten = false), true))
-        assertEquals("Keeps home Sneasler: 2 of 10 top teams with it bring it, usually 62%", inviteLine(won.copy(brought = 2), false))
-        assertEquals("Draws in Sneasler", inviteSummary(Invites(listOf(won), emptyList(), 20)))
-        assertNull("the row is hidden", inviteSummary(Invites(emptyList(), emptyList(), 20)))
+        assertEquals("Draws in Sneasler (9 of 10 top teams with it bring it): you beat it", inviteLine(won, true))
+        assertEquals("Draws in Sneasler (9 of 10 top teams with it bring it)", inviteLine(won.copy(beaten = false), true))
+        assertEquals("Keeps home Sneasler (2 of 10)", inviteLine(won.copy(brought = 2), false))
     }
 
     @Test fun nothingWithoutATeamOrTopTeams() {

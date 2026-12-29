@@ -41,7 +41,6 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -52,7 +51,6 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.PixelTextField
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SelectValue
@@ -255,11 +253,6 @@ private fun StatMark(arrow: ImageVector, word: String, colour: Color) =
         Text(word, style = MaterialTheme.pokiType.body, color = colour)
     }
 
-/** The team's name, in the one text field. */
-@Composable
-internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) =
-    PixelTextField(value, onValueChange, "Team name", "Untitled team", modifier)
-
 /** "Item  [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. [bare]: a section label above names it. */
 @Composable
 internal fun ItemField(
@@ -283,20 +276,6 @@ internal fun NatureValue(nature: Nature, colour: Color) = Row(
 ) {
     SelectValue(nature.displayName, colour, Modifier.weight(1f, fill = false))
     NatureChange(nature, MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
-}
-
-/** Rename sheet for the team list. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            Text("Rename team", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            TeamNameField(name, { name = it })
-            PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = name.isNotBlank())
-        }
-    }
 }
 
 /** After an import that changed or dropped something: what happened, then open the team. */

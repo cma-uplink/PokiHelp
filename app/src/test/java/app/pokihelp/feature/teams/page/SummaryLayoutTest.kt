@@ -4,18 +4,20 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.BrainThreats
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SummaryLayoutTest {
     private val src = File("src/main/java/app/pokihelp/feature/teams/page/SummaryTab.kt").readText()
 
-    /** Audit 18: a check row is its name and sentence, the badge and the chevron; the decorative icon in front is gone. */
+    private val blocks = File("src/main/java/app/pokihelp/feature/teams/page/SummaryBlocks.kt").readText()
+
+    /** Audit 18: a check row is its name and sentence, the badge and the chevron; no decorative icon in front. */
     @Test fun checkRowsHaveNoIconInFront() {
-        val row = src.substringAfter("private fun HeadlineRow(").substringBefore("\n}")
+        val row = blocks.substringAfter("internal fun StatusRow(").substringBefore("\n}")
         assertFalse(row, "AppIcon(" in row)
         assertTrue(row, "StatusBadge(" in row && "chevronRight" in row)
     }
@@ -25,45 +27,23 @@ class SummaryLayoutTest {
         assertEquals("Rain Balance", foesShort(Foes.Team("Rain Balance", emptyList())))
     }
 
-    /**
-     * Q39 and Q40, set builder 3 and audit items 3-4: the grade leads, then the checks with the Mega note under them, What your team
-     * brings and Left to do as sections, Score details, and the source as the one footer line at the very end.
-     */
+    /** T3: the blocks in the design's order, the source as the one line at the very end. */
     @Test fun theSummaryKeepsEveryBlockInTheDesignOrder() {
         val body = src.substringAfter("internal fun SummaryTab(").substringBefore("\n}")
-        val at = listOf("GradeCard(", "headlines(analysis)", "SwitchInsRow(", "megaInfo(", "JobsSection(", "TodoSection(", "ScoreDetailsCard(", "summarySources(").map { body.indexOf(it) }
+        val at = listOf("GradeRow(", "add(Block(0) { learn() })", "add(Block(0, buttons))", "statusRows(lines)", "MetaShiftBlock(", "ChecksBlock(", "GamePlanBlock(", "SwitchInsBlock(", "JobsBlock(", "HowItWinsRow(", "TodoBlock(", "megaInfo(", "summarySources(").map { body.indexOf(it) }
         assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
     }
 
-    /** Audit 3-4: no "Against" line in the middle, and no cards around the sections; their labels are the shared eyebrow. */
-    @Test fun theSectionsSitOnThePage() {
-        assertFalse("\"Against " in src)
-        assertFalse("FoesSource(" in src)
-        assertTrue(src, "SectionLabel(\"What your team brings\")" in src && "SectionLabel(\"Left to do\")" in src)
-        listOf("JobsSection(", "TodoSection(").forEach { f ->
-            val section = src.substringAfter("private fun $f").substringBefore("\n}")
-            assertFalse(f, "PixelCard" in section)
-            assertFalse(f, "cardTitle" in section.substringBefore("SpriteSlot")) // the Pokémon's name keeps its own style
+    /** No cards and no "Against" line: rows on the page with dividers between the blocks. */
+    @Test fun theBlocksSitOnThePage() {
+        listOf(src, blocks, File("src/main/java/app/pokihelp/feature/teams/page/GamePlanSection.kt").readText()).forEach { s ->
+            assertFalse("\"Against " in s)
+            assertFalse("FoesSource(" in s)
+            assertFalse("PixelCard(" in s || "PixelCard {" in s)
+            listOf("win %", "win rate", "Win rate").forEach { assertFalse(it, it in s) }
         }
-        val mega = src.substringAfter("megaInfo(").substringBefore("\n")
-        assertFalse(mega, "PixelCard" in mega)
-    }
-
-    /** Wisp ideas 6 and 8 (coach: now the Game plan): How it wins sits after What your team brings, on the page; the badge opens its reasons; one "?". */
-    @Test fun howItWinsFollowsTheJobsWithItsBadgeAndHelp() {
-        val body = src.substringAfter("internal fun SummaryTab(").substringBefore("\n}")
-        val at = listOf("JobsSection(", "WinPlansSection(", "TodoSection(").map { body.indexOf(it) }
-        assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
-        val section = src.substringAfter("private fun WinPlansSection(").substringBefore("\n}")
-        assertTrue(section, "SectionLabel(GAME_PLAN)" in section)
-        assertFalse(section, "PixelCard" in section)
-        assertTrue(section, "PilotBadge(" in section && "HelpButton(PILOT_HELP" in section && "PixelBottomSheet(" in section)
-        assertTrue(section, "GamePlanRows(" in section && "PILOT_GUIDE" in section)
-        // Every line is one line that shrinks, then ends in an ellipsis.
-        assertFalse(section, Regex("""\bText\(""").containsMatchIn(section))
-        val badge = src.substringAfter("private fun PilotBadge(").substringBefore("\n}")
-        assertTrue(badge, "heightIn(min = 48.dp)" in badge && "StatusBadge(" in badge)
-        listOf("win %", "win rate", "Win rate").forEach { assertFalse(it, it in src) }
+        val sheet = blocks.substringAfter("internal fun HowItWinsSheet(").substringBefore("\n}")
+        assertTrue(sheet, "HelpButton(PILOT_HELP" in sheet && "PILOT_GUIDE" in sheet && "pilot.reasons" in sheet)
     }
 
     private val live = Foes.Top(listOf("garchomp"), BATTLE_DATA_NAME, updated = "2026-12-22")

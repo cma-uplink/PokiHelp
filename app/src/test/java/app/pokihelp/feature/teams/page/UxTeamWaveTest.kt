@@ -1,23 +1,28 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.runtime.getValue
+import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.statusName
+import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.FixKind
 import app.pokihelp.core.domain.brain.GapFix
-import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.GapReport
 import app.pokihelp.core.domain.brain.GapStage
+import app.pokihelp.core.domain.brain.Grade
+import app.pokihelp.core.domain.brain.SetFlag
+import app.pokihelp.core.domain.brain.SetFlagKind
 import app.pokihelp.core.domain.brain.TeamGap
 import app.pokihelp.feature.teams.ThreatLevel
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** The team page part of the UI audit wave (A4-A9, B19-B23, B30): the pure rules behind the new layouts and words. */
 class UxTeamWaveTest {
@@ -38,32 +43,68 @@ class UxTeamWaveTest {
         assertEquals(defenseWord(part.open.size), h.word)
     }
 
-    // B19: Check gaps is gold only while a check says Watch or Problem.
-    @Test fun checkGapsIsGoldOnlyWhenSomethingNeedsWatching() {
-        fun h(tone: StatusTone) = Headline(TeamTab.DEFENSE, "x", tone, "y")
-        assertFalse(gapsPrimary(listOf(h(StatusTone.GOOD), h(StatusTone.GOOD), h(StatusTone.NEUTRAL))))
-        assertTrue(gapsPrimary(listOf(h(StatusTone.GOOD), h(StatusTone.WARN))))
-        assertTrue(gapsPrimary(listOf(h(StatusTone.BAD))))
-        val summary = source("SummaryTab.kt")
-        assertTrue(summary.contains("if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary"))
-        // Fit whole team never takes the gold.
-        val fit = summary.substringAfter("val fitButton").substringBefore("if (side)")
-        assertFalse(fit, fit.contains("Primary"))
+    // B19: gold only while something found raises the score, and then on Improve team alone.
+    @Test fun improveTeamIsGoldOnlyWhenTheScoreCanRise() {
+        fun fix(gain: Double) = GapFix(FixKind.MOVE, "x", "y", gain, Change(0, ChangeKind.SET, "Garchomp", "a", "b", "c") { it })
+        fun found(vararg gains: Double) = GapsUi.Done(GapReport(70.0, listOf(TeamGap("k", "t", 1.0, gains.map(::fix)))), running = false)
+        fun check(gain: Double?) = TeamCheck(SetFlag(0, SetFlagKind.RARE_MOVE, "x", null, null, null, emptyList()), "", null, gain)
+        assertFalse(scoreCanRise(GapsUi.Working, emptyList()))
+        assertFalse(scoreCanRise(found(), listOf(check(null), check(-1.0))))
+        assertTrue(scoreCanRise(found(0.0, 0.4), emptyList()))
+        assertTrue(scoreCanRise(GapsUi.Idle, listOf(check(1.1))))
+        val blocks = source("SummaryBlocks.kt")
+        assertEquals("one gold button", 1, Regex("PixelButtonStyle\\.Primary").findAll(blocks).count())
+        assertTrue(blocks.contains("button(IMPROVE_TITLE, IMPROVE_TITLE, onImprove, gold && onImprove != null, m)"))
+        assertFalse(source("SummaryTab.kt").contains("PixelButtonStyle.Primary"))
     }
 
-    // A4 + A5: missing roles first, covered ones folded, "Done" becomes "Covered".
-    @Test fun missingRolesLeadAndCoveredOnesFold() {
+    // A4 + A5: the jobs in two columns, what nobody needs in one line.
+    @Test fun jobsAreCellsAndUnneededOnesOneLine() {
         val jobs = listOf(
-            Job(JobKind.SPEED, JobStatus.DONE), Job(JobKind.PIVOT, JobStatus.MISSING, note = "matters"), Job(JobKind.FAKE_OUT, JobStatus.PARTLY),
-            Job(JobKind.PROTECT, JobStatus.DONE), Job(JobKind.SPREAD, JobStatus.MISSING), Job(JobKind.PRIORITY, JobStatus.NOT_YET),
+            Job(JobKind.PIVOT, JobStatus.MISSING, note = "matters"), Job(JobKind.PRIORITY, JobStatus.NOT_YET), Job(JobKind.FAKE_OUT, JobStatus.PARTLY),
+            Job(JobKind.SPREAD, JobStatus.MISSING), Job(JobKind.SPEED, JobStatus.DONE), Job(JobKind.PROTECT, JobStatus.DONE),
         )
-        val (open, covered) = jobsShown(jobs)
-        assertEquals(listOf(JobKind.PIVOT, JobKind.FAKE_OUT, JobKind.PRIORITY, JobKind.SPREAD), open.map { it.kind })
-        assertEquals(listOf(JobKind.SPEED, JobKind.PROTECT), covered.map { it.kind })
-        assertEquals("2 roles covered", coveredWords(2))
-        assertEquals("1 role covered", coveredWords(1))
-        assertEquals("Covered", jobWord(JobStatus.DONE))
-        assertEquals("Partly", jobWord(JobStatus.PARTLY))
+        val (cells, none) = jobsShown(jobs)
+        assertEquals(listOf(JobKind.SPEED, JobKind.PROTECT, JobKind.FAKE_OUT, JobKind.PIVOT, JobKind.PRIORITY), cells.map { it.kind })
+        assertEquals(listOf(JobKind.SPREAD), none.map { it.kind })
+        fun who(kind: JobKind, vararg lines: JobLine) = jobWho(Job(kind, JobStatus.DONE, lines.toList()), 6)
+        assertEquals("Pelipper", who(JobKind.SPEED, JobLine("Tailwind", listOf("Pelipper"))))
+        assertEquals("2 Pokémon", who(JobKind.FAKE_OUT, JobLine("Fake Out", listOf("Incineroar", "Rillaboom"))))
+        assertEquals("3 of 6", who(JobKind.PROTECT, JobLine("Protect", listOf("A", "B")), JobLine("Detect", listOf("C"))))
+        assertEquals("1 and 2", who(JobKind.BALANCE, JobLine("Physical", listOf("A")), JobLine("Special", listOf("B", "C"))))
+        assertEquals("", who(JobKind.ATTACKS))
+        assertEquals(listOf("Incineroar and Rillaboom", "Only once."), jobLines(Job(JobKind.FAKE_OUT, JobStatus.PARTLY, listOf(JobLine("Fake Out", listOf("Incineroar", "Rillaboom"))), "Only once.")))
+        assertEquals(listOf("Nobody on your team does this."), jobLines(Job(JobKind.PIVOT, JobStatus.MISSING)))
+    }
+
+    // T3 11: each row names the Pokémon and what is open.
+    @Test fun leftToDoReadsInWords() {
+        assertEquals("Incineroar · Moves 1 of 4", todoWords(Todo(0, SheetField.MOVES, "Moves", "1 of 4"), "Incineroar"))
+        assertEquals("Pelipper · No item", todoWords(Todo(0, SheetField.ITEM, "Item", "Not chosen"), "Pelipper"))
+        assertEquals("Pelipper · 12 Stat Points left", todoWords(Todo(0, SheetField.STAT_POINTS, "Stat Points", "12 left"), "Pelipper"))
+        assertEquals("Slot 5 · Empty", todoWords(Todo(4, null, "Slot 5", "Empty"), null))
+        assertEquals("Item Clause: x.", todoWords(Todo(0, SheetField.ITEM, "Item Clause: x.", broken = true), "Pelipper"))
+    }
+
+    // T3 5-6: a fix as its two sides, the counts and the short date.
+    @Test fun fixesShowBeforeAndAfter() {
+        fun flag(fix: String?) = SetFlag(0, SetFlagKind.RARE_MOVE, "x", null, fix, null, emptyList())
+        assertEquals("Protect" to "Flash Cannon", fixSides(flag("Protect → Flash Cannon")))
+        assertEquals("" to "Hold Sitrus Berry", fixSides(flag("Hold Sitrus Berry")))
+        assertEquals("" to null, fixSides(flag(null)))
+        assertEquals(listOf("1 thing to check", "2 things to check"), listOf(1, 2).map(::checksTitle))
+        assertEquals("20 Dec", shortDate("2026-12-20"))
+    }
+
+    // Undo of an applied fix takes back that slot alone, never a newer edit.
+    @Test fun undoNeverOverwritesANewerEdit() {
+        val was = TeamSlot("garchomp"); val fixed = was.copy(item = "lifeorb"); val edited = fixed.copy(ability = "roughskin")
+        val put = mutableListOf<TeamSlot>()
+        assertEquals(null, undoSlot(fixed, was, fixed, put::add))
+        assertEquals(listOf(was), put)
+        assertEquals(null, undoSlot(was, was, fixed, put::add))
+        assertTrue(undoSlot(edited, was, fixed, put::add)!!.startsWith("That Pokémon changed since"))
+        assertEquals(1, put.size)
     }
 
     // B20: the type grid.
@@ -73,27 +114,51 @@ class UxTeamWaveTest {
         assertEquals(18, grid.size)
         assertEquals("Normal", grid.first().type) // type order, not open first
         grid.forEach { tile ->
-            val expected = when { tile.counts.weak >= 2 -> TileEdge.OPEN; tile.resists >= 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
+            val expected = when { tile.open -> TileEdge.OPEN; tile.resists >= 2 && tile.counts.weak < 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
             assertEquals(tile.type, expected, tileEdge(tile))
+            // A red edge only for what the line above the grid counts.
+            assertEquals(tile.type, part.open.any { it.type == tile.type }, tileEdge(tile) == TileEdge.OPEN)
             val groups = exposureGroups(tile)
             assertEquals(tile.hits.size, groups.sumOf { it.second.size })
             assertTrue(groups.none { it.second.isEmpty() })
-            assertEquals(groups.map { it.first }, listOf("Weak", "Neutral", "Resist").filter { w -> groups.any { it.first == w } })
+            assertEquals(groups.map { it.first }, listOf("Weak", "Neutral", "Resists").filter { w -> groups.any { it.first == w } })
         }
         assertEquals(3, typeGridColumns(360f - 32, 6f))
         assertEquals(3, typeGridColumns(411f - 32, 6f))
         assertEquals(6, typeGridColumns(800f, 6f))
         assertFalse(DEFENSE_HELP.lines.any { l -> l.any { it in "⚠◐🛡" } }) // words, not glyphs
         grid.forEach { tile -> assertEquals(tile.counts.weak, defenseCell(tile).count) }
-        val open = part.open.firstOrNull() ?: part.types.first()
-        assertEquals(Triple("${open.counts.weak} weak", "${open.neutral} neutral", "${open.resists} resist"), openCounts(open))
+        assertEquals(2, typeGridColumns(360f - 32, 6f, large = true))
+        val chomp = RealData.data.speciesById.getValue("garchomp")
+        assertEquals(null, exposureNote(Exposure(0, chomp, 2.0, null)))
+        assertEquals("Garchomp: ×4", exposureNote(Exposure(0, chomp, 4.0, null)))
+        assertEquals("Garchomp: immune, Levitate", exposureNote(Exposure(0, chomp, 0.0, "Levitate")))
     }
 
-    // B21: all covered is one line; a gap row ends in the team's best against it.
-    @Test fun offenseSaysAllCoveredOnceAndNamesTheBestAgainstAGap() {
-        val part = offensePart(pageInput())
-        assertEquals("All 18 types hit super-effectively", ALL_COVERED)
-        part.gaps.forEach { gap -> assertTrue(gapBest(gap) in listOf("· best ×1", "· all resisted", "· no effect")) }
+    // B21: all covered is one line; a type opened offers the moves the team can learn against it.
+    @Test fun offenseSaysAllCoveredOnceAndOffersMoves() {
+        assertEquals("All 18 types hit hard", ALL_COVERED)
+        val brain = BrainFixtures.usageBrain()
+        val slots = pageInput().slots
+        val moves = hardMoves(brain, slots, "Normal")
+        assertTrue(moves.isNotEmpty())
+        moves.forEach { m ->
+            assertTrue(m.move.name, brain.mult(m.move.type, listOf("Normal")) > 1.0)
+            assertFalse(m.move.id in slots[m.slot].moves)
+            assertTrue(m.move.id in RealData.data.speciesById.getValue(slots[m.slot].speciesId!!).learnset)
+        }
+        // Never one that costs its user its HP, one on its weaker stat, or for somebody who already hits the type hard.
+        listOf("Ground", "Steel", "Fairy").forEach { type ->
+            val hitters = offensePart(pageInput()).types.single { it.type == type }.hits.filter { h -> h.multiplier?.let { it > 1.0 } == true }.map { it.form.id }
+            hardMoves(brain, slots, type).forEach { m ->
+                assertFalse(m.move.name, m.move.id in setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit", "steelbeam", "mindblown", "chloroblast"))
+                assertFalse("${m.form.name} against $type", m.form.id in hitters)
+                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.stats))
+            }
+        }
+        assertEquals("one a member", moves.size, moves.map { it.slot }.distinct().size)
+        // Every place kept: nothing can go in.
+        assertEquals(emptyList<HardMove>(), hardMoves(brain, slots.map { s -> s.copy(moves = List(4) { s.moves.getOrNull(it) ?: "protect" }, keep = setOf(0, 1, 2, 3)) }, "Normal"))
     }
 
     // B22 + B23: the Against chip and the foe picker's row.
@@ -106,29 +171,27 @@ class UxTeamWaveTest {
         assertFalse(isFallsNote(null))
         // The credit line is each tab's footer, never under the control.
         assertFalse(source("FoesControl.kt").contains("    FoesSource(foes)"))
-        listOf("ThreatsTab.kt", "SpeedTab.kt", "DamageTab.kt").forEach { assertTrue(it, source(it).contains("FoesSource(part.foes)")) }
+        listOf("ThreatsTab.kt", "SpeedTab.kt", "DamageTab.kt").forEach { assertTrue(it, source(it).contains("FoesSource(part.foes")) }
     }
 
-    // A4, wave 4: Damage reads rows, summary, verdict, the attacks both ways, then the conditions; Speed's conditions start closed.
+    // A4, T9: Damage reads rows, the foe's set, verdict, the attacks both ways, the conditions, then the small notes; Speed's conditions start closed.
     @Test fun answersComeBeforeControls() {
         val damage = source("DamageTab.kt").substringAfter("internal fun DamageTab(")
-        val order = listOf("MemberRow(", "FoeRow(", "damageSummary(", "ChangeSetRow(", "verdictLine(duel)", "MoveSection(", "ConditionChips(", "FoesSource(part.foes)")
+        val order = listOf("MemberRow(", "FoeRow(", "foeSetLine(", "\"Change\"", "verdictLine(duel)", "MoveSection(", "ConditionChips(", "damageSummary(", "FoesSource(part.foes,")
             .map { damage.indexOf(it) }
         assertTrue(order.toString(), order.all { it >= 0 } && order == order.sorted())
         val speed = source("SpeedTab.kt")
-        assertTrue(speed.contains("var open by rememberSaveable { mutableStateOf(false) }"))
-        assertTrue(speed.contains("ConditionsField("))
+        assertTrue(speed.contains("var conditions by rememberSaveable { mutableStateOf(false) }"))
+        assertTrue(speed.contains("SelectRow(\"Conditions\""))
     }
 
     // A9 + A7: the empty team and Undo.
     @Test fun anEmptyTeamHidesTheTabsAndUndoFadesWhenOff() {
         assertTrue(teamIsEmpty(List(6) { null }))
         assertFalse(teamIsEmpty(listOf(null, "garchomp", null, null, null, null)))
-        assertEquals(0.38f, undoAlpha(false))
-        assertEquals(1f, undoAlpha(true))
         val page = source("TeamPage.kt")
-        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab)"))
-        assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(page.substringAfter("private fun EmptyTeam(").substringBefore("\n    }\n")).count())
+        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide)"))
+        assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(page.substringAfter("private fun EmptyTeam(").substringBefore("\n}\n")).count())
         listOf(EMPTY_TEAM_TITLE, EMPTY_TEAM_ADD, EMPTY_TEAM_AROUND, EMPTY_TEAM_BEST_SIX).forEach { assertTrue(it, it.isNotBlank()) }
         assertEquals("Start your team", EMPTY_TEAM_TITLE)
         assertTrue(page.contains("Routes.bestSix(id)") && page.contains("Routes.bestSix()"))
@@ -181,11 +244,10 @@ class UxTeamWaveTest {
     }
 
     @Test fun theCompactStripCarriesUndo() {
-        val cards = source("TeamCards.kt")
-        assertTrue(cards.contains("trailing?.invoke()"))
-        val page = source("TeamPage.kt")
-        assertTrue(page.contains("if (!compact) TeamUndo(canUndo, actions::onUndo)"))
-        assertTrue(page.contains("trailing = if (compact) { { TeamUndo(canUndo, actions::onUndo) } } else null"))
+        // Undo stands in the bar, which stays when the page scrolls: only the six move between the bar and their own row.
+        val bar = source("TeamPage.kt").substringAfter("        TeamBar(\n").substringBefore("// The pinned header")
+        assertTrue(bar.contains("actions::onUndo, enabled = canUndo"))
+        assertFalse(bar.contains("if (!compact)"))
     }
 
     @Test fun pageInputHasAMember() = assertFalse(teamIsEmpty(pageInput().slots.map(TeamSlot::speciesId)))

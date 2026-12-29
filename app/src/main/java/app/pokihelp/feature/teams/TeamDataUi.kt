@@ -6,52 +6,55 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.ActionRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelTextField
-import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.TextLink
+import app.pokihelp.core.designsystem.components.wider
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.feature.teams.share.ShareIcons
 import kotlinx.coroutines.launch
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -60,23 +63,30 @@ import app.pokihelp.feature.backup.RESTORE_DETAIL
 import app.pokihelp.core.designsystem.components.ConfirmDialog
 import app.pokihelp.feature.backup.COPY_KEPT
 
-/** The team's own note (game plan, leads), saved as typed. */
+/**
+ * The team's own note (game plan, leads): a field that grows to half the window, then scrolls. Save keeps it, and closing the sheet
+ * keeps it too, so typed text is never lost; Undo on the page takes it back. A tournament team's Standings link stays under the field.
+ */
 @Composable
-internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
-    PixelText("Notes")
-    val (text, link) = splitNote(note)
-    val uri = LocalUriHandler.current
+internal fun TeamNotesSheet(note: String, onNote: (String) -> Unit, onDismiss: () -> Unit) {
+    val (first, link) = remember { splitNote(note) }
+    var text by rememberSaveable { mutableStateOf(first) }
     // Clearing the whole note clears its link too; any other edit keeps it.
-    PixelTextField(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
-    if (link != null) Box(
-        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button) { runCatching { uri.openUri(link) } }
-            .semantics(mergeDescendants = true) { contentDescription = "Open the tournament standings" },
-        contentAlignment = Alignment.CenterStart,
-    ) { Text("Standings", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline) }
-    if (note.length > NOTE_MAX_CHARS - 100) {
-        Text("${note.length} of $NOTE_MAX_CHARS characters", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val whole = noteWithLink(text, link.takeIf { text.isNotEmpty() || first.isEmpty() })
+    val done = { if (whole != note) onNote(whole); onDismiss() }
+    val uri = LocalUriHandler.current
+    val half = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
+    PixelBottomSheet(done, title = "Notes") {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+            PixelTextField(text, { text = it }, "Team notes", "Game plan, leads, what to bring…", singleLine = false, labelShown = false, boxHeight = NOTE_FIELD..maxOf(NOTE_FIELD, half))
+            if (whole.length > NOTE_MAX_CHARS - 100) Text("${whole.length} of $NOTE_MAX_CHARS characters", Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (link != null) TextLink("Standings", { runCatching { uri.openUri(link) } }, spoken = "Open the tournament standings", atEnd = false)
+            PixelButton("Save", done, Modifier.fillMaxWidth().padding(top = Spacing.md))
+        }
     }
 }
+
+private val NOTE_FIELD = 160.dp
 
 /** The Android share sheet with the team's Showdown text; an empty team says so instead. */
 internal fun shareShowdownText(context: Context, team: Team, data: GameData, onMessage: (String) -> Unit) {
@@ -87,63 +97,49 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
     try { context.startActivity(Intent.createChooser(send, "Share team")) } catch (e: ActivityNotFoundException) { onMessage("No app can share text") }
 }
 
-/** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
-@Composable
-internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
-    // The options button's 48dp target carries 6dp of air of its own.
-    TeamsGroupHeader(
-        folder ?: "No folder", count, folder?.let { { onOptions(it) } }, folder?.let { "Options for folder $it" },
-        Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp),
-    )
-
 /**
- * A group heading in My teams (item 21): a [SectionLabel] (the eyebrow in caps, one line, ending in "…") whose trailing holds the
- * team count and an unboxed options button whose 48dp target reaches into the screen padding. Min 40dp, 36dp for "No folder".
+ * "Move to folder": the folder the team is in now first, on ink (a tap takes the team out), the others with how many teams they hold,
+ * then "New folder". [onMove] gets the name, "" for no folder.
  */
 @Composable
-internal fun TeamsGroupHeader(title: String, count: Int?, onOptions: (() -> Unit)?, optionsLabel: String?, modifier: Modifier = Modifier) {
-    val t = MaterialTheme.pokiType
-    SectionLabel(
-        title,
-        modifier.heightIn(min = if (count != null && onOptions == null) 36.dp else 40.dp).padding(bottom = if (onOptions != null) 4.dp else Rhythm.header),
+internal fun MoveToFolderSheet(current: String?, folders: Map<String, Int>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) { FolderNameDialog(null, onMove, onDismiss); return }
+    PixelBottomSheet(onDismiss, title = "Move to folder") {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+            val rest = folders.filterKeys { it != current }
+            if (current != null) CurrentFolderRow(current, folders[current] ?: 1) { onMove("") }
+            rest.forEach { (name, count) -> Box { // the line under a row is part of its 48dp
+                FolderRow(name, count, Modifier.pixelClickable(role = Role.Button) { onMove(name) }.semantics(mergeDescendants = true) { contentDescription = "$name, ${teamsWord(count)}" }, MaterialTheme.colorScheme.onSurfaceVariant)
+                PixelDivider(Modifier.align(Alignment.BottomCenter))
+            } }
+            ActionRow(SheetAction("New folder", PixelIcons.plus) {}) { naming = true }
+        }
+    }
+}
+
+private fun teamsWord(n: Int): String = if (n == 1) "1 team" else "$n teams"
+
+/** The chosen folder on the selection ink, 8dp past the rows on both sides. */
+@Composable
+private fun CurrentFolderRow(name: String, count: Int, onTap: () -> Unit) {
+    val pick = MaterialTheme.selection
+    PixelSurface(
+        Modifier.wider(Spacing.sm).semantics(mergeDescendants = true) { selected = true; contentDescription = "$name, ${teamsWord(count)}. Takes the team out" },
+        shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, onClick = onTap,
     ) {
-        if (count != null) Text(if (count == 1) "1 team" else "$count teams", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        if (onOptions != null) PixelIconButton(ShareIcons.more, optionsLabel ?: "Options for $title", onOptions, Modifier.offset(x = 12.dp), boxed = false)
+        SelectedNotch(pick.notch)
+        FolderRow(name, count, Modifier.padding(start = Spacing.sm, end = Spacing.md), pick.content)
     }
 }
 
-/** Pick a folder (or No folder) for [teamName], or type a new one. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List<String>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                LabelGroup(listOf("No folder") + folders) {
-                    PixelFilterChip("No folder", current == null, { onMove("") })
-                    folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
-                }
-            }
-            PixelText("New folder")
-            PixelTextField(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name")
-            PixelButton("Move", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, spokenText = "Move to new folder")
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun FolderNameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(current) }
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            Text("Rename folder", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelTextField(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name")
-            PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null)
-        }
-    }
+private fun FolderRow(name: String, count: Int, modifier: Modifier, countInk: Color) = Row(
+    modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { PixelGlyph(Glyphs.folder) }
+    Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text("$count", style = MaterialTheme.pokiType.numberDense, color = countInk)
 }
 
 /** The two backup actions, for any sheet that offers them. */

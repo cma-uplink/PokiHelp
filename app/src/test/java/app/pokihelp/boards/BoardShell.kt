@@ -17,6 +17,7 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
@@ -34,12 +35,12 @@ internal val NAV = listOf(
 
 /** One of the five tabs as the app shell draws it: top bar with the format pill, [content], bottom bar (or the rail with [rail]). [bars] false: without them, for the boards that leave the bar out. */
 @Composable
-internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = false, rail: Boolean = false, bars: Boolean = true, content: @Composable () -> Unit) {
+internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = false, rail: Boolean = false, bars: Boolean = true, more: MoreAction? = null, content: @Composable () -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
             MainTopBar(
                 tab.name, BattleFormat.DOUBLES, "M-D", {}, tab, {}, {}, {}, foldTitles = BarTab.entries.map { it.name },
-                whatsNewDot = newsDot, help = help,
+                whatsNewDot = newsDot, help = help, more = more,
             )
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
             if (!rail && bars) BottomBar(tab)

@@ -233,7 +233,7 @@ val TERRAIN_SETTERS = mapOf(
 )
 
 /** Abilities that stop any stat drop a foe causes (Showdown). Mirror Armor sends the drop back to the foe. */
-private val DROP_BLOCKERS = setOf("clearbody", "whitesmoke", "fullmetalbody", "mirrorarmor")
+internal val DROP_BLOCKERS = setOf("clearbody", "whitesmoke", "fullmetalbody", "mirrorarmor")
 
 /** Abilities that stop the foe's Intimidate (Showdown, Gen 8+). Mirror Armor sends the drop back to the Intimidate user. */
 private val INTIMIDATE_BLOCKERS = DROP_BLOCKERS + setOf("hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy")

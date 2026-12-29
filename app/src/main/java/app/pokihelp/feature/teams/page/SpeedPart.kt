@@ -1,25 +1,28 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.ownOrder
 import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.DROP_BLOCKERS
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
-import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.damage.finalSpeed
+import app.pokihelp.core.domain.damage.isGrounded
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
@@ -130,7 +133,14 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
     // A top list is many possible foes, not who leads: only a chosen team's setters count for turn 1.
     return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine), speedFoesNote(input.data, input.foes),
-        (input.brain as? DefaultTeamBrain)?.let { ownOrder(it, input.slots) }.orEmpty())
+        (input.brain as? DefaultTeamBrain)?.let { b -> gainfulOrders(ownOrder(b, input.slots), input.slots) { b.score(it).total } }.orEmpty())
+}
+
+/** [orders] without the fixes that lower the team's [score]: the tie is still told. */
+internal fun gainfulOrders(orders: List<OwnOrder>, slots: List<TeamSlot>, score: (List<TeamSlot>) -> Double): List<OwnOrder> {
+    if (orders.none { it.fix != null }) return orders
+    val now = score(slots)
+    return orders.map { o -> if (o.fix?.let { f -> lowers(score(slots.mapIndexed { i, s -> if (i == f.slot) f.next else s }) - now) } == true) o.copy(fix = null) else o }
 }
 
 /** [turnOne] for the six in [slots] and the foe builds [foes]: the default field of Threats, Damage and the counter finder, so all agree with Speed. */
@@ -161,6 +171,7 @@ private fun speedLine(data: GameData, slot: Int?, build: TeamSlot, species: Spec
 data class SpeedSwitches(
     val myTailwind: Boolean = false, val foeTailwind: Boolean = false, val myScarf: Boolean = false, val foeScarf: Boolean = false,
     val trickRoom: Boolean = false, val weather: Weather? = null, val terrain: Terrain? = null,
+    val myIcyWind: Boolean = false, val foeIcyWind: Boolean = false, val myParalysis: Boolean = false, val foeParalysis: Boolean = false,
 ) : java.io.Serializable { // kept by rememberSaveable
     fun weatherIn(t: TurnOne) = weather ?: t.weather
     fun terrainIn(t: TurnOne) = terrain ?: t.terrain
@@ -169,11 +180,31 @@ data class SpeedSwitches(
     fun summary(t: TurnOne = TurnOne.NONE): String? = listOfNotNull(
         "Trick Room".takeIf { trickRoom }, weatherWord(weatherIn(t)).takeIf { weatherIn(t) != Weather.NONE },
         terrainWord(terrainIn(t)).takeIf { terrainIn(t) != Terrain.NONE },
-        "your Tailwind".takeIf { myTailwind }, "your Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Scarf".takeIf { foeScarf },
+        "your Tailwind".takeIf { myTailwind }, "Choice Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Choice Scarf".takeIf { foeScarf },
+        "Icy Wind on yours".takeIf { myIcyWind }, "yours paralyzed".takeIf { myParalysis }, "Icy Wind on foes".takeIf { foeIcyWind }, "foes paralyzed".takeIf { foeParalysis },
     ).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
 
 internal fun weatherWord(w: Weather) = w.name.lowercase().replaceFirstChar(Char::uppercase)
+
+/** Items that keep Icy Wind's drop off: Clear Amulet stops it and White Herb puts the stage back. */
+private val KEEPS_SPEED_ITEMS = setOf("clearamulet", "whiteherb")
+
+/**
+ * [b] after a foe's Icy Wind and paralyzed (Showdown). Shield Dust and Covert Cloak stop the move's effect as a whole; else Contrary
+ * turns the drop around, and [DROP_BLOCKERS] or an item in [KEEPS_SPEED_ITEMS] keep it off. Paralysis follows [StatusRules].
+ */
+internal fun slowed(b: Battler, icyWind: Boolean, paralysis: Boolean): Battler {
+    val drop = when {
+        !icyWind || b.ability == "shielddust" || b.item == "covertcloak" -> 0
+        b.ability == "contrary" -> 1
+        b.ability in DROP_BLOCKERS || b.item in KEEPS_SPEED_ITEMS -> 0
+        b.ability == "simple" -> -2
+        else -> -1
+    }
+    val hit = paralysis && StatusRules.allowed(Status.PARALYSIS, b.types, b.ability)
+    return b.copy(boosts = if (drop == 0) b.boosts else b.boosts + (Stat.SPE to (b.boosts[Stat.SPE] ?: 0) + drop), status = if (hit) Status.PARALYSIS else b.status)
+}
 
 /** [details]: what its Speed rests on ("Jolly", "32 SP", "Choice Scarf"). [tiedWith]: the others with the same Speed. */
 data class SpeedRow(val line: SpeedLine, val speed: Int, val details: List<String>, val tiedWith: List<Species> = emptyList())
@@ -186,13 +217,15 @@ fun speedOrder(lines: List<SpeedLine>, s: SpeedSwitches, turn: TurnOne = TurnOne
     val field = Field(weather = s.weatherIn(turn), terrain = s.terrainIn(turn))
     val rows = lines.map { l ->
         val mine = l.slot != null
-        val b = if ((if (mine) s.myScarf else s.foeScarf) && !l.species.isMega) l.battler.copy(item = "choicescarf") else l.battler // a Mega keeps its stone
+        val held = if ((if (mine) s.myScarf else s.foeScarf) && !l.species.isMega) l.battler.copy(item = "choicescarf") else l.battler // a Mega keeps its stone
+        val b = slowed(held, if (mine) s.myIcyWind else s.foeIcyWind, if (mine) s.myParalysis else s.foeParalysis)
         val tailwind = if (mine) s.myTailwind else s.foeTailwind
         SpeedRow(l, finalSpeed(b, tailwind, field), listOfNotNull(
             l.nature.displayName, "${l.speedSp} SP", "Choice Scarf".takeIf { b.item == "choicescarf" },
             l.abilityName.takeIf { finalSpeed(b, false, field) != finalSpeed(b, false, Field()) }, // Swift Swim, Surge Surfer, Quark Drive...
             "${finalSpeed(b.copy(item = null, abilityOn = true), tailwind, field)} with Unburden".takeIf { b.ability == "unburden" && b.item != null && b.item != "choicescarf" },
             "Grassy Glide moves first".takeIf { field.terrain == Terrain.GRASSY && "grassyglide" in l.moves && isGrounded(b, b.ability, b.item) },
+            "Icy Wind".takeIf { b.boosts != held.boosts }, "paralyzed".takeIf { b.status != held.status },
             "typical set".takeIf { l.guess },
         ))
     }

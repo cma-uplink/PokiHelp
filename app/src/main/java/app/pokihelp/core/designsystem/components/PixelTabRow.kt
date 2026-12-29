@@ -90,10 +90,10 @@ internal fun tabPlan(availablePx: Float, textPx: List<Float>, selected: Int, min
 /**
  * Tabs over a 1dp soft rule: the tag's words as written, the chosen one in ink with a 3dp ink mark as wide as its word, the others in
  * soft ink. All tabs are always on the row ([tabPlan]); only when large text leaves no room do the last ones wait behind "+N ▾",
- * which opens them as a list. [rule] false: the bar the tabs stand in draws the line. The mark moves at once; screens fade their content in [app.pokihelp.core.designsystem.PokiMotion.tabFadeMs].
+ * which opens them as a list. [gap]: on a wide page the tabs start 24dp in with this much between them. [rule] false: the bar the tabs stand in draws the line. The mark moves at once; screens fade their content in [app.pokihelp.core.designsystem.PokiMotion.tabFadeMs].
  */
 @Composable
-fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rule: Boolean = true) {
+fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rule: Boolean = true, gap: Dp? = null) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -111,8 +111,8 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                 tabPlan(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, textPx, selected, 48.dp.toPx(), TAB_GAP.toPx(), TAB_EDGE.toPx(), more)
             }
             Row(
-                Modifier.fillMaxWidth().height(height).padding(horizontal = if (plan.equal) 0.dp else TAB_EDGE).selectableGroup(),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                Modifier.fillMaxWidth().height(height).padding(horizontal = if (gap != null) 24.dp else if (plan.equal) 0.dp else TAB_EDGE).selectableGroup(),
+                horizontalArrangement = if (gap != null) Arrangement.spacedBy(gap) else Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
                 plan.shown.forEach { i ->
                     PixelTab(labels[i].first, tabs[i], labels[i].second, i == selected, { onSelect(i) }, (if (plan.equal) Modifier.weight(1f) else Modifier.widthIn(min = 48.dp)).fillMaxHeight())

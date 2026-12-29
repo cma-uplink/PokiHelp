@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,33 +58,45 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * The one text field (A9-08, Z10a): [label] as a caption above a 48dp box without a step; [placeholder] shows while it is empty.
  * [error] turns the edge to the problem colour and says what to do under the box; set it after the field is left or Save is
- * pressed, never while typing. More than one line ([singleLine] false) makes the box [minHeight] or taller. [code]: a team as text, in even
- * letters, in a box that stays [minHeight] high and scrolls; its label is only spoken.
+ * pressed, never while typing. More than one line ([singleLine] false) makes the box [minHeight] or taller. [startSelected]: the field takes
+ * the focus (and the keyboard) when it first shows, with all of its text selected, so typing replaces a name at once.
+ * [labelShown] false: something above names it already. [boxHeight]: the least and the most a box of several lines takes; past that it scrolls.
+ * [code]: a team as text, in even letters, in a box that stays [minHeight] high and scrolls; its label is only spoken.
  */
 @Composable
 fun PixelTextField(
     value: String, onValueChange: (String) -> Unit, label: String, placeholder: String = "", modifier: Modifier = Modifier, error: String? = null,
     singleLine: Boolean = true, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+    startSelected: Boolean = false, labelShown: Boolean = true, boxHeight: ClosedRange<Dp>? = null,
     minHeight: Dp = 96.dp, code: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
+    var own by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
+    val focus = remember { FocusRequester() }
+    if (startSelected) LaunchedEffect(Unit) { focus.requestFocus() }
     Column(modifier.fillMaxWidth()) {
         // The field itself speaks its label.
-        if (!code) Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
-        BasicTextField(
-            value, onValueChange,
-            Modifier.fillMaxWidth().then(if (code) Modifier.height(minHeight) else Modifier.heightIn(min = if (singleLine) Dense.searchHeight else minHeight))
-                .semantics { contentDescription = label; if (error != null) error(error) }
-                .pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, if (error != null) c.error else c.outline),
-            textStyle = (if (code) t.caption.copy(fontFamily = FontFamily.Monospace) else t.body).copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
-            keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-            decorationBox = { inner ->
-                Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine || minHeight <= Dense.searchHeight) Alignment.CenterStart else Alignment.TopStart) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = t.body, color = c.onSurfaceVariant)
-                    inner()
-                }
-            },
+        if (labelShown && !code) Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
+        val box = Modifier.fillMaxWidth().then(if (code) Modifier.height(minHeight) else Modifier.heightIn(boxHeight?.start ?: if (singleLine) Dense.searchHeight else minHeight, boxHeight?.endInclusive ?: Dp.Unspecified))
+            .semantics { contentDescription = label; if (error != null) error(error) }
+            .pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, if (error != null) c.error else c.outline)
+        val decoration: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+            Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine || minHeight <= Dense.searchHeight) Alignment.CenterStart else Alignment.TopStart) {
+                if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = t.body, color = c.onSurfaceVariant)
+                inner()
+            }
+        }
+        val text = (if (code) t.caption.copy(fontFamily = FontFamily.Monospace) else t.body).copy(color = c.onSurface)
+        if (startSelected) BasicTextField(
+            if (own.text == value) own else own.copy(value), { own = it; if (it.text != value) onValueChange(it.text) }, box.focusRequester(focus),
+            textStyle = text, singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+            keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, decorationBox = decoration,
+        )
+        else BasicTextField(
+            value, onValueChange, box,
+            textStyle = text, singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+            keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, decorationBox = decoration,
         )
         if (error != null) Row(Modifier.padding(top = 4.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PixelGlyph(Glyphs.problem, 10.dp, tint = c.error)

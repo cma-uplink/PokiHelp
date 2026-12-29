@@ -1,16 +1,18 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.domain.damage.Terrain
-import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.SURE_KO
+import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.allyBlocker
 import app.pokihelp.core.domain.damage.isPriorityBlock
+import app.pokihelp.core.domain.damage.koByUse
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.live.hitsToKo
 import app.pokihelp.core.domain.pro.priorityOf
@@ -26,6 +28,7 @@ import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.Threat
+import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.moveHit
 import app.pokihelp.feature.teams.threatOf
@@ -35,10 +38,11 @@ import java.util.Locale
  * One attack from full HP. [fewest]..[most]: hits to the KO ([hitsToKo]); [blocked]: what makes it do nothing, when that isn't the
  * type. [hurt]: the same attack at [hurtHp] percent, the HP its user has left when it moves second; null when that changes nothing.
  * [calc]: the calc with this attack and both sets, for a tap on its row; [spread]: it hits both foes, so it does three quarters.
+ * [sure]: [most] hits KO whatever the rolls; false when even [MANY_HITS] may not be enough.
  */
 data class DamageLine(
     val hit: Hit, val fewest: Int, val most: Int, val priority: Int, val blocked: String?, val hurt: Hit? = null, val hurtHp: Int = 100,
-    val calc: CalcInputs? = null, val spread: Boolean = false,
+    val calc: CalcInputs? = null, val spread: Boolean = false, val sure: Boolean = true,
 )
 
 /** One of the six that can be picked: its slot and what it battles as. */
@@ -105,6 +109,12 @@ internal fun anyFoe(data: GameData, foes: Foes, id: String): Foe? = when (foes) 
     is Foes.Team -> id.takeIf { it.toIntOrNull() == null }?.let { topFoe(data, Foes.Top(emptyList(), edits = foes.edits), it) }
 }
 
+/** [MANY_HITS] of [d] KO from its HP now whatever the rolls (counted as [hitsToKo] counts). */
+private fun sureInMany(d: MoveDamage, sitrus: Boolean): Boolean = d.effectiveness > 0.0 && koByUse(
+    d.hits.map { it.rolls }, d.later.map { it.rolls }, d.defenderHp, d.startHp.coerceIn(1, d.defenderHp), MANY_HITS,
+    sitrus && d.startHp > d.defenderHp / 2, d.counts.filterKeys { it > 0 }, d.knockAt, d.sturdy, d.sash,
+).last() >= SURE_KO
+
 private fun damageDuel(
     data: GameData, member: DamageMember, own: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, turn: TurnOne, checkCancel: () -> Unit,
 ): DamageDuel {
@@ -135,6 +145,7 @@ private fun damageDuel(
         DamageLine(
             hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp, calcOf(from.side.copy(moveId = id), to),
             spread = field.doubles && field.spreadHitsMultiple && hit.move.target in SPREAD_TARGETS,
+            sure = most < MANY_HITS || sureInMany(hit.damage, to.item == "sitrusberry"),
         )
     }.sortedWith(byDamage)
     val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId

@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import app.pokihelp.core.designsystem.occurrenceKeys
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,36 +26,39 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.occurrenceKeys
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BuildSource
 import app.pokihelp.core.domain.brain.Candidate
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.oneFormEach
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
-import app.pokihelp.feature.ranked.OneLineText
 
-/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). "Left to do" shows the outcome. */
+/** H8, the Summary's gold action while a slot is empty (T3b): opens "Suggested for slot n" (spec 8.2). "Left to do" shows the outcome. */
 @Composable
-fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {
+fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit, onSay: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    PixelButton("Suggest a Pokémon", { open = true }, Modifier.fillMaxWidth())
+    if (!open) return
     val vm = rememberEditorBrain(data, state)
-    PixelButton("Suggest", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Suggest a Pokémon")
-    if (open) SuggestSheet(data, state, index, vm, onDismiss = { open = false }, onOpenCollection = { open = false; onOpenCollection() }) { s ->
+    SuggestSheet(data, state, index, vm, onDismiss = { open = false }, onOpenCollection = { open = false; onOpenCollection() }) { s ->
         val result = applySuggestion(index, s, state.team.slots, data, actions)
-        vm.say(result)
+        onSay(result)
         if (result != STALE_FIX) open = false
     }
 }

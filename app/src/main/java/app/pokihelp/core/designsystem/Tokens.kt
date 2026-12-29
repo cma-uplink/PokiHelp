@@ -53,12 +53,16 @@ object AppIconSize {
     val button = 20.dp
     /** Beside a settings section's label, and in a tool tile. */
     val section = 18.dp
+    /** A small glyph in a bar, 1dp to its cell (Undo, Full screen). */
+    val bar = 16.dp
 }
 
 /** The three sprite sizes: beside text, in a list row, as a card's hero. */
 object Sprites {
     val inline = 32.dp
     val row = 40.dp
+    /** The six in a team page's header. */
+    val party = 48.dp
     val hero = 56.dp
 }
 
