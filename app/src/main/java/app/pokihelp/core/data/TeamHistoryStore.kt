@@ -93,8 +93,10 @@ class TeamHistoryStore(
         // Orphans: history of teams that no longer exist. Skipped when any team couldn't be read (its id is unknown)
         // and for a while after the teams were started fresh ([keepOrphans]): a backup may still bring those teams back.
         scope.launch {
+            // First, as it can wait: a team made meanwhile must be among the teams read below.
+            if (keepOrphans()) return@launch
             val s = try { teams.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
-            if (s.error || s.unreadable > 0 || keepOrphans()) return@launch
+            if (s.error || s.unreadable > 0) return@launch
             dropLost(s.teams.mapTo(HashSet()) { it.id })
         }
     }
