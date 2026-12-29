@@ -11,8 +11,8 @@ class ProHubStillPlacedTest {
         .joinToString("\n")
 
     @Test fun everyToolRowAndTheTeamPickerAreStillPlaced() {
-        for (piece in listOf("proHubSections()", "SectionLabel(", "ProToolRow(", "tool.line", "title = \"Team sheet for\"",
-            "Make a team first", "Team sheets print a saved team.", "OneLineText(", "PixelDivider()", "AppIconSize.header"))
+        for (piece in listOf("proHubSections()", "SectionLabel(", "ToolTileWide(tool.meaning, tool.title", "tool.line", "title = \"Team sheet for\"",
+            "Make a team first", "Team sheets print a saved team.", "OneLineText(", "PixelDivider()")) // the tile draws the icon itself
             assertTrue("ProHubScreen lost $piece", piece in src)
     }
 }
