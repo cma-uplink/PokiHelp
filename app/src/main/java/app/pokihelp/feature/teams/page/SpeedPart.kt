@@ -133,7 +133,14 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
     // A top list is many possible foes, not who leads: only a chosen team's setters count for turn 1.
     return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine), speedFoesNote(input.data, input.foes),
-        (input.brain as? DefaultTeamBrain)?.let { ownOrder(it, input.slots) }.orEmpty())
+        (input.brain as? DefaultTeamBrain)?.let { b -> gainfulOrders(ownOrder(b, input.slots), input.slots) { b.score(it).total } }.orEmpty())
+}
+
+/** [orders] without the fixes that lower the team's [score]: the tie is still told. */
+internal fun gainfulOrders(orders: List<OwnOrder>, slots: List<TeamSlot>, score: (List<TeamSlot>) -> Double): List<OwnOrder> {
+    if (orders.none { it.fix != null }) return orders
+    val now = score(slots)
+    return orders.map { o -> if (o.fix?.let { f -> lowers(score(slots.mapIndexed { i, s -> if (i == f.slot) f.next else s }) - now) } == true) o.copy(fix = null) else o }
 }
 
 /** [turnOne] for the six in [slots] and the foe builds [foes]: the default field of Threats, Damage and the counter finder, so all agree with Speed. */

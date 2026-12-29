@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,12 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -194,9 +197,15 @@ internal fun SpeedLineChart(
             val trackFill = MaterialTheme.pokiColors.raisedFill
             val ink = MaterialTheme.colorScheme.onSurface
             val shiny = LocalSlotShiny.current
+            fun yAt(s: SpeedSpot): Int = with(density) { if (s.mine) (trackTop - laneH * (s.lane + 1)).roundToPx() else (foeTop + laneH * s.lane).roundToPx() }
+            // A tap beside a sprite counts for the nearest one, so yours are easier to hit than their 32dp; a foe is no button.
+            val nearest by rememberUpdatedState { tap: Offset ->
+                with(density) { nearestSpot(spots.map { Offset(xAt(it.fraction).toDp().value, (yAt(it) + spritePx / 2).toDp().value) }, Offset(tap.x.toDp().value, tap.y.toDp().value)) }
+                    ?.let { rows[spots[it].index].line.slot }?.let(onEdit)
+            }
             Box(
                 Modifier.fillMaxWidth().height(total)
-                    .clearAndSetSemantics { contentDescription = spoken },
+                    .clearAndSetSemantics { contentDescription = spoken }.pointerInput(Unit) { detectTapGestures { nearest(it) } },
             ) {
                 Canvas(Modifier.matchParentSize()) {
                     val b = PixelLines.outline.toPx().roundToInt().coerceAtLeast(1).toFloat()
@@ -230,7 +239,7 @@ internal fun SpeedLineChart(
                     val slot = r.line.slot
                     val species = r.line.species
                     val cx = xAt(s.fraction)
-                    val y = with(density) { if (s.mine) (trackTop - laneH * (s.lane + 1)).roundToPx() else (foeTop + laneH * s.lane).roundToPx() }
+                    val y = yAt(s)
                     Box(
                         Modifier.absoluteOffset { IntOffset((cx - spritePx / 2).roundToInt(), y) }.size(sprite)
                             .then(if (slot != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Edit ${displayName(species)}") { onEdit(slot) } else Modifier),

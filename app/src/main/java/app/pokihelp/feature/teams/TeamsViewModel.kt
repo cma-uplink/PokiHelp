@@ -35,19 +35,23 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A deleted team and where it was, so Undo puts it back in place. */
-data class RemovedTeam(val team: Team, val index: Int)
+/** A deleted team and where it was, so Undo puts it back in place: its [index], and the ids of the teams [above] and [below] it, the nearest first. */
+data class RemovedTeam(val team: Team, val index: Int, val above: List<String> = emptyList(), val below: List<String> = emptyList())
 
 /** [list] without team [id], and the copy Undo brings back: the newest one, including edits still waiting to be saved. Null when it isn't there. */
 fun removedFrom(list: List<Team>, id: String, pending: Team?): Pair<List<Team>, RemovedTeam>? {
     val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return null
-    return list.filterIndexed { j, _ -> j != i } to RemovedTeam(pending?.copy(folder = list[i].folder) ?: list[i], i)
+    return list.filterIndexed { j, _ -> j != i } to
+        RemovedTeam(pending?.copy(folder = list[i].folder) ?: list[i], i, list.take(i).map(Team::id).asReversed(), list.drop(i + 1).map(Team::id))
 }
 
-/** [removed] back where it was; nothing changes when it is already there. */
-fun restoredTo(list: List<Team>, removed: RemovedTeam): List<Team> =
-    if (list.any { it.id == removed.team.id }) list
-    else list.toMutableList().apply { add(removed.index.coerceAtMost(size), removed.team) }
+/** [removed] back between its old neighbours, wherever they stand by now (under the nearest one above it, else over the nearest one below); nothing changes when it is already there. */
+fun restoredTo(list: List<Team>, removed: RemovedTeam): List<Team> {
+    if (list.any { it.id == removed.team.id }) return list
+    fun at(ids: List<String>): Int? = ids.firstNotNullOfOrNull { id -> list.indexOfFirst { it.id == id }.takeIf { it >= 0 } }
+    val i = at(removed.above)?.plus(1) ?: at(removed.below) ?: removed.index.coerceAtMost(list.size)
+    return list.toMutableList().apply { add(i, removed.team) }
+}
 
 /**
  * UI wave B18: "edited 2 h ago" for a team last changed at [at] (epoch ms), seen at [now]: just now, minutes, hours, yesterday,
@@ -207,9 +211,10 @@ class TeamsViewModel(
 
     fun undoMove(id: String, from: String?, to: String?) = changeFolders { moveUndone(it, id, from, to) }
 
-    fun renameFolder(from: String, to: String) {
+    /** [onRenamed] gets the name as it was saved. */
+    fun renameFolder(from: String, to: String, onRenamed: (String) -> Unit = {}) {
         val name = cleanFolderName(to) ?: return
-        changeFolders { folderRenamed(it, from, name) }
+        changeFolders({ onRenamed(name) }) { folderRenamed(it, from, name) }
     }
 
     /** Its teams stay, without a folder. [onDeleted] gets the ids moved, for Undo. */

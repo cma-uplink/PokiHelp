@@ -67,6 +67,18 @@ private fun PlanLine(label: String, value: String, modifier: Modifier = Modifier
         if (arrow != null) PixelGlyph(arrow, Modifier.padding(top = if (lines == 1) 0.dp else 6.dp), tint = soft)
     }
 
+/**
+ * The win condition as the closed plan's one line has room for it: what the team wins under or with, without who it is for and the count
+ * behind it. "Tailwind from Pelipper for Garchomp and Archaludon: even before it, …" reads "Tailwind from Pelipper".
+ */
+internal fun winShort(win: String): String {
+    if (win.startsWith("Late game: ")) return win.removePrefix("Late game: ").removeSuffix(" without speed control")
+    FROM_BACK.find(win)?.let { return "Tailwind from ${it.groupValues[1]}" }
+    return win.substringBefore(":").substringBefore(", ").substringBefore(" for ")
+}
+
+private val FROM_BACK = Regex("^(.+) comes in from the back to set Tailwind")
+
 /** An open plan's row (T3a): the choice, and under it its [details], which its own arrow folds away. */
 @Composable
 private fun PlanRow(label: String, value: String, details: List<String>) {
@@ -101,7 +113,7 @@ internal fun GamePlanBlock(
             Column(Modifier.padding(bottom = Spacing.sm)) {
                 PlanLine("Style", style, Modifier.padding(vertical = 3.dp))
                 plan?.leads?.firstOrNull()?.let { PlanLine("Lead", it.names, Modifier.padding(vertical = 3.dp)) }
-                plan?.let { PlanLine("Win", it.winCondition, Modifier.padding(vertical = 3.dp)) }
+                plan?.let { PlanLine("Win", winShort(it.winCondition), Modifier.padding(vertical = 3.dp)) }
                 if (plan == null && working) Text(GAME_PLAN_WORKING, Modifier.padding(vertical = 3.dp), style = MaterialTheme.pokiType.caption, color = soft)
             }
             return@Column
@@ -119,9 +131,10 @@ internal fun GamePlanBlock(
         plan.leads.getOrNull(1)?.let { PixelDivider(); PlanRow("Or lead", it.names, listOf(it.why)) }
         plan.back?.let { PixelDivider(); PlanRow("Back", it.names, listOf(it.why)) }
         extras.invites?.let { v ->
+            // The mark asks for a fix, and only the top foes have one: a foe outside them is told without it.
             v.drawsIn.forEach { i ->
                 PixelDivider()
-                PlanFact(i.foe.sprite, inviteWords(i, true), if (i.beaten) StatusTone.GOOD else StatusTone.WARN) {
+                PlanFact(i.foe.sprite, inviteWords(i, true), if (i.beaten) StatusTone.GOOD else StatusTone.WARN.takeIf { i.top }) {
                     if (!i.beaten && i.top) FixAction("Fix ${i.foe.name}", { onFix(i) })
                 }
             }

@@ -78,9 +78,11 @@ internal fun FoeSetPage(
     var changed by remember(foe.key) { mutableStateOf(foe.edited) }
     var original by remember(foe.key) { mutableStateOf(foe.slot.takeIf { !foe.edited }) }
     var waiting by remember(foe.key) { mutableStateOf(false) }
+    var touched by remember(foe.key) { mutableStateOf(false) } // until the first change here the page follows the foe, as after a rotation
     LaunchedEffect(foe) {
         if (!foe.edited) original = foe.slot
         if (waiting && !foe.edited) { set = foe.slot; waiting = false }
+        else if (!touched) { set = foe.slot; changed = foe.edited }
     }
     val state = remember(set, page.items) { buildEditorState(Team("", "", listOf(set)), data, emptyList(), page.items) }
     val view = state.slots.first()
@@ -89,7 +91,7 @@ internal fun FoeSetPage(
     val usage = remember(set.speciesId, set.item, mostUsed) { pickerUsage(mostUsed(set)) }
     var pick by rememberSaveable { mutableStateOf(if (startOpen) FoePick.POINTS else null) }
     var move by rememberSaveable { mutableIntStateOf(0) }
-    val edit = { next: TeamSlot -> set = next; changed = true; waiting = false; onSet(foe.key, next) }
+    val edit = { next: TeamSlot -> set = next; touched = true; changed = true; waiting = false; onSet(foe.key, next) }
     val close = { pick = null }
     val name = displayName(foe.species)
 
@@ -120,7 +122,7 @@ internal fun FoeSetPage(
             }
             view.stoneNote?.let { NoteRow(it, tone = StatusTone.WARN) }
             if (changed) PixelButton(
-                "Undo changes", { onSet(foe.key, null); changed = false; original?.let { set = it } ?: run { waiting = true } }, Modifier.fillMaxWidth().padding(top = Spacing.lg), PixelButtonStyle.Secondary,
+                "Undo changes", { onSet(foe.key, null); touched = true; changed = false; original?.let { set = it } ?: run { waiting = true } }, Modifier.fillMaxWidth().padding(top = Spacing.lg), PixelButtonStyle.Secondary,
                 spokenText = "Undo changes to $name's set",
             )
         }

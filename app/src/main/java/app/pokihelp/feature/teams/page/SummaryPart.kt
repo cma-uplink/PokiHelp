@@ -45,10 +45,10 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot, switchIns)
 }
 
-/** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
-data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null)
+/** One tab in a word and a sentence ([shorter]: the same with fewer names, for a narrow row); [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
+data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null, val shorter: List<String> = emptyList())
 
-private const val SHOWN = 3 // type names in a headline before "2 more"
+private const val SHOWN = 3 // type names in a headline before "+2"
 
 /** Types named in a one-line headline (wave 3 item 8): up to two by name ("Water not hit hard."), else how many ("17 types"); the tab lists them. */
 internal fun typesShort(types: List<String>): String = if (types.size <= 2) nameList(types) else "${types.size} types"
@@ -73,9 +73,12 @@ internal fun defenseHeadline(part: DefensePart): Headline {
         part.filled == 0 -> Headline(TeamTab.DEFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this")
         open.isEmpty() && part.filled < TEAM_SIZE -> Headline(TeamTab.DEFENSE, "Fine so far", StatusTone.NEUTRAL, "No shared weak spot with ${part.filled} of $TEAM_SIZE picked")
         open.isEmpty() -> Headline(TeamTab.DEFENSE, "Solid", StatusTone.GOOD, "No shared weak spot")
-        else -> Headline(TeamTab.DEFENSE, defenseWord(open.size), if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, "Open to ${open.take(SHOWN).joinToString(", ") { it.type }}${if (open.size > SHOWN) " and ${open.size - SHOWN} more" else ""}")
+        else -> Headline(TeamTab.DEFENSE, defenseWord(open.size), if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, openTo(open.map { it.type }, SHOWN), shorter = (minOf(SHOWN, open.size) - 1 downTo 1).map { n -> openTo(open.map { it.type }, n) })
     }
 }
+
+/** "Open to Rock, Ice", with "+2" for the types past the first [named]. */
+private fun openTo(types: List<String>, named: Int): String = "Open to ${types.take(named).joinToString(", ")}${if (types.size > named) " +${types.size - named}" else ""}"
 
 /** Defense's fixed words (UI audit A5): "Solid", then "Open to 1", "Open to 2" (Watch) and "Open to 3+" (Problem). */
 internal fun defenseWord(open: Int): String = when {

@@ -183,7 +183,7 @@ internal fun SummaryTab(
         if (plays2 != null) add(Block(1) { HowItWinsRow(plays2) { plays = true } })
         add(Block(1) {
             Column {
-                TodoBlock(part.todo.filter { full || it.field != null || it.broken }, { i -> state.slots.getOrNull(i)?.species?.let(::displayName) }) { onEdit(it.slot, it.field) }
+                TodoBlock(part.todo, { i -> state.slots.getOrNull(i)?.species?.let(::displayName) }) { onEdit(it.slot, it.field) }
                 // A plain note, never something left to do: two Megas are legal and cost no grade.
                 data?.let { megaInfo(it, slots) }?.let { Text(it, Modifier.padding(vertical = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 // The one footer: the checks' foes and the grade's live data.

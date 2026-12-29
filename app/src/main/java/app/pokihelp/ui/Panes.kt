@@ -7,36 +7,36 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.round
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -44,10 +44,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.widthClassFor
-import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.components.notchCells
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.widthClassFor
+import kotlin.math.round
 
 /** Each pane needs this much: the 360 dp every screen is built to fit. */
 val PANE_MIN_WIDTH = 360.dp
@@ -87,6 +89,13 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 
 /** The tabs that open a page beside their list on a wide window. */
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
+
+/** Pages that use the whole width off a phone: a page beside the list, or two panes of their own. */
+internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.TEAM
+
+/** How wide the shell draws [route]: the whole window where two panes may stand, else one column of at most [MaxContentWidth]. */
+internal fun shellWidth(route: String?, widthClass: WidthClass, windowHeight: Dp): Modifier =
+    if (usesWholeWidth(route) && mayShowPageBeside(widthClass, windowHeight)) Modifier else Modifier.widthIn(max = MaxContentWidth)
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }

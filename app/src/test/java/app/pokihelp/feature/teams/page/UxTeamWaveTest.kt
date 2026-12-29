@@ -114,8 +114,10 @@ class UxTeamWaveTest {
         assertEquals(18, grid.size)
         assertEquals("Normal", grid.first().type) // type order, not open first
         grid.forEach { tile ->
-            val expected = when { tile.counts.weak >= 2 -> TileEdge.OPEN; tile.resists >= 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
+            val expected = when { tile.open -> TileEdge.OPEN; tile.resists >= 2 && tile.counts.weak < 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
             assertEquals(tile.type, expected, tileEdge(tile))
+            // A red edge only for what the line above the grid counts.
+            assertEquals(tile.type, part.open.any { it.type == tile.type }, tileEdge(tile) == TileEdge.OPEN)
             val groups = exposureGroups(tile)
             assertEquals(tile.hits.size, groups.sumOf { it.second.size })
             assertTrue(groups.none { it.second.isEmpty() })
@@ -144,6 +146,15 @@ class UxTeamWaveTest {
             assertTrue(m.move.name, brain.mult(m.move.type, listOf("Normal")) > 1.0)
             assertFalse(m.move.id in slots[m.slot].moves)
             assertTrue(m.move.id in RealData.data.speciesById.getValue(slots[m.slot].speciesId!!).learnset)
+        }
+        // Never one that costs its user its HP, one on its weaker stat, or for somebody who already hits the type hard.
+        listOf("Ground", "Steel", "Fairy").forEach { type ->
+            val hitters = offensePart(pageInput()).types.single { it.type == type }.hits.filter { h -> h.multiplier?.let { it > 1.0 } == true }.map { it.form.id }
+            hardMoves(brain, slots, type).forEach { m ->
+                assertFalse(m.move.name, m.move.id in setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit", "steelbeam", "mindblown", "chloroblast"))
+                assertFalse("${m.form.name} against $type", m.form.id in hitters)
+                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.stats))
+            }
         }
         assertEquals("one a member", moves.size, moves.map { it.slot }.distinct().size)
         // Every place kept: nothing can go in.

@@ -42,8 +42,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionRow
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -111,11 +109,10 @@ internal fun MoveToFolderSheet(current: String?, folders: Map<String, Int>, onMo
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
             val rest = folders.filterKeys { it != current }
             if (current != null) CurrentFolderRow(current, folders[current] ?: 1) { onMove("") }
-            rest.entries.forEachIndexed { i, (name, count) ->
-                if (i > 0) PixelDivider()
+            rest.forEach { (name, count) -> Box { // the line under a row is part of its 48dp
                 FolderRow(name, count, Modifier.pixelClickable(role = Role.Button) { onMove(name) }.semantics(mergeDescendants = true) { contentDescription = "$name, ${teamsWord(count)}" }, MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (folders.isNotEmpty()) PixelDivider()
+                PixelDivider(Modifier.align(Alignment.BottomCenter))
+            } }
             ActionRow(SheetAction("New folder", PixelIcons.plus) {}) { naming = true }
         }
     }
@@ -140,7 +137,7 @@ private fun CurrentFolderRow(name: String, count: Int, onTap: () -> Unit) {
 private fun FolderRow(name: String, count: Int, modifier: Modifier, countInk: Color) = Row(
     modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { PixelGlyph(Glyphs.folder) }
+    Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { PixelGlyph(Glyphs.folder) }
     Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text("$count", style = MaterialTheme.pokiType.numberDense, color = countInk)
 }

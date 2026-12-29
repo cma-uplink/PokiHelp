@@ -39,6 +39,7 @@ class TeamSaver(
                 while (true) {
                     val batch = _pending.value
                     if (batch.isEmpty()) break
+                    again.tryReceive() // a tap from before this attempt: this one answers it
                     if (write(batch)) {
                         attempt = 0
                         _failing.value = emptySet()
@@ -46,7 +47,7 @@ class TeamSaver(
                         _pending.update { now -> now.filter { (id, team) -> batch[id] != team } }
                     } else {
                         _failing.value = batch.keys
-                        again.tryReceive() // a tap from before this failure
+                        // A tap made while this attempt ran is still waiting here, so it gets its attempt at once.
                         withTimeoutOrNull(retryDelayMs(attempt++)) { again.receive() }
                     }
                 }

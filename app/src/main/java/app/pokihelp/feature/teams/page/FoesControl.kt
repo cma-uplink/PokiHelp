@@ -165,7 +165,7 @@ internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, 
                     (if (sample) list("A sample team", null, PixelIcons.starFilled) { next = FoeSheet.TOURNAMENT } else list("A tournament team", IconMeaning.BestSix, PixelIcons.trophy) { next = FoeSheet.TOURNAMENT })
                         .takeIf { tournament.isNotEmpty() },
                     list("One of my teams", null, Glyphs.person.icon) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
-                    list("Paste a team", null, Glyphs.copy.icon) { close(); choices.onPaste() },
+                    list("Paste a team", null, PixelIcons.copy) { close(); choices.onPaste() },
                     list("Scan a team", null, Glyphs.qr.icon) { close(); choices.onScan() },
                 )
                 rows.forEachIndexed { i, a -> if (i > 0) PixelDivider(); ActionRow(a, onClick = a.onClick) }

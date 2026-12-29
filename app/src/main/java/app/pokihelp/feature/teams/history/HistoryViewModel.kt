@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.diffReasons
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -146,19 +148,30 @@ class TeamDiffViewModel(
         .flowOn(work)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** "Score 61 → 68" and why; null until computed, and stays null when the brain fails (the diff still shows). */
-    val score: StateFlow<ScoreChange?> = combine(state, brains) { s, brain -> (s as? DiffUi.Ready)?.let { Triple(it.a.slots, it.b.slots, brain) } }
+    private val scored: StateFlow<Result<ScoreChange>?> = combine(state, brains) { s, brain -> (s as? DiffUi.Ready)?.let { Triple(it.a.slots, it.b.slots, brain) } }
         .distinctUntilChanged()
         .mapLatest { t ->
             t?.let { (x, y, brain) ->
                 withContext(work) {
-                    val before = brain.score(x)
-                    ensureActive()
-                    val after = brain.score(y)
-                    ScoreChange(before, after, diffReasons(before, after))
+                    try {
+                        val before = brain.score(x)
+                        ensureActive()
+                        val after = brain.score(y)
+                        Result.success(ScoreChange(before, after, diffReasons(before, after)))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
                 }
             }
         }
-        .catch { emit(null) }
+        .catch { emit(Result.failure(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** "Score 61 → 68" and why; null until computed, and stays null when the brain fails (the diff still shows). */
+    val score: StateFlow<ScoreChange?> = scored.map { it?.getOrNull() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The brain failed, so there is no [score] to wait for. */
+    val scoreFailed: StateFlow<Boolean> = scored.map { it?.isFailure == true }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 }

@@ -53,7 +53,6 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
-import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -123,7 +122,7 @@ internal fun speedPairsText(rows: List<SpeedRow>, trickRoom: Boolean): String =
     if (rows.any { it.line.slot == null }) firstPairs(rows, trickRoom).let { (wins, pairs) -> "You move first in $wins of $pairs pairs" } else "${rows.size} of yours by Speed"
 
 internal const val ORDER_TITLE = "Move order in your team"
-internal const val ORDER_KEPT = "Both sets have kept moves, so neither is changed."
+internal const val ORDER_KEPT = "No small change settles it without a cost."
 private const val ORDER_HELP =
     "The same Speed is a coin flip every turn. It shows only when one of them has to move first: it sets something up for the other, or starts a " +
         "combo with it. Apply moves the fewest Stat Points and keeps what the set outspeeds, survives and KOs, or says what you give up."

@@ -366,7 +366,7 @@ class TeamEditorViewModelTest {
         var removed: RemovedTeam? = null
         vm.onDelete({ removed = it; true }) { error("not deleted") }
         withTimeout(5_000) { store.teams.first { s -> s.teams.map { it.id } == listOf("x") } }
-        assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1), removed)
+        assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1, above = listOf("x")), removed)
         store.update { restoredTo(it, removed!!) }
         assertEquals(listOf("X", "Newer"), store.teams.first().teams.map { it.name })
     }

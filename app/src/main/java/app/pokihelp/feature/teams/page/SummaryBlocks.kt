@@ -51,6 +51,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.ChangeNumber
+import app.pokihelp.core.designsystem.components.FirstFitText
 import app.pokihelp.core.designsystem.components.GradeSize
 import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -114,7 +115,7 @@ internal fun FoldRow(title: String, open: Boolean, onToggle: () -> Unit, strong:
 /** The line that opens and closes a section by its small capitals ("GAME PLAN"). */
 @Composable
 internal fun FoldSection(title: String, open: Boolean, onToggle: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
         .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle),
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -246,7 +247,7 @@ internal fun StatusRow(h: Headline, onOpen: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (waiting) 6.dp else 0.dp)) {
             Text(h.tab.label, style = MaterialTheme.pokiType.cardTitle)
             if (waiting) SkeletonBlock(Modifier.width(120.dp).height(8.dp), PixelShapes.c2)
-            else Text(h.text, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else FirstFitText(listOf(h.text) + h.shorter, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (waiting) SkeletonBlock(Modifier.width(84.dp).height(24.dp), PixelShapes.c2)
         else {
@@ -294,17 +295,25 @@ internal fun FixAction(spoken: String, onClick: () -> Unit) = SmallAction(FIX_BU
  */
 internal data class TeamCheck(val flag: SetFlag, val before: String, val after: String?, val gain: Double?)
 
-/** The whole team's set check, each fix scored by the brain. Runs off the main thread. */
+/** The whole team's set check, each fix scored by the brain ([checkRow]). Runs off the main thread. */
 internal fun teamChecks(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): List<TeamCheck> {
     val flags = teamSetCheck(b, slots)
     if (flags.isEmpty()) return emptyList()
     val now = b.score(slots, checkCancel).total
     return flags.map { f ->
-        val fix = f.fix
-        val (before, after) = fixSides(f)
-        TeamCheck(f, before, after, fix?.let { b.score(slots.mapIndexed { i, s -> if (i == f.slot) it else s }, checkCancel).total - now })
+        checkRow(f, f.fix?.let { b.score(slots.mapIndexed { i, s -> if (i == f.slot) it else s }, checkCancel).total - now })
     }
 }
+
+/** [f] as its row shows it: a fix that lowers the score ([gain]) is left out, and the row only says what was found. */
+internal fun checkRow(f: SetFlag, gain: Double?): TeamCheck {
+    if (gain != null && lowers(gain)) return TeamCheck(f.copy(fix = null, fixText = null, gain = null, cost = emptyList()), "", null, null)
+    val (before, after) = fixSides(f)
+    return TeamCheck(f, before, after, gain)
+}
+
+/** A change that costs the team score; rounding is no loss. No tab offers one. */
+internal fun lowers(gain: Double): Boolean = gain < -1e-6
 
 /** "Protect → Flash Cannon" as its two sides; a fix in words ("Hold Sitrus Berry") has no first side. */
 internal fun fixSides(f: SetFlag): Pair<String, String?> {
@@ -361,7 +370,7 @@ internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = 
     FoldRow("$META_SHIFT: score ${shiftHead(s.note) { shortDate(it) }}", open, { open = !open }, strong = false)
     if (open) Column(Modifier.padding(bottom = Spacing.sm)) {
         Text(s.note.cause, style = t.body, color = soft)
-        val fix = s.fix
+        val fix = s.fix?.takeUnless { lowers(it.gain) }
         when {
             s.fixing -> Text(FIX_WORKING, style = t.body, color = soft)
             fix != null -> {
@@ -372,6 +381,7 @@ internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = 
                     Column(Modifier.weight(1f)) {
                         BeforeAfter(if (fix.from == SET_CHECK) "" else fix.from, fix.to, fix.gain)
                         Text(fix.who, style = t.caption, color = soft)
+                        if (fix.reason.isNotBlank()) Text(fix.reason.replaceFirstChar(Char::uppercase), style = t.caption, color = soft)
                     }
                     SmallAction(SET_FIX, "Apply fix: ${changeLine(fix)}", { onApply(fix) })
                 }

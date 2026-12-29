@@ -91,7 +91,12 @@ internal fun menuOrder(actions: List<SheetAction>): List<SheetAction> = actions.
 
 /** A titled list of full-width actions; choosing one closes the sheet first, so the action may open a sheet of its own. */
 @Composable
-fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = ActionSheet(title, actions, null, onDismiss)
+
+/** The same with [about], one line on what the title names, over the rows. */
+@Composable
+fun ActionSheet(title: String, actions: List<SheetAction>, about: String?, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+    about?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
 }
 
