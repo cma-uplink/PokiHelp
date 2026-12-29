@@ -122,8 +122,8 @@ class SpeedPolishTest {
             assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
             vm.onPin("garchomp")
             vm.onPinMods(SpeedMods(scarf = true, stage = 1))
-            vm.onPin("weavile") // a long press on another row keeps the chips
-            assertEquals(PinConfig("weavile", 32, SpeedNature.PLUS, SpeedMods(scarf = true, stage = 1)), vm.state.value.inputs.pin)
+            vm.onPin("weavile") // the Scarf was Garchomp's
+            assertEquals(PinConfig("weavile", 32, SpeedNature.PLUS), vm.state.value.inputs.pin)
             vm.onPin(null)
             vm.onPin("garchomp")
             assertEquals(PinConfig("garchomp"), vm.state.value.inputs.pin) // after unpinning it starts fresh
@@ -210,6 +210,39 @@ class SpeedPolishTest {
         assertEquals(dry, metaSpeedIn(150, Weather.SUN, true, data, rain)) // no Chlorophyll user: unchanged
     }
 
+    @Test fun electricTerrainDoublesMetaSurgeSurfers() {
+        val raichu = data.species.first { fieldRush(it, Weather.NONE, electric = true) }
+        val f = usageFile(doubles = format(mon(raichu.id, 1, 0.3, abilities = listOf(Share("surgesurfer", 0.9))), mon("incineroar", 2, 0.2)))
+        fun all(m: MetaSpeedShare) = m.outspeeds + m.ties + m.outspedBy
+        val plain = metaSpeedIn(150, Weather.NONE, data, f.doubles)!!
+        val lit = metaSpeedIn(150, Weather.NONE, data, f.doubles, electric = true)!!
+        assertEquals(all(plain).first { it.id != "incineroar" }.speed * 2, all(lit).first { it.id != "incineroar" }.speed)
+        assertEquals(all(plain).first { it.id == "incineroar" }.speed, all(lit).first { it.id == "incineroar" }.speed)
+        // The pinned one counts it too: twice as fast, so it passes more.
+        val pin = SpeedInputs(pin = PinConfig(raichu.id))
+        assertEquals(1.0, buildSpeedState(data, pin.copy(electric = true), usage = usage.asBestPair()).meta!!.share, 1e-9)
+    }
+
+    @Test fun newGameDataKeepsWhatThePlayerSet() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val games = MutableStateFlow(data)
+            val vm = SpeedViewModel(data, work = kotlinx.coroutines.Dispatchers.Unconfined, games = games)
+            vm.onPin("garchomp"); vm.onWeather(Weather.RAIN)
+            val faster = data.copy(species = data.species.map { if (it.id == "garchomp") it.copy(baseStats = it.baseStats.copy(spe = 150)) else it })
+            val before = vm.state.value.pinnedValue
+            games.value = faster
+            assertTrue(vm.state.value.pinnedValue > before)
+            assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
+            // A pin the new data no longer has is let go; the rest stays.
+            games.value = data.copy(species = data.species.filter { it.id != "garchomp" })
+            assertNull(vm.state.value.inputs.pin)
+            assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
+        } finally {
+            releaseMain()
+        }
+    }
+
     @Test fun modeSwitchClearsTheChips() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
@@ -238,7 +271,7 @@ class SpeedPolishTest {
             vm.onPinMods(SpeedMods(scarf = true))
             vm.onClearModifiers()
             assertEquals("None", modifierSummary(vm.state.value.inputs))
-            assertEquals(pin.copy(natureOf = Nature.ADAMANT), vm.state.value.inputs.pin)
+            assertEquals("the pin's own stay", pin.copy(natureOf = Nature.ADAMANT, mods = SpeedMods(scarf = true)), vm.state.value.inputs.pin)
         } finally {
             releaseMain()
         }

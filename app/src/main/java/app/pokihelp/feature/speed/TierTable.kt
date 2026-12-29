@@ -68,7 +68,7 @@ internal fun tierColumns(kind: StatKind, pinned: Boolean, youChars: Int): TierCo
     )
 }
 
-/** The Modifiers row's summary: "Rain · Tailwind · Scarf · +1", or "None". The pin's own modifiers only count on Speed. */
+/** The Modifiers row's summary: "Rain · Tailwind · Scarf · +1", or "None". Only what counts for every row: the pin's own stand under Adjust. */
 internal fun modifierSummary(i: SpeedInputs): String {
     val parts = buildList {
         if (i.weather != Weather.NONE) add(weatherLabel(i.weather))
@@ -79,9 +79,8 @@ internal fun modifierSummary(i: SpeedInputs): String {
         } else if (i.tailwind) add("Tailwind")
         if (i.trickRoom) add("Trick Room")
         addAll(modParts(i.everyone))
-        i.pin?.mods?.let { addAll(modParts(it)) }
     }
-    return if (parts.isEmpty()) "None" else parts.distinct().joinToString(" · ")
+    return if (parts.isEmpty()) "None" else parts.joinToString(" · ")
 }
 
 private fun modParts(m: SpeedMods): List<String> = listOfNotNull("Scarf".takeIf { m.scarf }, "Para".takeIf { m.paralyzed }, stageText(m.stage).takeIf { m.stage != 0 })
@@ -90,8 +89,8 @@ private fun stageText(st: Int) = if (st > 0) "+$st" else "$st"
 
 internal fun weatherLabel(w: Weather) = w.name.lowercase().replaceFirstChar { it.uppercase() }
 
-/** What narrows or turns the table, beside "Level 50": "Dragon", "Slowest first". */
-internal fun tableNote(i: SpeedInputs): String = (listOf("Level 50") + i.types + listOfNotNull(orderNote(i))).joinToString(" · ")
+/** What narrows or turns the table, beside "Level 50" (the base stat total has no level): "Dragon", "Slowest first". */
+internal fun tableNote(i: SpeedInputs): String = (listOfNotNull("Level 50".takeIf { i.kind != StatKind.BST }) + i.types + listOfNotNull(orderNote(i))).joinToString(" · ")
 
 private fun orderNote(i: SpeedInputs): String? = when {
     i.kind == StatKind.SPE && i.trickRoom -> "Slowest first"
@@ -122,10 +121,15 @@ internal fun pinConfigParts(kind: StatKind, pin: PinConfig, rush: Weather? = nul
 /** "x2" beside a Pokémon the weather or the terrain doubles. */
 private const val BOOST = "x2"
 
-/** The column heads; a tap on "You" compares with 32 SP and back. */
+/** The column heads. With "You" the whole line is one target: a tap compares with 32 SP and back. */
 @Composable
 internal fun TierHead(i: SpeedInputs, cols: TierColumns, onVersus32: () -> Unit) = Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = screenPadding()).heightIn(min = if (cols.twoLines) 28.dp else 24.dp),
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).then(
+        if (!cols.you) Modifier.padding(horizontal = screenPadding()).heightIn(min = if (cols.twoLines) 28.dp else 24.dp)
+        else Modifier.pixelClickable(role = Role.Button, onClickLabel = if (i.versus32) "Compare with Max" else "Compare with 32 SP", onClick = onVersus32)
+            .semantics(mergeDescendants = true) { contentDescription = "You, compared with " + if (i.versus32) "32 SP" else "Max" }
+            .padding(horizontal = screenPadding()).heightIn(min = 48.dp),
+    ),
     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val t = MaterialTheme.pokiType
@@ -133,9 +137,7 @@ internal fun TierHead(i: SpeedInputs, cols: TierColumns, onVersus32: () -> Unit)
     Text(tableNote(i), Modifier.weight(1f), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     cols.labels.forEach { Text(it, Modifier.width(cols.width).clearAndSetSemantics {}, style = t.caption, color = soft, textAlign = TextAlign.End, maxLines = 1, softWrap = false) }
     if (cols.you) Text(
-        "You",
-        Modifier.width(cols.youWidth).pixelClickable(role = Role.Button, onClickLabel = if (i.versus32) "Compare with Max" else "Compare with 32 SP", onClick = onVersus32)
-            .semantics { contentDescription = "You, compared with " + if (i.versus32) "32 SP" else "Max" },
+        "You", Modifier.width(cols.youWidth).clearAndSetSemantics {},
         style = t.caption, color = soft, textDecoration = TextDecoration.Underline.takeIf { i.versus32 }, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
     )
 }
@@ -166,7 +168,7 @@ internal fun TierRow(e: SpeedTier, cols: TierColumns, pinned: Boolean, boosted: 
             .combinedClickable(role = Role.Button, onClickLabel = "Open $name", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .clearAndSetSemantics { contentDescription = spoken }
             .padding(horizontal = BLEED).then(if (pinned) Modifier else Modifier.rowLine(c.outlineVariant)).padding(bottom = 1.dp)
-            .heightIn(min = if (cols.twoLines) 55.dp else 39.dp),
+            .heightIn(min = if (cols.twoLines) 55.dp else 47.dp),
         horizontalArrangement = Arrangement.spacedBy(if (cols.twoLines) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${e.rank}", Modifier.widthIn(min = if (cols.twoLines) 24.dp else 20.dp), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
@@ -240,7 +242,7 @@ internal fun TeamSpeedLine(r: TeamSpeedRow, onOpen: (String) -> Unit) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 43.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
                 .clearAndSetSemantics { contentDescription = teamRowSpoken(r) },
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -164,6 +164,15 @@ fun shortVerdict(o: Order): String = when (o) {
     Order.TIE -> "Tie"
 }
 
+/**
+ * [i] entering or leaving My team. "All" has one Tailwind for every row, My team one for each side: going in it counts for both, and coming
+ * back it stays only when both had it. The pin changes role (yours / the opponent), so its Scarf, paralysis and stage start clear.
+ */
+fun withTeamMode(i: SpeedInputs, on: Boolean): SpeedInputs = if (on == i.teamMode) i else i.copy(
+    teamMode = on, pin = i.pin?.copy(mods = SpeedMods()),
+    tailwind = if (on) i.tailwind else i.tailwind && i.myTailwind, myTailwind = on && i.tailwind,
+)
+
 /** The line under a team: how many of it move before the foe. Null without a foe. */
 fun movesFirstLine(rows: List<TeamSpeedRow>): String? {
     if (rows.isEmpty() || rows.any { it.order == null }) return null
@@ -329,15 +338,15 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
 fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? =
     metaSpeedIn(speed, weather, data, if (doubles) usage?.doubles else usage?.singles)
 
-/** [metaSpeedIn] against [format] (live, rank-only, or the Smogon file's). */
-fun metaSpeedIn(speed: Int, weather: Weather, data: GameData, format: UsageFormat?): MetaSpeedShare? {
+/** [metaSpeedIn] against [format] (live, rank-only, or the Smogon file's). [electric]: Electric Terrain doubles those whose most used ability is Surge Surfer. */
+fun metaSpeedIn(speed: Int, weather: Weather, data: GameData, format: UsageFormat?, electric: Boolean = false): MetaSpeedShare? {
     val base = MetaSpeed.outspeedShare(speed, data, format) ?: return null
-    if (weather == Weather.NONE) return base
+    if (weather == Weather.NONE && !electric) return base
     // Keyed by the species id MetaSpeed resolved (a usage id can name the species by another key, or a Mega by its base).
     val mons = format?.pokemon.orEmpty()
         .mapNotNull { m -> (data.speciesById[m.id] ?: m.base?.let(data.speciesById::get))?.let { it.id to m } }.toMap()
     val all = (base.outspeeds + base.ties + base.outspedBy)
-        .map { e -> if (doublesSpeedIn(mons[e.id]?.abilities?.maxByOrNull { it.p }?.id, weather)) e.copy(speed = e.speed * 2) else e }
+        .map { e -> mons[e.id]?.abilities?.maxByOrNull { it.p }?.id.let { a -> if (doublesSpeedIn(a, weather) || electric && a == SURGE_SURFER) e.copy(speed = e.speed * 2) else e } }
         .sortedBy { mons[it.id]?.rank ?: Int.MAX_VALUE }
     val faster = all.filter { speed > it.speed }
     return MetaSpeedShare(faster.size.toDouble() / all.size, faster, all.filter { it.speed == speed }, all.filter { speed < it.speed })
@@ -356,8 +365,8 @@ fun buildSpeedState(
     val pinned = pin?.let { data.speciesById[it.speciesId] }
     val base = if (pin != null && pinned != null) statValue(pinned.baseStats, kind, pin.spFor(kind).coerceIn(0, MAX_SP), pin.natureFor(kind)) else 0
     val weather = if (spe) inputs.weather else Weather.NONE
-    val own = (pin?.mods ?: SpeedMods()).copy(weatherAbility = pinned != null && weatherRush(pinned, weather))
-    val value = if (spe) effectiveSpeed(base, inputs.everyone + own.copy(tailwind = tailwind, weatherAbility = pinned != null && fieldRush(pinned, weather, inputs.electric))) else base
+    val own = (pin?.mods ?: SpeedMods()).copy(weatherAbility = pinned != null && fieldRush(pinned, weather, inputs.electric))
+    val value = if (spe) effectiveSpeed(base, inputs.everyone + own.copy(tailwind = tailwind)) else base
     // Trick Room forces turn order (slowest first), whatever the toggle says.
     val rows = roster.map { statRow(it, kind, tailwind, weather, inputs.electric, inputs.everyone) }
     val all = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, value.takeIf { pinned != null }, inputs.versus32)
@@ -367,6 +376,6 @@ fun buildSpeedState(
     val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, weather, inputs.electric, inputs.everyone) else emptyList()
     // Tailwind doubles the whole list, so it is left out here: the meta Speeds are unmodified.
     val best = usage?.of(doubles)
-    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, data, best?.format) else null
+    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, data, best?.format, inputs.electric) else null
     return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, best, doubles, pinned?.let { byId[it.id]?.rank })
 }

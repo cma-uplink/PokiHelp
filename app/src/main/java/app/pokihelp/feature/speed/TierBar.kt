@@ -1,9 +1,14 @@
 package app.pokihelp.feature.speed
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,6 +39,7 @@ internal fun tierBarActions(teamMode: Boolean, pinned: Boolean): List<String> = 
 internal fun tierCreditShown(meta: MetaSpeedShare?, usage: BestUsage?): Boolean = meta != null && usage?.format != null
 
 /** Under the table: "Compare Pokémon" until one is pinned, then who it is, its value and what can be done with it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TiersBottomBar(state: SpeedUiState, onPick: () -> Unit, onAdjust: () -> Unit, onUnpin: () -> Unit) {
     val pin = state.pinned
@@ -45,19 +51,24 @@ internal fun TiersBottomBar(state: SpeedUiState, onPick: () -> Unit, onAdjust: (
     }
     val name = displayName(pin)
     PinnedBar {
-        SpriteSlot(pin.spriteId, pin.types.first(), 32.dp, contentDescription = null)
-        Text(
-            // With large text the sprite stands for the name.
-            if (isLargeText()) "${state.pinnedValue}" else "$name ${state.pinnedValue}",
-            Modifier.weight(1f).clearAndSetSemantics {
-                contentDescription = pinSummary(name, state.inputs.kind, state.inputs.pin ?: PinConfig(pin.id), state.pinnedValue)
-                liveRegion = LiveRegionMode.Polite
-            },
-            style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
-        )
-        Row {
-            listOf(onPick to "Change the compared Pokémon", onAdjust to "Adjust $name", onUnpin to "Unpin $name").forEachIndexed { i, (act, spoken) ->
-                TextLink(actions[i], act, spoken = spoken, pad = 8.dp)
+        // A name that does not fit beside the three words gets a line of its own.
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpriteSlot(pin.spriteId, pin.types.first(), 32.dp, contentDescription = null)
+                Text(
+                    // With large text the sprite stands for the name.
+                    if (isLargeText()) "${state.pinnedValue}" else "$name ${state.pinnedValue}",
+                    Modifier.clearAndSetSemantics {
+                        contentDescription = pinSummary(name, state.inputs.kind, state.inputs.pin ?: PinConfig(pin.id), state.pinnedValue)
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+                )
+            }
+            Row {
+                listOf(onPick to "Change the compared Pokémon", onAdjust to "Adjust $name", onUnpin to "Unpin $name").forEachIndexed { i, (act, spoken) ->
+                    TextLink(actions[i], act, spoken = spoken, pad = 8.dp)
+                }
             }
         }
     }

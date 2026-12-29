@@ -89,8 +89,12 @@ import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.PaneLayout
 import app.pokihelp.ui.Routes
 import app.pokihelp.ui.mayShowPageBeside
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun SpeedScreen(
     data: GameData, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}, onProGo: (String) -> Unit = {},
@@ -98,14 +102,16 @@ fun SpeedScreen(
 ) {
     val container = LocalAppContainer.current
     val vm: SpeedViewModel = viewModel(
-        key = "speed-${data.dataVersion}",
+        key = "speed",
         factory = viewModelFactory {
             initializer {
                 // "Outspeeds X% of the top 50" reads live sets once the top 50 are held, else the Smogon file.
                 val recent = combine(container.teams.teams, container.teamHistory.editedAt) { s, at -> s.copy(teams = recentTeams(s.teams, at)) }
+                // Not keyed by the data version: new game data keeps the pin and the modifiers.
+                val games = container.repository.data.filterNotNull()
                 SpeedViewModel(
-                    data, recent, container.meta.speedUsageFlow(data, META_SPEED_TOP), container.preferences.format, createSavedStateHandle(),
-                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                    data, recent, games.flatMapLatest { container.meta.speedUsageFlow(it, META_SPEED_TOP) }, container.preferences.format, createSavedStateHandle(),
+                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, container.repository.data.value ?: data, d, META_SPEED_TOP) }, games = games,
                 )
             }
         },
@@ -184,9 +190,9 @@ private fun TierList(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (spe) SelectRow("Modifiers", modifierSummary(i), onModifiers, Modifier.weight(1f))
                 else if (!i.teamMode) PixelSearchBar(i.query, actions::onQuery, "Search Pokémon", Modifier.weight(1f))
-                // The glyph is 18 high here, smaller than in a top bar; the touch area grows to 48dp by itself.
+                // The glyph is 18 high here, smaller than in a top bar.
                 if (spe && !i.teamMode) Box(
-                    Modifier.size(36.dp, 48.dp).pixelClickable(role = Role.Button) { if (search) actions.onQuery(""); search = !search }
+                    Modifier.size(48.dp).pixelClickable(role = Role.Button) { if (search) actions.onQuery(""); search = !search }
                         .semantics { contentDescription = if (search) "Close the search" else "Search Pokémon" },
                     contentAlignment = Alignment.CenterEnd,
                 ) { PixelGlyph(Glyphs.search, 18.dp, Modifier.padding(end = 3.dp)) }

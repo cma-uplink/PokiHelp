@@ -101,8 +101,7 @@ internal fun ColumnScope.ModifierControls(i: SpeedInputs, actions: SpeedActions)
     var field by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(false) }
     val on = fieldOptions(i, actions)
-    val names = on.filter { it.selected }.joinToString { it.label }
-    SelectRow("Field", names.ifEmpty { "None" }, { field = true })
+    SelectRow("Field", fieldText(i), { field = true })
     Spacer(Modifier.height(Spacing.xs))
     OwnModifierRows(i.everyone, actions::onEveryone)
     PixelDivider()
@@ -123,6 +122,12 @@ internal fun fieldOptions(i: SpeedInputs, actions: SpeedActions): List<FilterOpt
     return listOf(FilterOption("Tailwind", tail, { actions.onTailwind(!tail); if (i.teamMode) actions.onMyTailwind(!tail) })) +
         listOf(Weather.RAIN, Weather.SUN, Weather.SAND, Weather.SNOW).map { w -> FilterOption(weatherLabel(w), i.weather == w, { actions.onWeather(if (i.weather == w) Weather.NONE else w) }) } +
         FilterOption("Electric Terrain", i.electric, { actions.onElectric(!i.electric) })
+}
+
+/** What the Field row says: the options that are on, and one side's Tailwind by its side. */
+internal fun fieldText(i: SpeedInputs): String {
+    val sides = if (!i.teamMode || i.myTailwind == i.tailwind) emptyList() else listOf(if (i.myTailwind) "My Tailwind" else "Their Tailwind")
+    return (sides + fieldOptions(i, object : SpeedActions {}).filter { it.selected }.map { it.label }).joinToString().ifEmpty { "None" }
 }
 
 /** Choice Scarf, paralysis and a stage, for everyone or for the pinned Pokémon alone. */
@@ -231,7 +236,10 @@ internal fun ChoosePokemon(state: SpeedUiState, megaTypes: Map<String, List<Stri
                     }
                     if (picks.size > TEAM_PICKS) item(key = "more") { FoldRow(if (all) "Show less" else "Show more", all) { all = !all } }
                 }
-                item(key = "all") { SectionLabel("All Pokémon", Modifier.padding(top = Spacing.md)) }
+            }
+            // The numbers beside the names come from this source, also while searching.
+            item(key = "all") {
+                SectionLabel("All Pokémon", Modifier.padding(top = Spacing.md)) { usageTag(state.usage)?.takeIf { usage != null }?.let { Text(it, style = t.caption, color = soft) } }
             }
             items(shown, key = { it.first.id }) { (s, mon) ->
                 // The live ladder gives places only, and the place already stands before the name.
