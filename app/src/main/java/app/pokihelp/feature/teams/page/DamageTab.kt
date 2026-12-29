@@ -279,7 +279,7 @@ internal fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoke
 @Composable
 private fun FoeListSheet(data: GameData, foes: List<Foe>, picked: String?, onPick: (String) -> Unit, onAny: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Against") {
     val lines = remember(data, foes) { foes.map { foeSetLine(data, it) } }
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
         item(key = "any") { NameCaptionRow("Any other Pokémon", null, onAny, leading = { Box(Modifier.size(PICK_TILE), contentAlignment = Alignment.Center) { PixelIcon(PixelIcons.plus, null) } }, arrow = true) }
         itemsIndexed(foes, key = { _, f -> f.key }) { i, f ->
             NameCaptionRow(

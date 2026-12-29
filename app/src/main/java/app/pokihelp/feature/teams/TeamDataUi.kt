@@ -84,7 +84,7 @@ internal fun TeamNotesSheet(note: String, onNote: (String) -> Unit, onDismiss: (
     val uri = LocalUriHandler.current
     val half = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height / 2).toDp() }
     PixelBottomSheet(done, title = "Notes") {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
             PixelTextField(text, { text = it }, "Team notes", "Game plan, leads, what to bring…", singleLine = false, labelShown = false, boxHeight = NOTE_FIELD..maxOf(NOTE_FIELD, half))
             if (whole.length > NOTE_MAX_CHARS - 100) Text("${whole.length} of $NOTE_MAX_CHARS characters", Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (link != null) TextLink("Standings", { runCatching { uri.openUri(link) } }, spoken = "Open the tournament standings", atEnd = false)
@@ -113,7 +113,7 @@ internal fun MoveToFolderSheet(current: String?, folders: Map<String, Int>, onMo
     var naming by rememberSaveable { mutableStateOf(false) }
     if (naming) { FolderNameDialog(null, onMove, onDismiss); return }
     PixelBottomSheet(onDismiss, title = "Move to folder") {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
             val rest = folders.filterKeys { it != current }
             if (current != null) CurrentFolderRow(current, folders[current] ?: 1) { onMove("") }
             rest.entries.forEachIndexed { i, (name, count) ->

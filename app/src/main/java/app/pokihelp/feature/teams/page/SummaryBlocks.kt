@@ -176,7 +176,7 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
         }
         if (full && !large) against()
     }
-    if (full && large) Box(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), contentAlignment = Alignment.CenterEnd) { against() }
+    if (full && large) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { against() }
 }
 
 @Composable
@@ -227,7 +227,7 @@ internal fun ActionButtons(onGaps: (() -> Unit)?, onImprove: (() -> Unit)?, onOp
     }
     if (isLargeText()) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
          all(Modifier.fillMaxWidth()) }
-    else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.weight(1f)) }
+    else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.weight(1f)) }
 }
 
 /** Something found that raises the score: a Check gaps fix or a set check fix. Until one is found Improve team stays plain. */
@@ -378,7 +378,7 @@ internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = 
             }
             s.note.delta < 0 -> Text("Improve team found no single change that wins the points back.", style = t.body, color = soft)
         }
-        Text(source, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
+        if (source.isNotBlank()) Text(source, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
     }
 }
 
@@ -468,7 +468,7 @@ internal fun HowItWinsRow(pilot: PilotLevel, onOpen: () -> Unit) = Row(
 internal fun HowItWinsSheet(plans: List<WinPlan>, pilot: PilotLevel, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = PILOT_HELP.title) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val t = MaterialTheme.pokiType
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (plans.isEmpty()) Text(NO_PLAN_YET, style = t.body)
         plans.forEach { Text(it.text, style = t.body) }
         winPlansFooter(plans)?.let { Text(it, style = t.caption, color = soft) }

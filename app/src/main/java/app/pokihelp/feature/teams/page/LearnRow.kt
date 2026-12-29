@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
@@ -128,22 +129,33 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
         val line = learnLine(s) ?: return@Column
         val rest = if (s.games >= LEARN_MIN_GAMES && !s.unreadable) s.foes.drop(LEARN_NAMED) else emptyList()
         Row(
-            Modifier.fillMaxWidth().offset(y = (-6).dp).then(
-                if (rest.isEmpty()) Modifier.heightIn(min = 24.dp) else Modifier.drawnHeight(24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
+            Modifier.fillMaxWidth().closeUnderSwitch().then(
+                if (rest.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
                     .pixelClickable(role = Role.Button, onClickLabel = if (all) "Show fewer" else "Show all") { all = !all },
-            ),
+            ).padding(top = LINE_ABOVE, bottom = LINE_BELOW),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(line, Modifier.weight(1f), style = t.caption, color = soft)
             if (rest.isNotEmpty()) PixelGlyph(if (all) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
         }
         if (all) rest.forEach { (name, f) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(start = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().offset(y = (-2).dp).heightIn(min = 28.dp).padding(start = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f), style = t.body)
                 Text(timesText(f), style = t.numberDense, color = MaterialTheme.pokiColors.value)
             }
         }
     }
+}
+
+/** The empty part of the line's 48dp target over and under its words. */
+private val LINE_ABOVE = 6.dp
+private val LINE_BELOW = 26.dp
+
+/** The line under the switch: its words start 6dp into the switch's row and end 8dp over what follows; its target reaches further down. */
+private fun Modifier.closeUnderSwitch(): Modifier = layout { m, k ->
+    val p = m.measure(k)
+    val up = 6.dp.roundToPx()
+    layout(p.width, (p.height - LINE_ABOVE.roundToPx() - LINE_BELOW.roundToPx() + 8.dp.roundToPx() - up).coerceAtLeast(0)) { p.placeRelative(0, -up - LINE_ABOVE.roundToPx()) }
 }
 
 private fun timesText(f: Double): String = String.format(Locale.ROOT, "%.1f", f) + "×"

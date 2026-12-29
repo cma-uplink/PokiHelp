@@ -33,6 +33,7 @@ import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeSetPage
 import app.pokihelp.feature.teams.page.FoesChip
 import app.pokihelp.feature.teams.page.MatchupFixBody
+import app.pokihelp.feature.teams.page.SetCount
 import app.pokihelp.feature.teams.page.SpeedLineCaption
 import app.pokihelp.feature.teams.page.SpeedLinePage
 import app.pokihelp.feature.teams.page.SpeedLineSize
@@ -69,10 +70,10 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("T6a-threats-open") fun threatOpen() = board {
         val part = f.full.threats!!
-        val row = part.rows.run { firstOrNull { it.level == ThreatLevel.WATCH && it.setCount != null } ?: first { it.setCount != null } }
+        val row = part.rows.first { it.level == ThreatLevel.WATCH }.copy(setCount = SetCount(3, 4, listOf("Choice Scarf")))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg)) {
             ThreatsTab(
-                part.copy(rows = listOf(row) + part.rows.filter { it.level == ThreatLevel.WATCH && it != row }.take(1)), false, { FoesChip(f.data, part.foes, emptyList(), FoeChoices()) }, onFix = {},
+                part.copy(rows = listOf(row) + part.rows.filter { it.level == ThreatLevel.WATCH && it.foe != row.foe }.take(1)), false, { FoesChip(f.data, part.foes, emptyList(), FoeChoices()) }, onFix = {},
                 startOpen = row.foe,
             ) {}
         }
@@ -98,14 +99,14 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("T8-speed") fun speed() {
         show { TeamPageBoard(TeamTab.SPEED) }
-        conditions("Trick Room", "Rain", "Yours as if each held a Choice Scarf")
+        conditions("Trick Room", "Terrain", "Yours as if each held a Choice Scarf") // Pelipper brings the rain
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onAllNodes(hasContentDescription("Rillaboom, yours", substring = true) and hasClickAction()).onLast().performClick()
         save()
     }
     @Test @Board("T8a-speed-conditions") fun speedConditions() {
         show { TeamPageBoard(TeamTab.SPEED, bars = false) }
-        conditions("Trick Room", "Rain", "Yours as if each held a Choice Scarf")
+        conditions("Trick Room", "Terrain", "Yours as if each held a Choice Scarf") // Pelipper brings the rain
         save()
     }
     private val trickRoom = SpeedSwitches(trickRoom = true)

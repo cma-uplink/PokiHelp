@@ -136,7 +136,7 @@ internal fun FoeSetPage(
         )
         FoePick.POINTS -> PixelBottomSheet(close, title = "Stat Points") {
             var stat by rememberSaveable { mutableStateOf(Stat.HP) }
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     StatPointsTrailing(set.sp.total, state.rules.maxSpTotal, state.rules.maxSpPerStat)
                 }

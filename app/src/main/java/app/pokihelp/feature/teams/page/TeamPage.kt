@@ -209,7 +209,7 @@ fun TeamPage(
             state.team.name.takeUnless { inBar }, nav.onBack, onRename = { sheet = PageSheet.RENAME },
             strip = if (inBar) ({ strip(StripPlace.BAR, Modifier.widthIn(max = BAR_STRIP_WIDTH)) }) else null,
         ) {
-            if (wide) strip(StripPlace.WIDE_BAR, Modifier.width(WIDE_STRIP_WIDTH))
+            if (wide) strip(StripPlace.WIDE_BAR, Modifier.padding(end = Spacing.md).width(WIDE_STRIP_WIDTH))
             PixelIconButton(Glyphs.undo.icon, if (canUndo) "Undo" else "Undo, nothing to undo", actions::onUndo, enabled = canUndo, boxed = false, iconSize = AppIconSize.bar)
             PixelIconButton(PixelIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 12.dp), boxed = false)
         }
@@ -230,7 +230,7 @@ fun TeamPage(
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
             if (!empty && wide && tab in WIDE_TABS && analysis?.has(tab) == true) Box(swipe.tabContent(tabMotion)) { open() }
             // The shared tab-content wrapper (item 11): the new tab steps in from the side it was swiped from.
-            else Column(swipe.verticalScroll(scroll).tabContent(tabMotion).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg)) {
+            else Column(swipe.verticalScroll(scroll).tabContent(tabMotion).padding(horizontal = if (wide) WIDE_PAGE_PAD else screenPadding()).padding(bottom = Spacing.lg)) {
                 if (empty) EmptyTeam(
                     onAdd = { edit(0, null) },
                     onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
@@ -344,6 +344,9 @@ private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () 
 /** The room the six take in the bar: 32dp sprites with 4dp between them, or 48dp with 8dp. */
 private val BAR_STRIP_WIDTH = StripPlace.BAR.sprite * TEAM_SIZE + StripPlace.BAR.gap * (TEAM_SIZE - 1)
 private val WIDE_STRIP_WIDTH = StripPlace.WIDE_BAR.sprite * TEAM_SIZE + StripPlace.WIDE_BAR.gap * (TEAM_SIZE - 1)
+
+/** The room at both sides of a wide page and of each of its panes. */
+internal val WIDE_PAGE_PAD = Spacing.xl
 
 /** The tabs that stand in two panes on a wide page. */
 private val WIDE_TABS = setOf(TeamTab.SUMMARY, TeamTab.THREATS)

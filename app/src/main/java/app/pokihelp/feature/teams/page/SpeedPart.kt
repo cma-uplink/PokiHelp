@@ -171,7 +171,7 @@ data class SpeedSwitches(
     fun summary(t: TurnOne = TurnOne.NONE): String? = listOfNotNull(
         "Trick Room".takeIf { trickRoom }, weatherWord(weatherIn(t)).takeIf { weatherIn(t) != Weather.NONE },
         terrainWord(terrainIn(t)).takeIf { terrainIn(t) != Terrain.NONE },
-        "your Tailwind".takeIf { myTailwind }, "your Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Scarf".takeIf { foeScarf },
+        "your Tailwind".takeIf { myTailwind }, "Choice Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Choice Scarf".takeIf { foeScarf },
         "Icy Wind on yours".takeIf { myIcyWind }, "yours paralyzed".takeIf { myParalysis }, "Icy Wind on foes".takeIf { foeIcyWind }, "foes paralyzed".takeIf { foeParalysis },
     ).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }

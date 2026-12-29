@@ -13,11 +13,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
@@ -40,6 +40,7 @@ import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.ListDetailPanes
 import app.pokihelp.ui.LocalOpenBeside
 import app.pokihelp.ui.LocalPageBeside
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.paneLayoutFor
 import org.junit.Test
 
@@ -99,7 +100,7 @@ class TeamsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("T2-team-header") fun header() = board { TeamPageBoard(bars = false) }
     @Test @Board("T2a-team-header-small") fun smallHeader() {
         show { TeamPageBoard(bars = false) }
-        compose.onNodeWithText("Optimize").performTouchInput { down(center); repeat(20) { moveBy(Offset(0f, -40f)) }; up() }
+        compose.onRoot().performTouchInput { down(bottomCenter - Offset(0f, 4f)); repeat(20) { moveBy(Offset(0f, -16f)) }; up() }
         save()
     }
     @Test @Board("T2b-team-header-drag") fun drag() {
@@ -119,10 +120,10 @@ class TeamsBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("TMa-menu") fun pageMenu() = menu()
     @Test @Board("TMb-menu-tools") fun tools() = menu("Tools")
-    @Test @Board("TMc-menu-rename") fun rename() { show { TeamPageBoard(); RenameDialog("Rain Balance", {}, {}) }; save() }
+    @Test @Board("TMc-menu-rename") fun rename() { show { TeamPageBoard(bars = false); RenameDialog("Rain Balance", {}, {}) }; save() }
     @Test @Board("TMd-menu-notes") fun notes() { show { TeamPageBoard(); TeamNotesSheet("Lead Pelipper and Basculegion-M against slow teams. Keep Incineroar back for Kingambit.", {}, {}) }; save() }
     @Test @Board("TMe-menu-move") fun move() { show { TeamPageBoard(); MoveToFolderSheet("December", f.folders, {}, {}) }; save() }
-    @Test @Board("TMe2-menu-new-folder") fun newFolder() { show { TeamPageBoard(); FolderNameDialog(null, {}, {}) }; save() }
+    @Test @Board("TMe2-menu-new-folder") fun newFolder() { show { TeamPageBoard(bars = false); FolderNameDialog(null, {}, {}) }; save() }
     @Test @Board("TMf-menu-check-against") fun checkAgainst() {
         show { TeamPageBoard(); FoesSheets(f.data, f.foes, f.brain.context.metaTeams, FoeChoices(saved = listOf(f.team)), true) {} }
         save()

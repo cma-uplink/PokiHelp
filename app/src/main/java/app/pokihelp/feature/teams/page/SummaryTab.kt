@@ -50,7 +50,6 @@ import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.domain.brain.Combo
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
@@ -202,7 +201,7 @@ internal fun SummaryTab(
     // A job without fixes of its own: who does it, or why it is missing.
     part.jobs.firstOrNull { it.kind == job && (it.kind.check == null || brain == null || data == null) }?.let { j ->
         PixelBottomSheet({ job = null }, title = j.kind.label) {
-            Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { jobLines(j).forEach { Text(it, style = MaterialTheme.pokiType.body) } }
+            Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { jobLines(j).forEach { Text(it, style = MaterialTheme.pokiType.body) } }
         }
     }
     val foe = fixing
@@ -229,7 +228,7 @@ private fun <T> rememberFound(none: T, brain: DefaultTeamBrain?, slots: List<Tea
 @Composable
 internal fun TwoPanes(left: @Composable () -> Unit, right: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
     val pane: @Composable RowScope.(@Composable () -> Unit) -> Unit = { content ->
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.lg)) { content() }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = WIDE_PAGE_PAD).padding(top = Spacing.sm, bottom = Spacing.lg)) { content() }
     }
     pane(left)
     PixelVerticalDivider()

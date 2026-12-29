@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -186,8 +187,9 @@ internal fun TeamStrip(
         }
         dragged?.let { i ->
             val grown = side + LIFT_GROW
+            // Over the row, never part of its height: the tabs under it stay where they are.
             Box(
-                Modifier.zIndex(1f).offset(y = (48.dp - side) / 2 - LIFT_UP)
+                Modifier.zIndex(1f).matchParentSize().wrapContentSize(Alignment.TopStart, unbounded = true).offset(y = (48.dp - side) / 2 - LIFT_UP)
                     .offset { IntOffset((cell * i + by * (if (rtl) -1 else 1) - (LIFT_GROW / 2).toPx()).roundToInt(), 0) }.clearAndSetSemantics {},
             ) {
                 Box(Modifier.offset(y = 4.dp).size(grown).background(MaterialTheme.pokiColors.scrim, spriteFrameShape(grown)))

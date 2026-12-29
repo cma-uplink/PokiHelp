@@ -177,7 +177,7 @@ private fun SpeedConditionsSheet(s: SpeedSwitches, turn: TurnOne, foesNote: Stri
 /** The sheet's content. Below the switches: who the foes are, what turn 1 sets, and how to read the tab. */
 @Composable
 internal fun SpeedConditions(s: SpeedSwitches, turn: TurnOne, foesNote: String, onChange: (SpeedSwitches) -> Unit, against: @Composable () -> Unit) = Column(
-    Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+    Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg),
 ) {
     val weather = s.weatherIn(turn)
     val terrain = s.terrainIn(turn)

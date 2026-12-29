@@ -342,7 +342,7 @@ fun TeamsContent(
     val side = screenPadding()
     if (items.isEmpty()) {
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = side, end = side, top = Spacing.xs, bottom = Spacing.lg)) {
-            EmptyState(BittoPose.NoTeams, null, "Build a team of six, or paste one from Showdown, and see its weak spots.", Modifier.padding(vertical = Spacing.sm))
+            EmptyState(BittoPose.NoTeams, null, "Build a team of six, or paste one from Showdown, and see its weak spots.", Modifier.padding(top = Spacing.sm, bottom = Spacing.lg))
             actions()
             unreadableNote()
         }

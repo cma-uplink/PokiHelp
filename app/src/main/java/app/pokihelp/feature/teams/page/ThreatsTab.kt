@@ -53,7 +53,6 @@ import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.midTitle
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.usageValueText
@@ -109,7 +108,7 @@ internal fun ThreatsTab(
     wide: Boolean = false, startOpen: String? = null, onOpen: (ThreatRow) -> Unit,
 ) {
     if (!part.hasTeam || part.rows.isEmpty()) {
-        Column(if (wide) Modifier.padding(horizontal = screenPadding()) else Modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(if (wide) Modifier.padding(horizontal = WIDE_PAGE_PAD) else Modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { against() }
             Text(if (part.hasTeam) "There is nobody to check against yet. Pick a team above." else "Add Pokémon to see how your team handles them.", style = MaterialTheme.pokiType.body)
             FoesSource(part.foes)
@@ -224,7 +223,7 @@ private fun HitLine(who: String, h: Hit?, hp: Int, other: Hit?, none: String, co
     val note = h?.let { hitNote(it, hp, other) }
     val falls = isFallsNote(note)
     val words = who + listOfNotNull(h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", ")
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { // a space
         if (large) Text(words + h?.let { " ${wholeRange(it).replace("–", "\u2060–\u2060")}" }.orEmpty(), Modifier.weight(1f, fill = false), style = style, color = color)
         else {
             Text(words, Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
