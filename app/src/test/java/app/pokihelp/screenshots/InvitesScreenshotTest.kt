@@ -24,7 +24,7 @@ class InvitesScreenshotTest(look: Look) : ScreenshotTest(look) {
             listOf(Invite(foe("incineroar"), 3, 11, 0.55, beaten = true, top = true)), 20,
         )
         Column(Modifier.padding(16.dp)) {
-            GamePlanBlock(GamePlan("Balance", "Close Combat", emptyList(), emptyList(), null, 20, 20), emptyList(), false, PlanExtras(invites = v), null, startOpen = true)
+            GamePlanBlock(GamePlan("Balance", "Close Combat", emptyList(), emptyList(), null, 20, 20), emptyList(), false, PlanExtras(invites = v), null, startOpen = true, onFix = {})
         }
     }
 }

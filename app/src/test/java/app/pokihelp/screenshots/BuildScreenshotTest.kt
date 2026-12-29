@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import app.pokihelp.feature.builder.BuildTrouble
 import app.pokihelp.core.domain.builder.DefaultTeamBuilder
+import app.pokihelp.core.domain.builder.builderChoose
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,7 +77,8 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     companion object {
         private val data get() = MetaBrainFixture.brain.data
-        private val builder by lazy { DefaultTeamBuilder(MetaBrainFixture.brain) }
+        /** With all the time it wants: a picture must not depend on how busy the PC is. */
+        private val builder by lazy { DefaultTeamBuilder(MetaBrainFixture.brain, chooses = { b, r, place, cancel -> builderChoose(b, r, place, 600_000L, cancel) }) }
         private val six = listOf(TeamSlot("pinsir", item = "pinsirite", moves = listOf("thrash", "quickattack", null, null), keep = setOf(0, 1), locks = SlotLocks(pokemon = true))) + List(TEAM_SIZE - 1) { TeamSlot() }
         private fun ask(slots: List<TeamSlot>) = BuilderRequest(BuilderTask.AROUND, slots, "pinsir", style = BuilderStyle.TAILWIND)
         /** Teams written down here, with their real scores: the search stops by the clock, so its teams may differ from run to run. */

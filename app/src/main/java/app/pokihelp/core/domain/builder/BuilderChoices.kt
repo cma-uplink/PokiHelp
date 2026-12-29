@@ -58,11 +58,19 @@ import app.pokihelp.feature.teams.abilityIds
  * list; a quick value ranks them, the leaders get the full team score, and the list is then spread over the ways to help.
  */
 
-/** The clock of one choice: past it the leaders already scored are shown and the choice says it timed out. */
+/**
+ * The clock of one choice: past it the leaders already scored are shown and the choice says it timed out. A slow phone still gets a real
+ * choice: the scoring goes on until [ENOUGH] good picks are found, over at most [LATE_SCORES] leaders.
+ */
 internal const val CHOICE_BUDGET_MS = 8000L
 
 /** Leaders that get the full team score. */
 private const val FINALISTS = 14
+/** The best pick and three others: the least a choice shows when that many make sense. */
+private const val ENOUGH = 4
+private const val LATE_SCORES = 10
+/** These many of the strongest are scored before the best of each other kind. */
+private const val FIRST_SCORES = 2
 /** Of each kind of help, this many leaders are among them. */
 private const val PER_KIND = 3
 /** The wider list beside the used ones: this many, by a cheap look at types and stats. */
@@ -427,17 +435,28 @@ internal class Chooser(
         (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
             c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST)
 
+    /** Whether [scored] already make a real choice, or as many were scored as a late choice may take. */
+    private fun enough(scored: List<Cand>): Boolean {
+        if (scored.size >= LATE_SCORES) return true
+        val top = scored.filter { useful(it, it) }.maxByOrNull { it.final } ?: return false
+        return scored.count { useful(it, top) } >= ENOUGH
+    }
+
     fun choose(deadline: Long): BuilderChoice {
         if (r.ownedOnly && b.ownedIds.isEmpty()) return BuilderChoice(focus.title, null, emptyList(), "You asked for your own Pokémon only, and none is marked as yours yet")
         val all = rough()
         val leaders = (all.take(FINALISTS) + HelpKind.entries.flatMap { k -> all.filter { it.read.kind == k }.take(PER_KIND) }).distinct()
-            .sortedByDescending { it.value }
+            .sortedByDescending { it.value }.let { byValue ->
+                // The strongest, then the best of every other kind: when the time runs out, the choice is still between different ways to help.
+                val first = byValue.take(FIRST_SCORES)
+                (first + byValue.filter { c -> first.none { it.read.kind == c.read.kind } }.distinctBy { it.read.kind } + byValue).distinct()
+            }
         val base = b.score(slots, cancel).total
         var timedOut = false
         val scored = ArrayList<Cand>()
         for (c in leaders) {
             cancel()
-            if (scored.isNotEmpty() && System.nanoTime() > deadline) { timedOut = true; break }
+            if (System.nanoTime() > deadline && enough(scored)) { timedOut = true; break }
             c.gain = b.score(on(c.slot), cancel).total - base
             c.final = c.value - worth(c.estimate) + worth(c.gain)
             scored += c

@@ -262,6 +262,16 @@ class BuilderChoicesTest {
         listOf(foe, room, lost).forEach { assertNotNull(it.best); sound(it, request(pinsir)) }
     }
 
+    /** A slow phone that used up its time on the first look still offers several ways to help, not one answer. */
+    @Test fun outOfTimeStillGivesAChoice() {
+        for (type in listOf("Rock", "Fire")) {
+            val c = builderChoose(brain, request(pinsir, problem = BuilderProblem.Type(type)), null, 0L) {}
+            val picks = listOfNotNull(c.best) + c.alsoGood
+            assertTrue("$type: ${picks.map { it.speciesId }}", picks.size >= 4)
+            assertTrue("$type: ${picks.map { it.kind }}", picks.map { it.kind }.distinct().size >= 2)
+        }
+    }
+
     @Test fun cancelStopsIt() {
         var n = 0
         assertThrows(CancellationException::class.java) { builderChoose(brain, request(pinsir)) { if (++n > 3) throw CancellationException() } }
