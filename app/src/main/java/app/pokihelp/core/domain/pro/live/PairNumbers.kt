@@ -1,5 +1,10 @@
 package app.pokihelp.core.domain.pro.live
 
+import app.pokihelp.feature.calc.dropBoosts
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.damage.calcSupports
@@ -23,15 +28,25 @@ fun pairNumbers(data: GameData, view: BattleView, mine: Int, theirs: Int, max: I
     val my = ranked(ctx.myMoves(me).filter { calcSupports(it) }.mapNotNull { scoreMine(ctx, me, it, foe) }) { checkMine(ctx, me, foe, it) }
     val their = ranked(foe.moves.mapNotNull { scoreTheirs(ctx, foe, it, me) }) { checkTheirs(ctx, foe, me, it) }
     val top = foe.sets.first()
-    // The calculator has one stage a side and no list of Intimidate drops: they count into the stage.
-    val attacker = me.side.copy(moveId = my.firstOrNull()?.moveId ?: me.side.moveId, boost = (me.mon.atkStage - me.mon.intimidated).coerceIn(-6, 6), atkOnly = false, intimidated = 0)
-    val defender = top.side.copy(moveId = their.firstOrNull()?.moveId, intimidated = 0)
+    // The calculator has one stage a side, for the stat its move attacks with, and no list of Intimidate drops: they count into the stage.
+    val attacker = me.side.copy(moveId = my.firstOrNull()?.moveId ?: me.side.moveId, boost = stageFor(data, me.side, my.firstOrNull()?.moveId), atkOnly = false, intimidated = 0)
+    val defender = top.side.copy(moveId = their.firstOrNull()?.moveId, boost = stageFor(data, top.side, their.firstOrNull()?.moveId), intimidated = 0)
     return PairNumbers(my, their, me.speed, top.speed, me.form, top.form, CalcInputs(attacker, defender, fieldFor(view.field, mineDefends = false), view.field.myTailwind, view.field.trickRoom))
 }
 
-/** What one use of [moveId] does, by who uses it: [mine] into their position [target], or their position [user] into mine. Null when it can't be worked out. */
-fun moveNumbers(data: GameData, view: BattleView, mine: Boolean, user: Int, moveId: String, target: Int): LiveHit? {
-    val ctx = BattleContext(data, view)
+/** The stage [side] attacks with when it uses [moveId]: its Attack stage for a move that uses Attack, and each drop as its ability takes it. */
+private fun stageFor(data: GameData, side: Side, moveId: String?): Int {
+    val move = moveId?.let(data.movesById::get)?.takeIf { it.id !in TARGET_ATTACK } ?: return 0
+    val stat = offenseStat(move)
+    return ((if (stat == Stat.ATK) side.boost else 0) + (dropBoosts(data, side)[stat] ?: 0)).coerceIn(-6, 6)
+}
+
+/**
+ * What one use of [moveId] does, by who uses it: [mine] into their position [target], or their position [user] into mine; with [crit] as a
+ * critical hit. Null when it can't be worked out.
+ */
+fun moveNumbers(data: GameData, view: BattleView, mine: Boolean, user: Int, moveId: String, target: Int, crit: Boolean = false): LiveHit? {
+    val ctx = BattleContext(data, view, crit)
     val move = data.movesById[moveId]?.takeIf { calcSupports(it) } ?: return null
     val me = ctx.me.getOrNull(if (mine) user else target) ?: return null
     val foe = ctx.foes.getOrNull(if (mine) target else user) ?: return null

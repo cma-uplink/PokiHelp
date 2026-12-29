@@ -77,14 +77,14 @@ fun DenseTableRow(name: String, type: String, spriteId: String?, spoken: String,
 
 /** The event over its teams: 48dp, its name over one caption, on a 1dp outline line; [soft]: on the quiet line of a list. */
 @Composable
-fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, soft: Boolean = false, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
+fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, soft: Boolean = false, captionLines: Int = 1, minHeight: Dp = 48.dp, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier).semantics(mergeDescendants = true) { heading() },
+        Modifier.fillMaxWidth().heightIn(min = minHeight - 1.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(caption, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(caption, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = captionLines, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
     }

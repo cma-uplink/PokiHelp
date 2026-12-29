@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.pro.live
 
+import app.pokihelp.feature.calc.swapSides
+import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
 import app.pokihelp.core.domain.pro.BattleView
 import app.pokihelp.core.domain.pro.FieldState
@@ -41,6 +43,29 @@ class PairNumbersTest {
         for (h in n.theirs) assertEquals(h, moveNumbers(data, view, false, 0, h.moveId, 0))
         assertNull("a move without damage has no number", moveNumbers(data, view, true, 0, "protect", 0))
         assertNull(moveNumbers(data, view, true, 0, "no such move", 0))
+    }
+
+    /** "Open in Calc" shows the pop-up's numbers both ways: every Intimidate drop is in the stage, as its Pokémon's ability takes it. */
+    @Test fun theCalculatorGetsEveryDrop() {
+        val low = view.copy(mine = listOf(my(garchomp).copy(atkStage = 1, intimidated = 2), my(incineroar)), theirs = view.theirs.map { it?.copy(state = it.state.copy(intimidated = 1)) }, field = FieldState(doubles = false))
+        for (j in 0..1) {
+            val n = pairNumbers(data, low, 0, j)!!
+            assertEquals(-1, n.calc.attacker.boost)
+            assertEquals(0 to 0, n.calc.attacker.intimidated to n.calc.defender.intimidated)
+            val theirs = damageOf(data, swapSides(n.calc))
+            assertEquals("${n.theirForm.name} into me", n.theirs.first().likelyMin to n.theirs.first().likelyMax, theirs.minPercent to theirs.maxPercent)
+            val mine = damageOf(data, n.calc)
+            assertEquals("me into ${n.theirForm.name}", n.mine.first().likelyMin to n.mine.first().likelyMax, mine.minPercent to mine.maxPercent)
+        }
+        val chomp = pairNumbers(data, low, 0, 1)!!
+        assertEquals("a physical attacker of theirs is one stage down", -1, chomp.calc.defender.boost)
+        assertTrue(chomp.theirs.first().likelyMax < pairNumbers(data, low.copy(theirs = view.theirs), 0, 1)!!.theirs.first().likelyMax)
+    }
+
+    @Test fun aCriticalHitHasItsOwnNumber() {
+        val plain = moveNumbers(data, view, true, 0, "earthquake", 0)!!
+        val crit = moveNumbers(data, view, true, 0, "earthquake", 0, crit = true)!!
+        assertTrue("${plain.likelyMin} ${crit.likelyMin}", crit.likelyMin > plain.likelyMin * 1.4)
     }
 
     @Test fun anEmptyPlaceHasNoNumbers() {

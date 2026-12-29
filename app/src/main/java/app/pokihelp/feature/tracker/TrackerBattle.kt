@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.produceState
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
@@ -106,8 +107,8 @@ const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed 
     "on the target it hurts most, and Protects 1 time in 4 when it can. In this model foes never switch or use status moves, " +
     "and most abilities are not counted."
 
-/** Which part of the middle is open on a phone. Closed live calcs still show the strongest four. */
-private enum class OpenPart { CALCS, IDEAS, SEEN }
+/** Which part of the middle is open on a phone, beside the turn ideas. Closed live calcs still show the strongest four. */
+private enum class OpenPart { CALCS, SEEN }
 
 /** "Game 1 · Turn 4", without the game in a single battle. */
 internal fun turnTitle(s: TrackerSession): String = (if (s.bestOf3) "Game ${s.gameNumber} · " else "") + "Turn ${s.game.turns.size}"
@@ -121,12 +122,13 @@ private val LOW_WINDOW = 480.dp
 
 /**
  * The battle: the top line and the log bar stay, only the middle scrolls. [saved]: this game has its result, and [savedBar] takes the log
- * bar's place. Everything it does goes through [calls].
+ * bar's place. Everything it does goes through [calls]. [ideasOpen] is the one place that knows whether the turn ideas are open: they are
+ * only worked out while they are, and end with the game.
  */
 @Composable
 internal fun BattlePage(
     data: GameData, st: TrackerState, live: LiveState?, ideas: IdeasState, usage: BestUsagePair?, calls: TrackerCalls, onEnd: () -> Unit, modifier: Modifier = Modifier,
-    savedBar: (@Composable () -> Unit)? = null,
+    ideasOpen: Boolean = ideas != IdeasState.Closed, savedBar: (@Composable () -> Unit)? = null,
 ) {
     val s = st.session
     // Keyed on the battle: a sheet saved open when Android stopped the app never opens in the next one.
@@ -161,8 +163,7 @@ internal fun BattlePage(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = side).padding(bottom = 16.dp)) {
                     var calcs by rememberSaveable { mutableStateOf(true) }
                     var seen by rememberSaveable { mutableStateOf(true) }
-                    val ideasOpen = ideas != IdeasState.Closed
-                    LaunchedEffect(s.id) { calls.ideas(true) }
+                    LaunchedEffect(s.id, s.gameNumber) { calls.ideas(true) }
                     CalcSection(data, st, live, usage, if (calcs) CalcsShown.ALL else CalcsShown.NONE, grouped = false, { calcs = !calcs }) { pair = it }
                     Spacer(Modifier.height(12.dp))
                     IdeasSection(data, st, ideas, ideasOpen) { calls.ideas(!ideasOpen) }
@@ -170,15 +171,17 @@ internal fun BattlePage(
                 }
             } else {
                 var open by rememberSaveable(s.id) { mutableStateOf<OpenPart?>(null) }
-                fun toggle(p: OpenPart) { open = p.takeIf { it != open }; calls.ideas(open == OpenPart.IDEAS) }
+                fun toggle(p: OpenPart) { open = p.takeIf { it != open || ideasOpen }; calls.ideas(false) }
                 val middle: @Composable (Modifier) -> Unit = { m ->
                     Column(m.verticalScroll(key(s.gameNumber) { rememberScrollState() }).padding(horizontal = side).padding(bottom = 8.dp)) {
                         tiles(false)
                         Notes(data, st)
-                        val shown = when { open == OpenPart.CALCS -> CalcsShown.ALL; open == null && !isLargeText() -> CalcsShown.TOP; else -> CalcsShown.NONE }
+                        // One part at a time: open ideas close the others.
+                        val part = open.takeUnless { ideasOpen }
+                        val shown = when { part == OpenPart.CALCS -> CalcsShown.ALL; part == null && !ideasOpen && !isLargeText() -> CalcsShown.TOP; else -> CalcsShown.NONE }
                         CalcSection(data, st, live, usage, shown, grouped = true, { toggle(OpenPart.CALCS) }) { pair = it }
-                        IdeasSection(data, st, ideas, open == OpenPart.IDEAS) { toggle(OpenPart.IDEAS) }
-                        SeenSection(data, st, open == OpenPart.SEEN) { toggle(OpenPart.SEEN) }
+                        IdeasSection(data, st, ideas, ideasOpen) { open = null; calls.ideas(!ideasOpen) }
+                        SeenSection(data, st, part == OpenPart.SEEN) { toggle(OpenPart.SEEN) }
                     }
                 }
                 if (low) Row(Modifier.weight(1f)) { middle(Modifier.weight(1f)); Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { bar() } }
@@ -299,16 +302,17 @@ private fun CalcSection(data: GameData, st: TrackerState, live: LiveState?, usag
     // Worked out for an earlier log: dimmed until the new numbers arrive. Names always come from the same moment as the numbers.
     val stale = live.session != st.session
     val lines = calcLines(ms)
-    @Composable fun Rows(l: List<CalcLine>) = l.forEach { CalcRow(data, live, it, stale) { onPair(it.matchup.mine * 10 + it.matchup.theirs) } }
+    @Composable fun Rows(l: List<CalcLine>, fit: HitFit) = l.forEach { CalcRow(data, live, it, stale, fit) { onPair(it.matchup.mine * 10 + it.matchup.theirs) } }
+    BoxWithConstraints { val fit = hitFit(data, lines.map { it.hit }, maxWidth - CALC_SPRITES)
     Column(Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
-        if (shown == CalcsShown.TOP) Rows(strongest(lines))
-        else if (!grouped) Rows(strongest(lines).let { top -> top + (lines - top.toSet()) })
+        if (shown == CalcsShown.TOP) Rows(strongest(lines), fit)
+        else if (!grouped) Rows(strongest(lines).let { top -> top + (lines - top.toSet()) }, fit)
         else listOf(true to "Yours", false to "Theirs").forEachIndexed { i, (mine, label) ->
             SectionLabel(label, Modifier.padding(top = if (i == 0) 0.dp else 8.dp))
             val side = lines.filter { it.mine == mine }.sortedWith(compareBy({ if (mine) it.matchup.mine else it.matchup.theirs }, { if (mine) it.matchup.theirs else it.matchup.mine }))
-            if (side.isEmpty()) Text("No damaging move known.", style = MaterialTheme.pokiType.body) else Rows(side)
+            if (side.isEmpty()) Text("No damaging move known.", style = MaterialTheme.pokiType.body) else Rows(side, fit)
         }
-    }
+    } }
     if (shown == CalcsShown.ALL) {
         NoUsageNote(usage, st.session.doubles)
         statusWarnings(data, st.session, st.read).forEach { HonestyNote(it) }
@@ -325,28 +329,60 @@ private fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<Sp
     return mine to theirs
 }
 
+/** The columns of a list of hits: every percent and every word as wide as the widest, so they line up. [stacked]: a move's name has its own line, as one doesn't fit beside them. */
+internal class HitFit(val range: Dp, val word: Dp, val stacked: Boolean)
+
+/** [width]: what a row has beside its pictures. */
+@Composable
+private fun hitFit(data: GameData, hits: List<LiveHit>, width: Dp): HitFit = hitFit(hits.map { moveName(data, it.moveId) }, hits.map(::rangeText), hits.map { hitWord(it).first }, width)
+
+@Composable
+internal fun hitFit(names: List<String>, ranges: List<String>, words: List<String>, width: Dp): HitFit {
+    val t = MaterialTheme.pokiType
+    val range = maxOf(68f, widestDp(ranges, t.numberDense.copy(fontWeight = FontWeight.SemiBold)) + 1f).dp
+    val word = maxOf(60f, widestDp(words, t.caption.copy(fontWeight = FontWeight.SemiBold)) + 13f).dp
+    val name = widestDp(names, t.body.copy(fontWeight = FontWeight.Medium)) + 1f
+    return HitFit(range, word, stacked = name.dp > width - range - word - HIT_GAP * 3)
+}
+
+internal val HIT_GAP = 8.dp
+/** Both sprites and the arrow of a calc row, with the gaps between them. */
+internal val CALC_SPRITES = 66.dp
+
+/** The percent and what it comes to, in the columns of [fit]. */
+@Composable
+private fun RowScope.HitNumbers(h: LiveHit, fit: HitFit) {
+    val (word, band) = hitWord(h)
+    Text(rangeText(h), Modifier.width(fit.range), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+    KoWord(word, band, Modifier.width(fit.word), dense = true)
+}
+
 /** 40dp: who, the move, on whom, the percent and what it comes to against the HP that is left. */
 @Composable
-private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Boolean, onClick: () -> Unit) {
+private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Boolean, fit: HitFit, onClick: () -> Unit) {
     val (me, foe) = pairForms(data, live, line.matchup)
     val (from, to) = if (line.mine) me to foe else foe to me
     val h = line.hit
-    val (word, band) = hitWord(h)
+    val (word, _) = hitWord(h)
     val t = MaterialTheme.pokiType
+    @Composable fun Name(m: Modifier) = Text(moveName(data, h.moveId), m, style = t.body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Column {
-        Row(
-            Modifier.drawnHeight(39.dp).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open the numbers", onClick = onClick).clearAndSetSemantics {
+        Column(
+            (if (fit.stacked) Modifier else Modifier.drawnHeight(39.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open the numbers", onClick = onClick).clearAndSetSemantics {
                 contentDescription = (if (stale) "$UPDATING. " else "") + "${from?.name ?: "?"}, ${moveName(data, h.moveId)} on ${to?.name ?: "?"}: ${rangeText(h)}, $word" + if (h.charges) ", charges first" else ""
                 role = Role.Button; onClick("Open the numbers") { onClick(); true }
             },
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.Center,
         ) {
-            SpriteSlot(from?.spriteId, from?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
-            Text(moveName(data, h.moveId), Modifier.weight(1f), style = t.body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            SpriteSlot(to?.spriteId, to?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
-            Text(rangeText(h), Modifier.widthIn(min = 68.dp), style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-            KoWord(word, band, Modifier.widthIn(min = 60.dp), dense = true)
+            if (fit.stacked) Name(Modifier.padding(top = 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpriteSlot(from?.spriteId, from?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
+                if (!fit.stacked) Name(Modifier.weight(1f))
+                PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SpriteSlot(to?.spriteId, to?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
+                if (fit.stacked) Spacer(Modifier.weight(1f))
+                HitNumbers(h, fit)
+            }
         }
         PixelDivider()
     }
@@ -422,13 +458,13 @@ private fun SeenSection(data: GameData, st: TrackerState, open: Boolean, onToggl
 
 internal fun seenTitle(games: Int): String = if (games == 1) "Seen in game 1" else "Seen in games 1 and 2"
 
-/** Each Pokémon they brought, with the moves and item it showed. */
+/** Each Pokémon they brought, with the moves and item it showed in the games before this one. */
 @Composable
 internal fun SeenRows(data: GameData, st: TrackerState) = st.read.history.flatMap { it.oppLeads + it.oppBrought }.distinct().forEach { j ->
-    val f = st.read.facts[j]
+    val f = st.read.earlier[j]
     val moves = f.moves.joinToString(", ") { moveName(data, it) }.ifEmpty { "No move seen" }
     val item = if (!f.itemKnown) "Not seen" else if (f.item == null) "No item" else guessItemName(data, f.item)
-    val speed = observedSpeed(st.read, j, st.opp?.get(j)?.speedBase)?.let { "Speed ${speedRangeText(it)}" }
+    val speed = narrowSpeed(st.opp?.get(j)?.speedEarlier)?.let { "Speed ${speedRangeText(it)}" }
     val sp = st.session.oppPreview[j]?.let { previewSpecies(data, it, null, f) }
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 39.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -476,27 +512,43 @@ private fun PairSheet(data: GameData, live: LiveState, mine: Int, theirs: Int, o
     val mu = live.matchups?.firstOrNull { it.mine == mine && it.theirs == theirs } ?: return
     val (me, foe) = pairForms(data, live, mu)
     val read by produceState<Result<PairNumbers?>?>(null, live.view, mine, theirs) { value = withContext(Dispatchers.Default) { runCatching { pairNumbers(data, live.view, mine, theirs) } } }
+    val names = (me?.let(::displayName) ?: "?") to (foe?.let(::displayName) ?: "?")
+    PixelBottomSheet(onDismiss, title = "${names.first} and ${names.second}") {
+        PairBody(data, live, mu, read) { onDismiss(); onOpenCalc(it) }
+    }
+}
+
+/** The sheet's content. [read]: null while the numbers are worked out; it holds null or an error when they can't be. */
+@Composable
+internal fun PairBody(data: GameData, live: LiveState, mu: LiveMatchup, read: Result<PairNumbers?>?, onOpenCalc: (CalcInputs) -> Unit) {
+    val mine = mu.mine
+    val theirs = mu.theirs
+    val (me, foe) = pairForms(data, live, mu)
     val n = read?.getOrNull()
     val myHp = live.view.mine[mine]?.let { (it.hp * 100.0 / it.maxHp).roundToInt() } ?: 100
     val foeHp = live.view.theirs[theirs]?.hpPercent?.roundToInt() ?: 100
     val names = (me?.let(::displayName) ?: "?") to (foe?.let(::displayName) ?: "?")
-    PixelBottomSheet(onDismiss, title = "${names.first} and ${names.second}") {
+    BoxWithConstraints {
+        val fit = hitFit(data, n?.mine.orEmpty() + n?.theirs.orEmpty(), maxWidth - PAIR_SIDES)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             if (read != null && n == null) Text("These numbers couldn't be worked out.", Modifier.padding(vertical = 12.dp), style = MaterialTheme.pokiType.body)
             else {
-                PairSide(data, me, foe, names.first, foeHp, n?.mine)
-                PairSide(data, foe, me, names.second, myHp, n?.theirs)
+                PairSide(data, me, foe, names.first, foeHp, n?.mine, fit)
+                PairSide(data, foe, me, names.second, myHp, n?.theirs, fit)
             }
             n?.let { FirstLine(data, names, mu, it) }
             Text("The likeliest set of the foe, one use of each move. Misses and healing are left out.", Modifier.padding(bottom = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PixelButton("Open in Calc", { n?.let { onDismiss(); onOpenCalc(it.calc) } }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, enabled = n != null)
+            PixelButton("Open in Calc", { n?.let { onOpenCalc(it.calc) } }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, enabled = n != null)
         }
     }
 }
 
+/** The sheet's edges and the type icon with its gap. */
+internal val PAIR_SIDES = 32.dp + 24.dp
+
 /** One side's moves on the other: [hits] null while they are worked out. [hpLeft]: the target's HP, in percent. */
 @Composable
-private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, hpLeft: Int, hits: List<LiveHit>?) {
+private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, hpLeft: Int, hits: List<LiveHit>?, fit: HitFit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -510,15 +562,16 @@ private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, 
     if (hits.isEmpty()) return Text("No damaging move known.", Modifier.heightIn(min = 36.dp), style = t.body)
     hits.forEach { h ->
         var open by rememberSaveable(who, h.moveId) { mutableStateOf(false) }
-        val (word, band) = hitWord(h)
-        Row(
-            Modifier.drawnHeight(35.dp).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details") { open = !open },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        Column(
+            (if (fit.stacked) Modifier else Modifier.drawnHeight(35.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details") { open = !open },
+            verticalArrangement = Arrangement.Center,
         ) {
-            data.movesById[h.moveId]?.let { TypeIcon(it.type) }
-            Text(moveName(data, h.moveId), Modifier.weight(1f), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(rangeText(h), style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            KoWord(word, band, Modifier.widthIn(min = 60.dp), dense = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                data.movesById[h.moveId]?.let { TypeIcon(it.type) }
+                Text(moveName(data, h.moveId), Modifier.weight(1f), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!fit.stacked) HitNumbers(h, fit)
+            }
+            if (fit.stacked) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) { HitNumbers(h, fit) }
         }
         if (open) Text(
             listOfNotNull(
@@ -536,7 +589,7 @@ private fun FirstLine(data: GameData, names: Pair<String, String>, mu: LiveMatch
     val (text, mine) = firstText(names, mu.theyFirstChance)
     val speeds = if (mine != false) n.mySpeed to n.theirSpeed else n.theirSpeed to n.mySpeed
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatusMark(when (mine) { true -> StatusTone.GOOD; false -> StatusTone.BAD; null -> StatusTone.WARN })
+        Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) { StatusMark(when (mine) { true -> StatusTone.GOOD; false -> StatusTone.BAD; null -> StatusTone.WARN }) }
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         Text("${speeds.first} to ${speeds.second}", style = MaterialTheme.pokiType.numberDense)
     }

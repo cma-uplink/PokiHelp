@@ -66,9 +66,10 @@ import app.pokihelp.core.domain.pro.abilityShares
 
 /**
  * One of theirs: the belief, whether the current game's logs stopped fitting ([Belief.misfitAt], so the card's note and the
- * sheet's guesses come from the same belief), and its Speed now and with no boosts.
+ * sheet's guesses come from the same belief), and its Speed now and with no boosts;
+ * [speedEarlier] is the latter as the games before the running one left it, null in the first game.
  */
-data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange) {
+data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange, val speedEarlier: SpeedRange? = null) {
     // Grouping up to 1,000 sets is too slow for every redraw: once per belief.
     val itemShares: List<Weighted<String?>> by lazy { belief.itemShares() }
     val abilityShares: List<Weighted<String>> by lazy { belief.abilityShares() }
@@ -253,23 +254,25 @@ class TrackerViewModel(
         val base = field.copy(theirTailwind = false, trickRoom = false)
         return s.oppPreview.withIndex().mapNotNull { (j, sp) ->
             sp ?: return@mapNotNull null
+            // Kept under its own key: it doesn't change while this game runs, and the belief of now goes on from its own last one.
+            val earlier = if (read.earlierSpeedSeen(j)) fold(engine, inf, sp, read.observations[j].take(read.gameStart[j]), cancel, key = "$sp earlier") else null
             val belief = fold(engine, inf, sp, read.observations[j], cancel)
             val m = read.theirs[j]
             val now = if (m.active) inf.speed(belief, theirStateOf(m, field), field) else inf.speed(belief, TheirSpeedState(), base)
             // Only this game's logs can be undone, so only they raise the misfit note.
-            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
+            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base), earlier?.let { inf.speed(it, TheirSpeedState(), base) })
         }.toMap()
     }
 
-    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Belief {
-        val c = synchronized(cache) { cache[species] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
+    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit, key: String = species): Belief {
+        val c = synchronized(cache) { cache[key] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
         val fast = inf as? DefaultSetInference
         var b = c?.belief ?: fast?.prior(species, cancel) ?: inf.prior(species)
         for (k in (c?.obs?.size ?: 0) until obs.size) {
             cancel()
             b = fast?.update(b, obs[k], cancel) ?: inf.update(b, obs[k])
         }
-        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b) }
+        synchronized(cache) { cache[key] = Cached(engine, obs.toList(), b) }
         return b
     }
 
@@ -303,7 +306,7 @@ class TrackerViewModel(
         if (!open) return@transformLatest emit(IdeasState.Closed)
         val s = c?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@transformLatest emit(IdeasState.Closed)
         val read = c.read ?: return@transformLatest emit(IdeasState.Failed)
-        if (b?.session != s) return@transformLatest // stale ideas stay, marked stale on screen
+        if (b?.session != s) return@transformLatest // stale ideas stay, hidden on screen until the new ones are there
         val opp = b.opp ?: return@transformLatest emit(IdeasState.Failed)
         val engine = b.engine ?: return@transformLatest emit(IdeasState.Failed)
         emit(

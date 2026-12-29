@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
@@ -389,7 +390,7 @@ class TrackerLogicTest {
         val start = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61))
         val e = start.set(them0, 56, 100)
         assertEquals(listOf<Int?>(56), e.event().hp)
-        assertFalse(e.event().calculated)
+        assertEquals(emptyList<Ref>(), e.event().calculatedFor)
         assertEquals("a late number never replaces the user's", 56, e.calculated(mapOf(them0 to 61)).hp[them0])
         assertEquals(listOf<Int?>(0), start.set(them0, -5, 100).event().hp)
         val took = readSession(battle().log(e.event()), data).observations[0].filterIsInstance<Observation.TookHit>().single()
@@ -398,19 +399,32 @@ class TrackerLogicTest {
 
     @Test fun calculatedHpMovesTheBarButTeachesNothing() {
         val e = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61)).event()
-        assertTrue(e.calculated)
+        assertEquals(listOf(them0), e.calculatedFor)
         val read = readSession(battle().log(e), data)
         assertEquals(61, read.theirs[0].hp)
         assertTrue(read.observations[0].none { it is Observation.TookHit })
     }
 
+    /** Earthquake into both foes, one bar set by hand: only that one was seen in the game. */
+    @Test fun aSpreadMoveKnowsWhichTargetWasSet() {
+        val from = mapOf(them0 to 61, them1 to 55)
+        val h = HitEntry(me1, "earthquake", listOf(them0, them1)).calculated(from).set(them1, 40, 100)
+        assertEquals("the other one still follows the numbers", mapOf(them0 to 30, them1 to 40), h.calculated(mapOf(them0 to 30, them1 to 20)).hp)
+        val e = h.event()
+        assertEquals(listOf<Int?>(61, 40) to listOf(them0), e.hp to e.calculatedFor)
+        val read = readSession(battle().log(e), data)
+        assertEquals(listOf(61, 40), listOf(0, 1).map { read.theirs[it].hp })
+        assertTrue(read.observations[0].none { it is Observation.TookHit })
+        assertEquals(40.0, read.observations[1].filterIsInstance<Observation.TookHit>().single().after, 0.0)
+    }
+
     @Test fun aMissOrAnUnknownNumberLogsNoHp() {
         val miss = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61)).copy(missed = true).event()
-        assertTrue(miss.missed && miss.hp.isEmpty() && !miss.calculated)
+        assertTrue(miss.missed && miss.hp.isEmpty() && miss.calculatedFor.isEmpty())
         assertEquals(100, readSession(battle().log(miss), data).theirs[0].hp)
         val unknown = HitEntry(me1, "dragonclaw", listOf(them0)).event()
         assertEquals(listOf<Int?>(null), unknown.hp)
-        assertFalse(unknown.calculated)
+        assertTrue(unknown.calculatedFor.isEmpty())
     }
 
     @Test fun hpAfterIsTheMiddleOfTheRange() {
@@ -461,9 +475,81 @@ class TrackerLogicTest {
     @Test fun aBattleSavedByAnOlderVersionStillOpens() {
         val s = battle().logAll(LoggedEvent.Move(me1, "dragonclaw", listOf(them0), listOf(40)), LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Stage(me0, ATK, 1))
         val json = kotlinx.serialization.json.Json { encodeDefaults = true; ignoreUnknownKeys = true }
-        val old = json.encodeToString(TrackerSession.serializer(), s).replace(",\"calculated\":false", "").replace(",\"left\":null", "")
-        assertFalse("calculated" in old || "\"left\"" in old)
+        val old = json.encodeToString(TrackerSession.serializer(), s).replace(",\"calculatedFor\":[]", "").replace(",\"left\":null", "")
+        assertFalse("calculatedFor" in old || "\"left\"" in old)
         assertEquals(s, json.decodeFromString(TrackerSession.serializer(), old))
+    }
+
+    /** The text 0.51.0 itself wrote, a spread hit in it: it opens, and its HP numbers were all set by the user. */
+    @Test fun aSessionOf0510StillOpensWithItsSpreadHit() {
+        val text = """{"id":"s","startedAt":5,"format":"DOUBLES","teamId":null,"teamName":"Rain","oppPreview":["garchomp","kingambit",null,null,null,null],"oppFacts":[],"bestOf3":true,"setId":"x","setName":"",""" +
+            """"slots":[{"speciesId":"incineroar","moves":["fakeout",null,null,null]},{"speciesId":"garchomp","moves":["earthquake",null,null,null]},{},{},{},{}],""" +
+            """"games":[{"myBrought":[0,1],"myLeads":[0,1],"oppLeads":[0,1],"turns":[[{"type":"move","user":{"mine":true,"index":1},"moveId":"earthquake","targets":[{"mine":false,"index":0},{"mine":false,"index":1}],""" +
+            """"hp":[60,40],"crit":false,"missed":false},{"type":"field","key":"weather","value":"SUN"}]],"note":"","result":null,"matchId":"m"}],"stage":"BATTLE"}"""
+        val s = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(TrackerSession.serializer(), text)
+        val move = s.game.turns[0][0] as LoggedEvent.Move
+        assertTrue(move.calculatedFor.isEmpty())
+        val read = readSession(s, data)
+        assertEquals(listOf(60, 40), listOf(0, 1).map { read.theirs[it].hp })
+        assertEquals(2, listOf(0, 1).sumOf { j -> read.observations[j].count { it is Observation.TookHit } })
+        assertEquals(5, read.turnsLeft(FieldKey.WEATHER))
+    }
+
+    // ---- My own items that add turns ----
+
+    /** The lead slots of mine with [item], the ability and moves given; [foe] stands across. */
+    private fun rocks(item: String?, ability: String, id: String, foe: String = "garchomp", moves: List<String?> = listOf(null, null, null, null)) = battle().let { b ->
+        b.copy(slots = b.slots.toMutableList().also { it[2] = TeamSlot(id, ability, item, moves = moves) }, oppPreview = listOf(foe, "kingambit", null, null, null, null))
+    }
+    private fun TrackerSession.left(k: FieldKey) = readSession(this, data).turnsLeft(k)
+    private val third = Ref(true, 2)
+
+    @Test fun myRockCountsWhenMineSetTheWeather() {
+        fun rain(s: TrackerSession, vararg more: LoggedEvent) = s.nextTurn().logAll(LoggedEvent.SwitchIn(third, 0), *more, LoggedEvent.Field(FieldKey.WEATHER.key, "RAIN"))
+        assertEquals(8, rain(rocks("damprock", "drizzle", "pelipper")).left(FieldKey.WEATHER))
+        assertEquals("the turn after", 7, rain(rocks("damprock", "drizzle", "pelipper")).nextTurn().left(FieldKey.WEATHER))
+        assertEquals("another item", 5, rain(rocks("leftovers", "drizzle", "pelipper")).left(FieldKey.WEATHER))
+        assertEquals("the rock is gone", 5, rain(rocks("damprock", "drizzle", "pelipper"), LoggedEvent.Item(third, seen = false, gone = true)).left(FieldKey.WEATHER))
+        assertEquals("a foe out may have set it", 5, rain(rocks("damprock", "drizzle", "pelipper", foe = "pelipper")).left(FieldKey.WEATHER))
+        assertEquals("not mine: it stood there already", 5, rocks("damprock", "drizzle", "pelipper").nextTurn().log(LoggedEvent.SwitchIn(third, 0)).nextTurn().log(LoggedEvent.Field(FieldKey.WEATHER.key, "RAIN")).left(FieldKey.WEATHER))
+        assertEquals("another weather", 5, rocks("damprock", "drizzle", "pelipper").nextTurn().logAll(LoggedEvent.SwitchIn(third, 0), LoggedEvent.Field(FieldKey.WEATHER.key, "SUN")).left(FieldKey.WEATHER))
+        assertEquals("set by hand wins", 3, rain(rocks("damprock", "drizzle", "pelipper")).log(LoggedEvent.Field(FieldKey.WEATHER.key, "RAIN", left = 3)).left(FieldKey.WEATHER))
+    }
+
+    @Test fun everyRockAndLightClayCountForMyMoves() {
+        for ((item, move, k) in listOf(
+            Triple("damprock", "raindance", FieldKey.WEATHER), Triple("heatrock", "sunnyday", FieldKey.WEATHER), Triple("smoothrock", "sandstorm", FieldKey.WEATHER), Triple("icyrock", "snowscape", FieldKey.WEATHER),
+            Triple("lightclay", "reflect", FieldKey.MY_REFLECT), Triple("lightclay", "lightscreen", FieldKey.MY_LIGHT_SCREEN), Triple("lightclay", "auroraveil", FieldKey.MY_VEIL),
+        )) {
+            fun used(holds: String?) = rocks(holds, "pressure", "pelipper").nextTurn().logAll(LoggedEvent.SwitchIn(third, 0), LoggedEvent.Move(third, move)).left(k)
+            assertEquals(move, 8 to 5, used(item) to used("leftovers"))
+        }
+        // A foe's item is not known: its effects keep the short time.
+        assertEquals(5, battle().log(LoggedEvent.Move(them0, "reflect")).left(FieldKey.THEIR_REFLECT))
+        assertEquals(5, battle().log(LoggedEvent.Move(them0, "raindance")).left(FieldKey.WEATHER))
+    }
+
+    @Test fun aScreenTickedByHandCountsLightClay() {
+        val s = rocks("lightclay", "prankster", "grimmsnarl", moves = listOf("reflect", null, null, null))
+        assertEquals("nobody out knows the move", 5, s.log(LoggedEvent.Field(FieldKey.MY_REFLECT.key, ON)).left(FieldKey.MY_REFLECT))
+        assertEquals(8, s.logAll(LoggedEvent.SwitchIn(third, 0), LoggedEvent.Field(FieldKey.MY_REFLECT.key, ON)).left(FieldKey.MY_REFLECT))
+    }
+
+    // ---- What the earlier games showed ----
+
+    /** "Seen in game 1" holds nothing the running game or a pasted team showed. */
+    @Test fun earlierFactsLeaveThisGameAndThePasteOut() {
+        val one = battle().copy(bestOf3 = true, oppFacts = listOf(LoggedEvent.Item(them1, "focussash")))
+            .logAll(LoggedEvent.Move(them0, "earthquake"), LoggedEvent.Item(them0, "choicescarf"))
+        val two = one.copy(games = one.games + GameLog(myLeads = listOf(0, 1), oppLeads = listOf(0, 1)))
+            .logAll(LoggedEvent.Move(them0, "dragonclaw"), LoggedEvent.Ability(them0, "roughskin"), LoggedEvent.Move(them1, "suckerpunch"), LoggedEvent.Move(me0, "fakeout", listOf(them1)))
+        val read = readSession(two, data)
+        assertEquals(SeenFacts("choicescarf", true, null, listOf("earthquake")), read.earlier[0])
+        assertEquals(SeenFacts(), read.earlier[1])
+        assertEquals(listOf("earthquake", "dragonclaw"), read.facts[0].moves)
+        assertTrue("this game's order", read.speedEvidence[1])
+        assertFalse(read.earlierSpeedSeen(1))
+        assertEquals(emptyList<SeenFacts>(), readSession(one, data).earlier.filter { it != SeenFacts() })
     }
 
     // ---- Their team from a paste ----

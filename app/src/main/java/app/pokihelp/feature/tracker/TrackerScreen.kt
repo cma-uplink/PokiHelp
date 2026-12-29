@@ -154,8 +154,9 @@ private fun Stage(
             val over = s.game.result != null
             var shown by rememberSaveable(s.id, s.gameNumber, over) { mutableStateOf(true) } // the sheet over a saved game
             var ended by rememberSaveable(s.id) { mutableStateOf(false) } // "End set" was tapped
+            val ideasOpen by vm.ideasOpen.collectAsStateWithLifecycle()
             BattlePage(
-                data, st, live, ideas, usage, calls, { if (!over) vm.onEnding(true) else shown = true },
+                data, st, live, ideas, usage, calls, { if (!over) vm.onEnding(true) else shown = true }, ideasOpen = ideasOpen,
                 savedBar = if (over) ({ SavedBar(s, { ended = true; shown = true }, vm::onNextGame) { shown = true } }) else null,
             )
             if (ending && !over) EndGameSheet(data, st, end, rating, vm::onEndGame, onOpenMatchLog) { vm.onEnding(false) }

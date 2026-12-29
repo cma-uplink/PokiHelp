@@ -214,7 +214,7 @@ internal fun calculatedHp(data: GameData, st: TrackerState, h: HitEntry): Map<Re
         val i = live.mineAt.indexOf(me.index)
         val j = live.theirsAt.indexOf(foe.index)
         if (i < 0 || j < 0) return@mapNotNull null
-        val hit = moveNumbers(data, live.view, h.user.mine, if (h.user.mine) i else j, h.moveId, if (h.user.mine) j else i) ?: return@mapNotNull null
+        val hit = moveNumbers(data, live.view, h.user.mine, if (h.user.mine) i else j, h.moveId, if (h.user.mine) j else i, h.crit) ?: return@mapNotNull null
         val m = monNow(st, t)
         t to hpAfter(m.hp, m.maxHp, hit.likelyMin, hit.likelyMax)
     }.toMap()
@@ -234,7 +234,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     var other by rememberSaveable { mutableStateOf(false) }
     var hit by remember {
         mutableStateOf(start?.takeIf { data.movesById[it.moveId]?.category != "Status" && it.targets.isNotEmpty() }?.let { e ->
-            HitEntry(e.user, e.moveId, e.targets, e.targets.zip(e.hp).mapNotNull { (t, hp) -> hp?.let { t to it } }.toMap(), e.crit, e.missed, moved = !e.calculated)
+            HitEntry(e.user, e.moveId, e.targets, e.targets.zip(e.hp).mapNotNull { (t, hp) -> hp?.let { t to it } }.toMap(), e.crit, e.missed, touched = e.targets.toSet() - e.calculatedFor.toSet())
         })
     }
     fun aimed(user: Ref, id: String, targets: List<Ref>) {
@@ -297,12 +297,12 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
 
 private const val LIKELY_MOVES = 4
 
-/** One slider per target, starting at the calculated HP, then Crit and Missed. */
+/** One slider per target, starting at the calculated HP, then Crit and Missed. A number the user has not touched follows Crit. */
 @Composable
 private fun HitStep(data: GameData, st: TrackerState, h: HitEntry, onHit: (HitEntry) -> Unit, onSave: () -> Unit) {
     val latest by rememberUpdatedState(h)
-    LaunchedEffect(h.user, h.moveId, h.targets) {
-        if (h.moved) return@LaunchedEffect
+    LaunchedEffect(h.user, h.moveId, h.targets, h.crit) {
+        if (h.touched.containsAll(h.targets)) return@LaunchedEffect
         val from = withContext(Dispatchers.Default) { try { calculatedHp(data, st, h) } catch (e: Exception) { emptyMap() } } // no number: it stays at the HP before
         onHit(latest.calculated(from))
     }
@@ -491,7 +491,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
                 StepButton(true, "$label, one turn more", { set(left + 1) }, enabled = left < FIELD_TURNS_MAX, width = 48.dp)
             }
         }
-        Text("Counted from the turn it was set. Items that add turns are not counted: set them here.", Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Counted from the turn it was set. Your items count, theirs are not known.", Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     PixelButton("Done", onDismiss, Modifier.padding(top = 12.dp).fillMaxWidth())
 }

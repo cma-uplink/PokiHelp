@@ -148,7 +148,7 @@ internal fun MonCard(data: GameData, st: TrackerState, r: Ref, calls: TrackerCal
     val who = displayName(sp)
     var status by rememberSaveable { mutableStateOf(false) }
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    PickerDialog(who, { calls.commitTyped(); onDismiss() }, titleLines = 2) {
+    PickerDialog(who, { calls.commitTyped(); onDismiss() }, titleLines = 2, maxShare = MON_CARD_SHARE) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             HpSliderRow(m.hp, m.maxHp, !r.mine, who, { calls.setHp(r, it) }, { calls.typeHp(r, it) }, calls::commitTyped)
             SelectRow("Status", if (m.status == Status.NONE) "None" else m.status.label, { status = true }, Modifier.padding(vertical = 4.dp))
@@ -166,6 +166,9 @@ internal fun MonCard(data: GameData, st: TrackerState, r: Ref, calls: TrackerCal
         statusChoices(sp.types, abilityNow(st, r, sp), m.status).forEach { s -> add(choiceAction(s.label, m.status == s, PixelIcons.status) { calls.log(LoggedEvent.SetStatus(r, s)) }) }
     }) { status = false }
 }
+
+/** Of the window's height: the card reaches from the top line to the log bar's last row, so its guesses are in view. */
+private const val MON_CARD_SHARE = 0.89f
 
 private const val STAGE_NOTE = "The live numbers count Speed stages and your own Attack stages. The others are only noted here."
 

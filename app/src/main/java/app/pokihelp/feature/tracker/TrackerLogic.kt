@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import kotlin.math.roundToInt
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
@@ -40,11 +42,19 @@ data class MonNow(
     val active: Boolean get() = position != null && !fainted
 }
 
-/** [turns]: how many it lasts from [setTurn] on, when set by hand; null = the effect's own. */
+/** [turns]: how many it lasts from [setTurn] on, when set by hand or by one of mine with the item for it; null = the effect's own. */
 data class FieldEntry(val value: String, val setTurn: Int, val turns: Int? = null)
 
-/** The longest an effect can be set to by hand: eight turns, as Light Clay and the weather rocks give. */
+/** The longest an effect lasts: eight turns, as Light Clay and the weather rocks give. */
 const val FIELD_TURNS_MAX = 8
+
+/** The item that keeps an effect up for [FIELD_TURNS_MAX] turns, null for the ones no item helps. */
+private fun longerWith(k: FieldKey, value: String): String? = when (k) {
+    FieldKey.WEATHER -> when (value) { Weather.SUN.name -> "heatrock"; Weather.RAIN.name -> "damprock"; Weather.SAND.name -> "smoothrock"; Weather.SNOW.name -> "icyrock"; else -> null }
+    FieldKey.TERRAIN -> "terrainextender"
+    FieldKey.MY_REFLECT, FieldKey.MY_LIGHT_SCREEN, FieldKey.MY_VEIL -> "lightclay"
+    else -> null
+}
 
 /** What was revealed about one of theirs, across the whole set. [itemKnown] with a null [item] = it holds nothing. */
 data class SeenFacts(val item: String? = null, val itemKnown: Boolean = false, val ability: String? = null, val moves: List<String> = emptyList())
@@ -60,7 +70,11 @@ class TrackerRead(
     val mine: List<MonNow>, val theirs: List<MonNow>, val field: Map<FieldKey, FieldEntry>, val turn: Int,
     val observations: List<List<Observation>>, val facts: List<SeenFacts>, val oppLeads: List<Int>, val oppBrought: List<Int>,
     val history: List<GameSummary>, val gameStart: List<Int>, val speedEvidence: List<Boolean>,
+    /** Like [facts], but only what the games before the running one showed: no paste, nothing of this game. */
+    val earlier: List<SeenFacts> = emptyList(),
 ) {
+    /** Whether an earlier game showed something about the Speed of their [j]th. */
+    fun earlierSpeedSeen(j: Int): Boolean = observations[j].take(gameStart[j]).any { it is Observation.Order }
     fun fieldState(doubles: Boolean): FieldState = fieldStateOf(field, doubles)
     fun turnsLeft(key: FieldKey): Int = field[key]?.let { fieldTurnsLeft(it.turns ?: key.turns, it.setTurn, turn) } ?: 0
 }
@@ -118,9 +132,18 @@ private class Replay(val s: TrackerSession, val data: GameData) {
     val obs = List(n) { mutableListOf<Observation>() }
     val facts = MutableList(n) { SeenFacts() }
     val history = mutableListOf<GameSummary>()
+    val earlier = MutableList(n) { SeenFacts() }
+    /** An earlier game is being replayed, not the paste and not the running game. */
+    var past = false
+
+    fun fact(j: Int, f: (SeenFacts) -> SeenFacts) {
+        facts[j] = f(facts[j])
+        if (past) earlier[j] = f(earlier[j])
+    }
 
     fun reveal(j: Int, o: Observation) {
         if (o is Observation.MoveSeen) {
+            if (past && o.moveId !in earlier[j].moves) earlier[j] = earlier[j].copy(moves = earlier[j].moves + o.moveId)
             if (o.moveId in facts[j].moves) return
             facts[j] = facts[j].copy(moves = facts[j].moves + o.moveId)
         }
@@ -128,14 +151,14 @@ private class Replay(val s: TrackerSession, val data: GameData) {
     }
 
     fun seeItem(j: Int, item: String?) {
-        facts[j] = facts[j].copy(item = item, itemKnown = true)
+        fact(j) { it.copy(item = item, itemKnown = true) }
         reveal(j, Observation.ItemSeen(item))
         // Item Clause: no other of theirs holds it.
         if (item != null) for (k in 0 until n) if (k != j && s.oppPreview[k] != null) obs[k] += Observation.ItemTaken(item)
     }
 
     fun seeAbility(j: Int, ability: String) {
-        facts[j] = facts[j].copy(ability = ability)
+        fact(j) { it.copy(ability = ability) }
         reveal(j, Observation.AbilitySeen(ability))
     }
 
@@ -154,12 +177,13 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         games.forEachIndexed { gi, g ->
             val current = gi == games.lastIndex
             if (current) start = obs.map { it.size }
+            past = !current
             now = Game(g, current).also { it.play() }
             if (!current) history += GameSummary(gi + 1, now!!.leads(), now!!.appeared.toList(), g.note)
         }
         val g = now!!
         val speedEvidence = obs.map { list -> list.any { it is Observation.Order } }
-        return TrackerRead(g.mine, g.theirs, g.activeField(g.turn), g.turn, obs, facts, g.leads(), g.appeared.toList(), history, start, speedEvidence)
+        return TrackerRead(g.mine, g.theirs, g.activeField(g.turn), g.turn, obs, facts, g.leads(), g.appeared.toList(), history, start, speedEvidence, earlier)
     }
 
     /** A move's snapshot: who was out and how, when it was used (order observations use the earlier move's moment). */
@@ -176,6 +200,8 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         /** Slots with nobody standing when this turn began (by side): whoever fills one came in before the turn, so it acts this turn. */
         val openSlots = mutableSetOf<Pair<Boolean, Int>>()
         var megaThisTurn = emptyMap<Ref, String>()
+        /** Who came in since this turn began, the leads on turn 1: only their weather or terrain can have just started. */
+        val entered = mutableSetOf<Ref>()
 
         fun side(mine: Boolean) = if (mine) this.mine else theirs
         fun mon(r: Ref) = side(r.mine).getOrNull(r.index)
@@ -191,6 +217,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             // Stages, Intimidate drops included, go when it leaves: it starts fresh each time in.
             set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, def = 0, spa = 0, spd = 0, firstActTurn = acts, manualFrom = null, intimidated = 0, intimidateUsed = false) }
             if (!r.mine) appeared += r.index
+            entered += r
             if (intimidate) intimidate(r)
         }
 
@@ -216,6 +243,36 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 val hit = Ref(!r.mine, i).let { t -> if (knownAbility(t) == "mirrorarmor") r else t }
                 set(hit) { it.copy(intimidated = (it.intimidated + 1).coerceAtMost(6)) }
             }
+        }
+
+        /** Whether [r] is mine and still holds the item that makes [value] of [k] last longer. */
+        fun lengthens(r: Ref, k: FieldKey, value: String) = r.mine && mon(r)?.itemGone == false && s.slots[r.index].item.let { it != null && it == longerWith(k, value) }
+
+        /** The turns [value] of [k] lasts when [user]'s move sets it: more only with my own item, as a foe's is not known. */
+        fun turnsBy(user: Ref, k: FieldKey, value: String): Int? = FIELD_TURNS_MAX.takeIf { lengthens(user, k, value) }
+
+        /**
+         * The same for an effect ticked in the Field sheet, which doesn't say who set it. Weather and terrain: one of mine that came in
+         * this turn has the ability for it and no foe out can have it. A screen of mine: everyone of mine out who knows the move has the item.
+         * In doubt it is the effect's own time.
+         */
+        fun turnsByHand(k: FieldKey, value: String): Int? {
+            fun sets(ability: String?) = WEATHER_SETTERS[ability]?.name == value && k == FieldKey.WEATHER || TERRAIN_SETTERS[ability]?.name == value && k == FieldKey.TERRAIN
+            val mineOut = mine.indices.filter { mine[it].active }.map { Ref(true, it) }
+            val by = when (k) {
+                FieldKey.WEATHER, FieldKey.TERRAIN -> mineOut.filter { it in entered && sets(knownAbility(it)) }
+                FieldKey.MY_REFLECT -> mineOut.filter { "reflect" in s.slots[it.index].moves }
+                FieldKey.MY_LIGHT_SCREEN -> mineOut.filter { "lightscreen" in s.slots[it.index].moves }
+                FieldKey.MY_VEIL -> mineOut.filter { "auroraveil" in s.slots[it.index].moves }
+                else -> emptyList()
+            }
+            if (by.isEmpty() || by.any { !lengthens(it, k, value) }) return null
+            val foeCan = theirs.indices.any { j ->
+                theirs[j].active && (knownAbility(Ref(false, j))?.let(::sets) ?: s.oppPreview[j]?.let(data.speciesById::get)?.let { sp ->
+                    (listOf(sp) + megaForms(data, sp.id)).any { it.abilities.run { listOf(slot0, slot1, hidden) }.any(::sets) }
+                } ?: true)
+            }
+            return if ((k == FieldKey.WEATHER || k == FieldKey.TERRAIN) && foeCan) null else FIELD_TURNS_MAX
         }
 
         fun activeField(t: Int) = field.filter { (k, e) -> (e.turns ?: k.turns) - (t - e.setTurn) > 0 }
@@ -245,6 +302,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             g.oppLeads.forEach { j -> if (j in theirs.indices) intimidate(Ref(false, j)) }
             g.turns.forEachIndexed { ti, events ->
                 turn = ti + 1
+                if (ti > 0) entered.clear()
                 openSlotsNow()
                 megaThisTurn = events.filterIsInstance<LoggedEvent.Mega>().associate { it.ref to it.formId }
                 for (side in listOf(mine, theirs)) for (i in side.indices) side[i] = side[i].copy(manualFrom = null)
@@ -277,7 +335,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 }
                 is LoggedEvent.SetStatus -> set(e.ref) { it.copy(status = e.status) }
                 is LoggedEvent.Stage -> set(e.ref) { it.withStage(e.stat, e.value) }
-                is LoggedEvent.Field -> FieldKey.of(e.key)?.let { k -> if (e.value == null) field.remove(k) else field[k] = FieldEntry(e.value, turn, e.left?.coerceIn(1, FIELD_TURNS_MAX)) }
+                is LoggedEvent.Field -> FieldKey.of(e.key)?.let { k -> if (e.value == null) field.remove(k) else field[k] = FieldEntry(e.value, turn, e.left?.coerceIn(1, FIELD_TURNS_MAX) ?: turnsByHand(k, e.value)) }
             }
         }
 
@@ -313,7 +371,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 val before = if (after != null && after == target.hp && target.manualFrom != null) target.manualFrom else target.hp
                 if (after != null) {
                     val burnt = user.status == Status.BURN && m?.category == "Physical" // the calc doesn't model burn: a burnt hit would mislead
-                    if (damaging && !e.calculated && t.mine != e.user.mine && !burnt && after < before) {
+                    if (damaging && t !in e.calculatedFor && t.mine != e.user.mine && !burnt && after < before) {
                         if (e.user.mine) snap.mine[e.user.index]?.let { me ->
                             val state = snap.theirs[t.index]?.copy(hpPercent = before.toDouble()) ?: theirStateOf(target.copy(hp = before), snap.field)
                             obs[t.index] += Observation.TookHit(me, e.moveId, snap.field, e.crit, spread, before.toDouble(), after.toDouble(), state)
@@ -329,7 +387,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             }
             if (!e.missed) when {
                 e.moveId == "trickroom" -> if (FieldKey.TRICK_ROOM in activeField(turn)) field.remove(FieldKey.TRICK_ROOM) else field[FieldKey.TRICK_ROOM] = FieldEntry(ON, turn)
-                else -> fieldFromMove(e.moveId, e.user.mine)?.let { (k, v) -> field[k] = FieldEntry(v, turn) }
+                else -> fieldFromMove(e.moveId, e.user.mine)?.let { (k, v) -> field[k] = FieldEntry(v, turn, turnsBy(e.user, k, v)) }
             }
             set(e.user) { it.copy(moved = true, stint = it.stint + e.moveId, lastMove = e.moveId, lastMoveTurn = turn) }
             used += Used(e.user, e.moveId, snap)
@@ -362,16 +420,17 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
 fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move?.takeIf { hitOpen || aim is Aim.Pick }
 
 /**
- * The HP step of the Move sheet: one number per target ([hp]: their percent, my HP), starting at the calculated one. [moved]: the user set
- * a number, so what is saved was seen in the game. [missed] logs no HP at all.
+ * The HP step of the Move sheet: one number per target ([hp]: their percent, my HP), starting at the calculated one. [touched]: the
+ * targets whose number the user set, so what is saved for them was seen in the game. [missed] logs no HP at all.
  */
 data class HitEntry(
-    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false, val missed: Boolean = false, val moved: Boolean = false,
+    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false, val missed: Boolean = false, val touched: Set<Ref> = emptySet(),
 ) {
-    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), moved = true, missed = false)
+    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), touched = touched + target, missed = false)
     /** The calculated numbers, for the targets the user has not touched. */
-    fun calculated(from: Map<Ref, Int>) = if (moved) this else copy(hp = hp + from)
-    fun event() = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed, calculated = !missed && !moved && targets.any { it in hp })
+    fun calculated(from: Map<Ref, Int>) = copy(hp = hp + from.filterKeys { it !in touched })
+    fun event() = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed,
+        calculatedFor = if (missed) emptyList() else targets.filter { it !in touched && it in hp })
 }
 
 /** The HP [max] a hit of [low] to [high] percent leaves of [now], in the middle of its range. */

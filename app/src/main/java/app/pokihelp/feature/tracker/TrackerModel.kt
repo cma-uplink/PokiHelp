@@ -25,8 +25,8 @@ sealed interface LoggedEvent {
     @Serializable @SerialName("move")
     data class Move(val user: Ref, val moveId: String, val targets: List<Ref> = emptyList(), val hp: List<Int?> = emptyList(),
                     val crit: Boolean = false, val missed: Boolean = false,
-                    /** The HP is the calculated one, saved as it stood: it sets the HP but says nothing about their set. */
-                    val calculated: Boolean = false) : LoggedEvent
+                    /** The [targets] whose HP is the calculated one, saved as it stood: it sets their HP but says nothing about a set. */
+                    val calculatedFor: List<Ref> = emptyList()) : LoggedEvent
     @Serializable @SerialName("switch")
     data class SwitchIn(val ref: Ref, val position: Int) : LoggedEvent
     @Serializable @SerialName("hp")
@@ -57,7 +57,7 @@ const val SPD = "spd"
 val STAGES = listOf(ATK to "Atk", SPD to "SpD", DEF to "Def", SPE to "Spe", SPA to "SpA")
 const val ON = "on"
 
-/** Field keys and how many turns each lasts, counting the turn it was set (no extenders such as Light Clay). */
+/** Field keys and how many turns each lasts, counting the turn it was set (without an item such as Light Clay: see [FieldEntry.turns]). */
 enum class FieldKey(val key: String, val label: String, val turns: Int) {
     MY_TAILWIND("tw_me", "Tailwind (you)", TAILWIND_TURNS), THEIR_TAILWIND("tw_them", "Tailwind (them)", TAILWIND_TURNS), TRICK_ROOM("tr", "Trick Room", TRICK_ROOM_TURNS),
     WEATHER("weather", "Weather", FIELD_TURNS), TERRAIN("terrain", "Terrain", FIELD_TURNS),
