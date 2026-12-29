@@ -79,27 +79,27 @@ private val WIDE_TABLE = 440.dp
 /**
  * The natures as the game shows them (owner 2026-12-29): one table, the stat raised down the side with an up arrow, the stat lowered
  * across the top with a down arrow, and a tile for each nature where the two meet. The whole table shows at once; a tap calls [onPick].
- * [share]: the part of the species' sets that run a nature, under its name. [spoken] is what TalkBack says for a tile.
+ * [share]: the part of the species' sets that run a nature, under its name. [spoken] is what TalkBack says for a tile. [row] is a row's height; [tight] has the smaller gaps for a phone on its side.
  */
 @Composable
-fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = Modifier, share: Map<Nature, Double> = emptyMap(), spoken: (Nature) -> String = ::natureSpoken) =
+fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = Modifier, share: Map<Nature, Double> = emptyMap(), row: Dp = 48.dp, tight: Boolean = false, spoken: (Nature) -> String = ::natureSpoken) =
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val wide = maxWidth >= WIDE_TABLE
         val tile = (maxWidth - GAP * NATURE_STATS.size) / (NATURE_STATS.size + SIDE)
         val name = tableStyle(MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium), CHAMPIONS_NATURES.map { it.displayName }, tile - 6.dp)
         val head = tableStyle(MaterialTheme.pokiType.label, NATURE_STATS.map { if (wide) statWord(it) else it.short }, tile * SIDE - 18.dp)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(GAP)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tight) TIGHT_GAP else GAP)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                 Spacer(Modifier.weight(SIDE))
-                NATURE_STATS.forEach { StatHead(it, raise = false, wide, head, Modifier.weight(1f).height(28.dp)) }
+                NATURE_STATS.forEach { StatHead(it, raise = false, wide, head, Modifier.weight(1f).height(if (tight) TIGHT_HEAD else 28.dp)) }
             }
             NATURE_STATS.forEach { plus ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                    StatHead(plus, raise = true, wide, head, Modifier.weight(SIDE).height(48.dp))
+                    StatHead(plus, raise = true, wide, head, Modifier.weight(SIDE).height(row))
                     NATURE_STATS.forEach { minus ->
                         val n = natureAt(plus, minus)
-                        if (n == null) Box(Modifier.weight(1f).height(48.dp).background(MaterialTheme.pokiColors.track.copy(alpha = 0.5f), PixelShapes.c4))
-                        else NatureTile(n, n == current, share[n], spoken(n), name, { onPick(n) }, Modifier.weight(1f))
+                        if (n == null) Box(Modifier.weight(1f).height(row).background(MaterialTheme.pokiColors.track.copy(alpha = 0.5f), PixelShapes.c4))
+                        else NatureTile(n, n == current, share[n], spoken(n), name, { onPick(n) }, Modifier.weight(1f).height(row))
                     }
                 }
             }
@@ -107,6 +107,11 @@ fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = M
     }
 
 private val GAP = 4.dp
+private val TIGHT_GAP = 2.dp
+private val TIGHT_HEAD = 22.dp
+
+/** The height of a row of the [tight] table that shows whole in [room] (a phone on its side): 48dp, down to 40 on the lowest screens. */
+fun natureRowFor(room: Dp): Dp = ((room - TIGHT_HEAD - TIGHT_GAP * NATURE_STATS.size) / NATURE_STATS.size).coerceIn(40.dp, 48.dp)
 
 /** The side heads' width beside a tile's 1. */
 private const val SIDE = 0.9f
@@ -143,7 +148,7 @@ private fun statWord(s: Stat) = when (s) {
 private fun NatureTile(n: Nature, on: Boolean, share: Double?, spoken: String, style: TextStyle, onPick: () -> Unit, modifier: Modifier) {
     val pick = MaterialTheme.selection
     PixelSurface(
-        modifier.height(48.dp).semantics { selected = on; contentDescription = spoken }, shape = PixelShapes.c4,
+        modifier.semantics { selected = on; contentDescription = spoken }, shape = PixelShapes.c4,
         // UI audit A1: the picked nature is the selection ink with its notch, not gold.
         color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, contentColor = if (on) pick.content else MaterialTheme.colorScheme.onSurface,
         shadow = if (on) 0.dp else 2.dp, onClick = onPick, role = Role.RadioButton,

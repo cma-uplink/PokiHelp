@@ -255,9 +255,9 @@ fun CalcContent(
     ScrollToTopOn(scrollToTop, scroll)
     val pro = LocalProMode.current // spec 8.10: result as one row with the rolls, a stats table, the item strip as a table
     val reduced = rememberReducedMotion()
-    // A new tool starts at its top, not wherever the last one was scrolled to.
+    // A new tool starts at its top with the sets closed, not wherever the last one was scrolled to.
     fun open(t: CalcTool) {
-        if (t != tool) scope.launch { scroll.scrollTo(0) }
+        if (t != tool) { openSet = null; scope.launch { scroll.scrollTo(0) } }
         tool = t
     }
     var proOpen by rememberSaveable { mutableStateOf(false) }

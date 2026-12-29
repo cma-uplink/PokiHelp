@@ -18,6 +18,7 @@ import app.pokihelp.feature.dex.AddedToTeam
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.MaxContentWidth
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -826,6 +827,8 @@ fun PokiHelpAppUi(
                         }
                         SubTopBar(subTitle, topBarHelp.current, actions = { topBarEnd.current?.invoke() }) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
+                    // Search has its field in the page and no bar here, so the room under the status bar is left for it.
+                    if (route == Routes.SEARCH) Spacer(Modifier.windowInsetsTopHeight(SafeBarsInsets))
                     if (!firstRun && !topBarTitle.lost && showsLiveData(route)) SavedDataLine(
                         Modifier.padding(horizontal = screenPadding()), day = if (route == Routes.TOURNAMENT || route == Routes.META_CHECK) resultsDay?.let(::dateText) else LocalDataDate.current,
                     )

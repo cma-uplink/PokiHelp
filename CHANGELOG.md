@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.54.0
+
+### 2026-12-29
+
+### New
+
+- An easier Calc. Answer three questions from top to bottom: who attacks, with which move, and who gets hit. The result stands right under them, and stays in sight as one line while you change a set.
+- Survive / KO takes the place of the reverse calc. Choose "Survive a hit" or "Knock it out", answer the questions, and see the Stat Points it takes.
+- Each Pokémon in the Calc shows its set in one line. "Edit set" opens the whole set in place.
+- Natures as one table, like in the game: the stat that goes up down the side, the stat that goes down across the top. It fits upright and sideways without scrolling.
+
+### Better
+
+- Try a spread: all six stats stand in one line. Tap one, move its bar, and the stats at the top change with it.
+- Options in pop-ups such as Sort stand in their own boxes.
+- "Show all" on a Pokémon's Usage can be closed again with "Show less".
+- Every Pokémon stands in the middle of its box.
+
+### Fixed
+
+- The search bar no longer slides behind the status bar.
+
 ## 0.53.0
 
 ### 2026-12-29

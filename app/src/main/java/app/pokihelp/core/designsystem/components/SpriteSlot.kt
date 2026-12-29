@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -34,7 +33,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -64,7 +62,6 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.groundShadowSpan
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.rememberFeedback
@@ -96,8 +93,7 @@ internal const val RETRY_PICTURE = "Retry picture"
  * UI audit A9: while a picture loads, the whole frame shimmers for at most [SPRITE_SHIMMER_MS], then it shows the quiet
  * silhouette; when every source has failed, the frame holds only a retry glyph, and a tap on the slot tries again (TalkBack: the
  * "Retry picture" action). Not a second clickable: a slot inside a tappable row or header would else be two stops at the same spot (ATF DuplicateClickableBounds), so the tap is a gesture and TalkBack gets an action.
- * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
- * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
+ * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true. A graphicsLayer translation in whole pixels, so the layout never moves.
  */
 @Composable
 fun SpriteSlot(
@@ -196,13 +192,10 @@ fun SpriteSlot(
             if (dead) { if (!retryGlyph(size, tapRetries)) PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.accent) }
             else if (phase == 2) quiet()
         }
-        val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-        // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
         val living = if (uncropped) Modifier.requiredSize(box) else if (bobUp == null) Modifier else Modifier
-            .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
-        // The picture's own middle goes to the middle of the tile's face (over its coloured foot). The page header and the viewer keep the ground line.
-        val centred = if (uncropped || bobUp != null) null else with(LocalDensity.current) { (size * 0.4f + FOOT / 2).toPx() }
+        // The picture's own middle goes to the middle of the tile's face (over its coloured foot). The viewer keeps the ground line.
+        val centred = if (uncropped) null else with(LocalDensity.current) { (size * 0.4f + FOOT / 2).toPx() }
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
         val clip = if (stage == STAGE_ANI || centred != null) Modifier else Modifier.clip(RectangleShape)
         Box(
@@ -213,14 +206,14 @@ fun SpriteSlot(
         ) {
             if (spriteId == null || id == null || url == null) { quiet(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
-                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onLoaded = { shown = true }, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
+                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, centred, loading = silhouette, onLoaded = { shown = true }, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
                 return@Box
             }
             val homeUrl = Sprites.home(id, shiny)
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
                     homeUrl, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow,
-                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
+                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
                     centred = centred, onLoaded = { shown = true }, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
                 )
             }
@@ -235,7 +228,7 @@ fun SpriteSlot(
                 // Too small for whole pixels, and no HOME render to show (offline, or Showdown has none): the pixel sprite, fitted smoothly.
                 SpriteLayers(
                     url, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow, dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
-                    castShadow = bobUp == null, centred = centred, onLoaded = { shown = true }, onError = gen5Failed, loadingContent = { silhouette() },
+                    centred = centred, onLoaded = { shown = true }, onError = gen5Failed, loadingContent = { silhouette() },
                 )
             } else {
                 if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
@@ -243,7 +236,7 @@ fun SpriteSlot(
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 SpriteLayers(
                     url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
-                    dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, centred = centred, onLoaded = { loaded = true; shown = true }, loadingContent = {},
+                    dxPx = (2 * scale).toFloat(), centred = centred, onLoaded = { loaded = true; shown = true }, loadingContent = {},
                     onError = gen5Failed,
                 )
             } }
@@ -316,7 +309,7 @@ internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean): 
  * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
  */
 @Composable
-private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
+private fun AniStill(url: String, box: Dp, centred: Float?, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
     val context = LocalPlatformContext.current
     // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
     // bitmap, because the opaque area is read from its pixels.
@@ -351,6 +344,7 @@ private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLo
         Image(
             painter, null,
             Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true)
+                .graphicsLayer { translationY = centred?.let { (size.height / 2 - it).roundToInt().toFloat() } ?: 0f }
                 .size(with(density) { (cut.width() * scale).toDp() }, with(density) { (cut.height() * scale).toDp() }),
             contentScale = ContentScale.FillBounds,
         )
@@ -395,7 +389,7 @@ internal fun spriteMiddle(b: Bitmap): Offset =
 /** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */
 @Composable
 private fun SpriteLayers(
-    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float, castShadow: Boolean,
+    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float,
     centred: Float?, // how far over the ground line the picture's middle goes, in px; null: it stands on the line, centred across only
     onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
 ) {
@@ -413,10 +407,10 @@ private fun SpriteLayers(
         val p = picture
         // A bitmap painter takes the tint per draw. Anything else (a drawable) would be re-tinted by both draws in turn, so it
         // keeps its own request as before.
-        if (loaded && castShadow && p is BitmapPainter) Image(
+        if (loaded && p is BitmapPainter) Image(
             p, null, shadowModifier, alignment = Alignment.BottomCenter, contentScale = contentScale,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
-        ) else if (loaded && castShadow) AsyncImage(
+        ) else if (loaded) AsyncImage(
             model = request, contentDescription = null, modifier = shadowModifier,
             contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
@@ -433,15 +427,6 @@ private fun SpriteLayers(
             },
         )
     }
-}
-
-/** Flat pixel ground shadow (spec §5): two 2dp rows on the box's ground line, the top row stepped in one pixel at each end. */
-private fun DrawScope.groundShadow(color: Color, up: Boolean) {
-    val px = 2.dp.snapPx(density)
-    val (left, w) = groundShadowSpan(size.width, px, up)
-    val top = size.height - 2 * px
-    drawRect(color, Offset(left + px, top), Size(w - 2 * px, px))
-    drawRect(color, Offset(left, top + px), Size(w, px))
 }
 
 internal enum class SlotSource { Gen5, Home }

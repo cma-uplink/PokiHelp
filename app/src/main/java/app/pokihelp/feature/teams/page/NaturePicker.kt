@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.components.natureRowFor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,23 +48,33 @@ import app.pokihelp.feature.pro.usageSourceText
  */
 @Composable
 internal fun SetNatureSheet(current: Nature, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
-    PickerDialog("Choose nature", onDismiss) { SetNatureBody(current, usage, effect, onPick) }
+    PickerDialog("Choose nature", onDismiss, actions = if (isLowWindow()) ({ ChosenNature(current, remember(current, effect) { effect?.invoke(current) }, null, Modifier.width(260.dp)) }) else null) {
+        SetNatureBody(current, usage, effect, onPick)
+    }
+
+/** A phone on its side: the table takes the whole height, so the chosen nature's line stands beside the title. */
+@Composable
+private fun isLowWindow(): Boolean = LocalConfiguration.current.screenHeightDp < 480
 
 @Composable
 internal fun ColumnScope.SetNatureBody(current: Nature, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit) {
     val share = remember(usage) { usage?.natures.orEmpty().associate { it.first to it.second } }
     val effects = remember(effect) { if (effect == null) emptyMap() else CHAMPIONS_NATURES.associateWith(effect) }
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChosenNature(current, effects[current], share[current])
-        NatureGrid(current, onPick, share = share) { natureTileSpoken(it, effects[it], share[it]) }
-        if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source)
+    val low = isLowWindow()
+    BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+        val row = if (low) natureRowFor(maxHeight - 4.dp) else 48.dp
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = if (low) 4.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!low) ChosenNature(current, effects[current], share[current])
+            NatureGrid(current, onPick, share = share, row = row, tight = low) { natureTileSpoken(it, effects[it], share[it]) }
+            if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source)
+        }
     }
 }
 
 /** The nature the slot has now and what it does to this Pokémon: "Modest  SpA 152 → 167 · Atk 102 → 91". */
 @Composable
-private fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Double?) = Row(
-    Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = "Chosen: " + natureTileSpoken(current, effect, share) },
+private fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Double?, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = "Chosen: " + natureTileSpoken(current, effect, share) },
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val t = MaterialTheme.pokiType
