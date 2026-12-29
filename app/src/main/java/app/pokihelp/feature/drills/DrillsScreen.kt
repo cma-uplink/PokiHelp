@@ -66,6 +66,7 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.choiceAction
@@ -173,11 +174,12 @@ fun DrillsScreen(data: GameData, mode: String?, onOpenCalc: (CalcInputs) -> Unit
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     // Ticks over at UTC midnight while the screen stays open.
     val day by produceState(utcDay()) { while (true) { delay(((value + 1) * DAY_MS - System.currentTimeMillis()).coerceAtLeast(1_000)); value = utcDay() } }
-    val scores by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(DrillScores())
+    val stored by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(null)
+    val scores = stored ?: DrillScores()
     // The phone's own day, read again on each return: a quiz open past midnight keeps its own day.
     var quizDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     LifecycleResumeEffect(Unit) { quizDay = LocalDate.now().toEpochDay(); onPauseOrDispose { } }
-    val quizRecord by remember(store) { store.quiz }.collectAsStateWithLifecycle(null)
+    val quizState by remember(store) { store.quizState }.collectAsStateWithLifecycle(null)
     var daily by rememberSaveable { mutableStateOf(false) }
     var run by rememberSaveable(stateSaver = RunSaver) { mutableStateOf<DrillRun?>(null) }
     var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -190,9 +192,9 @@ fun DrillsScreen(data: GameData, mode: String?, onOpenCalc: (CalcInputs) -> Unit
     val doubles = format == BattleFormat.DOUBLES
     val fullTeams = teamsState?.teams.orEmpty().filter { isFullTeam(data, it.slots) }
     val leadTeam = fullTeams.firstOrNull { it.id == leadTeamId }
-    fun record(r: DrillRun) {
+    fun record(r: DrillRun, over: Boolean) {
         val score = scoreOf(r.drills, r.picks)
-        if (r.quiz) { if (r.daily) container.appScope.launch { store.saveQuiz(r.day, score) } }
+        if (r.quiz) { if (r.daily) container.appScope.launch { store.saveQuiz(r.day, score, r.takeUnless { over }) } }
         else container.appScope.launch { store.record(r.mode, score, r.day, r.daily) }
     }
     fun start(quiz: Boolean, m: DrillMode, asDaily: Boolean) {
@@ -219,26 +221,27 @@ fun DrillsScreen(data: GameData, mode: String?, onOpenCalc: (CalcInputs) -> Unit
     LaunchedEffect(mode) { if (!asked) { asked = true; drillModes(doubles).firstOrNull { it.name == mode }?.let { start(false, it, false) } } }
     val playing = run?.takeIf { it.drills.isNotEmpty() }
     if (playing != null) DrillRunContent(
-        data, playing, streak = quizRecord?.streakOn(playing.day) ?: 0, best = scores.best[playing.mode], tournaments = tournaments,
+        data, playing, streak = quizState?.record?.streakOn(playing.day) ?: 0, best = scores.best[playing.mode], tournaments = tournaments,
         onPick = { i ->
             val next = playing.pick(i)
             run = next
-            // Every answer of the daily quiz is kept at once, so closing the app gives no second try; a drill counts when it is done.
-            if (next !== playing && (next.quiz || next.picks.size == next.drills.size)) record(next)
+            // Every answer of the daily quiz is kept at once, so closing the app gives no second try and the quiz goes on where it was; a drill counts when it is done.
+            val over = next.picks.size == next.drills.size
+            if (next !== playing && (next.quiz || over)) record(next, over)
         },
         onNext = { run = playing.copy(at = playing.at + 1) },
         onReview = { run = playing.copy(review = it) },
         onAgain = { start(playing.quiz, playing.mode, false) },
         onLeave = { left ->
-            if (left) record(playing)
+            if (left) record(playing, over = true)
             run = null
         },
         onOpenCalc = onOpenCalc,
     )
     else TrainContent(
-        drillModes(doubles), quizRecord, quizDay, scores, daily, building != null, run?.mode, fullTeams, leadTeam,
+        drillModes(doubles), quizState, quizDay, scores, daily, building != null || stored == null, run?.mode, fullTeams, leadTeam,
         onDaily = { daily = it }, onTeam = { leadTeamId = it },
-        onQuiz = { start(true, DrillMode.SPEED, true) }, onDrill = { start(false, it, daily) },
+        onQuiz = { quizState?.unfinished(quizDay)?.let { run = it } ?: start(true, DrillMode.SPEED, true) }, onDrill = { start(false, it, daily) },
         source = { DataLabel(drillModes(doubles), runSourceOf(best), tournaments, data.regulation) },
     )
 }
@@ -246,15 +249,16 @@ fun DrillsScreen(data: GameData, mode: String?, onOpenCalc: (CalcInputs) -> Unit
 /** Practice seeds stay within the days a quiz can be drawn for. */
 private const val QUIZ_SEEDS = 1_000_000_000L
 
-/** The start page. [none]: the drill that was asked for and has no questions with this data. */
+/** The start page. [quiz]: null until it is read. [none]: the drill that was asked for and has no questions with this data. */
 @Composable
 internal fun TrainContent(
-    modes: List<DrillMode>, quiz: QuizRecord?, day: Long, scores: DrillScores, daily: Boolean, building: Boolean, none: DrillMode?, teams: List<Team>, leadTeam: Team?,
+    modes: List<DrillMode>, quiz: QuizState?, day: Long, scores: DrillScores, daily: Boolean, building: Boolean, none: DrillMode?, teams: List<Team>, leadTeam: Team?,
     onDaily: (Boolean) -> Unit, onTeam: (String?) -> Unit, onQuiz: () -> Unit, onDrill: (DrillMode) -> Unit, modifier: Modifier = Modifier, source: @Composable () -> Unit = {},
 ) {
     HelpInTopBar(DRILL_HELP)
     TrainPage(modifier) {
-        QuizRow(quiz?.scoreOn(day), quiz?.streakOn(day) ?: 0, onQuiz, enabled = !building)
+        if (quiz == null) SkeletonRows(Modifier.heightIn(min = 64.dp), count = 1, sprite = false)
+        else QuizRow(quiz.record?.scoreOn(day), quiz.record?.streakOn(day) ?: 0, quiz.unfinished(day)?.picks?.size, onQuiz, enabled = !building)
         PixelDivider()
         SectionLabel("Drills", Modifier.padding(top = Rhythm.block))
         SegmentedControl(listOf("Daily", "Practice"), if (daily) 0 else 1, { onDaily(it == 0) }, Modifier.fillMaxWidth().padding(bottom = Spacing.xs))
@@ -272,17 +276,18 @@ internal fun TrainPage(modifier: Modifier = Modifier, scroll: ScrollState = reme
     Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(scroll).padding(horizontal = screenPadding()).padding(top = Spacing.xs, bottom = Spacing.lg), content = content)
 }
 
-/** The daily quiz: "Start", or once it was played its score and "Again tomorrow". */
+/** The daily quiz: "Start", "Continue" with [answered] questions behind it, or once it was played its score and "Again tomorrow". */
 @Composable
-private fun QuizRow(score: Int?, streak: Int, onStart: () -> Unit, enabled: Boolean) {
+private fun QuizRow(score: Int?, streak: Int, answered: Int?, onStart: () -> Unit, enabled: Boolean) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Daily quiz", Modifier.semantics { heading() }, style = t.title)
-            Text(listOfNotNull(if (score == null) "$DRILL_COUNT questions" else "Again tomorrow", streak.takeIf { it > 0 }?.let(::streakText)).joinToString(" · "), style = t.body, color = soft)
+            Text(listOfNotNull(if (answered != null) "$answered of $DRILL_COUNT answered" else if (score == null) "$DRILL_COUNT questions" else "Again tomorrow", streak.takeIf { it > 0 }?.let(::streakText)).joinToString(" · "), style = t.body, color = soft)
         }
-        if (score == null) PixelButton("Start", onStart, enabled = enabled, spokenText = "Start the daily quiz")
+        if (answered != null) PixelButton("Continue", onStart, enabled = enabled, spokenText = "Continue the daily quiz")
+        else if (score == null) PixelButton("Start", onStart, enabled = enabled, spokenText = "Start the daily quiz")
         else Text(scoreText(score, DRILL_COUNT), style = t.numberMid)
     }
 }

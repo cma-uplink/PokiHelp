@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +55,9 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.ConfirmDialog
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.NoteInTopBar
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.StatusText
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelSurface
@@ -119,8 +124,8 @@ fun questionTitle(d: Drill): String = when {
 }
 
 /**
- * A run: its question, or after the last one the end. Back asks first while a daily run is not finished, because it has one try; [onLeave] gets
- * true then. From a question opened on the end page Back returns to the end page.
+ * A run: its question, or after the last one the end. Back asks first while a daily run is under way, because it has one try (which begins with
+ * the first answer); [onLeave] gets true then. From a question opened on the end page Back returns to the end page.
  */
 @Composable
 internal fun DrillRunContent(
@@ -129,7 +134,7 @@ internal fun DrillRunContent(
 ) {
     val done = run.at >= run.drills.size
     // The last answer finishes the run, also before "See score".
-    val open = run.daily && run.picks.size < run.drills.size
+    val open = run.daily && run.picks.isNotEmpty() && run.picks.size < run.drills.size
     var asking by rememberSaveable { mutableStateOf(false) }
     TitleInTopBar(run.title)
     BackHandler { if (run.review != null) onReview(null) else if (open) asking = true else onLeave(false) }
@@ -311,7 +316,27 @@ private fun AnswerTile(title: String, caption: String?, look: TileLook, onClick:
     }
 }
 
-/** The score, one mark per question (a tap shows that question with its reason), and "Again" with new questions. */
+/** One question of a finished run in the list: its number, what it asked, and right or wrong. */
+@Composable
+private fun QuestionRow(i: Int, d: Drill, right: Boolean, divider: Boolean, onOpen: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    val who = d.faces.joinToString(", ") { it.name }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the question", onClick = onOpen)
+            .clearAndSetSemantics { contentDescription = listOf("Question ${i + 1}", questionTitle(d), who, answerWord(right).lowercase()).filter { it.isNotEmpty() }.joinToString(", ") }.padding(vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${i + 1}", Modifier.widthIn(min = 20.dp), style = t.numberDense)
+        Column(Modifier.weight(1f)) {
+            Text(questionTitle(d), style = t.body)
+            if (who.isNotEmpty()) Text(who, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        StatusText(answerWord(right), if (right) StatusTone.GOOD else StatusTone.BAD)
+    }
+    if (divider) PixelDivider()
+}
+
+/** The score, one mark per question (a tap lists the questions, and each opens with its reason), and "Again" with new questions. */
 @Composable
 private fun EndPage(run: DrillRun, streak: Int, best: Int?, tournaments: TournamentFile?, regulation: String, onReview: (Int) -> Unit, onDone: () -> Unit, onAgain: () -> Unit, modifier: Modifier) {
     val t = MaterialTheme.pokiType
@@ -328,16 +353,24 @@ private fun EndPage(run: DrillRun, streak: Int, best: Int?, tournaments: Tournam
                 if (line != null) Text(line, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        // The marks are small, so the whole row is one target; its list has a full row for each question.
+        var listed by rememberSaveable { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = Spacing.xs).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "List the questions") { listed = true }
+                .clearAndSetSemantics { contentDescription = "Questions, $score right, ${size - score} wrong" },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+        ) {
             run.drills.forEachIndexed { i, d ->
-                val right = run.picks.getOrNull(i) == d.right
-                val tone = if (right) StatusTone.GOOD else StatusTone.BAD
+                val tone = if (run.picks.getOrNull(i) == d.right) StatusTone.GOOD else StatusTone.BAD
                 val k = toneColors(tone)
-                Box(
-                    Modifier.weight(1f).height(24.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the question") { onReview(i) }.clearAndSetSemantics { contentDescription = "Question ${i + 1}, ${answerWord(right).lowercase()}" }
-                        .pixelSurface(shape = PixelShapes.c2, fill = k.fill, borderColor = k.edge),
-                    contentAlignment = Alignment.Center,
-                ) { statusGlyph(tone)?.let { PixelGlyph(it, height = 9.dp, tint = k.ink) } }
+                Box(Modifier.weight(1f).height(24.dp).pixelSurface(shape = PixelShapes.c2, fill = k.fill, borderColor = k.edge), contentAlignment = Alignment.Center) {
+                    statusGlyph(tone)?.let { PixelGlyph(it, height = 9.dp, tint = k.ink) }
+                }
+            }
+        }
+        if (listed) PickerDialog("Questions", { listed = false }) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg)) {
+                run.drills.forEachIndexed { i, d -> QuestionRow(i, d, run.picks.getOrNull(i) == d.right, divider = i < run.drills.lastIndex) { listed = false; onReview(i) } }
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

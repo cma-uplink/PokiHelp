@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.editFully
 import app.pokihelp.core.domain.drills.DRILL_COUNT
 import app.pokihelp.core.domain.drills.DrillMode
@@ -38,8 +40,14 @@ fun quizScored(last: QuizRecord?, day: Long, score: Int): QuizRecord = when {
     else -> last
 }
 
-/** The score of [day]'s quiz once it was played (one try a day); null before. */
-fun QuizRecord.scoreOn(day: Long): Int? = score.takeIf { this.day == day }
+/** The score of [day]'s quiz once it was played (one try a day); null before. With the phone's clock set back a later day's quiz counts, too. */
+fun QuizRecord.scoreOn(day: Long): Int? = score.takeIf { this.day >= day }
+
+/** What the store holds of the daily quiz: the last day played, and the run of that day while questions are left. */
+data class QuizState(val record: QuizRecord? = null, val run: DrillRun? = null) {
+    /** The run to go on with on [day]: its one try began with the first answer. The questions answered so far stay answered. */
+    fun unfinished(day: Long): DrillRun? = run?.takeIf { it.day >= day && it.picks.isNotEmpty() && it.picks.size < it.drills.size }?.let { it.copy(at = it.picks.size) }
+}
 
 /** Days in a row as of [today]: an answer from yesterday or later keeps it alive. */
 fun QuizRecord.streakOn(today: Long): Int = if (day >= today - 1) streak else 0
@@ -77,13 +85,21 @@ class DrillScoreStore(private val store: DataStore<Preferences>) {
     /** The daily quiz's last day; null when there is none or the file can't be read. */
     val quiz: Flow<QuizRecord?> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map(::quizOf)
 
-    /** Keeps the [score] of [day]'s quiz so far and moves the streak on. False when not saved. */
-    suspend fun saveQuiz(day: Long, score: Int): Boolean = try {
+    private val quizRun = stringPreferencesKey("quiz_run") // the daily quiz that is being played, as JSON; text, so no backup takes it for a score
+
+    /** [quiz] with the run that is being played. An unreadable run counts as none. */
+    val quizState: Flow<QuizState> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map { p ->
+        QuizState(quizOf(p), p[quizRun]?.let { runCatching { GameJson.decodeFromString(DrillRun.serializer(), it) }.getOrNull() })
+    }
+
+    /** Keeps the [score] of [day]'s quiz so far and moves the streak on; [run] is kept to go on with, null when the quiz is over. False when not saved. */
+    suspend fun saveQuiz(day: Long, score: Int, run: DrillRun? = null): Boolean = try {
         store.editFully { p ->
             val r = quizScored(quizOf(p), day, score)
             p[quizDay] = r.day.toInt(); p[quizStreak] = r.streak
             r.score?.let { p[quizScore] = it } ?: p.remove(quizScore)
             p.remove(quizAnswer)
+            if (run == null) p.remove(quizRun) else p[quizRun] = GameJson.encodeToString(DrillRun.serializer(), run)
         }
         true
     } catch (e: IOException) {

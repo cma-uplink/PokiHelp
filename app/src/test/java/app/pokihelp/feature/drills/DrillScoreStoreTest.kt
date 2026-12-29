@@ -2,6 +2,7 @@ package app.pokihelp.feature.drills
 
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.core.data.GameJson
@@ -80,7 +81,7 @@ class DrillScoreStoreTest {
         DrillScoreStore(ds).saveQuiz(102, 0)
         val r = DrillScoreStore(ds).quiz.first()!!
         assertEquals(QuizRecord(102, 0, 3), r) // each day has its own score
-        assertEquals(listOf(null, 0, null), listOf(101L, 102L, 103L).map(r::scoreOn)) // played today: no second try, with 0 too
+        assertEquals(listOf(0, 0, null), listOf(101L, 102L, 103L).map(r::scoreOn)) // played today: no second try, with 0 too, nor with the clock set back
         assertEquals(listOf(3, 3, 0), listOf(102L, 103L, 104L).map(r::streakOn)) // a missed day ends it
         DrillScoreStore(ds).saveQuiz(104, 5)
         assertEquals(1, DrillScoreStore(ds).quiz.first()!!.streak)
@@ -100,6 +101,26 @@ class DrillScoreStoreTest {
         store.saveQuiz(101, 9)
         assertEquals(QuizRecord(101, 9, 6), store.quiz.first())
         assertFalse("quiz_answer" in ds.data.first().asMap().keys.map { it.name })
+    }
+
+    @Test fun aQuizUnderWayGoesOnWhereItWas() = runBlocking {
+        val ds = MemoryPrefsStore()
+        val d = Drill(DrillMode.SPEED, "p", listOf("a", "b", "c"), 1, "", emptyList())
+        val run = DrillRun(DrillMode.SPEED, true, 100, listOf(d, d, d), quiz = true)
+        assertNull("nothing answered: the try has not begun", QuizState(null, run).unfinished(100))
+        val two = run.pick(1).copy(at = 1).pick(0)
+        DrillScoreStore(ds).saveQuiz(100, 1, two)
+        val s = DrillScoreStore(ds).quizState.first() // read by a fresh store, as after the app was swiped away
+        assertEquals(QuizRecord(100, 1, 1), s.record)
+        assertEquals("the answers stay and the third question is next", two.copy(at = 2), s.unfinished(100))
+        assertEquals(two.copy(at = 2), s.unfinished(98)) // the clock set back
+        assertNull("the next day has its own quiz", s.unfinished(101))
+        assertTrue("no backup takes it for a score", DrillScoreStore(ds).all()!!.isEmpty())
+        DrillScoreStore(ds).saveQuiz(100, 2) // over
+        assertNull(DrillScoreStore(ds).quizState.first().run)
+        // An unreadable run is none; the day still counts as played.
+        ds.edit { it[stringPreferencesKey("quiz_run")] = "{bad" }
+        assertEquals(QuizState(QuizRecord(100, 2, 1), null), DrillScoreStore(ds).quizState.first())
     }
 
     @Test fun aClockSetBackKeepsTheStreak() = runBlocking {
