@@ -30,7 +30,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -39,6 +41,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
@@ -79,19 +82,27 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.calc.Rosters
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.teams.slotUsageOf
 import app.pokihelp.ui.LocalAppContainer
+import java.util.Collections
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -99,10 +110,13 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** How long a pick waits for its live moves before settling on its types. */
 const val MOVES_TIMEOUT_MS = 6_000L
@@ -110,7 +124,7 @@ const val MOVES_TIMEOUT_MS = 6_000L
 val MatchFinderHelp = HelpTopic(
     "Matchup finder",
     listOf(
-        "Pick the Pokémon that gives you trouble, or tap one of today's top threats. The list has who resists what it hits with, and who hits it for ×4.",
+        "Pick the Pokémon that gives you trouble, or tap one of today's top threats. The list has who resists what it hits with, who hits it for ×4, and who OHKOs it with its most used set before it falls itself.",
         "Or fill in the sentence: what the Pokémon should do, and up to four types. A Pokémon must match every type you pick.",
         "Owned first puts the Pokémon on your teams and in My Pokémon at the top. Count abilities also counts Levitate and the like.",
         "Each row says why, with its place in the usage. Tap one to compare the pair; hold it to add it to a team.",
@@ -118,7 +132,8 @@ val MatchFinderHelp = HelpTopic(
     "Show Pokémon that are immune to Ground: Flying types, plus Rotom-Wash with Levitate.",
 )
 
-/** The finder's choices. */
+/** The finder's choices; they survive process death. */
+@Serializable
 data class FinderChoice(
     val mode: FinderMode, val selected: List<String>, val abilities: Boolean = true, val ownedFirst: Boolean = true,
     val pick: FinderPick? = null, val advanced: Boolean = false,
@@ -144,20 +159,67 @@ fun initialChoice(types: List<String>, mode: String?, teamId: String?, advancedA
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MatchFinderViewModel(
-    private val data: GameData, owned: Flow<Set<String>>, types: List<String>, mode: String?, teamId: String?, advancedArg: String? = null,
+    private var data: GameData, owned: Flow<Set<String>>, types: List<String>, mode: String?, teamId: String?, advancedArg: String? = null,
     suggestions: Flow<FinderSuggestions> = flowOf(FinderSuggestions(emptyList(), "", false)),
     /** The Pokémon's usage from the live ladder (asking for its sets first), else Smogon; null with none. */
     private val usageOf: suspend (String) -> SlotUsage? = { null },
     /** Each species' place in the usage at hand. */
     ranks: Flow<Map<String, Int>> = flowOf(emptyMap()),
+    /** The sets the knock-outs are worked out with, and whether it is Doubles. */
+    sets: Flow<Pair<BestUsage, Boolean>?> = flowOf(null),
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    /** The game data in use: with newer ones the choices stay and the list is worked out again. */
+    games: Flow<GameData> = emptyFlow(),
+    /** Where the heavy work runs; tests pass an inline dispatcher. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
-    private val roster by lazy { calcRoster(data) } // first read on Default below
     private val problems = if (teamId != null) knownTypes(types) else emptyList()
-    private val choice = MutableStateFlow(initialChoice(types, mode, teamId, advancedArg))
+    private val choice = MutableStateFlow(
+        saved.get<String>(FINDER_KEY)?.let { runCatching { Json.decodeFromString<FinderChoice>(it) }.getOrNull() }?.let { known(it, data) } ?: initialChoice(types, mode, teamId, advancedArg),
+    )
+    private val newest = MutableStateFlow(data)
     private var pickJob: Job? = null
 
-    val state: StateFlow<FinderUi?> = combine(choice, owned, suggestions, ranks) { c, o, s, r -> suspend { finderUi(data, roster, c, problems, o, s, r) } }
-        .mapLatest { build -> withContext(Dispatchers.Default) { build() } }
+    init {
+        choice.value.pick?.takeIf { it.basis == PickBasis.LOADING }?.let { onPick(it.speciesId) }
+        viewModelScope.launch { choice.collect { saved[FINDER_KEY] = Json.encodeToString(it) } }
+        viewModelScope.launch {
+            games.collect { d ->
+                if (d === data) return@collect
+                data = d
+                choice.update { known(it, d) }
+                newest.value = d
+            }
+        }
+    }
+
+    /** The knock-outs of the last few Pokémon asked about, so going back to one is at once. */
+    private val seen: MutableMap<List<Any>, FoeFacts> = Collections.synchronizedMap(object : LinkedHashMap<List<Any>, FoeFacts>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any>, FoeFacts>?) = size > 8
+    })
+
+    /** What the calc adds for the picked Pokémon: the list shows at once without it, and another pick stops a run. */
+    private val facts: Flow<Pair<String?, FoeFacts>> = combine(choice.map { it.pick?.speciesId }.distinctUntilChanged(), newest, sets) { id, d, s -> Triple(id, d, s) }
+        .transformLatest { (id, d, s) ->
+            val foe = id?.let(d.speciesById::get)
+            emit(id to FoeFacts())
+            if (foe == null || s == null) return@transformLatest
+            val (best, doubles) = s
+            val main = mainAttackType(d, foe, best)
+            val set = foeSet(d, foe, best)
+            val key = listOf(set, doubles, best, System.identityHashCode(d))
+            val job = currentCoroutineContext()
+            seen[key]?.let { emit(id to it); return@transformLatest }
+            emit(id to FoeFacts(main))
+            emit(id to FoeFacts(main, knockOuts(d, set, best, doubles) { job.ensureActive() }).also { seen[key] = it })
+        }
+        .catch { emit(null to FoeFacts()) } // the calc never breaks the list
+        .flowOn(work)
+
+    val state: StateFlow<FinderUi?> = combine(combine(choice, newest, facts, ::Triple), owned, suggestions, ranks) { (c, d, f), o, s, r ->
+        suspend { finderUi(d, Rosters.of(d).calc, c, problems, o, s, r, if (f.first == c.pick?.speciesId) f.second else FoeFacts()) }
+    }
+        .mapLatest { build -> withContext(work) { build() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
@@ -188,43 +250,62 @@ class MatchFinderViewModel(
     fun onMode(m: FinderMode) = edit { if (it.pick == null) it.copy(mode = m) else it.copy(mode = m, selected = emptyList(), pick = null, advanced = true) }
     fun onOwnedFirst(on: Boolean) = choice.update { it.copy(ownedFirst = on) }
     fun onAbilities(on: Boolean) = choice.update { it.copy(abilities = on) }
-    /** Selected types stay in the 18-type order, so the sentence and reasons read the same way every time. */
-    fun onTypes(types: Set<String>) = edit { it.copy(selected = ALL_TYPES.filter { t -> t in types }, pick = null) }
+    /**
+     * The type picker's answer. Selected types stay in the 18-type order, so the sentence and reasons read the same way every time.
+     * Closing it, or Done with what was there, changes nothing: beside a picked Pokémon the blank is empty, so an empty answer keeps the pick.
+     */
+    fun onTypes(types: Set<String>) {
+        if (types == choice.value.sentenceTypes.toSet()) return
+        edit { it.copy(selected = ALL_TYPES.filter { t -> t in types }, pick = null) }
+    }
     fun onToggle(type: String) = edit { c -> c.copy(selected = ALL_TYPES.filter { it in toggleType(c.selected.toSet(), type, FINDER_MAX_TYPES) }) }
 }
 
-/** What the finder shows for [c]: answers to the picked Pokémon, or who fits the sentence. */
+private const val FINDER_KEY = "finder-choice"
+
+/** [c] without a picked Pokémon or types [data] does not have. */
+private fun known(c: FinderChoice, data: GameData): FinderChoice =
+    if (c.pick != null && c.pick.speciesId !in data.speciesById) c.copy(pick = null, selected = emptyList()) else c.copy(selected = knownTypes(c.selected))
+
+/** The types in the sentence's blank: none while a Pokémon is picked. */
+internal val FinderChoice.sentenceTypes: List<String> get() = if (pick == null) selected else emptyList()
+
+/** What the finder shows for [c]: answers to the picked Pokémon ([facts]: what the calc knows about it), or who fits the sentence. */
 internal fun finderUi(
     data: GameData, roster: List<Species>, c: FinderChoice, problems: List<String>, owned: Set<String>, suggestions: FinderSuggestions, ranks: Map<String, Int>,
+    facts: FoeFacts = FoeFacts(),
 ): FinderUi {
     val foe = c.pick?.let { data.speciesById[it.speciesId] }
-    val rows = if (foe != null) answersTo(data, roster, foe, c.selected, c.abilities, owned, c.ownedFirst, ranks)
+    val rows = if (foe != null) answersTo(data, roster, foe, c.selected, c.abilities, owned, c.ownedFirst, ranks, facts)
     else findByMatchup(data, roster, c.selected, c.mode, c.abilities, owned, c.ownedFirst, ranks)
     return FinderUi(c, problems, rows, suggestions)
 }
 
 /** H12, route MATCH_FINDER (types, mode, team); also the Dex "By matchup" chip. [onCompare]: the row and the picked Pokémon side by side. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun MatchFinderScreen(
     data: GameData, types: List<String>, mode: String?, teamId: String?, advanced: String?, onOpenPokemon: (String) -> Unit, onCompare: (String, String) -> Unit = { a, _ -> onOpenPokemon(a) },
 ) {
     val container = LocalAppContainer.current
     val vm: MatchFinderViewModel = viewModel(
-        key = "matchfinder-${types.joinToString(",")}-$mode-$teamId-$advanced-${data.dataVersion}",
+        key = "matchfinder-${types.joinToString(",")}-$mode-$teamId-$advanced",
         factory = viewModelFactory {
             initializer {
+                // Not keyed by the data version: every flow reads the newest game data.
+                val games = container.repository.data.filterNotNull()
                 val doubles = container.preferences.format.map { it == BattleFormat.DOUBLES }
-                val owned = combine(container.collection.state.map { it.ids }, container.teams.teams) { mine, t -> ownedIds(teamMemberKeys(data, t.teams), mine) }
-                val suggestions = combine(doubles, container.meta.usage, container.meta.liveChanges) { d, _, _ -> d }
-                    .map { d -> finderSuggestions(container.meta.topThreats(d, data, container.samples)) }
+                val owned = combine(container.collection.state.map { it.ids }, container.teams.teams, games) { mine, t, g -> ownedIds(teamMemberKeys(g, t.teams), mine) }
+                val suggestions = combine(doubles, games, container.meta.usage, container.meta.liveChanges) { d, g, _, _ -> d to g }
+                    .map { (d, g) -> finderSuggestions(container.meta.topThreats(d, g, container.samples)) }
                     .distinctUntilChanged().flowOn(Dispatchers.Default)
                 val ranks = doubles.flatMapLatest { container.meta.shownUsage(it) }.map { u -> u.format?.pokemon.orEmpty().associate { it.id to it.rank } }
                     .distinctUntilChanged().flowOn(Dispatchers.Default)
                 MatchFinderViewModel(data, owned, types, mode, teamId, advanced, suggestions, { id ->
                     val d = doubles.first()
                     container.meta.loadLiveSetsOf(d, listOf(id))
-                    slotUsageOf(id, container.meta.liveNow(d), container.meta.usage.value, d, data)
-                }, ranks)
+                    slotUsageOf(id, container.meta.liveNow(d), container.meta.usage.value, d, container.repository.data.value ?: data)
+                }, ranks, combine(games.flatMapLatest { container.meta.bestUsageFlow(it) }, doubles) { b, d -> b.of(d) to d }, createSavedStateHandle(), games)
             }
         },
     )
@@ -272,10 +353,10 @@ internal fun MatchFinderContent(s: FinderUi, data: GameData, actions: FinderActi
                     Text("or by type", style = t.caption, color = soft)
                     PixelDivider(Modifier.weight(1f))
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(-Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text("Show Pokémon that", style = t.cardTitle)
                     val mode = if (picked == null) c.mode else FinderMode.RESIST
-                    val shown = if (picked == null) c.selected else emptyList()
+                    val shown = c.sentenceTypes
                     Blank(mode.phrase, "Show Pokémon that: ${mode.phrase}. Change") { modes = true }
                     Blank(typesPhrase(shown), (if (shown.size > 1) "All of: " else "Types: ") + "${typesPhrase(shown)}. Change") { typePicker = true }
                 }
@@ -313,7 +394,7 @@ internal fun MatchFinderContent(s: FinderUi, data: GameData, actions: FinderActi
     if (modes) PickerDialog("Show Pokémon that", { modes = false }) {
         ChoiceLines(FinderMode.entries.map { it.phrase }, (if (picked == null) c.mode else FinderMode.RESIST).ordinal) { actions.mode(FinderMode.entries[it]); modes = false }
     }
-    if (typePicker) TypePickerSheet(if (picked == null) c.selected.toSet() else emptySet(), FINDER_MAX_TYPES) { actions.types(it); typePicker = false }
+    if (typePicker) TypePickerSheet(c.sentenceTypes.toSet(), FINDER_MAX_TYPES) { actions.types(it); typePicker = false }
     if (speciesSheet) SpeciesPickerSheet(remember(data) { calcRoster(data) }, { actions.pick(it); speciesSheet = false }, { speciesSheet = false })
 }
 
@@ -326,7 +407,7 @@ private fun FinderResultRow(r: FinderRow, why: String, divider: Boolean, onOpen:
     Row(
         Modifier.fillMaxWidth().heightIn(min = 51.dp).pixelClickable(role = Role.Button, onClick = onOpen).peekOnRow(r.species.spriteId)
             .clearAndSetSemantics {
-                contentDescription = listOfNotNull(name, r.species.types.joinToString(" and "), if (r.hitsBack != null) why else finderReason(r), if (r.owned) "owned" else "not owned", r.rank?.let { "rank $it" }).joinToString(", ")
+                contentDescription = listOfNotNull(name, r.species.types.joinToString(" and "), if (r.hitsBack != null || r.knocksOut != null) why else finderReason(r), if (r.owned) "owned" else "not owned", r.rank?.let { "rank $it" }).joinToString(", ")
             }.padding(top = 5.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -369,7 +450,7 @@ private fun Blank(text: String, spoken: String, onClick: () -> Unit) = PixelSurf
 /** A switch in half a line. */
 @Composable
 private fun SmallSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) = Row(
-    modifier.heightIn(min = 44.dp).toggleable(on, role = Role.Switch, onValueChange = onChange), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    modifier.heightIn(min = 48.dp).toggleable(on, role = Role.Switch, onValueChange = onChange), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     PixelSwitch(on, null)

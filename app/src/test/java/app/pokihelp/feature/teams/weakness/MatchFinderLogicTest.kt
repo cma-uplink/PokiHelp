@@ -1,11 +1,19 @@
 package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.countersAgainst
+import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.ui.Routes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -138,6 +146,51 @@ class MatchFinderLogicTest {
         assertEquals("Immune to Ground (Levitate)", why("Dragon" to 0.5, "Ground" to 0.0, ability = "Levitate"))
         assertEquals("Resists Dragon and Ground", why("Dragon" to 0.5, "Ground" to 0.5, "Rock" to 0.5))
         assertEquals("Resists Rock", why("Rock" to 0.5))
+    }
+
+    private val usage = parseUsageFile(java.io.File("src/test/resources/meta/real_usage_2026-12-21.json").readText()).asBest(true)
+
+    @Test fun whoKnocksItOutFirstIsAnAnswerToo() {
+        val foe = data.speciesById.getValue("sneasler")
+        val set = foeSet(data, foe, usage)
+        val start = System.nanoTime()
+        val kos = knockOuts(data, set, usage, true)
+        println("knock-outs of ${usage.format!!.pokemon.size} ranked Pokémon in ${(System.nanoTime() - start) / 1_000_000} ms: $kos")
+        assertTrue(kos.isNotEmpty())
+        val threat = threatOf(data, set)!!
+        for ((id, move) in kos) {
+            val m = usage.format!!.pokemon.first { it.id == id }
+            val r = countersAgainst(data, listOf(topSet(m, data)!!), threat, true).single()
+            assertEquals(move, r.dealt!!.move.name)
+            assertEquals(1, r.dealt!!.ko!!.hits)
+            assertEquals(Matchup.WINS, r.matchup)
+        }
+        val types = attackTypesFor(foe, emptyList())
+        val rows = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap(), FoeFacts(mainAttackType(data, foe, usage), kos))
+        assertEquals(kos.keys.filter { id -> id != foe.id && roster.any { it.id == id } }.toSet(), rows.filter { it.knocksOut != null }.map { it.species.id }.toSet())
+        rows.first { it.knocksOut != null }.let { assertEquals("${kos[it.species.id]} OHKOs it", answerWhy(it, foe.types)) }
+        assertEquals("each once", rows.size, rows.ids().distinct().size)
+        // A cancelled run stops.
+        var n = 0
+        assertThrows(IllegalStateException::class.java) { knockOuts(data, set, usage, true) { if (++n > 3) error("stop") } }
+    }
+
+    @Test fun whoResistsItsMainAttackIsAnAnswerAndSaysSo() {
+        val foe = data.speciesById.getValue("sneasler")
+        val main = mainAttackType(data, foe, usage)!!
+        assertTrue(main in foe.types)
+        val types = foe.types
+        val plain = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap()).ids().toSet()
+        val more = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap(), FoeFacts(main)).filter { it.species.id !in plain }
+        assertTrue(more.isNotEmpty())
+        val other = foe.types.first { it != main }
+        for (r in more) {
+            assertTrue(r.species.id, r.multipliers.single().let { it.first == main && it.second <= 0.5 })
+            assertTrue("${r.species.id} is weak to $other", app.pokihelp.core.domain.multiplier(data.typeChart, other, r.species.types) <= 1.0)
+            assertTrue(answerWhy(r, foe.types).contains(main))
+        }
+        assertTrue("without that type it is no answer", answersTo(data, roster, foe, types - main, true, emptySet(), false, emptyMap(), FoeFacts(main)).none { r -> r.multipliers.any { it.first == main } && r.hitsBack == null })
+        assertNull(mainAttackType(data, foe, BestUsage(null, null)))
     }
 
     @Test fun sentenceBlanksReadNaturally() {

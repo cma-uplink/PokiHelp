@@ -203,23 +203,30 @@ data class SpritePick(val spriteId: String?, val type: String, val name: String,
 private val STRIP_SPRITE = 48.dp
 private val STRIP_GAP = 8.dp
 
-/** Six Pokémon in one line to tap: 48dp sprites 8dp apart, smaller where the line is short. The chosen ones have the ink outline and, with a [SpritePick.badge], their number. */
+/** Six Pokémon in one line to tap: 48dp sprites 8dp apart, smaller where the line is short (each still 48dp to tap down to a line of 288dp). The chosen ones have the ink outline and, with a [SpritePick.badge], their number. */
 @Composable
 fun SpriteStrip(picks: List<SpritePick>, modifier: Modifier = Modifier, enabled: Boolean = true, onPick: ((Int) -> Unit)? = null) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val side = minOf(STRIP_SPRITE, (maxWidth - STRIP_GAP * 5) / 6)
+    val short = side < STRIP_SPRITE
+    val cell = if (short) maxWidth / 6 else side // on a short line the room between the sprites is tapped too
     val pick = MaterialTheme.selection
-    Row(horizontalArrangement = Arrangement.spacedBy(STRIP_GAP)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (short) 0.dp else STRIP_GAP)) {
         picks.forEachIndexed { i, p ->
             Box(
-                Modifier.size(side)
-                    .then(if (p.chosen) Modifier.drawBehind { val o = 3.dp.toPx(); drawRect(pick.fill, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier)
-                    .then(if (p.chosen) Modifier.drawBehind { val o = 1.dp.toPx(); drawRect(pick.content, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier)
+                Modifier.size(cell, STRIP_SPRITE)
                     .then(if (onPick != null) Modifier.pixelClickable(enabled = enabled, role = Role.Button) { onPick(i) } else Modifier)
                     .semantics(mergeDescendants = true) { contentDescription = p.name + (p.badge?.let { ", number $it" } ?: ""); if (onPick != null) selected = p.chosen },
+                contentAlignment = Alignment.Center,
             ) {
-                SpriteSlot(p.spriteId, p.type, side, contentDescription = null, peekable = onPick == null, tapRetries = false)
-                if (p.badge != null) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(18.dp).background(pick.fill, PixelShapes.c2), contentAlignment = Alignment.Center) {
-                    Text("${p.badge}", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, fontWeight = FontWeight.SemiBold, color = pick.content)
+                Box(
+                    Modifier.size(side)
+                        .then(if (p.chosen) Modifier.drawBehind { val o = 3.dp.toPx(); drawRect(pick.fill, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier)
+                        .then(if (p.chosen) Modifier.drawBehind { val o = 1.dp.toPx(); drawRect(pick.content, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o)) } else Modifier),
+                ) {
+                    SpriteSlot(p.spriteId, p.type, side, contentDescription = null, peekable = onPick == null, tapRetries = false)
+                    if (p.badge != null) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(18.dp).background(pick.fill, PixelShapes.c2), contentAlignment = Alignment.Center) {
+                        Text("${p.badge}", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, fontWeight = FontWeight.SemiBold, color = pick.content)
+                    }
                 }
             }
         }
