@@ -185,6 +185,17 @@ class AppContainer(context: Context) {
             save = { guidedSaver.save(it?.let(::encodeDraft).orEmpty()) },
         )
     }
+    private val buildSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setBuildDraft(it) } }
+    /** Building around a Pokémon: its one kept draft; the old Step by step's opens here until there is a new one. */
+    val buildDrafts by lazy {
+        app.pokihelp.feature.builder.BuildDrafts(
+            read = {
+                val old = preferences.guidedDraft.catch { emit(null) }.first()
+                app.pokihelp.feature.builder.decodeBuildDraft(buildSaver.pending ?: preferences.buildDraft.catch { emit(null) }.first(), old, repository.data.filterNotNull().first())
+            },
+            save = { buildSaver.save(it?.let { d -> app.pokihelp.feature.builder.encodeBuildDraft(d) }.orEmpty()) },
+        )
+    }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
     /** Whether older matches got their team version ([linkVersions]). The versions of deleted teams stay until then: they name some of them. */
