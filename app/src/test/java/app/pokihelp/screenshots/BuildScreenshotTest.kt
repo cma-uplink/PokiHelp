@@ -18,6 +18,7 @@ import app.pokihelp.core.domain.builder.BuilderProgress
 import app.pokihelp.core.domain.builder.BuilderRequest
 import app.pokihelp.core.domain.builder.BuilderStyle
 import app.pokihelp.core.domain.builder.BuilderTask
+import app.pokihelp.core.domain.builder.FinishedTeam
 import app.pokihelp.core.domain.builder.FinishedTeams
 import app.pokihelp.core.domain.builder.OwnFit
 import app.pokihelp.core.domain.builder.OwnVerdict
@@ -69,7 +70,20 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
         private val builder by lazy { StandInBuilder(MetaBrainFixture.brain) }
         private val six = listOf(TeamSlot("pinsir", item = "pinsirite", moves = listOf("thrash", "quickattack", null, null), keep = setOf(0, 1), locks = SlotLocks(pokemon = true))) + List(TEAM_SIZE - 1) { TeamSlot() }
         private fun ask(slots: List<TeamSlot>) = BuilderRequest(BuilderTask.AROUND, slots, "pinsir", style = BuilderStyle.TAILWIND)
-        private val teams: FinishedTeams by lazy { builder.finish(ask(six)) }
+        /** Teams written down here, with their real scores: the search stops by the clock, so its teams may differ from run to run. */
+        private val teams: FinishedTeams by lazy {
+            val pinsir = builder.step(ask(six), BuildStep.SET).slots[0]
+            fun team(plays: String, differs: String?, vararg ids: String) = (listOf(pinsir) + MetaBrainFixture.usualTeam(*ids)).let {
+                FinishedTeam(it, builder.scoreOf(it, emptyList()), plays, differs, listOf("Has an answer to 18 of the top 20, one against one", "Mega Pinsir beats the most: 13"), listOf("Sylveon: only Gholdengo beats it"))
+            }
+            FinishedTeams(
+                listOf(
+                    team("Tailwind: start with Whimsicott and Incineroar", null, "whimsicott", "incineroar", "gholdengo", "garchomp", "milotic"),
+                    team("Balance: start with Sneasler and Farigiraf", "Balance instead of Tailwind, with Sneasler, Farigiraf and Kingambit", "sneasler", "farigiraf", "kingambit", "garchomp", "milotic"),
+                ),
+                "No third team is about as good and plays differently.", timedOut = true,
+            )
+        }
         private val uis = HashMap<Pair<BuildStep, Boolean>, BuildUi>()
 
         private fun step(step: BuildStep, full: Boolean = false): BuildUi = synchronized(uis) {
