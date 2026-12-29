@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -273,12 +274,15 @@ private fun BeforeAfter(modifier: Modifier, content: @Composable () -> Unit) = L
 
 /** What a change replaces, in captions: the old in soft ink, the arrow, the new in 600. When there is no room the old one ends in "…" first. */
 @Composable
-fun OldToNew(old: String, new: String, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-    val t = MaterialTheme.pokiType.caption
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(old, Modifier.weight(1f, fill = false), style = t, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    PixelGlyph(Glyphs.arrowRight, tint = soft)
-    Text(new, Modifier.weight(1.5f, fill = false), style = t, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun OldToNew(old: String, new: String, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
+    val newMax = maxWidth * 0.6f // the new one takes what it needs up to here, the old one all the rest
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val t = MaterialTheme.pokiType.caption
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(old, Modifier.weight(1f, fill = false), style = t, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelGlyph(Glyphs.arrowRight, tint = soft)
+        Text(new, Modifier.widthIn(max = newMax), style = t, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** One Pokémon of a ranking that opens its page: its [rank] in a 20dp column (null: none known), then the [DexRow] with its types and [value]. */

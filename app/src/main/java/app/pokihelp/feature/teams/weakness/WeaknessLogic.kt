@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.slotWithMove
 import java.util.Locale
 
@@ -92,6 +93,7 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
             val s = slots.getOrNull(fix.slot)?.takeIf { it.speciesId != null && it.item != fix.itemId } ?: return null
             val item = data.itemsById[fix.itemId] ?: return null
             if (heldElsewhere(fix.slot, fix.itemId)) return null
+            if (battleSpecies(data, s)?.isMega == true) return null // its Mega Stone is not a free item
             Applied(with(fix.slot, s.copy(item = fix.itemId)), "Gave ${item.name} to ${name(fix.slot)}")
         }
         is Fix.AddMove -> {
@@ -109,6 +111,18 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
             Applied(with(fix.slot, s.copy(ability = fix.abilityId)), "${displayName(sp)} now has $ability")
         }
         is Fix.OpenWeakness, is Fix.OpenCounters -> null
+    }
+}
+
+/** Whether [now] still has what [fix], worked out for the team [seen], replaces: the same Pokémon in the slot, and the same move in its place. */
+fun stillFits(fix: Fix, seen: Team, now: Team): Boolean {
+    fun same(i: Int?) = i == null || seen.slots.getOrNull(i)?.speciesId == now.slots.getOrNull(i)?.speciesId
+    return when (fix) {
+        is Fix.AddPokemon -> same(fix.replaceSlot)
+        is Fix.SetItem -> same(fix.slot) && seen.slots.getOrNull(fix.slot)?.item == now.slots.getOrNull(fix.slot)?.item
+        is Fix.AddMove -> same(fix.slot) && (fix.replaceIndex?.let { m -> seen.slots.getOrNull(fix.slot)?.moves?.getOrNull(m) == now.slots.getOrNull(fix.slot)?.moves?.getOrNull(m) } ?: true)
+        is Fix.SetAbility -> same(fix.slot) && seen.slots.getOrNull(fix.slot)?.ability == now.slots.getOrNull(fix.slot)?.ability
+        is Fix.OpenWeakness, is Fix.OpenCounters -> false
     }
 }
 
@@ -171,8 +185,8 @@ fun terrainLine(data: GameData, team: Team, detail: WeaknessDetail): FixLine? {
     return slot?.let { FixLine(it.speciesId, name, null, null, null, "", "$name, halves $what, you have it", note = "Halves $what, you have it") }
 }
 
-/** The fixes of [detail] as rows; a full team swaps out its most exposed member for a Pokémon that resists. */
-fun fixLines(data: GameData, team: Team, detail: WeaknessDetail): FixLines {
+/** The fixes of [detail] as rows; a full team swaps out its most exposed member for a Pokémon that resists. Nobody in the slots [stay] is swapped out. */
+fun fixLines(data: GameData, team: Team, detail: WeaknessDetail, stay: Set<Int> = emptySet()): FixLines {
     val slots = team.slots
     val f = detail.fixes
     val why = Reason("weakness:${detail.type}", "Takes ${detail.type} hits well")
@@ -191,9 +205,9 @@ fun fixLines(data: GameData, team: Team, detail: WeaknessDetail): FixLines {
         FixLine(s.speciesId, name(s.speciesId), old, new, fix, "Use", "Use $new on ${name(s.speciesId)}", listOf(fix.reason))
     }
     val free = slots.any { it.speciesId == null }
-    val out = if (free) null else mostExposed(detail.members)
+    val out = if (free) null else mostExposed(detail.members.filter { it.slot !in stay })
     val resisters = if (free || out != null) f.resisters.map { it to out } else emptyList()
-    val swaps = (f.swaps.map { it.incoming to it.outSlot as Int? } + resisters).distinctBy { it.first.candidate.speciesId }.map { (s, slot) ->
+    val swaps = (f.swaps.filter { it.outSlot !in stay }.map { it.incoming to it.outSlot as Int? } + resisters).distinctBy { it.first.candidate.speciesId }.map { (s, slot) ->
         val new = name(s.candidate.speciesId)
         val old = slot?.let { name(slots.getOrNull(it)?.speciesId) }
         FixLine(

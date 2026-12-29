@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -36,7 +37,8 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WeaknessViewModel(
-    private val data: GameData,
+    /** The game data until a brain brings newer ones. */
+    @Volatile private var data: GameData,
     teams: Flow<TeamsState>,
     pending: Flow<Map<String, Team>>,
     brains: Flow<TeamBrain>,
@@ -53,9 +55,16 @@ class WeaknessViewModel(
     private val team: StateFlow<Pair<Team?, Boolean>?> = combine(teams, pending) { s, p -> s.teams.firstOrNull { it.id == teamId }?.let { p[teamId] ?: it } to s.error }
         .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** The team as the last fix here left it, until [team] brings the saved one: two quick taps both count. */
+    private var changed: Team? = null
+    private val newest: Team? get() = changed ?: team.value?.first
+
+    init { viewModelScope.launch { team.collect { changed = null } } }
+
     val state: StateFlow<WeaknessUi> = combine(team, brains, type) { t, b, ty -> Triple(t, b, ty) }
         .mapLatest { (t, brain, ty) ->
             if (t == null) return@mapLatest WeaknessUi.Loading
+            data = brain.context.data
             weaknessProblem(t.first, t.second, ty) ?: try {
                 withContext(work) {
                     val src = brain.context.threatSource()
@@ -70,23 +79,17 @@ class WeaknessViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeaknessUi.Loading)
 
-    /** What each fix does to the team's score, as the brain grades both teams; filled one after the other. */
-    val changes: StateFlow<Map<Fix, Double>> = combine(state, brains) { s, b -> (s as? WeaknessUi.Ready)?.let { it to b } }
+    /** The fixes that raise the team's score ([findFixes]), one group after the other. */
+    val fixes: StateFlow<FoundFixes> = combine(state, brains) { s, b -> (s as? WeaknessUi.Ready)?.let { it to b } }
         .transformLatest { on ->
-            emit(emptyMap())
+            emit(FoundFixes())
             val (s, brain) = on ?: return@transformLatest
             val job = currentCoroutineContext()
-            val now = brain.score(s.team.slots) { job.ensureActive() }.total
-            var done = emptyMap<Fix, Double>()
-            fixLines(data, s.team, s.detail).all.mapNotNull { it.fix }.forEach { fix ->
-                val next = applyFix(data, s.team, fix) ?: return@forEach
-                done = done + (fix to brain.score(next.team.slots) { job.ensureActive() }.total - now)
-                emit(done)
-            }
+            findFixes(brain, brain.context.data, s.team, s.detail, { job.ensureActive() }) { emit(it) }
         }
-        .catch { emit(emptyMap()) } // a brain failure leaves the rows without their numbers
+        .catch { emit(FoundFixes(done = true)) } // a brain failure: nothing is offered
         .flowOn(work)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoundFixes())
 
     /** What was done, and how to take it back. */
     class Done(val text: String, val undo: () -> Unit)
@@ -98,9 +101,13 @@ class WeaknessViewModel(
 
     /** Applies [fix] to the newest copy of the team; a fix that no longer fits does nothing. */
     fun apply(fix: Fix) {
-        val now = team.value?.first ?: return
+        val now = newest ?: return
+        val seen = (state.value as? WeaknessUi.Ready)?.team ?: return
+        if (!stillFits(fix, seen, now)) return
         val done = applyFix(data, now, fix) ?: return
-        applyEdit(done.team)
-        _messages.tryEmit(Done(done.message) { team.value?.first?.let { applyEdit(undoChange(it, now, done.team)) } })
+        edit(done.team)
+        _messages.tryEmit(Done(done.message) { newest?.let { edit(undoChange(it, now, done.team)) } })
     }
+
+    private fun edit(t: Team) { changed = t; applyEdit(t) }
 }
