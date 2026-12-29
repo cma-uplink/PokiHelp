@@ -63,11 +63,15 @@ class SheetAction private constructor(
     val onClick: () -> Unit, val meaning: IconMeaning?, val below: (@Composable () -> Unit)? = null,
     /** A line stands above this row: it does something else than the rows before it. */
     val apart: Boolean = destructive,
+    /** Drawn in place of [icon], in its own colours. */
+    val picture: (@Composable () -> Unit)? = null,
 ) {
+    /** This row with [content], 24dp at most, for its icon. */
+    fun withPicture(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart, content)
     /** This row with [content] under it, lined up with the label. Tapping [content] does not close the sheet; it closes it itself if it should. */
-    fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart)
+    fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart, picture)
     /** This row under a line of its own. */
-    fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true)
+    fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true, picture)
 
     constructor(label: String, icon: ImageVector, detail: String?, selected: Boolean?, opensList: Boolean = false, destructive: Boolean = false, onClick: () -> Unit) :
         this(label, icon, detail, selected, opensList, destructive, onClick, null)
@@ -119,7 +123,7 @@ internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: (
         horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(ACTION_ICON_COLUMN), contentAlignment = Alignment.Center) {
-            if (a.meaning != null) AppIcon(a.meaning, null, size = Dense.glyph) else PixelIcon(a.icon, null, tint = ink)
+            if (a.picture != null) a.picture.invoke() else if (a.meaning != null) AppIcon(a.meaning, null, size = Dense.glyph) else PixelIcon(a.icon, null, tint = ink)
         }
         Column(Modifier.weight(1f)) {
             Text(a.label, style = MaterialTheme.pokiType.cardTitle, color = ink)
@@ -127,6 +131,24 @@ internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: (
         }
         if (a.opensList) PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
     }
+}
+
+/** One way on in a sheet that offers a few: 56dp over its divider, the [icon] in a 24dp column, the title over one caption, and a chevron. */
+@Composable
+fun SheetLinkRow(label: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) = Column(modifier.fillMaxWidth()) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 55.dp).pixelClickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(ACTION_ICON_COLUMN), contentAlignment = Alignment.Center) { icon() }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.pokiType.cardTitle)
+            Text(detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+        }
+        PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
+    }
+    PixelDivider()
 }
 
 /** The menu of a held row: 232dp wide, c8, 48dp rows, at most six; under the row, or above it near the bottom edge. */

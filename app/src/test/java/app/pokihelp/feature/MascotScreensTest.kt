@@ -1,10 +1,8 @@
 package app.pokihelp.feature
 
 import app.pokihelp.RealData
-import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.mascot.MascotCue
-import app.pokihelp.core.designsystem.mascot.MascotLineGate
 import app.pokihelp.core.designsystem.mascot.MascotMoment
 import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.feature.calc.attackerMovesLast
@@ -15,11 +13,6 @@ import app.pokihelp.feature.teams.page.DefensePart
 import app.pokihelp.feature.teams.page.DefenseTile
 import app.pokihelp.feature.teams.page.Exposure
 import app.pokihelp.feature.teams.page.bigWeakness
-import app.pokihelp.feature.tracker.TrackerStage
-import app.pokihelp.feature.tracker.trackerSpotCue
-import app.pokihelp.feature.tracker.SavedResult
-import app.pokihelp.feature.tracker.TrackerHeader
-import app.pokihelp.feature.tracker.trackerHeader
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.MascotState
 import org.junit.Assert.assertEquals
@@ -59,39 +52,6 @@ class MascotScreensTest {
         assertEquals(weakness, gradeCardCue(Grade.S, true))
         assertEquals("fewer than 6: still points at a weak spot", weakness, gradeCardCue(null, true))
         assertEquals(idle, gradeCardCue(null, false))
-    }
-
-    @Test fun trackerCueFollowsTheMatch() {
-        val won = SavedResult("s2", MatchResult.WIN)
-        assertEquals("scouting loops but never speaks: its bubble would push the lead picker", MascotCue(BittoPose.Searching, null), trackerSpotCue(TrackerStage.PREVIEW, "s2", null, won))
-        assertEquals(MascotCue(BittoPose.Cheering, MascotMoment.WIN), trackerSpotCue(TrackerStage.BATTLE, "s1", MatchResult.WIN, null))
-        // A best-of-1 game goes back to set up once saved: the match just saved is the result, for that fresh session only.
-        assertEquals(MascotCue(BittoPose.Determined, MascotMoment.LOSS), trackerSpotCue(TrackerStage.SETUP, "s2", null, SavedResult("s2", MatchResult.LOSS)))
-        assertEquals("another session's result is old news", idle, trackerSpotCue(TrackerStage.SETUP, "s3", null, won))
-        assertEquals(idle, trackerSpotCue(TrackerStage.BATTLE, "s2", null, won))
-        assertEquals(idle, trackerSpotCue(TrackerStage.SETUP, "s2", null, null))
-    }
-
-    @Test fun aWinAfterTheLiveBattleStillSpeaks() {
-        // The tracker holds the spot's state for the whole screen, so the cues before the battle count.
-        val gate = MascotLineGate()
-        assertNull("a restored preview stays quiet", gate.onCue(trackerSpotCue(TrackerStage.PREVIEW, "s1", null, null), lively = true))
-        // No cue while the spot is out of a live battle; then the best-of-1 game is saved and back at set up.
-        assertEquals(MascotMoment.WIN, gate.onCue(trackerSpotCue(TrackerStage.SETUP, "s2", null, SavedResult("s2", MatchResult.WIN)), lively = true))
-    }
-
-    @Test fun trackerHeaderSkipsTheLiveBattleAndEmptyRows() {
-        fun header(stage: TrackerStage, saved: Boolean = false, read: Boolean = true, fits: Boolean = true, message: Boolean = false) =
-            trackerHeader(stage, saved, read, fits, message)
-        assertEquals(TrackerHeader.MASCOT, header(TrackerStage.SETUP))
-        assertEquals(TrackerHeader.MASCOT, header(TrackerStage.PREVIEW, message = true))
-        assertEquals(TrackerHeader.MASCOT, header(TrackerStage.BATTLE, saved = true))
-        assertEquals("a live battle needs the room", TrackerHeader.NONE, header(TrackerStage.BATTLE))
-        assertEquals(TrackerHeader.MESSAGE, header(TrackerStage.BATTLE, message = true))
-        assertEquals("before the battle is read", TrackerHeader.NONE, header(TrackerStage.SETUP, read = false))
-        // Off, pro mode or a narrow row: no spot, so no empty row (and no gap) above set up.
-        assertEquals(TrackerHeader.NONE, header(TrackerStage.SETUP, fits = false))
-        assertEquals(TrackerHeader.MESSAGE, header(TrackerStage.SETUP, fits = false, message = true))
     }
 
     @Test fun calcAndTeamSpeakOnlyOnTap() {

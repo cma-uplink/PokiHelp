@@ -31,7 +31,6 @@ class NoticesTest {
             if (file != null) assertTrue("${n.name}: no license text", File("src/main/assets/licenses/$file").isFile)
             else assertTrue("${n.name}: terms need a link", licenseTermsUrl(n.license)?.startsWith("https://") == true)
         }
-        assertEquals(notices.map { it.license }.toSet(), noticesByLicense(notices).keys)
     }
 
     @Test fun googleLibrariesCarryTheirRealTerms() {
@@ -50,8 +49,8 @@ class NoticesTest {
     }
 
     @Test fun termsLicensesAreNotCalledOpenSource() {
-        assertEquals("ML Kit Terms of Service · 1 library", licenseGroupLabel("ML Kit Terms of Service", listOf(notices.first { it.license == "ML Kit Terms of Service" }.copy(artifacts = listOf("a:b")))))
-        assertTrue(File("src/main/java/app/pokihelp/feature/settings/CreditsSection.kt").readText().lowercase().let { "open-source" !in it && "open source" !in it })
+        assertEquals("ML Kit Terms of Service", licenseName("ML Kit Terms of Service"))
+        assertTrue(File("src/main/java/app/pokihelp/feature/settings/CreditsScreen.kt").readText().lowercase().let { "open-source" !in it && "open source" !in it })
     }
 
     @Test fun disclaimerNamesTheApp() {
@@ -64,11 +63,10 @@ class NoticesTest {
     }
 
     @Test fun creditsListBattleData() {
-        val credits = File("src/main/java/app/pokihelp/feature/settings/CreditsSection.kt").readText()
+        val credits = File("src/main/java/app/pokihelp/feature/settings/CreditsScreen.kt").readText()
         assertTrue("BATTLE_DATA_CREDIT" in credits)
         assertTrue("BATTLE_DATA_SITE" in credits) // https://championsbattledata.com/, pinned in SourceAttributionTest
         assertTrue("championsbattledata.com" !in credits) // one copy of the address, not two
-        assertTrue("BATTLE_DATA_LINK_LABEL" in credits) // TalkBack hears "Open their site", not the whole address
     }
 
     @Test fun noFontCreditsLeft() {

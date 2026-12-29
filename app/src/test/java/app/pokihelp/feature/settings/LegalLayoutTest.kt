@@ -14,6 +14,11 @@ class LegalLayoutTest {
         )
     }
 
+    @Test fun sectionsStandApartAndTheirTextIsCloseToTheHeading() {
+        val blocks = shownLegalBlocks(parseLegal("# T\n\nEffective 21 December 2026\n\n## One\n\na\n\n- b\n- c\n\n## Two\n\nd\n"))
+        assertEquals(listOf(0, 12, 4, 8, 8, 16, 4), blocks.indices.map { legalGap(blocks, it) })
+    }
+
     @Test fun theDateLineIsQuiet() {
         assertTrue(isEffectiveLine("Effective 21 December 2026"))
         assertFalse(isEffectiveLine("Wardeko is free and unofficial."))

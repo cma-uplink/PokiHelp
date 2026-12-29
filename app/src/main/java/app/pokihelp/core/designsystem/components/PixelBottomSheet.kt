@@ -74,6 +74,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Dp
 
 /**
  * Whether a sheet may show for its screen's [state], given whether it [wasShown] already. A sheet is a window of its own: drawn
@@ -99,6 +100,13 @@ private fun rememberSheetShown(): Boolean {
 /** The tallest a sheet gets, as a share of the window. */
 private const val SHEET_MAX_SHARE = 0.85f
 
+/** A window lower than this is a phone on its side: its sheets may use the whole height, and are at most [LOW_SHEET_WIDTH] wide (Z12). */
+private val LOW_WINDOW = 480.dp
+private val LOW_SHEET_WIDTH = 480.dp
+
+/** How high and how wide a sheet may be in a window [windowHeight] high. */
+internal fun sheetLimits(windowHeight: Dp): Pair<Dp, Dp> = if (windowHeight < LOW_WINDOW) windowHeight to LOW_SHEET_WIDTH else windowHeight * SHEET_MAX_SHARE to 640.dp
+
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, the scrim, a 3-dash handle; at most [SHEET_MAX_SHARE] of the window high and 640dp wide.
  * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
@@ -118,6 +126,7 @@ fun PixelBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     titleAction: (@Composable () -> Unit)? = null, // a small action before the close X, such as SheetClearAction
+    onTitleBack: (() -> Unit)? = null, // the sheet is a step after another: a back arrow before the title
     half: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -134,12 +143,15 @@ fun PixelBottomSheet(
     // as the screen under it does (wave 3 item 5: with a density set in code, as the screenshot tests do, it was lost).
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize.height
-    val grow = remember(half, window) { if (half) SheetGrow(window * SHEET_HALF_SHARE, window * SHEET_MAX_SHARE) else null }
-    val maxHeight = with(density) { (grow?.height ?: (window * SHEET_MAX_SHARE)).toDp() }
+    val limits = sheetLimits(with(density) { window.toDp() })
+    val grow = remember(half, window, density) { if (half) SheetGrow(window * SHEET_HALF_SHARE, with(density) { limits.first.toPx() }) else null }
+    val maxHeight = grow?.let { with(density) { it.height.toDp() } } ?: limits.first
+    val maxWidth = limits.second
     ModalBottomSheet(
         onDismissRequest = close,
         modifier = modifier,
         sheetState = sheetState,
+        sheetMaxWidth = maxWidth,
         shape = PixelShapes.c8Top,
         // The pixel chrome (fill, stepped border, handle) is drawn inside the content so it moves with the sheet.
         containerColor = Color.Transparent,
@@ -163,7 +175,7 @@ fun PixelBottomSheet(
             // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
             // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
             Box(if (grow != null && !grow.full) Modifier.draggable(rememberDraggableState { grow.drag(it) }, Orientation.Vertical, onDragStopped = { if (grow.dropped()) latestClose() }) else Modifier) {
-                SheetHeader(title, close, titleAction)
+                SheetHeader(title, close, titleAction, onTitleBack)
             }
             content()
         }
@@ -286,9 +298,10 @@ private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlid
 
 /** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X in the ink (A7: red is for destructive actions only). */
 @Composable
-private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, onBack: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
+    if (onBack != null) PixelIconButton(PixelIcons.back, "Back", onClick = onBack, boxed = false)
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     action?.invoke()
     PixelIconButton(PixelIcons.close, "Close", onClick = onClose, boxed = false)
@@ -330,10 +343,10 @@ private fun rememberDismissOnce(onDismissRequest: () -> Unit): () -> Unit {
 
 /** The sheet's fixed top: the handle in its 16dp band, 4dp under the edge, then the title row when there is a [title]. */
 @Composable
-internal fun SheetHeader(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+internal fun SheetHeader(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, onBack: (() -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().height(16.dp).clearAndSetSemantics {}, Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         repeat(3) { Box(Modifier.size(8.dp, 2.dp).background(ink)) }
     }
-    if (title != null) SheetTitle(title, onClose, action)
+    if (title != null) SheetTitle(title, onClose, action, onBack)
 }

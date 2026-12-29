@@ -11,7 +11,6 @@ import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
-import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.data.Stats
@@ -150,48 +149,62 @@ class TrackerViewModelTest {
         assertNull(store.session.first { it.session == null }.session)
     }
 
-    private fun TrackerViewModel.spotMood() = session!!.let { trackerSpotCue(it.stage, it.id, it.game.result, lastResult.value).mood }
-
-    @Test fun theMascotCheersOnlyForTheMatchJustSaved() = runTest {
+    @Test fun theSavedBattleIsKeptForItsSheet() = runTest {
         val vm = vm(TrackerStore(MemoryPrefsStore()))
         vm.toBattle()
         vm.until { it.opp != null }
-        vm.onEndGame(MatchResult.WIN, "")
+        val battle = vm.session!!
+        vm.onEnding(true)
+        vm.onEndGame(MatchResult.WIN, "", rating = 1612)
         vm.until { it.session.stage == TrackerStage.SETUP }
-        assertEquals(BittoPose.Cheering, vm.spotMood())
-        // The next battle starts, then goes back to set up: the win is old news.
-        vm.onTeam(team)
-        vm.onOpponent(0, "garchomp")
-        vm.onStart()
-        vm.until { it.session.stage == TrackerStage.PREVIEW }
-        vm.onBackToSetup()
-        vm.until { it.session.stage == TrackerStage.SETUP }
-        assertEquals(BittoPose.Idle, vm.spotMood())
+        val saved = vm.lastResult.value!!
+        assertEquals(listOf(battle.id, vm.session!!.id, battle.game.matchId), listOf(saved.battle.id, saved.nextId, saved.matchId))
+        assertFalse(vm.ending.value)
+        // The next game starts with the rating of the last one.
+        assertEquals(1612, vm.lastRating.first { it != null })
+        vm.onResultShown()
+        assertNull(vm.lastResult.value)
     }
 
-    @Test fun aDiscardForgetsTheMascotResult() = runTest {
+    @Test fun endOnABattleInProgressAsksForItsResult() = runTest {
+        val store = TrackerStore(MemoryPrefsStore())
+        vm(store).toBattle()
+        store.session.first { it.session?.stage == TrackerStage.BATTLE }
+        val again = vm(store)
+        again.until { true }
+        assertTrue(again.resumePrompt.value)
+        again.onEndFromResume()
+        assertTrue(again.ending.value && !again.resumePrompt.value)
+        assertEquals(TrackerStage.BATTLE, again.session!!.stage)
+        // Before the first turn there is nothing to save: it goes.
+        val early = TrackerStore(MemoryPrefsStore()).also { it.save(TrackerSession("p", 1, BattleFormat.DOUBLES, oppPreview = listOf("garchomp"), stage = TrackerStage.PREVIEW)) }
+        val vm2 = vm(early)
+        vm2.until { true }
+        vm2.onEndFromResume()
+        assertFalse(vm2.ending.value)
+        assertEquals(TrackerStage.SETUP, vm2.session!!.stage)
+    }
+
+    @Test fun aFoeNotInThePreviewTakesAnEmptyPlace() = runTest {
         val vm = vm(TrackerStore(MemoryPrefsStore()))
         vm.toBattle()
-        vm.until { it.opp != null }
-        vm.onEndGame(MatchResult.LOSS, "")
-        vm.until { it.session.stage == TrackerStage.SETUP }
-        assertEquals(BittoPose.Determined, vm.spotMood())
-        vm.onDiscard()
-        assertEquals(BittoPose.Idle, vm.spotMood())
+        assertEquals(2, vm.onAddFoe("incineroar"))
+        assertEquals("already there", 0, vm.onAddFoe("garchomp"))
+        listOf("charizard", "talonflame", "dragapult").forEach { vm.onAddFoe(it) }
+        assertNull("no place left", vm.onAddFoe("rotomwash"))
+        assertEquals(listOf("garchomp", "kingambit", "incineroar", "charizard", "talonflame", "dragapult"), vm.session!!.oppPreview)
     }
 
-    @Test fun aFinishedSetStartsQuiet() = runTest {
+    @Test fun aBattleCanStartWithoutTheirTeam() = runTest {
         val vm = vm(TrackerStore(MemoryPrefsStore()))
         vm.until { it.session.teamId == "t" }
-        vm.onBestOf3(true)
-        vm.toBattle()
-        vm.until { it.opp != null }
-        vm.onEndGame(MatchResult.WIN, "")
-        vm.until { it.session.game.result == MatchResult.WIN }
-        assertEquals(BittoPose.Cheering, vm.spotMood())
-        vm.onEndSet()
-        assertEquals(TrackerStage.SETUP, vm.session!!.stage)
-        assertEquals(BittoPose.Idle, vm.spotMood())
+        assertTrue(vm.canStart(vm.session!!))
+        vm.onStart()
+        vm.until { it.session.stage == TrackerStage.PREVIEW }
+        (0..3).forEach(vm::onToggleBring); vm.onToggleLead(0); vm.onToggleLead(1)
+        vm.onBattle()
+        assertEquals(TrackerStage.BATTLE, vm.session!!.stage)
+        assertFalse(vm.canStart(vm.session!!.copy(slots = emptyList())))
     }
 
     @Test fun aBestOf3WaitsForNextGameAndKeepsTheSet() = runTest {
@@ -229,7 +242,7 @@ class TrackerViewModelTest {
         vm.toBattle()
         val them0 = Ref(false, 0)
         vm.setHp(them0, 50)
-        repeat(3) { vm.stepHp(them0, 1) } // no waiting for the engine in between
+        (51..53).forEach { vm.setHp(them0, it) } // no waiting for the engine in between
         repeat(2) { vm.stepStage(them0, SPE, -1) }
         assertEquals(53, vm.current.value!!.read!!.theirs[0].hp)
         assertEquals(-2, vm.current.value!!.read!!.theirs[0].spe)
@@ -404,7 +417,7 @@ class TrackerViewModelTest {
         vm.typeHp(a, 4); assertEquals(100, hp()); vm.typeHp(a, 45) // half a number is not a value
         vm.commitTyped(); vm.commitTyped()
         assertEquals(listOf(LoggedEvent.Hp(a, 45)), vm.session!!.game.turns.last())
-        vm.typeHp(a, 30); vm.stepHp(a, 1) // a stepper goes on from the number in the field
+        vm.typeHp(a, 30); vm.setHp(a, 31) // the slider replaces the number in the field
         assertEquals(31, hp())
         vm.typeHp(a, 3); vm.setHp(a, 75) // a chip replaces it
         assertEquals(75, hp())

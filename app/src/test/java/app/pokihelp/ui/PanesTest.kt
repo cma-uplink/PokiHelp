@@ -83,6 +83,7 @@ class PanesTest {
         assertTrue(fillsWindow(Routes.DEX, WidthClass.Medium, 800.dp)); assertTrue(fillsWindow(Routes.HOME, WidthClass.Expanded, 800.dp))
         assertFalse(fillsWindow(Routes.DEX, WidthClass.Expanded, 360.dp)); assertFalse(fillsWindow(Routes.COUNTERS, WidthClass.Expanded, 800.dp))
         assertTrue(fillsWindow(Routes.POKEMON, WidthClass.Compact, 800.dp))
+        (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
     }
 
     @Test fun theShellAndPagesAreWired() {
@@ -96,7 +97,7 @@ class PanesTest {
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
         // The Dex row draws the open Pokémon itself, in the selection ink.
         assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())
-        for (f in listOf("teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
+        for (f in listOf("teams/TeamsScreen.kt", "meta/UsageTab.kt")) {
             assertTrue(f, "openBesideMark(" in java.io.File("src/main/java/app/pokihelp/feature/$f").readText())
         }
     }

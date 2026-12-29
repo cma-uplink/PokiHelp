@@ -10,11 +10,11 @@ import org.junit.Test
 class WardekoIconsTest {
     @Test fun everyGridIs16By16WithOnlyDesignKeys() = WardekoIcons.grids.forEach { (n, rows) ->
         assertEquals(n, 16, rows.size); rows.forEach { assertEquals(n, 16, it.length) }
-        assertTrue(n, rows.joinToString("").all { it in ".ondgyckp" })
+        assertTrue(n, rows.joinToString("").all { it in ".ondgyckps" })
     }
 
     @Test fun designGridsRegulationAndShiny() {
-        assertEquals(31, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids); assertTrue("mark-shiny" in WardekoIcons.grids)
+        assertEquals(32, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids); assertTrue("mark-shiny" in WardekoIcons.grids)
     }
 
     @Test fun shinyMarkUsesTheDesignPaletteAndOutline() {
@@ -49,8 +49,8 @@ class WardekoIconsTest {
         assertEquals(listOf("(4,12)", "(11,12)"), openOutline(WardekoIcons.grids.getValue("tool-settings")))
     }
 
-    @Test fun everyPaletteHasAllEightKeys() = IconColouring.entries.forEach {
-        assertEquals(setOf('o', 'n', 'd', 'g', 'y', 'c', 'k', 'p'), WardekoIcons.palette(it).keys)
+    @Test fun everyPaletteHasAllNineKeys() = IconColouring.entries.forEach {
+        assertEquals(setOf('o', 'n', 'd', 'g', 'y', 'c', 'k', 'p', 's'), WardekoIcons.palette(it).keys)
     }
 
     @Test fun paletteValuesMatchIconGrids() {
@@ -63,7 +63,7 @@ class WardekoIconsTest {
         assertEquals(Color(0xFFFFF4D8), WardekoIcons.palette(IconColouring.Unlit).getValue('c'))
     }
 
-    @Test fun everyGridIsDistinct() = assertEquals(31, WardekoIcons.grids.values.toSet().size)
+    @Test fun everyGridIsDistinct() = assertEquals(32, WardekoIcons.grids.values.toSet().size)
 
     @Test fun navIconsHaveThreeColouringsAndToolsTwo() {
         val navs = listOf(IconMeaning.Home, IconMeaning.Dex, IconMeaning.Calc, IconMeaning.Teams, IconMeaning.Meta)
@@ -72,8 +72,8 @@ class WardekoIconsTest {
             assertTrue(WardekoIcons.nav(m, true).name.endsWith("-dark")); assertTrue(WardekoIcons.nav(m, false).name.endsWith("-unlit"))
             assertTrue(WardekoIcons.vector(gridFor(m)!!, IconColouring.Light).name.endsWith("-light"))
         }
-        // 31 grids x light and dark, plus the 5 nav icons unlit on each bar
-        assertEquals(31 * 2 + 10, WardekoIcons.all.size)
+        // 32 grids x light and dark, plus the 5 nav icons unlit on each bar
+        assertEquals(32 * 2 + 10, WardekoIcons.all.size)
         assertEquals(WardekoIcons.all.size, WardekoIcons.all.map { it.name }.toSet().size)
     }
 
@@ -81,6 +81,6 @@ class WardekoIconsTest {
 
     @Test fun everyMeaningButTheThreeActionsHasAGrid() {
         assertEquals(setOf(IconMeaning.Add, IconMeaning.Update, IconMeaning.Restore), IconMeaning.entries.filter { gridFor(it) == null }.toSet())
-        assertEquals(31, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
+        assertEquals(32, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
     }
 }

@@ -89,13 +89,13 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
 /**
- * Whether [route] takes the window's whole width instead of [app.pokihelp.core.designsystem.MaxContentWidth]: the list tabs and Home where a
- * page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
+ * Whether [route] takes the window's whole width instead of [app.pokihelp.core.designsystem.MaxContentWidth]: the list tabs, Home, the match log, the
+ * tracker and Settings where a page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
  */
 internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: Dp): Boolean = when {
     route == Routes.POKEMON -> true
     route == Routes.COLLECTION -> widthClass == WidthClass.Expanded
-    else -> (opensBeside(route) || route == Routes.HOME) && mayShowPageBeside(widthClass, windowHeight)
+    else -> (opensBeside(route) || route == Routes.HOME || route == Routes.MATCHES || route == Routes.TRACKER || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
 }
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */

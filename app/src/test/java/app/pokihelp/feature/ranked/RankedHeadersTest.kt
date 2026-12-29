@@ -1,6 +1,5 @@
 package app.pokihelp.feature.ranked
 
-import app.pokihelp.core.data.BattleFormat
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -13,21 +12,15 @@ class RankedHeadersTest {
     private val log = code("MatchLogScreen.kt")
     private val stats = code("MatchStatsScreen.kt")
 
-    @Test fun theStatsHeaderSaysWhatIsCounted() {
-        assertEquals("Overall · Doubles · Rain Balance", statsContext(BattleFormat.DOUBLES, false, "Rain Balance"))
-        assertEquals("Overall · All formats · All teams", statsContext(BattleFormat.DOUBLES, true, null))
-        assertEquals("Overall · Singles · All teams", statsContext(BattleFormat.SINGLES, false, null))
-    }
-
     @Test fun bothScreensShareTheEmptyState() {
-        assertEquals("No matches yet", NO_MATCHES_TITLE); assertEquals("Log a match after you play, or use the battle tracker.", NO_MATCHES_BODY)
+        assertEquals("No matches yet", NO_MATCHES_TITLE); assertEquals("Add one, or track a battle", NO_MATCHES_BODY)
         assertTrue("NO_MATCHES_BODY" in log && "NO_MATCHES_BODY" in stats)
     }
 
     @Test fun theLogAndStatsKeepEveryPart() {
-        for (piece in listOf("All formats", "headerText(", "nearCapText(", "Couldn't read the log. Nothing was changed.", "unreadable, kept as they are", "MatchTeamRow(",
-            "Add match", "Season goals", "Track a battle", "TRACKER_READY", "matchTeamLine(")) assertTrue("MatchLogScreen lost $piece", piece in log)
-        for (piece in listOf("HelpInTopBar(StatsHelp)", "By team", "By team version", "Worst matchups", "Their Pokémon", "My leads", "Their leads", "Small sample",
-            "Shows once you have met a Pokémon at team preview", "WORST_MIN_GAMES", "or more times.", "Versions come from the team's history.")) assertTrue("MatchStatsScreen lost $piece", piece in stats)
+        for (piece in listOf("Couldn't read the log. Nothing was changed.", "unreadable, kept as they are", "nearCapText(", "summaryText(", "Add match", "TRACKER_READY", "AFTER_LOSS", "All teams"))
+            assertTrue("MatchLogScreen lost $piece", piece in log)
+        for (piece in listOf("StatsHelp", "All formats", "By team", "Worst matchups", "My leads", "Their leads", "Small sample", "WORST_MIN_GAMES", "versionStats("))
+            assertTrue("MatchStatsScreen lost $piece", piece in stats)
     }
 }

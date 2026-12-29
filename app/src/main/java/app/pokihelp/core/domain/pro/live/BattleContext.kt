@@ -68,8 +68,8 @@ class Foe(val pos: Int, val mon: TheirMon, val sets: List<FoeSet>, val moves: Li
     val allSpeeds: List<SpeedSet> by lazy(speeds)
 }
 
-/** What [BattleEngine.matchups] and the turn advisor share for one [BattleView]: sides, top sets, their moves and a damage cache. */
-class BattleContext(val data: GameData, val view: BattleView) {
+/** What [BattleEngine.matchups] and the turn advisor share for one [BattleView]: sides, top sets, their moves and a damage cache. [crit]: every hit is a critical one. */
+class BattleContext(val data: GameData, val view: BattleView, private val crit: Boolean = false) {
     val field = view.field
     val me: List<Me?> = view.mine.mapIndexed { i, m -> m?.let { meOf(i, it) } }
     val foes: List<Foe?> = view.theirs.mapIndexed { j, t -> t?.let { foeOf(j, it) } }
@@ -156,7 +156,7 @@ class BattleContext(val data: GameData, val view: BattleView) {
     private fun damage(attacker: Side, move: Move, defender: Side, mineDefends: Boolean, spread: Boolean): MoveDamage =
         cache.getOrPut(DamageKey(attacker, move.id, defender, mineDefends, spread)) {
             val guarded = defender.copy(allyAbility = guardOf(attacker, defender, mineDefends))
-            damageOf(data, CalcInputs(attacker.copy(moveId = move.id), guarded, fieldFor(field, mineDefends, spreadMultiple = spread)))
+            damageOf(data, CalcInputs(attacker.copy(moveId = move.id), guarded, fieldFor(field, mineDefends, crit, spreadMultiple = spread)))
         }
 
     /**

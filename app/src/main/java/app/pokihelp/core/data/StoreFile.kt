@@ -20,6 +20,14 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlin.properties.ReadOnlyProperty
+import kotlin.reflect.KProperty
+
+/** Where the copies of damaged files are kept. */
+fun damagedDir(context: Context) = File(context.filesDir, "damaged")
 
 /**
  * The file behind one store of user data, for when it is damaged: the store then shows an error and saves nothing, so the
@@ -27,7 +35,7 @@ import java.nio.file.StandardCopyOption
  * with the time in its name; the newest [COPIES_KEPT] of this store are kept.
  */
 class StoreFile(private val file: File, private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
-    constructor(context: Context, name: String) : this(context.preferencesDataStoreFile(name), File(context.filesDir, "damaged"))
+    constructor(context: Context, name: String) : this(context.preferencesDataStoreFile(name), damagedDir(context))
 
     private val reads = MutableStateFlow(0)
 
@@ -52,7 +60,7 @@ class StoreFile(private val file: File, private val dir: File, private val now: 
             try {
                 val now = try { store.data.first() } catch (e: CorruptionException) { null }
                 if (now == null || !readable(now[key])) {
-                    copyAside()
+                    keepCopy()
                     if (now != null) store.edit { it.remove(key) } else if (!file.delete()) return@withContext false
                 }
                 reads.update { it + 1 }
@@ -62,8 +70,9 @@ class StoreFile(private val file: File, private val dir: File, private val now: 
             }
         }
 
-    /** Through a temp file, so a kill halfway never costs a copy; an older copy is never overwritten. */
-    private fun copyAside() {
+    /** Through a temp file, so a kill halfway never costs a copy; an older copy is never overwritten. Throws when there is no copy. */
+    @Throws(IOException::class)
+    fun keepCopy() {
         dir.mkdirs()
         var t = now()
         while (File(dir, "${file.name}-$t.copy").exists()) t++
@@ -81,5 +90,20 @@ class StoreFile(private val file: File, private val dir: File, private val now: 
     private companion object {
         const val COPIES_KEPT = 3
         const val KEEP_LOST_MS = 30L * 24 * 60 * 60 * 1000
+    }
+}
+
+/** A damaged file starts over empty, but only after [file] kept a copy of it: without the copy the read fails and nothing is replaced. */
+internal fun emptyAfterCopy(file: StoreFile) = ReplaceFileCorruptionHandler { file.keepCopy(); emptyPreferences() }
+
+/**
+ * A store the app can do without (team versions, drill scores): a damaged file starts over by itself instead of failing every read
+ * and write, and its copy goes where Start fresh keeps the others. Otherwise the same as `preferencesDataStore`.
+ */
+fun startsOverWhenDamaged(name: String): ReadOnlyProperty<Context, DataStore<Preferences>> = object : ReadOnlyProperty<Context, DataStore<Preferences>> {
+    @Volatile private var store: DataStore<Preferences>? = null
+
+    override fun getValue(thisRef: Context, property: KProperty<*>): DataStore<Preferences> = store ?: synchronized(this) {
+        store ?: thisRef.applicationContext.let { app -> PreferenceDataStoreFactory.create(emptyAfterCopy(StoreFile(app, name))) { app.preferencesDataStoreFile(name) } }.also { store = it }
     }
 }

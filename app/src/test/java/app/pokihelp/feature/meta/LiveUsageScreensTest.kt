@@ -102,8 +102,12 @@ class LiveUsageScreensTest {
     @Test fun liveHeaderShowsTheVerbatimCredit() {
         assertEquals(LiveSourceLines("Battle data provided by Pokémon Champions Battle Data", "Doubles · updated 22 Dec 2026"), liveHeaderLines("2026-12-22", doubles = true))
         assertEquals("Singles · updated 22 Dec 2026", liveHeaderLines("2026-12-22", doubles = false).detail)
-        // No short form: the Meta tab's closed header is the credit itself, wrapped.
-        assertFalse("liveSourceShorts" in src("feature/meta/MetaLogic.kt") || "liveSourceShorts" in src("feature/meta/MetaScreen.kt"))
+        // The Meta tab's source line is short on screen; TalkBack hears the whole credit, and the sheet behind it names and links the source.
+        val words = liveWords("2026-12-22")
+        assertEquals("Battle data · updated 22 Dec 2026", words.text)
+        assertEquals("$BATTLE_DATA_CREDIT, updated 22 Dec 2026", words.spoken)
+        val info = liveInfo("2026-12-22", doubles = true, since = null)
+        assertEquals(BATTLE_DATA_NAME to BATTLE_DATA_SITE, info.source to info.url)
     }
 
     /** The credit's caption face (Roboto Medium 12sp) on the phone; the closed header gives it the whole content width. */
@@ -140,10 +144,11 @@ class LiveUsageScreensTest {
         assertTrue(lines(l.credit, 299f, 1.3f) <= 2)
     }
 
-    @Test fun movingTabsWithLiveRanksOnlySaysTheMonthlyNumbersAreMissing() {
+    @Test fun tabsWithLiveRanksOnlySayWhatIsMissing() {
         val liveOnly = buildMetaState(data, null, null, doubles = true, shown = live)
         assertEquals(MetaBody.USAGE, metaBody(liveOnly, 0))
-        assertEquals(MetaBody.NO_MONTHLY, metaBody(liveOnly, 1))
+        assertEquals(MetaBody.MOVERS, metaBody(liveOnly, 1)) // "Not enough days yet"
+        assertTrue(moversTooEarly(liveOnly))
         assertEquals(MetaBody.NO_MONTHLY, metaBody(liveOnly, 3))
         assertEquals(MetaBody.TEAMS, metaBody(liveOnly, 2))
         val nothing = buildMetaState(data, null, null, doubles = true)
@@ -164,7 +169,7 @@ class LiveUsageScreensTest {
         // Check now under live ranks also asks for them again, within Task 1's limits.
         val refreshed = mutableListOf<Boolean>()
         val vm = MetaViewModel(
-            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
             { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = { flowOf(live) }, refreshLive = { refreshed += it; true },
         )
@@ -295,7 +300,7 @@ class LiveUsageScreensTest {
         ).apply { load() }
         assertFalse(r.refreshLive(true)) // offline first launch: Smogon shows, and the 1h back-off starts
         val vm = MetaViewModel(
-            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
             { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = r::shownUsage, refreshLive = r::refreshLive,
         )
@@ -349,7 +354,7 @@ class LiveUsageScreensTest {
         suspend fun visit(vararg steps: BestUsage): WatchUi.Ready {
             val best = MutableStateFlow(steps.first())
             val vm = MetaViewModel(
-                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), emptyFlow(),
+                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), { emptyFlow() },
                 { UpdateResult.UP_TO_DATE }, { true }, { }, { store[it] }, { k, v -> store[k] = v }, { "id" }, work = Dispatchers.Unconfined,
                 watchUsage = { best },
             )

@@ -15,7 +15,7 @@ class CompactFiltersScanTest {
 
     @Test fun everyOptionPanelUsesCompactRows() {
         for (p in listOf(
-            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerSheets.kt", "feature/board/BoardScreen.kt",
+            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerLog.kt", "feature/board/BoardScreen.kt",
         )) assertTrue(p, "CompactFilterRow(" in src(p))
         // The Dex and a Pokémon's moves share the one filter sheet of design 0.51.
         assertTrue("MoveFilterSheet(" in src("feature/dex/DexScreen.kt") && "MoveFilterSheet(" in src("feature/dex/DetailMoves.kt"))
@@ -43,7 +43,7 @@ class CompactFiltersScanTest {
         assertTrue("OptionsDialog(" in row)
         assertFalse("ModalBottomSheet" in File("src/main/java/app/pokihelp/core/designsystem/components/OptionsDialog.kt").readText())
         for (p in listOf(
-            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerSheets.kt", "feature/board/BoardScreen.kt",
+            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerLog.kt", "feature/board/BoardScreen.kt",
             "feature/dex/DexScreen.kt", "feature/teams/page/SpeedTab.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertFalse(p, "horizontalScroll" in src(p))
         // The Damage tab's sprite rows still scroll; its conditions are a filter row.

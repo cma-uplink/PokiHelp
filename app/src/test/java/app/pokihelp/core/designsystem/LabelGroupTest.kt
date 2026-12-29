@@ -64,7 +64,7 @@ class LabelGroupTest {
         assertTrue("LabelGroup(pixel = false)" in read("feature/teams/page/AbilityChooser.kt")) // wave 4: the ability chips moved there
         for (p in listOf(
             "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/TeamDataUi.kt",
-            "feature/tracker/TrackerSheets.kt", "feature/teams/page/MovePicker.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
+            "feature/tracker/TrackerLog.kt", "feature/teams/page/MovePicker.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertTrue(p, "LabelGroup(" in read(p))
     }
 

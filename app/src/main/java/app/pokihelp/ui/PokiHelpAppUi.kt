@@ -4,6 +4,7 @@ import app.pokihelp.core.designsystem.components.TopBarEnd
 import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.feature.teams.page.TeamSlotRequest
 import app.pokihelp.feature.dex.AddedToTeam
+import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -175,7 +176,6 @@ import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.collection.BulkAddScreen
 import app.pokihelp.feature.collection.CollectionScreen
 import app.pokihelp.feature.collection.OwnedBuildScreen
-import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
 import app.pokihelp.feature.datastatus.DataStatusScreen
 import app.pokihelp.feature.datastatus.LocalOpenDataStatus
 import app.pokihelp.feature.dex.AbilityPage
@@ -195,7 +195,7 @@ import app.pokihelp.feature.firstrun.FirstRunTourHost
 import app.pokihelp.feature.firstrun.FirstRunViewScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.detailSamples
-import app.pokihelp.feature.firstrun.firstRunStep
+import app.pokihelp.feature.firstrun.firstRunSteps
 import app.pokihelp.feature.firstrun.isUpgrade
 import app.pokihelp.feature.firstrun.shouldHandleExternalNav
 import app.pokihelp.feature.firstrun.stepAfter
@@ -255,11 +255,16 @@ import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.RowScope
+import app.pokihelp.feature.backup.BackupHost
+import app.pokihelp.feature.settings.CreditsScreen
+import app.pokihelp.feature.settings.DontSuggestScreen
+import app.pokihelp.feature.settings.LastCrashScreen
+import app.pokihelp.feature.settings.SettingsDetail
 
 /**
  * A handoff into a tab (Open in calc, Open teams...) pushes the tab on top when it starts from a pushed sub-screen, so Back returns there.
@@ -287,6 +292,16 @@ fun pushedTabCopiesOnTop(stackRoutes: List<String>, tabRoutes: Set<String>): Int
 fun isPushedTabCopy(top: String?, below: String?, tabRoutes: Set<String>): Boolean =
     top != null && below != null && top in tabRoutes && below != Routes.HOME
 
+/** The page of its own a settings row opens on a phone. */
+internal fun settingsRoute(page: SettingsDetail): String = when (page) {
+    SettingsDetail.DontSuggest -> Routes.DONT_SUGGEST
+    SettingsDetail.DataStatus -> Routes.DATA_STATUS
+    SettingsDetail.LastCrash -> Routes.LAST_CRASH
+    SettingsDetail.Terms -> Routes.TERMS
+    SettingsDetail.Privacy -> Routes.PRIVACY
+    SettingsDetail.Credits -> Routes.CREDITS
+}
+
 object Routes {
     const val HOME = "home"
     const val DEX = "dex"
@@ -300,6 +315,11 @@ object Routes {
     const val TERMS = "terms"
     const val PRIVACY = "privacy"
     const val DATA_STATUS = "datastatus"
+    const val DONT_SUGGEST = "dontsuggest"
+    const val LAST_CRASH = "lastcrash"
+    const val CREDITS = "credits"
+    /** The settings pages draw their own top bar. */
+    val SETTINGS_PAGES = setOf(SETTINGS, TERMS, PRIVACY, DATA_STATUS, DONT_SUGGEST, LAST_CRASH, CREDITS)
     const val SPEED = "speed"
     const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
@@ -350,8 +370,9 @@ object Routes {
 
     // Pro tools (pro spec 4.4). Ids are URL-safe.
     const val PRO = "pro"
-    const val TOURNAMENT = "tournament/{id}"
-    fun tournament(id: String) = "tournament/$id"
+    const val TOURNAMENT = "tournament/{id}?team={team}"
+    /** [team]: the place in the tournament's list of the team that stands open; null opens the first one. */
+    fun tournament(id: String, team: Int? = null) = query("tournament/$id", "team" to team?.toString())
     const val OPTIMIZER = "optimizer?team={team}&slot={slot}"
     fun optimizer(team: String? = null, slot: Int? = null) = query("optimizer", "team" to team, "slot" to slot?.toString())
     const val MASS_CALC = "masscalc?team={team}&slot={slot}"
@@ -453,7 +474,7 @@ fun PokiHelpAppUi(
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = true) } /* every launch asks update.json (one small file), so a new release shows at once */) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container.sprites::stop, container::syncNotifyJobs, container::resetAlertState) }
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container::downloadPictures, container::stopPictures, container::syncNotifyJobs, container::resetAlertState) }
         },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
@@ -465,8 +486,9 @@ fun PokiHelpAppUi(
         if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
         // The 0.18 Showdown name has no setting left to clear it. Its own job: a write must not hold the splash on every launch.
         launch { prefs.dropRetiredKeys() }
-        combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
+        firstRunSteps(prefs).collect { value = it }
     }
+    val settingsUnreadable by prefs.unreadable.collectAsStateWithLifecycle(true)
     val nav = rememberNavController()
     val currentEntry = nav.currentBackStackEntryAsState().value
     val route = currentEntry?.destination?.route ?: Routes.HOME
@@ -635,9 +657,22 @@ fun PokiHelpAppUi(
         list = list,
     )
 
+    // Through the back dispatcher, so a page's own BackHandler sees the arrow too.
+    val pageBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val goBack: () -> Unit = { pageBack?.onBackPressed() ?: nav.popBackStack() }
+    /** A settings page: pushed on a phone, or beside the settings list on a tablet. */
+    @Composable fun settingsPage(page: SettingsDetail, onBack: () -> Unit) = when (page) {
+        SettingsDetail.DontSuggest -> DontSuggestScreen(data, onBack)
+        SettingsDetail.DataStatus -> DataStatusScreen(data, onBack)
+        SettingsDetail.LastCrash -> { val say = { m: String -> scope.launch { snackbar.showSnackbar(m) }; Unit }; LastCrashScreen(rememberIssueOpener(say), say, onBack) }
+        SettingsDetail.Terms -> LegalScreen(LegalPage.Terms, onBack)
+        SettingsDetail.Privacy -> LegalScreen(LegalPage.Privacy, onBack)
+        SettingsDetail.Credits -> CreditsScreen(onBack)
+    }
+
     val topBarHelp = remember { TopBarHelp() }
     val barHidden = remember { BottomBarHidden() }
-    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) }
+    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) { nav.navigate(Routes.DONT_SUGGEST) { launchSingleTop = true } } }
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
@@ -658,6 +693,7 @@ fun PokiHelpAppUi(
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             DontSuggestHost(dontSuggest, blocks)
+            if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             val bar = !firstRun && showsTabs(route) && barHidden.by == 0
@@ -679,7 +715,7 @@ fun PokiHelpAppUi(
                 ) {
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
-                // a page beside its list (item 12), and Home and My Pokémon their two panes, so they take the whole width.
+                // a page beside its list (item 12), and Home, My Pokémon and others their two panes, so they take the whole width.
                 modifier = if (fillsWindow(route, widthClass, LocalWindowHeight.current)) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
@@ -703,12 +739,8 @@ fun PokiHelpAppUi(
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
                         regulationDates = remember(regulationFile, data?.regulation) { regulationFile?.regulations?.firstOrNull { it.name == data?.regulation }?.let { regulationDates(it.start, it.end) } },
-                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && route != Routes.OWNED_BUILD) { // these draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && !drawsOwnBar(route)) { // these draw their own bar
                         val subTitle = when (route) {
-                            Routes.SETTINGS -> "Settings"
-                            Routes.TERMS -> "Terms"
-                            Routes.PRIVACY -> "Privacy"
-                            Routes.DATA_STATUS -> DATA_STATUS_TITLE
                             Routes.SPEED -> "Stat tiers"
                             Routes.COUNTERS -> "Counters"
                             Routes.TYPE_CHART -> "Type chart"
@@ -726,7 +758,7 @@ fun PokiHelpAppUi(
                             Routes.TEAM_HISTORY -> "History"
                             Routes.TEAM_DIFF -> "Compare versions"
                             Routes.PRO -> "All tools"
-                            Routes.TOURNAMENT -> "Tournament"
+                            Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
                             Routes.OPTIMIZER -> "Spread optimizer"
                             Routes.MASS_CALC -> "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
@@ -744,7 +776,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> topBarTitle.current ?: "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, topBarHelp.current, topBarEnd.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, topBarHelp.current, actions = { topBarEnd.current?.invoke() }) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -853,7 +885,7 @@ fun PokiHelpAppUi(
                                 val d = data
                                 if (META_READY && d != null) PokemonBeside("meta", entry, d) { openPokemon ->
                                     MetaScreen(
-                                        d, onOpenPokemon = openPokemon, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
+                                        d, onOpenPokemon = openPokemon, onOpenTournament = { id, team -> open(entry, Routes.tournament(id, team)) },
                                         onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
                                         onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
                                         scrollToTop = remember(reselects) { reselects.of(Routes.META) }, moversAsked = moversAsked,
@@ -862,13 +894,12 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.SETTINGS) { entry -> Dissolving {
                                 SettingsScreen(
-                                    settingsVm, data, onOpenTerms = { open(entry, Routes.TERMS) }, onOpenPrivacy = { open(entry, Routes.PRIVACY) },
+                                    settingsVm, data, onBack = goBack, onOpen = { open(entry, settingsRoute(it)) },
                                     onOpenUpdate = updateRequests::show, onAppCheckAsked = { updateRequests.checkAsked = true },
+                                    detail = { page, close -> settingsPage(page, close) },
                                 )
                             } }
-                            composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
-                            composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
-                            composable(Routes.DATA_STATUS) { Dissolving { DataStatusScreen(data) } }
+                            SettingsDetail.entries.forEach { page -> composable(settingsRoute(page)) { Dissolving { settingsPage(page, goBack) } } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
@@ -990,8 +1021,13 @@ fun PokiHelpAppUi(
                             composable(Routes.PRO) { entry -> Dissolving {
                                 data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.TOURNAMENT, arguments = listOf(str("id"))) { entry -> Dissolving {
-                                data?.let { TournamentScreen(it, entry.arg("id").orEmpty(), onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            composable(Routes.TOURNAMENT, arguments = listOf(str("id"), optional("team"))) { entry -> Dissolving {
+                                data?.let {
+                                    TournamentScreen(
+                                        it, entry.arg("id").orEmpty(), entry.arg("team")?.toIntOrNull(), onOpenTeam = { id -> open(entry, Routes.team(id)) },
+                                        onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
+                                    )
+                                } ?: LoadingSkeleton()
                             } }
                             composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
@@ -1007,36 +1043,37 @@ fun PokiHelpAppUi(
                                     TrackerScreen(
                                         it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
                                         onOpenMatch = { id -> open(entry, Routes.match(id)) }, onSwitchTool = { r -> goTool(entry, r) },
+                                        onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onOpenMatchLog = { open(entry, Routes.matches()) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
+                            // Deleted at once, with Undo on the shell's snackbar: it shows over the match log.
+                            fun matchDeleted(rec: MatchRecord, at: Int) {
+                                scope.launch {
+                                    val r = snackbar.showSnackbar("Match deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                                    if (r == SnackbarResult.ActionPerformed && !container.matches.update { l -> restoredMatches(l, rec, at) }) snackbar.showSnackbar("Couldn't bring the match back.")
+                                }
+                            }
                             composable(Routes.MATCHES, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let {
                                     val team = entry.arg("team")
                                     MatchLogScreen(
                                         it, team, onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenStats = { t -> open(entry, Routes.matchStats(t)) },
                                         onOpenSeasons = { open(entry, Routes.SEASONS) }, onTrack = { open(entry, Routes.tracker(team)) },
+                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onDeleted = ::matchDeleted,
                                     )
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MATCH_EDIT, arguments = listOf(str("id"))) { entry -> Dissolving {
                                 data?.let {
-                                    MatchEditScreen(it, entry.arg("id").orEmpty(), onDone = dropUnlessResumed { nav.popBackStack() }, onDeleted = { rec, at ->
-                                        // Item 32: deleted at once, with Undo on the shell's snackbar (it shows over the match log).
-                                        scope.launch {
-                                            val r = snackbar.showSnackbar("Match deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                                            if (r == SnackbarResult.ActionPerformed && !container.matches.update { l -> restoredMatches(l, rec, at) }) {
-                                                snackbar.showSnackbar("Couldn't bring the match back.")
-                                            }
-                                        }
-                                    })
+                                    MatchEditScreen(it, entry.arg("id").orEmpty(), onDone = dropUnlessResumed { nav.popBackStack() }, onDeleted = ::matchDeleted)
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MATCH_STATS, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let { MatchStatsScreen(it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.SEASONS) { entry -> Dissolving {
-                                data?.let { SeasonsScreen(it, onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
+                                data?.let { SeasonsScreen(onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.DRILLS, arguments = listOf(optional("mode"))) { entry -> Dissolving {
                                 data?.let { DrillsScreen(it, entry.arg("mode")) } ?: LoadingSkeleton()
@@ -1064,7 +1101,7 @@ fun PokiHelpAppUi(
                                 FirstRunStep.PICTURES -> FirstRunPicturesScreen(
                                     OFFLINE_PICTURES_APPROX_MB,
                                     // Offered first, so the answer is kept even if starting the download fails.
-                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.sprites.downloadNow() } },
+                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.downloadPictures() } },
                                     onLater = { scope.launch { prefs.setPicturesOffered() } }, onBack = { backTo = stepBefore(at) },
                                 )
                                 else -> Unit
@@ -1088,9 +1125,11 @@ fun PokiHelpAppUi(
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && (whatsNewOpen || newerNotes != null)) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue, newerNotes) { whatsNewOpen = false; newerNotes = null }
-            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost(openIssue) { crashNotice = it } // once after a crash: Report bug or Not now
+            // Once after a crash: Report bug opens the log's page, or Not now.
+            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
-            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
+            // Not while the settings can't be read: the tour looks unseen then, and closing it could not be saved.
+            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE && !settingsUnreadable, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
                 // Check gaps is shown on a real team when there is one with enough members; everything else from Home.
                 scope.launch {
                     val team = if (spot == TourSpot.CheckGaps) container.teams.teams.first().teams.firstOrNull { checkGapsShown(it.slots) }?.id else null
@@ -1101,6 +1140,9 @@ fun PokiHelpAppUi(
         }
     }
 }
+
+/** Pushed pages that draw their own top bar. */
+internal fun drawsOwnBar(route: String?): Boolean = route in Routes.SETTINGS_PAGES || route in setOf(Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS, Routes.OWNED_BUILD)
 
 /** Keeps the notes of a newer version over a rotation, as the changelog text they came from. */
 private val ReleaseSaver = Saver<Release?, List<String>>(
@@ -1309,8 +1351,8 @@ private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: Remove
 }
 
 @Composable
-internal fun SubTopBar(title: String, help: HelpTopic?, end: (@Composable () -> Unit)? = null, onBack: () -> Unit) {
-    PixelTopAppBar(title, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }, actions = { end?.invoke() })
+internal fun SubTopBar(title: String, help: HelpTopic?, actions: @Composable RowScope.() -> Unit = {}, onBack: () -> Unit) {
+    PixelTopAppBar(title, help = help, actions = actions, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

@@ -38,7 +38,7 @@ internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boole
             if (rail) PixelNavigationRail(NAV, 1, {})
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                 Column(if (fillsWindow(route, LocalWidthClass.current, Dp.Infinity)) Modifier else Modifier.widthIn(max = MaxContentWidth)) {
-                    if (bar) SubTopBar(title ?: own.current.orEmpty(), help.current, end.current) {}
+                    if (bar) SubTopBar(title ?: own.current.orEmpty(), help.current, actions = { end.current?.invoke() }) {}
                     Box(Modifier.weight(1f)) { content() }
                     if (tabs && !rail) BottomBar(BarTab.Dex)
                 }
