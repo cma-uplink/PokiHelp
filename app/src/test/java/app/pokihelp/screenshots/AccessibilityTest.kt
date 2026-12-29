@@ -1,5 +1,7 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.core.designsystem.PokiDarkColors
+import androidx.compose.ui.graphics.toArgb
 import java.time.ZoneId
 import java.time.LocalDate
 import app.pokihelp.feature.ranked.RatingPoint
@@ -83,11 +85,13 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w360dp-h1600dp-xhdpi")
 @OptIn(ExperimentalRoborazziApi::class)
 class AccessibilityTest(look: Look) : ScreenshotTest(look) {
-    private fun check(content: @Composable () -> Unit) {
+    private val darkEdge = PokiDarkColors.outline.toArgb()
+
+    private fun check(rows: Int = 48, fields: Boolean = false, content: @Composable () -> Unit) {
         show(content)
         compose.onRoot().checkRoboAccessibility(
             RoborazziATFAccessibilityCheckOptions(
-                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings),
+                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings(rows, fields)),
                 RoborazziATFAccessibilityChecker.CheckLevel.Warning,
             ),
         )
@@ -96,13 +100,17 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     /**
      * Not findings: text partly scrolled out under a fading edge (ATF marks it itself; the fade is the measured colour), and the
      * Pokémon page's "Moves" tab beside its Usage tab's "Moves" section heading, the same word for the same thing on purpose.
+     * [fields]: in the dark a text field's edge has more pixels than its short text, so ATF reads the edge's colour as the text's ([darkEdge]).
+     * [rows]: the least height in dp of rows the board stacks closer than 48dp. Each takes 48dp, but the next one covers the rest.
      */
-    private val notFindings = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
+    private fun notFindings(rows: Int, fields: Boolean) = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
         override fun describeTo(description: Description) { description.appendText("text against a scrolling edge, or the Moves tab and heading") }
         override fun matchesSafely(item: AccessibilityViewCheckResult): Boolean {
             val m = item.metadata ?: return false
             return m.getBoolean("KEY_IS_AGAINST_SCROLLABLE_EDGE", false) ||
-                (item.accessibilityHierarchyCheck.simpleName == "DuplicateSpeakableTextCheck" && m.getString("KEY_SPEAKABLE_TEXT", "") == "Moves")
+                (item.accessibilityHierarchyCheck.simpleName == "DuplicateSpeakableTextCheck" && m.getString("KEY_SPEAKABLE_TEXT", "") == "Moves") ||
+                (fields && item.accessibilityHierarchyCheck.simpleName == "TextContrastCheck" && m.getInt("KEY_FOREGROUND_COLOR", 0) == darkEdge) ||
+                (item.accessibilityHierarchyCheck.simpleName == "TouchTargetSizeCheck" && m.getInt("KEY_HEIGHT", 0) in rows..47 && m.getInt("KEY_WIDTH", 0) >= 48)
         }
     }
 
@@ -143,7 +151,7 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun trackerPreview() = check {
         Column { PreviewPage(TrackerSample.data, TrackerSample.read(TrackerSample.battle.session.copy(stage = TrackerStage.PREVIEW)), PlanState(null, null), TrackerSample.usage, 2, PreviewCalls()) }
     }
-    @Test fun trackerBattle() = check { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
+    @Test fun trackerBattle() = check(rows = 40) { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
     @Test fun matchLog() = check {
         val m = TrackerSample.record
         MatchLogContent(
@@ -151,7 +159,7 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
             LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), emptyMap(), {}, {}, {}, {}, {}, {}, {}, onFix = {}, onDelete = {},
         )
     }
-    @Test fun matchEdit() = check {
+    @Test fun matchEdit() = check(fields = true) {
         MatchEditContent(TrackerSample.data, TrackerSample.record, listOf(TrackerSample.TEAM), existing = true, resultChosen = true, {}, {}, {}, {}, today = LocalDate.of(2026, 12, 28))
     }
     @Test fun seasons() = check {

@@ -606,6 +606,7 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 - Limits stay: 3,000 matches; a win rate goal counts from 20 matches; weather and terrain 5 turns, Tailwind 4, screens 5.
 - Defense, Sp. Atk and Sp. Def stages are logged and shown; the live numbers do not count them (no change to the calculations).
 - The tracker has no mascot on the boards, so its lines and moments are no longer used by the app. The shared mascot code and its tests stay.
+- The live calc rows are 40dp apart as on K3. Each row asks for a 48dp target, but the next row covers 8dp of it, so the reachable height is 40dp. The accessibility test allows this for the battle page only.
 - The bottom bar under the R pages and its absence in the tracker are the shell's (batch 1).
 - The board tests are `boards/TrackerBoardsTest.kt` and `boards/RankedBoardsTest.kt`; their sample is a real battle, so numbers and orders differ from the boards.
 
