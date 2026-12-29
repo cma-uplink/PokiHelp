@@ -228,7 +228,7 @@ private fun <T> rememberFound(none: T, brain: DefaultTeamBrain?, slots: List<Tea
 @Composable
 internal fun TwoPanes(left: @Composable () -> Unit, right: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
     val pane: @Composable RowScope.(@Composable () -> Unit) -> Unit = { content ->
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = WIDE_PAGE_PAD).padding(top = Spacing.sm, bottom = Spacing.lg)) { content() }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = WIDE_PAGE_PAD).padding(top = Spacing.sm, bottom = Spacing.lg)) { content() } // bounded: the page gives both panes its height
     }
     pane(left)
     PixelVerticalDivider()

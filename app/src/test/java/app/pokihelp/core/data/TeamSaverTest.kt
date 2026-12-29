@@ -30,7 +30,7 @@ class TeamSaverTest {
         assertTrue(saver.failing.value.isEmpty())
     }
 
-    @Test fun tryAgainSavesAtOnceInsteadOfAfterTheWait() = runBlocking {
+    @Test fun tryAgainSavesAtOnceInsteadOfAfterTheWait(): Unit = runBlocking {
         val flaky = FlakyStore()
         val store = TeamsStore(flaky)
         store.update { listOf(Team("a", "v0")) }

@@ -435,7 +435,7 @@ private fun JobCell(job: Job, team: Int, modifier: Modifier, onOpen: () -> Unit)
     val t = MaterialTheme.pokiType
     val tone = jobTone(job.status)
     Column(
-        modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = if (job.status == JobStatus.DONE) "Show who" else "Show what helps", onClick = onOpen),
+        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = if (job.status == JobStatus.DONE) "Show who" else "Show what helps", onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
     ) {
         Text(job.kind.label, style = t.label, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -251,7 +251,7 @@ private fun SpeedRowView(r: SpeedRow, onOpen: (() -> Unit)?, open: Boolean = fal
     val species = r.line.species
     val words = speedRowSpoken(r)
     Row(
-        Modifier.fillMaxWidth().drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (onOpen != null) 48.dp else 44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .clearAndSetSemantics {
                 contentDescription = words
                 if (onOpen != null) { role = Role.Button; stateDescription = if (open) "Open" else "Closed"; onClick(if (open) "Close" else "Show its stats") { onOpen(); true } }

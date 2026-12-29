@@ -348,7 +348,7 @@ Not checked
 | T2a | T2a-team-header-small | feature/teams/page/TeamPage.kt, feature/teams/page/TeamCards.kt | change | Only data differs. | yes |
 | T2b | T2b-team-header-drag | feature/teams/page/TeamCards.kt | restyle | Only data differs. | yes |
 | T2c | T2c-team-header-save-failed | feature/teams/page/TeamPage.kt | change | Only data differs. | yes |
-| T3 | T3-summary | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/page/LearnRow.kt, feature/teams/page/SetCheckCard.kt | change | Weather and Terrain are one row and there is no "Fairy cover": the score has no such part. The sources stay at the end. | yes |
+| T3 | T3-summary | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, feature/teams/page/LearnRow.kt, feature/teams/page/SetCheckCard.kt | change | Weather and Terrain are one row and there is no "Fairy cover": the score has no such part. The cells of What your team brings are 48dp high, 40 on the board, for the touch target. The sources stay at the end. | yes |
 | T3 | T3-summary-font-1.3 | feature/teams/page/TeamTabs.kt, feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt | change | As T3; the tab row is 56dp at large text, as everywhere. | yes |
 | T3 | T3-summary-tablet | feature/teams/page/SummaryTab.kt, feature/teams/page/SummaryPart.kt, ui/Panes.kt | new | As T3; the app's own plan texts are longer, so the right pane scrolls. | yes |
 | T3a | T3a-summary-game-plan | feature/teams/page/GamePlanSection.kt, feature/teams/page/SummaryTab.kt | change | The engine's texts are longer than the samples; Draws in and Keeps home count the top teams that have it. | yes |
@@ -372,7 +372,7 @@ Not checked
 | T7b | T7b-fix-found | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/WorstMatchups.kt | needs logic | One line more: "Beats" and the foe's name. | yes |
 | T7c | T7c-fix-none | feature/teams/page/MatchupFixSheet.kt | change | Only data differs. | yes |
 | T7d | T7d-fix-timeout | feature/teams/page/MatchupFixSheet.kt | restyle | Only data differs. The failed state has no board and looks like this one. | yes |
-| T8 | T8-speed | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt, feature/teams/page/SpeedLineChart.kt | needs logic | Rows are under 1dp taller. | yes |
+| T8 | T8-speed | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt, feature/teams/page/SpeedLineChart.kt | needs logic | Rows of your own Pokémon are 48dp high for the touch target, 44 on the board. | yes |
 | T8a | T8a-speed-conditions | feature/teams/page/SpeedTab.kt, feature/teams/page/SpeedPart.kt | needs logic | More rows: terrain, who to check against and the turn 1 notes. | yes |
 | T8b | T8b-speed-full | feature/teams/page/SpeedLineSheet.kt | change | Only data differs. | yes |
 | T8c | T8c-speed-tapped | feature/teams/page/SpeedLineChart.kt, feature/teams/page/SpeedLineSheet.kt | change | Only data differs. | yes |
@@ -398,6 +398,7 @@ Differences on several boards
 - Numbers, names, sprites and items are the app's own. The app writes straight apostrophes.
 - The title of a team page starts 8dp further right than on the boards, as on every sub page of the shell.
 - At large text the tab row is 56dp high, as in the other batches.
+- What can be tapped is 48dp high where the board draws rows of 40 or 44dp right under each other: a smaller row leaves a smaller target.
 - Menus use the icon the app already has for a function.
 - Types count as open, resisted and hit hard by the app's own rules, so the colours can differ from a board with the same numbers.
 

@@ -13,7 +13,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Spacing
@@ -75,15 +78,20 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
         TeamSlot("terrakion", "justified", "lifeorb", Nature.BRAVE, Stats(32, 32, 2, 0, 0, 0), listOf("earthquake", "rockslide", "closecombat", "protect")),
     ) + f.rain.take(4)
 
-    private fun plan(slots: List<TeamSlot>, extras: PlanExtras = PlanExtras()) = board {
-        Part {
-            GamePlanBlock(gamePlan(f.brain, slots), winPlans(f.data, slots, true), false, PlanExtras(combosOf(f.brain, f.brain.membersOf(slots)).take(1), invites(f.brain, slots), extras.orders), null, startOpen = true)
-            PixelDivider()
+    private fun plan(slots: List<TeamSlot>, extras: PlanExtras = PlanExtras(), atEnd: Boolean = false) {
+        show {
+            Part {
+                GamePlanBlock(gamePlan(f.brain, slots), winPlans(f.data, slots, true), false, PlanExtras(combosOf(f.brain, f.brain.membersOf(slots)).take(1), invites(f.brain, slots), extras.orders), null, startOpen = true)
+                PixelDivider()
+            }
         }
+        // The app's plan is longer than the sample one: the picture shows its last rows, with the foes it draws in and the tie.
+        if (atEnd) compose.onNode(hasScrollAction()).performTouchInput { repeat(6) { swipeUp() } }
+        save()
     }
     @Test @Board("T3a-summary-game-plan") fun gamePlanOpen() = plan(f.rain)
     @Test @Board("T3e-summary-game-plan-warning") fun gamePlanWarning() = plan(
-        slowTeam, PlanExtras(orders = ownOrder(f.brain, slowTeam).ifEmpty { listOf(OwnOrder(0, 1, "Farigiraf and Terrakion tie at 73", "", OrderFix(0, slowTeam[0], "1 Speed point less on Farigiraf makes it move first under Trick Room", null))) }),
+        slowTeam, PlanExtras(orders = ownOrder(f.brain, slowTeam).ifEmpty { listOf(OwnOrder(0, 1, "Farigiraf and Terrakion tie at 73", "", OrderFix(0, slowTeam[0], "1 Speed point less on Farigiraf makes it move first under Trick Room", null))) }), atEnd = true,
     )
     @Test @Board("T3b-summary-not-complete") fun notComplete() = board { TeamPageBoard(slots = f.four, analysis = f.analysis(f.four), name = "Sand Rush", bars = false) }
     @Test @Board("T3c-summary-calculating") fun calculating() = board { CompositionLocalProvider(LocalInspectionMode provides true) { Part { SummarySkeleton(still = true) } } }

@@ -233,11 +233,10 @@ class UxTeamWaveTest {
     }
 
     @Test fun theCompactStripCarriesUndo() {
-        val cards = source("TeamCards.kt")
-        assertTrue(cards.contains("trailing?.invoke()"))
-        val page = source("TeamPage.kt")
-        assertTrue(page.contains("if (!compact) TeamUndo(canUndo, actions::onUndo)"))
-        assertTrue(page.contains("trailing = if (compact) { { TeamUndo(canUndo, actions::onUndo) } } else null"))
+        // Undo stands in the bar, which stays when the page scrolls: only the six move between the bar and their own row.
+        val bar = source("TeamPage.kt").substringAfter("        TeamBar(\n").substringBefore("// The pinned header")
+        assertTrue(bar.contains("actions::onUndo, enabled = canUndo"))
+        assertFalse(bar.contains("if (!compact)"))
     }
 
     @Test fun pageInputHasAMember() = assertFalse(teamIsEmpty(pageInput().slots.map(TeamSlot::speciesId)))

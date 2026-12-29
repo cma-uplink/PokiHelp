@@ -4,6 +4,7 @@ import android.content.ClipData
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -90,6 +92,8 @@ import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.components.cardSlots
 import app.pokihelp.core.designsystem.components.drawnSize
 import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.components.rowMetrics
+import app.pokihelp.core.designsystem.components.shortenKeepingTail
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.components.statusName
@@ -412,7 +416,7 @@ private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) 
             GradeTile(t.grade?.square ?: if (filled == 0) "0/$TEAM_SIZE" else "$filled/$TEAM_SIZE", t.grade?.tone ?: StatusTone.NEUTRAL, GradeSize.Small)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TeamName(t.name, Modifier.weight(1f))
                     t.warning?.let { StatusText(it.text, it.tone) }
                 }
                 Row(Modifier.widthIn(max = SIX_WIDTH).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -426,6 +430,16 @@ private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) 
         // The 48dp target reaches into the page's edge and the gap before it.
         PixelIconButton(PixelIcons.more, "Options for ${t.name}", onOptions, Modifier.drawnSize(24.dp, 48.dp), boxed = false)
     }
+}
+
+/** The name on one line. Too long, the words before a tournament placing ("· 1st") give way, never the placing. */
+@Composable
+private fun TeamName(name: String, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val style = MaterialTheme.pokiType.cardTitle
+    val measurer = rowMetrics().measurer ?: rememberTextMeasurer()
+    val w = constraints.maxWidth
+    val shown = remember(name, style, w, measurer) { shortenKeepingTail(name) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= w } }
+    Text(shown, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Six 32dp sprites with 4dp between them; on a narrower row the gaps give way. */
