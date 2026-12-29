@@ -1,6 +1,7 @@
 package app.pokihelp.feature.drills
 
-import org.junit.Assert.assertNull
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.core.data.GameJson
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,39 +69,57 @@ class DrillScoreStoreTest {
         assertEquals(-1, utcDay(-1))
     }
 
-    @Test fun theQuizKeepsTodaysAnswerAndItsStreak() = runBlocking {
+    @Test fun theQuizKeepsTodaysScoreAndItsStreak() = runBlocking {
         val ds = MemoryPrefsStore()
         assertNull(DrillScoreStore(ds).quiz.first())
-        assertTrue(DrillScoreStore(ds).answerQuiz(100, 0.25))
-        assertTrue(DrillScoreStore(ds).answerQuiz(100, 2.0)) // a second answer the same day changes nothing
-        assertEquals(QuizRecord(100, 0.25, 1), DrillScoreStore(ds).quiz.first()) // read by a fresh store, as after a restart
-        DrillScoreStore(ds).answerQuiz(101, 0.0)
-        DrillScoreStore(ds).answerQuiz(102, 4.0)
+        assertTrue(DrillScoreStore(ds).saveQuiz(100, 0)) // the first answer was wrong
+        assertTrue(DrillScoreStore(ds).saveQuiz(100, 8))
+        assertTrue(DrillScoreStore(ds).saveQuiz(100, 3)) // a day's score only rises
+        assertEquals(QuizRecord(100, 8, 1), DrillScoreStore(ds).quiz.first()) // read by a fresh store, as after a restart
+        DrillScoreStore(ds).saveQuiz(101, 2)
+        DrillScoreStore(ds).saveQuiz(102, 0)
         val r = DrillScoreStore(ds).quiz.first()!!
-        assertEquals(QuizRecord(102, 4.0, 3), r)
+        assertEquals(QuizRecord(102, 0, 3), r) // each day has its own score
+        assertEquals(listOf(null, 0, null), listOf(101L, 102L, 103L).map(r::scoreOn)) // played today: no second try, with 0 too
         assertEquals(listOf(3, 3, 0), listOf(102L, 103L, 104L).map(r::streakOn)) // a missed day ends it
-        DrillScoreStore(ds).answerQuiz(104, 1.0)
+        DrillScoreStore(ds).saveQuiz(104, 5)
         assertEquals(1, DrillScoreStore(ds).quiz.first()!!.streak)
+    }
+
+    @Test fun theOldOneQuestionQuizKeepsItsStreak() = runBlocking {
+        // What a phone has from the quiz before: the day, the answer in quarters and the streak.
+        val ds = MemoryPrefsStore()
+        ds.edit { it[intPreferencesKey("quiz_day")] = 100; it[intPreferencesKey("quiz_answer")] = 4; it[intPreferencesKey("quiz_streak")] = 5 }
+        val store = DrillScoreStore(ds)
+        val old = store.quiz.first()!!
+        assertEquals(QuizRecord(100, null, 5), old)
+        assertNull("the ten questions can still be played that day", old.scoreOn(100))
+        assertEquals(5, old.streakOn(101))
+        store.saveQuiz(100, 7) // the same day: the day is not counted twice
+        assertEquals(QuizRecord(100, 7, 5), store.quiz.first())
+        store.saveQuiz(101, 9)
+        assertEquals(QuizRecord(101, 9, 6), store.quiz.first())
+        assertFalse("quiz_answer" in ds.data.first().asMap().keys.map { it.name })
     }
 
     @Test fun aClockSetBackKeepsTheStreak() = runBlocking {
         val store = DrillScoreStore(MemoryPrefsStore())
-        (100L..104L).forEach { store.answerQuiz(it, 1.0) }
-        store.answerQuiz(101, 2.0) // the clock is three days behind
+        (100L..104L).forEach { store.saveQuiz(it, 1) }
+        store.saveQuiz(101, 2) // the clock is three days behind
         val r = store.quiz.first()!!
-        assertEquals(QuizRecord(104, 1.0, 5), r)
+        assertEquals(QuizRecord(104, 1, 5), r)
         assertEquals(5, r.streakOn(101))
-        store.answerQuiz(105, 1.0) // and right again
+        store.saveQuiz(105, 1) // and right again
         assertEquals(6, store.quiz.first()!!.streak)
     }
 
     @Test fun drillsNeitherDropTheQuizNorBackItUpAsAScore() = runBlocking {
         val store = DrillScoreStore(MemoryPrefsStore())
-        store.answerQuiz(100, 1.0)
+        store.saveQuiz(100, 1)
         store.record(DrillMode.SPEED, 7, 200, daily = true)
         assertEquals(100L, store.quiz.first()!!.day)
         assertTrue(store.all()!!.keys.all { it.startsWith("best_") || it.startsWith("daily_") })
         assertNull(DrillScoreStore(FlakyStore(failReads = true)).quiz.first())
-        assertFalse(DrillScoreStore(FlakyStore(failWrites = 1)).answerQuiz(1, 1.0))
+        assertFalse(DrillScoreStore(FlakyStore(failWrites = 1)).saveQuiz(1, 1))
     }
 }

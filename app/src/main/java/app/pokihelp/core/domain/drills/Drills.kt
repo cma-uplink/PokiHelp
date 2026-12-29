@@ -1,11 +1,10 @@
 package app.pokihelp.core.domain.drills
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
@@ -15,13 +14,16 @@ import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.brain.LEAD_DOUBLES
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.dailyQuiz
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.koByUse
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defaultMoveId
@@ -37,14 +39,40 @@ import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.feature.teams.threatSide
-import kotlinx.serialization.Serializable
 import kotlin.random.Random
+import kotlinx.serialization.Serializable
 
-enum class DrillMode(val label: String) { SPEED("Who moves first?"), OHKO("Does it OHKO?"), LEAD("Best lead") }
+enum class DrillMode(val label: String, val question: String) {
+    SPEED("Speed", "Who moves first?"), OHKO("OHKO", "Does it knock out?"), LEAD("Lead", "Which two go first?")
+}
 
-/** [sprites]: species ids (the battle form: a Mega when it holds its stone). LEAD: my six, then their six. */
+/** A Pokémon of a question as its tile shows it: "Garchomp", "Jolly · 32 SP", and the Speed that appears after the answer. */
 @Serializable
-data class Drill(val mode: DrillMode, val prompt: String, val options: List<String>, val answer: Int, val explanation: String, val sprites: List<String>)
+data class DrillFace(val name: String, val caption: String, val number: Int? = null)
+
+/** The pair of an OHKO question, to open it in the Calc. */
+@Serializable
+data class DrillPair(val attacker: TeamSlot, val defender: TeamSlot, val moveId: String)
+
+/**
+ * [sprites]: species ids (the battle form: a Mega when it holds its stone). LEAD: my six, then their six.
+ * What the question's page shows of it: [faces] in the order of [sprites] (not for LEAD), [context] (what is up on the field), and [result],
+ * the sentence after the answer. [move]: the attack of an OHKO question, [pair] its two sides. [lead]: the two places of the best lead.
+ * [attack]: set when the question asks how effective this type is; its [options] are then the multipliers ("0.5") and [mode] says nothing.
+ */
+@Serializable
+data class Drill(
+    val mode: DrillMode, val prompt: String, val options: List<String>, val answer: Int, val explanation: String, val sprites: List<String>,
+    val faces: List<DrillFace> = emptyList(), val context: String = "", val result: String = explanation, val move: String? = null, val pair: DrillPair? = null,
+    val lead: List<Int> = emptyList(), val attack: String? = null,
+) {
+    /** The pick that is right: an option, or for LEAD the [leadPick] of the best two. */
+    val right: Int get() = if (mode == DrillMode.LEAD && lead.size == LEAD_DOUBLES) leadPick(lead[0], lead[1]) else answer
+}
+
+/** Two places of a team of six as one number, whichever was tapped first. */
+fun leadPick(a: Int, b: Int): Int = minOf(a, b) * TEAM_SIZE + maxOf(a, b)
+fun leadOf(pick: Int): List<Int> = listOf(pick / TEAM_SIZE, pick % TEAM_SIZE)
 
 const val DRILL_POOL = 40
 /** Questions in one drill, so also the best score. */
@@ -75,6 +103,40 @@ fun drillSet(
         DrillMode.OHKO -> ohkoDrills(data, pool(data, usage), rnd, count)
         DrillMode.LEAD -> leadDrills(data, tournaments, brain, rnd, count, mine)
     }
+}
+
+private const val QUIZ_TYPES = 2
+private const val QUIZ_OHKO = 3
+private const val DAYS_APART = 500_000L
+
+/** The daily quiz: ten mixed questions (Speed, OHKO and how effective a type is), the same for everyone with the same [seed] and inputs. */
+fun quizSet(data: GameData, usage: UsageFormat?, seed: Long): List<Drill> {
+    val types = List(QUIZ_TYPES) { typeDrill(dailyQuiz(data, seed + it * DAYS_APART)) }
+    // Seeds of its own: on the same day the drills ask other questions.
+    val ohko = drillSet(data, usage, null, null, DrillMode.OHKO, seed * 31 + 11, QUIZ_OHKO)
+    val speed = drillSet(data, usage, null, null, DrillMode.SPEED, seed * 31 + 12, DRILL_COUNT - types.size - ohko.size)
+    return (types + ohko + speed).shuffled(Random(seed))
+}
+
+private fun typeDrill(q: QuizQuestion): Drill {
+    val name = displayName(q.defender)
+    return Drill(
+        DrillMode.SPEED, "How effective is ${q.attackType} against $name?", q.options.map { "$it" }, q.options.indexOf(q.answer), q.explanation, listOf(q.defender.id),
+        faces = listOf(DrillFace(name, q.defender.types.joinToString("/"))), attack = q.attackType,
+    )
+}
+
+/** The question's hit as the Calc takes it: one target, no Intimidate. */
+fun drillInputs(data: GameData, attacker: TeamSlot, attackForm: Species, defender: TeamSlot, defendForm: Species, moveId: String) = CalcInputs(
+    memberSide(data, attacker, attackForm).copy(moveId = moveId, intimidate = false), memberSide(data, defender, defendForm).copy(intimidate = false),
+    Field(doubles = true, spreadHitsMultiple = false),
+)
+
+/** [drill]'s pair for the Calc; null when it is not an OHKO question. */
+fun drillInputs(data: GameData, drill: Drill): CalcInputs? {
+    val p = drill.pair ?: return null
+    val (a, d) = drill.sprites.mapNotNull { data.speciesById[it] }.takeIf { it.size == 2 } ?: return null
+    return drillInputs(data, p.attacker, a, p.defender, d, p.moveId)
 }
 
 /** A Pokémon a drill uses: its build, the form it battles as, its second spread and usage items, its most used attack. */
@@ -148,6 +210,19 @@ private fun speedDrill(data: GameData, p: List<DrillMon>, rnd: Random): Drill {
         Mod.SCARF -> " $who holds a Choice Scarf."
         Mod.PARALYSIS -> if (quickFeet) " $who is paralyzed and has Quick Feet." else " $who is paralyzed."
     }
+    // The answer's sentence: the first to move, then the other, each with what changed its Speed.
+    fun number(i: Int) = "${mons[i].name}${if (answer == 2 || i == answer) " has" else ""} ${eff[i]}" + when {
+        i != side -> ""
+        mod == Mod.TAILWIND -> " with Tailwind"
+        mod == Mod.SCARF -> " with its Choice Scarf"
+        mod == Mod.PARALYSIS -> if (quickFeet) " paralyzed with Quick Feet" else " paralyzed"
+        else -> ""
+    }
+    val result = when {
+        answer == 2 -> "Both have ${eff[0]}: either can move first."
+        mod == Mod.TRICK_ROOM -> "${number(answer)}, ${number(1 - answer)}. In Trick Room the slower one moves first."
+        else -> "${number(answer)}, ${number(1 - answer)}."
+    }
     fun named(i: Int) = "${builds[i].first.displayName} ${mons[i].name} (${builds[i].second.spe} Spe SP)"
     fun line(i: Int): String {
         val base = "${mons[i].name}: ${builds[i].first.displayName}, ${builds[i].second.spe} Spe SP = ${raw[i]}"
@@ -165,15 +240,16 @@ private fun speedDrill(data: GameData, p: List<DrillMon>, rnd: Random): Drill {
     return Drill(
         DrillMode.SPEED, "${named(0)} or ${named(1)}: who moves first?$context",
         listOf("${a.name} moves first", "${b.name} moves first", "Speed tie"), answer, "${line(0)} ${line(1)}$tr$end", listOf(a.form.id, b.form.id),
+        faces = mons.indices.map { DrillFace(mons[it].name, "${builds[it].first.displayName} · ${builds[it].second.spe} SP", eff[it]) }, context = context.trim(), result = result,
     )
 }
 
 /** One hit, one target, no crit: 0 Always, 1 Sometimes, 2 Never. Null for an immune pair or an attacker with no attack. */
 private fun ohkoDrill(data: GameData, a: DrillMon, d: DrillMon): Drill? {
     val moveId = a.moveId ?: return null
-    val atk = memberSide(data, a.slot, a.form).copy(moveId = moveId, intimidate = false)
-    val def = memberSide(data, d.slot, d.form).copy(intimidate = false)
-    val dmg = damageOf(data, CalcInputs(atk, def, Field(doubles = true, spreadHitsMultiple = false)))
+    val inputs = drillInputs(data, a.slot, a.form, d.slot, d.form, moveId)
+    val (atk, def) = inputs
+    val dmg = damageOf(data, inputs)
     // Sturdy and Focus Sash make every full-HP OHKO a "Never" whatever the numbers say: such defenders are not drawn.
     if (dmg.effectiveness == 0.0 || dmg.sturdy || dmg.sash) return null
     val p = dmg.koByUse(1, sitrus = false).first()
@@ -188,9 +264,14 @@ private fun ohkoDrill(data: GameData, a: DrillMon, d: DrillMon): Drill? {
         1 -> "OHKOs ${Math.round(p * 100).coerceIn(1, 99)}% of the time."
         else -> "Never OHKOs without a crit."
     }
+    val range = formatRange(dmg.minPercent, dmg.maxPercent)
+    fun held(id: String?) = id?.let { "\n" + itemName(data, it) }.orEmpty()
+    val wall = if (stat == "SpA") "${d.slot.sp.spd} SpD" else "${d.slot.sp.def} Def"
     return Drill(
         DrillMode.OHKO, "Does ${a.name}'s ${move.name} OHKO ${d.name}? One hit, no crit, if it hits.", OHKO_OPTIONS, answer,
-        "${move.name}: ${formatRange(dmg.minPercent, dmg.maxPercent)} ($build). $verdict", listOf(a.form.id, d.form.id),
+        "${move.name}: $range ($build). $verdict", listOf(a.form.id, d.form.id),
+        faces = listOf(DrillFace(a.name, "${a.slot.nature.displayName} · $atkSp SP" + held(atk.item)), DrillFace(d.name, "${d.slot.sp.hp} HP · $wall" + held(def.item))),
+        result = "${move.name} does $range. $verdict", move = move.name, pair = DrillPair(a.slot, d.slot, moveId),
     )
 }
 
@@ -253,5 +334,6 @@ private fun leadDrill(data: GameData, brain: TeamBrain, mine: Pair<String, List<
     return Drill(
         DrillMode.LEAD, "You: ${mine.first}. Them: ${theirs.first}. Which two should lead?",
         pairs.map(::label), pairs.indexOf(answer), why, slots.map { it.speciesId!! } + theirs.second.map { it.speciesId!! },
+        context = "Your team: ${mine.first}. Their team: ${theirs.first}.", lead = answer,
     )
 }

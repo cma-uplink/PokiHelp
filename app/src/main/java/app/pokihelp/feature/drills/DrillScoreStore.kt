@@ -10,11 +10,11 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.data.editFully
 import app.pokihelp.core.domain.drills.DRILL_COUNT
 import app.pokihelp.core.domain.drills.DrillMode
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 // Scores are cheap to lose: a corrupt file starts over empty instead of failing every read and write.
 val Context.drillsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -24,16 +24,25 @@ val Context.drillsDataStore: DataStore<Preferences> by preferencesDataStore(
 /** Daily scores older than this many days are deleted on the next save. */
 const val DAILY_KEEP_DAYS = 30
 
-/** The daily quiz: the last [day] answered (local epoch day), the [answer] given and how many days in a row were answered. */
-data class QuizRecord(val day: Long, val answer: Double, val streak: Int)
+/**
+ * The daily quiz: the last [day] played (local epoch day), the [score] and how many days in a row were played. [score] is null for a day kept
+ * by an older version, whose quiz had one question: its day still counts for the streak, and the ten questions can be played that day.
+ */
+data class QuizRecord(val day: Long, val score: Int?, val streak: Int)
 
 /**
- * [last] after answering [answer] on [day]: one answer a day, and a streak goes on only from the day before. With the phone's clock
- * set back ([last] is from a later day) nothing changes.
+ * [last] with [score] on [day], sent after every answer: the score of a day only rises, and a streak goes on only from the day before.
+ * With the phone's clock set back ([last] is from a later day) nothing changes.
  * shortcut: after a clock set forward by mistake the streak stands still until that day comes; drop [last] if that ever matters.
  */
-fun quizAnswered(last: QuizRecord?, day: Long, answer: Double): QuizRecord =
-    if (last != null && last.day >= day) last else QuizRecord(day, answer, if (last?.day == day - 1) last.streak + 1 else 1)
+fun quizScored(last: QuizRecord?, day: Long, score: Int): QuizRecord = when {
+    last == null || last.day < day -> QuizRecord(day, score, if (last?.day == day - 1) last.streak + 1 else 1)
+    last.day == day -> last.copy(score = maxOf(score, last.score ?: 0))
+    else -> last
+}
+
+/** The score of [day]'s quiz once it was played (one try a day); null before. */
+fun QuizRecord.scoreOn(day: Long): Int? = score.takeIf { this.day == day }
 
 /** Days in a row as of [today]: an answer from yesterday or later keeps it alive. */
 fun QuizRecord.streakOn(today: Long): Int = if (day >= today - 1) streak else 0
@@ -62,21 +71,22 @@ class DrillScoreStore(private val store: DataStore<Preferences>) {
             )
         }
 
-    // The answer is kept as a whole number of quarters (×¼ is 1, ×4 is 16): this file holds ints only.
     private val quizDay = intPreferencesKey("quiz_day")
-    private val quizAnswer = intPreferencesKey("quiz_answer")
+    private val quizScore = intPreferencesKey("quiz_score")
     private val quizStreak = intPreferencesKey("quiz_streak")
-    private fun quizOf(p: Preferences): QuizRecord? =
-        p[quizDay]?.let { day -> QuizRecord(day.toLong(), (p[quizAnswer] ?: return null) / 4.0, p[quizStreak] ?: 1) }
+    private val quizAnswer = intPreferencesKey("quiz_answer") // of the one-question quiz before 0.51: its day and streak are read, the answer is dropped on the next save
+    private fun quizOf(p: Preferences): QuizRecord? = p[quizDay]?.let { day -> QuizRecord(day.toLong(), p[quizScore], p[quizStreak] ?: 1) }
 
-    /** The daily quiz's last answer; null when there is none or the file can't be read. */
+    /** The daily quiz's last day; null when there is none or the file can't be read. */
     val quiz: Flow<QuizRecord?> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.map(::quizOf)
 
-    /** Keeps the first answer of [day] and moves the streak on. False when not saved. */
-    suspend fun answerQuiz(day: Long, answer: Double): Boolean = try {
+    /** Keeps the [score] of [day]'s quiz so far and moves the streak on. False when not saved. */
+    suspend fun saveQuiz(day: Long, score: Int): Boolean = try {
         store.editFully { p ->
-            val r = quizAnswered(quizOf(p), day, answer)
-            p[quizDay] = r.day.toInt(); p[quizAnswer] = (r.answer * 4).toInt(); p[quizStreak] = r.streak
+            val r = quizScored(quizOf(p), day, score)
+            p[quizDay] = r.day.toInt(); p[quizStreak] = r.streak
+            r.score?.let { p[quizScore] = it } ?: p.remove(quizScore)
+            p.remove(quizAnswer)
         }
         true
     } catch (e: IOException) {
