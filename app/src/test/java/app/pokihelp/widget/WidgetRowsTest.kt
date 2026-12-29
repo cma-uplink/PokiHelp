@@ -7,11 +7,11 @@ import app.pokihelp.core.data.meta.LiveRankings
 import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class WidgetRowsTest {
     private val all = listOf(TestData.garchomp, TestData.gardevoir, TestData.flabebe).associateBy { it.id }

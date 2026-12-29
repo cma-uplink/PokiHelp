@@ -1,21 +1,26 @@
 package app.pokihelp.widget
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -31,6 +36,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.LocalSize
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -39,24 +45,37 @@ import app.pokihelp.PokiHelpApp
 import app.pokihelp.R
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import java.time.LocalDate
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import kotlin.time.Duration.Companion.seconds
 
 /** "Meta now": the live ladder's top five, how they moved in a week, and the exact credit (more rows of five when it is taller). Live data only, so a missing or old ladder shows a prompt. */
 class MetaNowWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val turn = WidgetRefresh.turn.value
+        val first = loadShown(context)
+        provideContent {
+            // A redraw asked for while this one is still alive only runs the content again, so it reads the data itself.
+            val now by WidgetRefresh.turn.collectAsState()
+            val loading by WidgetRefresh.loading.collectAsState()
+            val shown by produceState(first, now) { if (now != turn) value = loadShown(context) }
+            MetaNowContent(context, shown.first, shown.second, loading)
+        }
+    }
+
+    /** What to show and the pictures it needs, by species. */
+    private suspend fun loadShown(context: Context): Pair<WidgetState, Map<String, Bitmap>> {
         val state = loadState(context)
         val sprites = HashMap<String, Bitmap>()
         val store = (context.applicationContext as PokiHelpApp).container.spriteStore
         val px = (WIDGET_SPRITE_DP * context.resources.displayMetrics.density).toInt()
         (state.body as? WidgetBody.Ranked)?.rows?.forEach { r -> WidgetSprites.load(store, r.spriteId, px)?.let { sprites[r.id] = it } }
-        provideContent { MetaNowContent(context, state, sprites) }
+        return state to sprites
     }
 
     private suspend fun loadState(context: Context): WidgetState {
@@ -79,12 +98,27 @@ class MetaNowWidget : GlanceAppWidget() {
     }
 }
 
+/** A tap on an old date: loads the ladder now, then the widget draws it. Offline or with nothing newer the date stays old. */
+class LoadLadder : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        if (!WidgetRefresh.loading.compareAndSet(expect = false, update = true)) return
+        try {
+            val c = (context.applicationContext as PokiHelpApp).container
+            // Android gives a tap a few seconds.
+            withTimeoutOrNull(8.seconds) { c.meta.refreshLive(c.preferences.format.first() == BattleFormat.DOUBLES, force = true) }
+        } finally {
+            WidgetRefresh.loading.value = false
+            WidgetRefresh.request(context)
+        }
+    }
+}
+
 /** The picture inside a 40dp tile. */
 private const val WIDGET_SPRITE_DP = 38
 
-/** The widget at the size it has on the home screen. A picture opens its Pokémon, the date the data's status, the credit its site, the rest Meta's Movers. */
+/** The widget at the size it has on the home screen. A picture opens its Pokémon, an old date loads new data ([loading] while it does), a fresh one opens the data's status, the credit its site, the rest Meta's Movers. */
 @Composable
-internal fun MetaNowContent(context: Context, state: WidgetState, sprites: Map<String, Bitmap>) {
+internal fun MetaNowContent(context: Context, state: WidgetState, sprites: Map<String, Bitmap>, loading: Boolean = false) {
     val fit = widgetFit(LocalSize.current.width.value, LocalSize.current.height.value, context.resources.configuration.fontScale)
     // The card's stepped corners are its own: no launcher radius on top.
     Column(
@@ -95,7 +129,7 @@ internal fun MetaNowContent(context: Context, state: WidgetState, sprites: Map<S
             Text(context.getString(R.string.widget_label), style = label(), maxLines = 1)
             Spacer(GlanceModifier.width(8.dp))
             Text(widgetPillText(state.format, state.regulation), style = caption(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-            (state.body as? WidgetBody.Ranked)?.date?.let { DateText(context, it) }
+            (state.body as? WidgetBody.Ranked)?.date?.let { DateText(context, it, loading) }
         }
         when (val body = state.body) {
             is WidgetBody.Empty -> Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
@@ -119,14 +153,16 @@ internal fun MetaNowContent(context: Context, state: WidgetState, sprites: Map<S
     }
 }
 
-/** "26 Dec", or "! 3 days old" once the data is old. Opens Data status, which says why and loads again. */
+/** "26 Dec", which opens Data status, or "! 3 days old" once the data is old: a tap then loads new data. */
 @Composable
-private fun DateText(context: Context, date: WidgetDate) = Row(GlanceModifier.clickable(actionStartActivity(WidgetLinks.dataStatus(context))), verticalAlignment = Alignment.CenterVertically) {
-    if (date.old) {
+private fun DateText(context: Context, date: WidgetDate, loading: Boolean) = Row(
+    GlanceModifier.clickable(if (date.old) actionRunCallback<LoadLadder>() else actionStartActivity(WidgetLinks.dataStatus(context))), verticalAlignment = Alignment.CenterVertically,
+) {
+    if (date.old && !loading) {
         Image(ImageProvider(R.drawable.widget_watch), null, GlanceModifier.size(4.dp, 9.dp), colorFilter = ColorFilter.tint(WidgetColors.watch))
         Spacer(GlanceModifier.width(4.dp))
     }
-    Text(date.text, style = caption(if (date.old) WidgetColors.watch else WidgetColors.muted), maxLines = 1)
+    Text(if (loading) context.getString(R.string.widget_refreshing) else date.text, style = caption(if (date.old && !loading) WidgetColors.watch else WidgetColors.muted), maxLines = 1)
 }
 
 /** One Pokémon: its picture with the rank and the places moved under it, or beside it in the low widget, where the sign alone says the way. */

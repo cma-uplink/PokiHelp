@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The place of a picture while the widget loads. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="0dp" android:top="2dp" android:right="0dp" android:bottom="2dp"><shape><solid android:color="@color/widget_track" /></shape></item>
-    <item android:left="1dp" android:top="1dp" android:right="1dp" android:bottom="1dp"><shape><solid android:color="@color/widget_track" /></shape></item>
-    <item android:left="2dp" android:top="0dp" android:right="2dp" android:bottom="0dp"><shape><solid android:color="@color/widget_track" /></shape></item>
-</layer-list>
+<!-- The place of a picture (40dp, stepped corners) and of the line under it while the widget loads. One shape, so it scales as a whole. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="40dp" android:height="54dp" android:viewportWidth="40" android:viewportHeight="54">
+    <path android:fillColor="@color/widget_track" android:pathData="M2,0h36v1h1v1h1v36h-1v1h-1v1h-36v-1h-1v-1h-1v-36h1v-1h1zM0,44h40v10h-40z" />
+</vector>
