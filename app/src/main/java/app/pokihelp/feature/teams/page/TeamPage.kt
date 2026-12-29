@@ -77,6 +77,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
+import app.pokihelp.core.designsystem.components.SavedDataLine
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -259,6 +260,7 @@ fun TeamPage(
                 !compact, enter = if (reduced) EnterTransition.None else expandVertically(tween(Motion.glideMs), clip = false), exit = if (reduced) ExitTransition.None else shrinkVertically(tween(Motion.glideMs), clip = false),
             ) { strip(StripPlace.ROW, Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding(), top = 2.dp, bottom = Spacing.sm)) }
             if (!empty) TeamTabs(tab, onTab, wide)
+            if (!empty) SavedDataLine(Modifier.padding(horizontal = screenPadding()))
             if (saveFailed) SaveFailedLine(onRetrySave)
         }
         val tabMotion = rememberTabMotion(tab.ordinal)

@@ -27,14 +27,17 @@ const val PEEK_ACTION = "Peek"
  */
 val LocalSpritePeek: ProvidableCompositionLocal<((spriteId: String, shiny: Boolean) -> Unit)?> = staticCompositionLocalOf { null }
 
+/** What TalkBack calls a long press on a row or its sprite, where it does something else than peek (a menu). */
+val LocalLongPressName: ProvidableCompositionLocal<String> = staticCompositionLocalOf { PEEK_ACTION }
+
 /**
  * A long press that leaves taps, scrolls and drags to the parents. It only watches the press: nothing is taken until the press
  * has been held for the long-press time without moving past the touch slop and without a parent taking it (a list scroll, a
  * sheet drag). Then [onPeek] runs and the rest of the press is taken, so the parent's click does not also fire on release.
- * TalkBack gets it as the long-click action [PEEK_ACTION].
+ * TalkBack gets it as the long-click action [name].
  */
-internal fun Modifier.peekOnLongPress(onPeek: () -> Unit): Modifier = this
-    .semantics { onLongClick(PEEK_ACTION) { onPeek(); true } }
+internal fun Modifier.peekOnLongPress(name: String = PEEK_ACTION, onPeek: () -> Unit): Modifier = this
+    .semantics { onLongClick(name) { onPeek(); true } }
     .pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
@@ -63,8 +66,8 @@ internal fun Modifier.peekOnLongPress(onPeek: () -> Unit): Modifier = this
         }
     }
 
-/** The press holding an open peek, by its down time, until its release: nested long presses (a row and its sprite) open it once. */
-private var lastPeekDown = -1L
+/** The press holding an open peek or a type's name, by its down time, until its release: nested long presses (a row, its sprite, its type icons) open one thing. */
+internal var lastPeekDown = -1L
 
 /**
  * Item 22: a long press anywhere on a Pokémon row opens its peek card, with the same haptic as the sprite tile, and TalkBack
@@ -77,8 +80,9 @@ fun Modifier.peekOnRow(spriteId: String?, shiny: Boolean = false): Modifier {
     val fire by rememberUpdatedState(rememberFeedback())
     val latest by rememberUpdatedState(peek)
     val latestShiny by rememberUpdatedState(shiny)
-    val row = remember(spriteId) {
-        if (spriteId == null) Modifier else Modifier.peekOnLongPress { latest?.let { open -> fire(Feedback.LongPress); open(spriteId, latestShiny) } }
+    val name = LocalLongPressName.current
+    val row = remember(spriteId, name) {
+        if (spriteId == null) Modifier else Modifier.peekOnLongPress(name) { latest?.let { open -> fire(Feedback.LongPress); open(spriteId, latestShiny) } }
     }
     return if (peek == null || spriteId == null) this else this then row
 }

@@ -56,6 +56,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MiniTag
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -111,7 +112,7 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
         when {
             s == null -> SkeletonRows(Modifier.padding(screenPadding()), sprite = false)
             s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
-            s.current == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
+            s.current == null -> NotFoundPage()
             else -> HistoryContent(s, onRestore = vm::restore, onName = { v, label -> vm.rename(teamId, v, label) }, onCompare = onCompare)
         }
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

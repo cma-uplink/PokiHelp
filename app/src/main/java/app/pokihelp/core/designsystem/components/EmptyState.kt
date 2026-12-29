@@ -1,5 +1,11 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +45,7 @@ import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberOnline
 
 /**
  * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
@@ -103,9 +110,27 @@ enum class LoadProblem(val pose: BittoPose, val title: String, val body: String,
     NotFound(BittoPose.NoResults, "Not found", "This page is not in ${AppIdentity.APP_NAME}", "Go to Home"),
 }
 
+/** [busy]: a try is running, so the mascot searches and the button shows its dots. */
 @Composable
-fun LoadProblemState(problem: LoadProblem, onAction: () -> Unit, modifier: Modifier = Modifier) =
-    EmptyState(problem.pose, problem.title, problem.body, modifier) { PixelButton(problem.action, onAction, style = PixelButtonStyle.Secondary) }
+fun LoadProblemState(problem: LoadProblem, onAction: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false) =
+    EmptyState(if (busy) BittoPose.Searching else problem.pose, problem.title, problem.body, modifier) { PixelButton(problem.action, onAction, style = PixelButtonStyle.Secondary, loading = busy) }
+
+/** Goes to the Home tab: provided by the app shell, for a page that has nothing to show. */
+val LocalGoHome = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** A page whose Pokémon, team or other subject is not there (Z4), in the middle of the page. The shell's bar shows the app's name meanwhile; a page with a bar of its own puts it there itself. */
+@Composable
+fun NotFoundPage(modifier: Modifier = Modifier) {
+    val bar = LocalTopBarTitle.current
+    DisposableEffect(bar) {
+        bar?.lost = true
+        onDispose { bar?.lost = false }
+    }
+    // It scrolls where a low window or large text leaves too little room.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), contentAlignment = Alignment.Center) { LoadProblemState(LoadProblem.NotFound, LocalGoHome.current) }
+    }
+}
 
 /** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is (null: not known). [divider] false: no line under it (Home). */
 @Composable
@@ -116,6 +141,15 @@ fun OfflineLine(dataFrom: String?, modifier: Modifier = Modifier, divider: Boole
         if (dataFrom != null) Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (divider) PixelDivider()
+}
+
+/** The day of the saved live data the app shows ("26 Dec 2026"), else of the usage file; null when neither is there. Provided by the app shell. */
+val LocalDataDate = compositionLocalOf<String?> { null }
+
+/** [OfflineLine] for a page with live data: only while there is no network and saved data stands in. */
+@Composable
+fun SavedDataLine(modifier: Modifier = Modifier, day: String? = LocalDataDate.current, online: Boolean = rememberOnline()) {
+    if (!online && day != null) OfflineLine(day, modifier)
 }
 
 /** Beside a list with nothing chosen yet (Z13): the mascot and one sentence, in the middle of the empty pane. */

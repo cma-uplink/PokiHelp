@@ -1,11 +1,13 @@
 package app.pokihelp.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
@@ -22,14 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
@@ -44,11 +42,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.components.notchCells
-import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.wider
 import app.pokihelp.core.designsystem.widthClassFor
-import kotlin.math.round
 
 /** Each pane needs this much: the 360 dp every screen is built to fit. */
 val PANE_MIN_WIDTH = 360.dp
@@ -100,6 +97,9 @@ internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: D
     else -> (opensBeside(route) || route == Routes.HOME || route == Routes.TEAM || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER || route == Routes.SPEED || route == Routes.PRO || route == Routes.PLANNER || route == Routes.BOARD || route == Routes.BEST_SIX || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
 }
 
+/** A landscape phone: wide enough for the rail, too low for two panes. Its top bar is one line with the page's tabs (Z12). */
+fun isLowWindow(widthClass: WidthClass, windowHeight: Dp): Boolean = widthClass != WidthClass.Compact && !mayShowPageBeside(widthClass, windowHeight)
+
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
 
@@ -115,29 +115,12 @@ val LocalPageBeside = staticCompositionLocalOf { false }
 /** Inside a list shown with a page beside it: the key of the page that is open, so its row can be marked. Null otherwise. */
 val LocalOpenBeside = compositionLocalOf<String?> { null }
 
-/**
- * Marks the list row whose page is open beside the list (wave 3 item 3): the selection ink as a 4dp leading bar and the
- * selection's corner notch, drawn over the row, and "selected" for TalkBack. Unchanged on one pane.
- */
+/** Marks the list row whose page is open beside the list, as on the Teams list: the row is filled, 8dp past the list's edges, and "selected" for TalkBack. Unchanged on one pane. */
 @Composable
 fun Modifier.openBesideMark(key: String): Modifier {
     if (LocalOpenBeside.current != key) return this
-    val ink = MaterialTheme.selection.fill
-    return this.semantics { selected = true }.drawWithContent {
-        drawContent()
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        val bar = round(OPEN_MARK_BAR.toPx())
-        drawRect(ink, Offset(if (rtl) size.width - bar else 0f, 0f), Size(bar, size.height))
-        val step = round(2.dp.toPx()).coerceAtLeast(1f)
-        val pad = round(3.dp.toPx())
-        for ((col, row) in notchCells()) { // SelectedNotch's own stepped triangle
-            val x = if (rtl) pad + col * step else size.width - pad - (col + 1) * step
-            drawRect(ink, Offset(x, pad + row * step), Size(step, step))
-        }
-    }
+    return this.semantics { selected = true }.wider(Spacing.sm).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.sm)
 }
-
-private val OPEN_MARK_BAR = 4.dp
 
 /**
  * The list on the left at [PaneLayout.listWidth], a divider, and [detail] filling the rest. Each pane sees the width class of

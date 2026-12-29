@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.NotFoundPage
+import app.pokihelp.core.designsystem.components.PageTabs
+import app.pokihelp.core.designsystem.components.SavedDataLine
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.feature.teams.page.itemFilterChips
 import app.pokihelp.feature.teams.page.ItemCategory
@@ -83,7 +86,6 @@ import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -271,7 +273,8 @@ fun DexContent(
 
     Column(modifier.fillMaxSize().imePadding()) {
         // A new tab starts unfocused: a field still focused from the last tab would raise the keyboard by itself.
-        PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })
+        PageTabs(remember { DexTab.entries.map { it.label } }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })
+        SavedDataLine(rowPad)
         val empty: @Composable () -> Unit = { Box(Modifier.padding(vertical = Spacing.sm)) {
             // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
             if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
@@ -418,7 +421,7 @@ fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
 
 @Composable
 fun MoveContent(data: GameData, moveId: String, best: BestUsage?, onOpenPokemon: (String) -> Unit, shiny: Set<String> = emptySet()) {
-    val m = data.movesById[moveId] ?: return EmptyState(BittoPose.NoResults, "Move not found", "It may have left the game data.")
+    val m = data.movesById[moveId] ?: return NotFoundPage()
     TitleInTopBar(m.name)
     val learners = remember(data, moveId, best) { byShare(legalLearners(data, moveId), moveId, realUsage(best)) { it.moves } }
     MoveSheetContent(m, learners, onOpenPokemon, Modifier.fillMaxSize(), notes = listOfNotNull(spreadNote(m)), shinyIds = shiny, best = best)

@@ -60,6 +60,7 @@ import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.MiniTag
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.OldToNew
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
@@ -145,6 +146,7 @@ fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFind
     Box(Modifier.fillMaxSize()) {
         when (val s = state) {
             WeaknessUi.Loading -> SkeletonPage(Modifier.padding(screenPadding()))
+            WeaknessUi.NotFound -> NotFoundPage()
             is WeaknessUi.Problem -> EmptyState(BittoPose.Error, s.title, s.body, Modifier.fillMaxWidth().padding(screenPadding()))
             is WeaknessUi.Ready -> WeaknessContent(
                 data, s, fixes, usage, vm::onType, vm::apply,
@@ -331,4 +333,4 @@ private fun FixRow(l: FixLine, data: GameData, change: Double?, onFix: (Fix) -> 
 }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun WeaknessEmptyPreview() =
-    PokiHelpTheme(darkTheme = false) { Surface { EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.") } }
+    PokiHelpTheme(darkTheme = false) { Surface { NotFoundPage() } }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.GameJson
@@ -66,6 +67,7 @@ import app.pokihelp.core.designsystem.components.BringMark
 import app.pokihelp.core.designsystem.components.ConfirmDialog
 import app.pokihelp.core.designsystem.components.EmptySlot
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PageBar
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
@@ -158,7 +160,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (
         when {
             s == null || f == null || teamsState == null -> Titled { SkeletonPage(Modifier.padding(screenPadding()), sprite = false) }
             s.error -> Titled { EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Go back to the match log to start fresh.") }
-            id != "new" && original == null && d == null -> Titled { EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.") }
+            id != "new" && original == null && d == null -> Column { PageBar(AppIdentity.APP_NAME, beside = LocalPageBeside.current); NotFoundPage() }
             d == null -> Titled { SkeletonPage(Modifier.padding(screenPadding()), sprite = false) }
             else -> {
                 val teams = teamsState?.teams.orEmpty()

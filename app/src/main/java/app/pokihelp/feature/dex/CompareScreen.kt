@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.domain.inDex
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Sprites
@@ -66,7 +67,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DexRow
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -85,7 +85,6 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.statusGlyph
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.isLargeText
-import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -104,7 +103,7 @@ fun CompareScreen(data: GameData, aId: String, bId: String?, modifier: Modifier 
     val sa = a?.let { data.speciesById[it] }
     val sb = b?.let { data.speciesById[it] }
     if ((a != null && sa == null) || (b != null && sb == null)) {
-        EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.", modifier)
+        NotFoundPage(modifier)
         return
     }
     val onSwap = { a = b.also { b = a } }

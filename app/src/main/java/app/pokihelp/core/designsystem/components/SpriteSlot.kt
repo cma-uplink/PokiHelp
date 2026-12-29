@@ -125,8 +125,9 @@ fun SpriteSlot(
     val fire by rememberUpdatedState(rememberFeedback())
     val latestPeek by rememberUpdatedState(peek)
     val latestShiny by rememberUpdatedState(shiny)
-    val peekModifier = if (peek == null) Modifier else remember(spriteId) {
-        Modifier.peekOnLongPress { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny) } }
+    val pressName = LocalLongPressName.current
+    val peekModifier = if (peek == null) Modifier else remember(spriteId, pressName) {
+        Modifier.peekOnLongPress(pressName) { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny) } }
     }
     // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
     // its base form's sprite under a Mega badge, then the crystal drawn in code.

@@ -16,10 +16,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -129,6 +132,28 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         }
     }
     if (open) OptionsDialog("Tabs", tabs.mapIndexed { i, t -> FilterOption(t, i == selected, { open = false; onSelect(i) }) }, single = true, onDismiss = { open = false })
+}
+
+/** A page's tabs for the shell to draw in the top bar: on a landscape phone title and tabs share one line ([OneLineTopBar]). */
+class TopBarTabs {
+    class Tabs(val labels: List<String>, val selected: Int, val onSelect: (Int) -> Unit)
+    var current: Tabs? by mutableStateOf(null)
+        internal set
+}
+
+/** Null where each page draws its own tab row: everywhere but on a landscape phone. */
+val LocalTopBarTabs = staticCompositionLocalOf<TopBarTabs?> { null }
+
+/** A tab page's own tabs: the [PixelTabRow], or nothing where the top bar draws them. */
+@Composable
+fun PageTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val bar = LocalTopBarTabs.current ?: return PixelTabRow(tabs, selected, onSelect)
+    val select by rememberUpdatedState(onSelect)
+    DisposableEffect(bar, tabs, selected) {
+        val mine = TopBarTabs.Tabs(tabs, selected) { select(it) }
+        bar.current = mine
+        onDispose { if (bar.current === mine) bar.current = null }
+    }
 }
 
 @Composable

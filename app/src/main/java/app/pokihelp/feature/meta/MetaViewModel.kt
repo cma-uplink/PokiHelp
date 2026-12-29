@@ -51,6 +51,7 @@ import app.pokihelp.feature.datastatus.liveRetryNote
 import app.pokihelp.feature.datastatus.liveRetryResult
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The Usage tab's live ladder ranks ([updated] "2026-12-22", the day the site built them). */
 data class LiveUsage(val format: UsageFormat, val rows: List<UsageRow>, val updated: String)
@@ -70,6 +71,8 @@ data class MetaState(
 ) {
     /** The Teams tab's tournaments: Limitless lists Doubles events only, so Singles has none rather than Doubles teams. */
     val events: List<Tournament> get() = if (doubles) tournaments?.tournaments.orEmpty() else emptyList()
+    /** The day the Usage list was built: the live ranks' or the file's. */
+    val day: String? get() = live?.updated ?: file?.generatedAt
 }
 
 /** The Watchlist tab. */
@@ -124,6 +127,22 @@ fun checkMessage(r: UpdateResult, live: Boolean = false): String = when (r) {
     UpdateResult.UPDATED -> if (live) "Updated the monthly files. Live ranks refresh once a day." else "Updated meta data"
     UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT -> if (live) "Monthly files are up to date. Live ranks refresh once a day." else "Meta data is up to date"
 }
+
+/**
+ * How a pull to refresh ended. [day]: the shown list's new day, null when it did not change. [files]: the monthly files' result.
+ * [gate]: what the live ranks' limits said before the try, [live]: how that try went (null: not made), [after]: the limits once it ended.
+ */
+fun refreshMessage(day: String?, files: UpdateResult, gate: LiveRetry?, live: Boolean?, after: LiveRetry?): MetaMessage = when {
+    day != null -> MetaMessage("Loaded ${dateText(day)}", kind = ResultKind.Success)
+    files == UpdateResult.FAILED -> MetaMessage(checkMessage(files), kind = ResultKind.Failure)
+    live == false -> MetaMessage(liveRetryResult(ok = false, fetchedNow = false, gateAfter = after ?: LiveRetry.Allowed), kind = ResultKind.Failure)
+    gate is LiveRetry.BackingOff -> MetaMessage(liveRetryNote(gate)!!, kind = ResultKind.Neutral)
+    files == UpdateResult.UPDATED -> MetaMessage(checkMessage(files, live = true), kind = ResultKind.Neutral)
+    else -> MetaMessage("Already the newest", kind = ResultKind.Neutral)
+}
+
+/** How long a refresh waits for the new list to be on the page before it says how it ended. */
+private const val REFRESH_SETTLE_MS = 1_000L
 
 /**
  * [shown]: MetaRepository.shownUsage for [doubles]; only live data changes anything, as the Usage tab's [MetaState.live].
@@ -343,6 +362,27 @@ class MetaViewModel(
             val gotLive = try { refreshLive(shownDoubles ?: doubles.first()) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             _checking.value = false
             _messages.tryEmit(MetaMessage(checkMessage(r, live || gotLive), kind = if (r == UpdateResult.FAILED) ResultKind.Failure else ResultKind.Neutral))
+        }
+    }
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** Pull to refresh (Z9): the monthly files, and the live ranks only when their limits allow it (once a day, the back-off), never forced. */
+    fun onRefresh() {
+        if (_refreshing.value || _checking.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            val d = state.value?.doubles ?: doubles.first()
+            val before = state.value?.day
+            val files = try { check(true) } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateResult.FAILED }
+            val gate = gateFor(d)
+            val live = if (gate != LiveRetry.Allowed) null else try { retryLive(d) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            // The list is built off the main thread: the words wait for it, not the other way round.
+            if (files == UpdateResult.UPDATED || live == true) withTimeoutOrNull(REFRESH_SETTLE_MS) { state.first { it?.day != before } }
+            val day = state.value?.takeIf { it.doubles == d }?.day?.takeIf { it != before }
+            _refreshing.value = false
+            _messages.tryEmit(refreshMessage(day, files, gate, live, if (live == false) gateFor(d) else null))
         }
     }
 

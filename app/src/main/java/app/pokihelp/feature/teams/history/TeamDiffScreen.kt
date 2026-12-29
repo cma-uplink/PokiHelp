@@ -50,6 +50,7 @@ import app.pokihelp.core.designsystem.components.ChangeNumber
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.GradeSize
 import app.pokihelp.core.designsystem.components.GradeTile
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -95,8 +96,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
         when (val s = state) {
             null -> SkeletonPage(Modifier.padding(screenPadding()))
             DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
-            DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
-            DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
+            DiffUi.TeamMissing, DiffUi.VersionMissing -> NotFoundPage()
             is DiffUi.Ready -> TeamDiffContent(s, score, data, label, onRestore = if (b == "now" && version != null && !s.diff.isEmpty) ({ history.restore(version, label(version.at)) }) else null, scoreFailed = scoreFailed)
         }
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

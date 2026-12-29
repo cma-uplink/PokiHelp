@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,9 +77,9 @@ private fun Card(modifier: Modifier, lines: Int) =
         }
     }
 
-/** A team card before its team is there (Z1b): the grade tile, the name and a line, then the six sprites. The frame is the real card's. */
+/** A team card before its team is there (Z1b): the grade tile, the name and a line, then the six sprites. The frame is the real card's and waits as its blocks do. */
 @Composable
-fun SkeletonTeamCard(modifier: Modifier = Modifier) = PixelCard(modifier.spokenAsLoading(), contentPadding = PaddingValues(12.dp), contentGap = 12.dp) {
+fun SkeletonTeamCard(modifier: Modifier = Modifier) = PixelCard(modifier.spokenAsLoading().alpha(if (skeletonShows()) 1f else 0f), contentPadding = PaddingValues(12.dp), contentGap = 12.dp) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         SkeletonBlock(Modifier.size(48.dp), PixelShapes.c4)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

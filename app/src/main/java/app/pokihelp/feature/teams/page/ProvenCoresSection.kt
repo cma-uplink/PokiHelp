@@ -40,9 +40,9 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.FilterOption
-import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SkeletonPopUpBody
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
@@ -110,7 +110,7 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
     // A core with a Pokémon the user blocked is not a suggestion they want.
     val shown = remember(found, brain) { found?.first?.let { all -> coresAllowed(all, (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty()) } }
     PickerDialog(CORES_TITLE, onDismiss) {
-        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain) { core ->
+        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain, onClose = onDismiss) { core ->
             (brain as? DefaultTeamBrain)?.let { onPick(coreTeam(it, core)) }
         }
     }
@@ -121,14 +121,14 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
  * cores, most teams first. A tap on a core opens it in place with the one gold button. Under them the [source].
  */
 @Composable
-internal fun ColumnScope.ProvenCoresBody(all: List<StyleCores>?, source: String?, data: GameData, enabled: Boolean = true, onPick: (Core) -> Unit) {
+internal fun ColumnScope.ProvenCoresBody(all: List<StyleCores>?, source: String?, data: GameData, enabled: Boolean = true, onClose: () -> Unit = {}, onPick: (Core) -> Unit) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
         when {
-            all == null -> Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots(); Text("Counting the tournament teams…", style = t.body) }
+            all == null -> SkeletonPopUpBody(onClose)
             all.isEmpty() -> Text("No tournament teams yet: cores need real results.", style = t.body, color = muted)
             else -> {
                 val current = all.firstOrNull { it.style.name == picked } ?: all.first()

@@ -47,10 +47,14 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.LoadProblem
+import app.pokihelp.core.designsystem.components.LoadProblemState
+import app.pokihelp.core.designsystem.components.OfflineLine
+import app.pokihelp.core.designsystem.components.PageTabs
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.core.designsystem.components.PixelTabRow
+import app.pokihelp.core.designsystem.components.PullToRefresh
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
@@ -82,8 +86,6 @@ const val LADDER_NOTE = "From Pokémon Showdown ladder battles, not in-game rank
 const val RANK_ONLY_NOTE = "This source ranks Pokémon by how often they are used, without percentages."
 const val DOUBLES_ONLY = "Tournament teams are Doubles only."
 const val SINGLES_TEAMS_BODY = "The tournaments listed here are all Doubles, so there are no Singles teams to show."
-const val LOAD_TITLE = "Meta data couldn't load"
-const val LOAD_BODY = "The numbers didn't come through. Try again in a moment."
 const val OFFLINE_TITLE = "No battle data yet"
 const val OFFLINE_BODY = "Connect to load data"
 const val TRY_AGAIN = "Try again"
@@ -122,6 +124,7 @@ fun MetaScreen(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val fallbackRetry by vm.fallbackRetry.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
@@ -154,11 +157,12 @@ fun MetaScreen(
     ScrollToTopOn(scrollToTop, lists[tab])
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            PixelTabRow(META_TABS, tab, { tab = it }) // fixed (M5): it squeezes before it would scroll
+            PageTabs(META_TABS, tab, { tab = it }) // fixed (M5): it squeezes before it would scroll
             val s = state
             val tabMotion = rememberTabMotion(tab)
             val online = rememberOnline()
-            Box(Modifier.fillMaxSize().swipeTabs(META_TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion)) {
+            offlineDay(s, tab)?.takeIf { !online }?.let { OfflineLine(dateText(it), Modifier.padding(horizontal = screenPadding())) }
+            PullToRefresh(refreshing, vm::onRefresh, Modifier.fillMaxSize(), enabled = s != null && !checking) { Box(Modifier.fillMaxSize().swipeTabs(META_TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion)) {
                 when (metaBody(s, tab)) {
                     MetaBody.LOADING ->
                         if (tab == 0) UsageLoading(lists[0], usageView, { usageView = it }, usageQuery, { usageQuery = it }, usageSearching, { usageSearching = it }, checking, vm::onCheck)
@@ -181,7 +185,7 @@ fun MetaScreen(
                         onOpenThreats = { id -> scope.launch { container.preferences.setTeamTab(id, TeamTab.THREATS.name); onOpenTeam(id) } }, onOpenCounters = onOpenCounters,
                     )
                 }
-            }
+            } }
         }
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -211,6 +215,13 @@ fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
     else -> MetaBody.WATCHLIST
 }
 
+/** The day of the data under the offline line of [tab] ([META_TABS]); null where there is none to show, and on Usage, whose own line under its header says it. */
+fun offlineDay(s: MetaState?, tab: Int): String? = when (metaBody(s, tab)) {
+    MetaBody.TEAMS -> s?.tournaments?.generatedAt?.takeIf { s.events.isNotEmpty() }
+    MetaBody.MOVERS, MetaBody.WATCHLIST -> s?.day
+    else -> null
+}
+
 /** Under the Usage header while Smogon's monthly list stands in for the live ranks, with Retry beside it. */
 const val LIVE_FALLBACK_NOTE = "Smogon list · live ranks not loaded"
 const val RETRY = "Retry"
@@ -234,19 +245,11 @@ private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> U
     item { MetaLoadProblem(checking, onCheck, online = online) }
 }
 
-/** What the load-problem block says: the mascot's pose, title and body for the network state. */
-data class LoadProblemView(val pose: BittoPose, val title: String, val body: String)
-
-fun loadProblemView(online: Boolean, checking: Boolean): LoadProblemView {
-    val pose = loadProblemPose(online, checking)
-    return if (!online) LoadProblemView(pose, OFFLINE_TITLE, OFFLINE_BODY) else LoadProblemView(pose, LOAD_TITLE, LOAD_BODY)
-}
-
-/** Meta data couldn't load (M1d2): offline when there is no network, an error otherwise; "Try again" shows dots while it runs. */
+/** Meta data couldn't load: "No battle data yet" when there is no network (M1d2), else it could not be read (Z3); "Try again" shows dots while it runs. */
 @Composable
 internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, online: Boolean = rememberOnline()) {
-    val v = loadProblemView(online, checking)
-    EmptyState(v.pose, v.title, v.body, Capped.then(modifier)) { PixelButton(TRY_AGAIN, onCheck, style = PixelButtonStyle.Secondary, loading = checking) }
+    if (online) LoadProblemState(LoadProblem.Unreadable, onCheck, Capped.then(modifier), busy = checking)
+    else EmptyState(loadProblemPose(online, checking), OFFLINE_TITLE, OFFLINE_BODY, Capped.then(modifier)) { PixelButton(TRY_AGAIN, onCheck, style = PixelButtonStyle.Secondary, loading = checking) }
 }
 
 @Composable

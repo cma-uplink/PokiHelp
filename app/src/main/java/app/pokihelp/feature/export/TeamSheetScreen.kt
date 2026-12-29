@@ -65,6 +65,7 @@ import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.NotFoundPage
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -239,7 +240,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
             teams == null -> SkeletonRows(Modifier.padding(screenPadding()), count = 4)
-            team == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", Modifier.fillMaxWidth().padding(screenPadding()))
+            team == null -> NotFoundPage()
             inputs == null ->
                 EmptyState(BittoPose.NoTeams, "No Pokémon yet", "Add a Pokémon to this team, then make its sheet.", Modifier.fillMaxWidth().padding(screenPadding()))
             else -> {
