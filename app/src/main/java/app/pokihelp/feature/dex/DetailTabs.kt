@@ -59,7 +59,7 @@ internal fun spreadSummary(spent: Int, maxTotal: Int, nature: Nature?): String =
 }
 
 /**
- * Stats tab: the stat table with its total, "Try a spread" (closed at first: six sliders and the nature, for looking only), the abilities
+ * Stats tab: the stat table with its total, "Try a spread" (closed at first: the six stats in one line and the nature; the table above shows the result), the abilities
  * with the Mega's first, and the way to a team built around this Pokémon.
  */
 @Composable
@@ -69,11 +69,11 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
     val nature = state.inputs.picked ?: state.nature
     Column(Modifier.fillMaxWidth().padding(start = detailPad(), end = detailPad(), top = if (LocalWideDetail.current) Spacing.lg else 12.dp)) {
         if (state.species.isUpcoming) NotInChampionsNote(modifier = Modifier.padding(bottom = Spacing.sm))
-        StatBlock(state.stats, state.bst)
+        StatBlock(state.stats, state.bst, spread = spreadOpen || state.inputs.sp.total > 0 || nature != null)
         PixelDivider()
         LeadRow("Try a spread", { spreadOpen = !spreadOpen }, value = if (spreadOpen) null else spreadSummary(state.maxSpTotal - state.spLeft, state.maxSpTotal, nature), open = spreadOpen)
         if (spreadOpen) {
-            SpRows(state.stats, state.inputs.sp, state.maxSpPerStat, state.maxSpTotal, actions::onSp)
+            SpTiles(state.inputs.sp, state.maxSpPerStat, state.maxSpTotal, actions::onSp)
             NatureField(nature ?: Nature.SERIOUS, { natureOpen = true }, Modifier.padding(top = 8.dp, bottom = 12.dp))
         }
         PixelDivider()

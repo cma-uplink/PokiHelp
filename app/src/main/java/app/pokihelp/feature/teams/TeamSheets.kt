@@ -178,12 +178,12 @@ internal fun AbilityField(ability: Ability, onClick: () -> Unit, modifier: Modif
     }
 
 /**
- * The nature picker outside a team slot (the calc and other screens): the team editor's grid ([SetNatureSheet]: the current nature
- * pinned, the others by the stat they raise) without usage numbers or stat numbers.
+ * The nature picker outside a team slot (the calc and other screens): the same table ([SetNatureSheet])
+ * without usage numbers or stat numbers.
  */
 @Composable
 internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
-    SetNatureSheet(current, emptyList(), null, null, onPick, onDismiss)
+    SetNatureSheet(current, null, null, onPick, onDismiss)
 
 /**
  * One pick-sheet row, at least 56dp. Selected: the selection ink with cream words and the corner notch, like a selected chip

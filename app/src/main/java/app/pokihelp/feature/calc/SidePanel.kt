@@ -104,7 +104,7 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             if (targetAttack) CalcSpSlider(Stat.ATK.short, s.sp.atk) { actions.onSp(side, Stat.ATK, it) }
         }
         ItemAndAbility(state, view, s.item, large, usage, { actions.onItem(side, it) }) { actions.onAbility(side, it) }
-        NaturePicker(s.nature, Modifier.padding(top = 8.dp), usage, stat, { natureEffect(view.species.baseStats, s.sp, it, state.maxSpPerStat) }) { actions.onNature(side, it) }
+        NaturePicker(s.nature, Modifier.padding(top = 8.dp), usage, { natureEffect(view.species.baseStats, s.sp, it, state.maxSpPerStat) }) { actions.onNature(side, it) }
         PixelStepper(
             // Foul Play's stepper is the target's Attack.
             if (attacker) boostLabel(move) else stageLabel(stat), if (attacker) s.boost else shownStage(s, stat, stat, false),

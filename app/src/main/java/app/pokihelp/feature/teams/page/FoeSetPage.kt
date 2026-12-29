@@ -42,7 +42,6 @@ import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.battleAbility
-import app.pokihelp.core.domain.brain.roleOf
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.itemName
 import app.pokihelp.feature.calc.withSp
@@ -137,7 +136,7 @@ internal fun FoeSetPage(
             ActionSheet("Ability", view.abilities.sortedByDescending { share[it.id] ?: 0.0 }.map { a -> choiceAction(a.name, a.id == set.ability, detail = a.desc.ifEmpty { null }) { edit(set.copy(ability = a.id)) } }, close)
         }
         FoePick.NATURE -> SetNatureSheet(
-            set.nature, natureOrder(usage, roleOf(view.moves.filterNotNull(), form, usage, true), false), usage,
+            set.nature, usage,
             { natureEffect(form.baseStats, legalSp(data, set.sp), it, state.rules.maxSpPerStat) }, { edit(set.copy(nature = it)); close() }, close,
         )
         FoePick.POINTS -> PixelBottomSheet(close, title = "Stat Points") {

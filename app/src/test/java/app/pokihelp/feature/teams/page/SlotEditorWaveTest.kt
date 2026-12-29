@@ -2,14 +2,12 @@ package app.pokihelp.feature.teams.page
 
 import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
-import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.teams.lockSpoken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The UI wave's slot editor and pickers (B24-B29, A1, A8, A10): the pure parts. */
@@ -55,23 +53,6 @@ class SlotEditorWaveTest {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2).map { i(it.first) to it.second }
         val s = itemSectionsFor(data.items.filter { it.id !in stones }, used, stones, emptySet(), current = "sitrusberry")
         assertEquals(listOf(i("chopleberry")), s.first().second)
-    }
-
-    @Test fun natureSearchReadsStatWords() {
-        val all = Nature.entries.toList()
-        assertEquals(setOf(Nature.TIMID, Nature.HASTY, Nature.JOLLY, Nature.NAIVE), searchNatures(all, "+spe").toSet())
-        assertEquals(setOf(Nature.TIMID, Nature.BOLD, Nature.MODEST, Nature.CALM), searchNatures(all, "-atk").toSet())
-        assertEquals(listOf(Nature.TIMID), searchNatures(all, "+spe -atk"))
-        assertEquals(listOf(Nature.TIMID), searchNatures(all, "▲Spe ▼Atk"))
-        assertEquals(setOf(Nature.MODEST, Nature.MILD, Nature.QUIET, Nature.RASH), searchNatures(all, "+sp. atk").toSet())
-        // A bare stat: the raisers first, then the natures that lower it.
-        val speed = searchNatures(all, "speed")
-        assertEquals(8, speed.size)
-        assertTrue(speed.take(4).all { it.plus == Stat.SPE })
-        // Not stat words: names.
-        assertEquals(Nature.MODEST, searchNatures(all, "mod").first())
-        assertNull(statWords("sp"))
-        assertEquals(listOf(StatWord(Stat.SPD, true)), statWords("spd+"))
     }
 
     @Test fun theUnusedAttackStatIsFound() {

@@ -12,19 +12,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.core.data.Ability
@@ -95,29 +89,13 @@ class PickersWave4UiTest {
 
     @Test fun naturesShowTheirRealEffect() {
         val picked = mutableListOf<Nature>()
-        show { Column(Modifier.height(1500.dp)) { SetNatureBody(Nature.JOLLY, listOf(Nature.JOLLY, Nature.ADAMANT), null, { natureEffect(base, sp, it, 32) }, { picked += it }) } }
-        // The pinned block says what Jolly does to this Pokémon.
+        show { Column(Modifier.height(700.dp)) { SetNatureBody(Nature.JOLLY, null, { natureEffect(base, sp, it, 32) }, { picked += it }) } }
+        // The line over the table says what Jolly does to this Pokémon.
         compose.onNodeWithText("Spe 154 → 169 · SpA 100 → 90").assertExists()
-        // Each tile is one sentence with its own numbers; the selected one is selected in both places it shows.
-        compose.onAllNodesWithContentDescription("Jolly, raises Speed to 169, lowers Sp. Atk to 90")[0].assertIsSelected()
-        compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].assertIsNotSelected()
-        compose.onNodeWithText(GREYED_NATURES_LINE).assertExists()
-        // A long press shows the effect under its row, and picks nothing.
-        compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].performTouchInput { longClick() }
-        compose.waitForIdle()
-        compose.onNodeWithText("Adamant: Atk 182 → 200 · SpA 100 → 90").assertExists()
-        assertEquals(emptyList<Nature>(), picked)
-        compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].performClick()
-        compose.onNodeWithContentDescription("Serious, neutral").performClick() // the last group: no change
+        compose.onNodeWithContentDescription("Jolly, raises Speed to 169, lowers Sp. Atk to 90").assertIsSelected()
+        compose.onNodeWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90").assertIsNotSelected().performClick()
+        compose.onNodeWithContentDescription("Serious, neutral").performClick()
         assertEquals(listOf(Nature.ADAMANT, Nature.SERIOUS), picked)
-    }
-
-    @Test fun theSearchFindsTheNaturesChampionsLacks() {
-        show { Column(Modifier.height(1500.dp)) { SetNatureBody(Nature.SERIOUS, emptyList(), null, null, {}) } }
-        compose.onAllNodesWithContentDescription("Serious, neutral")[0].assertExists()
-        // A search still finds the four Champions lacks, greyed and not pickable.
-        compose.onNode(hasSetTextAction()).performTextInput("hardy")
-        compose.onNodeWithContentDescription("Hardy, not in Champions yet").assertIsNotEnabled()
     }
 
     private val two = listOf(

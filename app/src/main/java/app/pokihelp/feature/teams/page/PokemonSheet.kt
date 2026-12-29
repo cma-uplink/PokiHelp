@@ -82,7 +82,6 @@ import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.battleAbility
-import app.pokihelp.core.domain.brain.roleOf
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.collection.USE_MY_BUILD
 import app.pokihelp.feature.settings.LocalDontSuggest
@@ -418,9 +417,9 @@ private fun SlotEditorContent(
                 megaMate = megaTeammate(data, slots, index),
             )
             Picker.NATURE -> SetNatureSheet(
-                slot.nature, natureOrder(usage, roleOf(battleMoves, form, usage, doubles), trickRoomMember(slots, form, data)), usage,
+                slot.nature, usage,
                 // What each nature does to this Pokémon with its Stat Points (wave 4: the real numbers, never one line for all).
-                { natureEffect(form.baseStats, legalSp(data, slot.sp), it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close, onClear = { actions.onNature(index, Nature.SERIOUS); close() },
+                { natureEffect(form.baseStats, legalSp(data, slot.sp), it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close,
             )
             Picker.MOVE -> {
                 val teammates = state.slots.filterIndexed { i, v -> i != index && v.species != null }.map { v -> displayName(v.species!!) to v.slot.moves }

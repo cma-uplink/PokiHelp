@@ -46,17 +46,6 @@ class PickersWave4Test {
         assertEquals("Jolly, raises Speed, lowers Sp. Atk", natureTileSpoken(Nature.JOLLY, null, null))
         assertEquals("Serious, neutral", natureTileSpoken(Nature.SERIOUS, emptyList(), null))
         assertEquals("Hardy, not in Champions yet", natureTileSpoken(Nature.HARDY, emptyList(), 0.1))
-        assertEquals("Jolly, raises Speed, lowers Sp. Atk, suggested for this slot", natureTileSpoken(Nature.JOLLY, null, null, suggested = true))
-    }
-
-    @Test fun theGridKeepsEveryGroupWhole() {
-        val s = natureGridSections(listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH, Nature.BOLD))
-        assertEquals(FOR_THIS_SLOT to listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH), s.first())
-        assertEquals(listOf(FOR_THIS_SLOT, "Attack", "Sp. Atk", "Defense", "Sp. Def", "Speed", "Neutral"), s.map { it.first })
-        assertTrue(s.drop(1).dropLast(1).all { it.second.size == 4 }) // each raised stat: four natures, two rows of two
-        assertEquals(listOf(Nature.SERIOUS), s.last().second) // the four Champions lacks: one line under the grid
-        assertEquals("Not in Champions: Hardy, Docile, Bashful, Quirky", GREYED_NATURES_LINE)
-        assertFalse(natureGridSections(emptyList()).any { it.first == FOR_THIS_SLOT })
     }
 
     @Test fun itemsGroupWithoutTheChosenOne() {
