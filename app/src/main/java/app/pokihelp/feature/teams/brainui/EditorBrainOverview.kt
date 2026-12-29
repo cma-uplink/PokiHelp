@@ -37,19 +37,14 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckItem
 import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.core.domain.brain.Fix
-import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
-import app.pokihelp.feature.teams.page.FIT_ALL
-import app.pokihelp.feature.teams.page.FIT_ALL_SPOKEN
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 import kotlinx.coroutines.CancellationException
@@ -61,7 +56,7 @@ const val EDITOR_BRAIN_READY = true
 
 /** What the grade was judged by: opens to list the graded teams when it was judged by whole teams; otherwise the Sample tag's row. */
 @Composable
-private fun TeamsRow(threats: BrainThreats?, teams: List<Pair<String, String>>) {
+internal fun TeamsRow(threats: BrainThreats?, teams: List<Pair<String, String>>) {
     val line = threats?.let { gradedAgainst(it) } ?: LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }
     val sample = threats?.isSample ?: LocalMetaSource.current.isSample
     var open by rememberSaveable { mutableStateOf(false) }
@@ -77,46 +72,6 @@ private fun TeamsRow(threats: BrainThreats?, teams: List<Pair<String, String>>) 
                 Text(name, style = MaterialTheme.pokiType.cardTitle)
                 Text(mons, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-    }
-}
-
-/** The brain's threats by their own name ([brainThreatsLabel]); every other part by its label. */
-@Composable
-private fun partName(threats: BrainThreats?): (Part) -> String = LocalMetaSource.current.isSample.let { sample ->
-    { if (it == Part.THREATS) (threats?.let(::brainThreatsLabel) ?: brainThreatsLabel(sample)) else it.label }
-}
-
-/**
- * What the grade is made of, behind the Summary's first row: per part its points, a bar and its reasons, then what it was judged by.
- * [left]: choices still open, so the grade isn't final. [onFit]: Fit whole team, null when it can't run.
- */
-@Composable
-internal fun ScoreDetailsSheet(score: TeamScore, threats: BrainThreats?, left: Int, teams: List<Pair<String, String>>, onFit: (() -> Unit)?, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Score details") {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        ScoreDetails(score, threats)
-        if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.label)
-        // Only a row that opens or tags samples: a live or Smogon source is the Summary's last line, not said twice.
-        if (usesSampleThreats(score) && teamsRowShows(threats, teams.size, threats?.isSample ?: LocalMetaSource.current.isSample)) {
-            PixelDivider()
-            TeamsRow(threats, teams)
-        }
-        if (onFit != null) PixelButton(FIT_ALL, onFit, Modifier.fillMaxWidth(), PixelButtonStyle.Secondary, spokenText = FIT_ALL_SPOKEN)
-    }
-}
-
-/** Per part "Type balance 12 of 18", a block bar and its reasons. */
-@Composable
-private fun ScoreDetails(score: TeamScore, threats: BrainThreats?) {
-    val name = partName(threats)
-    score.parts.forEach { p ->
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.numberDense)
-            }
-            if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
-            ReasonList(p.reasons)
         }
     }
 }

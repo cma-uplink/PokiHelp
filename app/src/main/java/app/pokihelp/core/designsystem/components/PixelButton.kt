@@ -167,7 +167,8 @@ fun PixelButton(
                 return@Row
             }
             lead?.invoke()
-            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
+            // With an arrow behind it, words that wrap leave the arrow its room.
+            PixelText(label, if (opensList) Modifier.weight(1f, fill = false) else Modifier, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
             if (opensList) PixelGlyph(Glyphs.chevronDown)
         }
         @Composable

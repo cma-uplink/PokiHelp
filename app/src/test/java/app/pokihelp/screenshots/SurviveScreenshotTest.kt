@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.GoalState
@@ -39,9 +36,8 @@ import app.pokihelp.feature.calc.twoHitSurvive
 import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
-import app.pokihelp.feature.teams.page.OptimizePreviewBody
+import app.pokihelp.feature.teams.page.OptimizePreviewList
 import app.pokihelp.feature.teams.page.makeSpreadSource
-import app.pokihelp.feature.teams.page.teamScoreLine
 import org.junit.Test
 
 /**
@@ -69,10 +65,7 @@ class SurviveScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun teamMoves() = snap("survive_team_moves") {
         val f = SurviveFixtures.team
-        Body {
-            OptimizePreviewBody(f.first, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 3)
-            Text(f.second, style = MaterialTheme.pokiType.body)
-        }
+        OptimizePreviewList(f.first, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, scores = f.second, tableRows = 3)
     }
 
     @Test fun makeSpreadTrade() = snap("survive_makespread") {
@@ -137,7 +130,7 @@ internal object SurviveFixtures {
             chooseMoves = setOf(0, 1), usageOf = { brain.builds.usageOf(it) }, teamScore = { brain.score(it).total },
         )
         val chosen = r.members.filter { it.changed }.map { it.slot }.toSet()
-        r to teamScoreLine(brain.score(t).total, brain.score(r.team(chosen)).total)
+        r to (brain.score(t).total to brain.score(r.team(chosen)).total)
     }
 
     class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?, val current: app.pokihelp.core.data.Stats)

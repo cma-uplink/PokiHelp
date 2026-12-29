@@ -524,25 +524,25 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| B1 | B1-check-gaps | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | Page with one arrow row per gap. App lists fixes with new score, sorted by fix gain; design by severity with gain. Status word missing. | no |
-| B1a | B1a-check-gaps-open | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | needs logic | GapFix has no cost line and no "Threats answered 17 → 19"; "Also fixes" and why exist. | no |
-| B1b | B1b-check-gaps-searching | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | needs logic | "11 of 20" progress missing (indeterminate bar); gaps already appear before their fixes. | no |
-| B1c | B1c-check-gaps-none | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | State exists with mascot; "Improve team" button new. | no |
-| B1d | B1d-check-gaps-no-fix | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | State and reason exist; "Improve team" link new. | no |
-| B1e | B1e-check-gaps-timeout | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | "Not every fix was checked." and Check again exist; wording and place differ. | no |
-| B2 | B2-improve-team | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Data exists. App also shows verdict, plan line, "Set check" fixes, item clash warning, top N: not drawn. | no |
-| B2 | B2-improve-team-font-1.3 | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | As B2; costs and reasons may take two lines. | no |
-| B2a | B2a-improve-team-searching | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | needs logic | Progress (what is tried, count, best so far) missing; stopping today throws the result away. | no |
-| B2b | B2b-improve-team-none | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | App has one line "Team score N: no change raises it"; design adds more. Sample score 92 with grade A is odd. | no |
-| B2c | B2c-improve-team-timeout | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Exists; "Keep looking" reruns with warm caches, does not continue from the stop. | no |
-| B2d | B2d-improve-team-cannot-run | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Text exists as a note; "Try again" button new. | no |
-| B3 | B3-fit-team | feature/teams/page/FitPreviewSheet.kt, feature/teams/page/FitWholeTeam.kt, core/domain/brain/FitPreview.kt | needs logic | Gain per Pokémon and biggest-cost line missing; whole score change, fields, why and cost exist. | no |
-| B3a | B3a-fit-one | feature/teams/page/PokemonSheet.kt, feature/teams/page/FitPreviewSheet.kt | change | Same sheet exists; reasons fold, button wording differs. | no |
-| B3b | B3b-fit-progress | feature/teams/page/FitPreviewSheet.kt, feature/teams/page/FitWholeTeam.kt, core/domain/brain/FitPreview.kt | needs logic | "Fitting 3 of 6" exists on the Summary, not in a sheet; keeping finished ones after Stop is missing. | no |
-| B4 | B4-optimize-setup | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Pop-up exists; role select shows "Auto: Support"; app's Auto reason text not drawn. | no |
-| B4a | B4a-optimize-role | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | restyle | Same six roles and "Keep my moves" exist (RoleChoice). | no |
-| B5 | B5-optimize-preview | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Bottom sheet becomes a page, score at top, all foe tables folded; app's score note and second count line not drawn. | no |
-| B5a | B5a-optimize-preview-survives | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Data exists; app words KO'd, Survives 1/2/3; design uses OHKO, 2HKO. | no |
+| B1 | B1-check-gaps | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | Built. "?" kept beside the X. | yes |
+| B1a | B1a-check-gaps-open | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | needs logic | Built. "?" kept. What the change costs shows when the engine knows a cost. | yes |
+| B1b | B1b-check-gaps-searching | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | needs logic | Built. "?" kept. | yes |
+| B1c | B1c-check-gaps-none | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | Built. "?" kept. | yes |
+| B1d | B1d-check-gaps-no-fix | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | Built. "?" kept. | yes |
+| B1e | B1e-check-gaps-timeout | feature/teams/page/GapsSheet.kt, core/domain/brain/CheckGaps.kt | change | Built. "?" kept. | yes |
+| B2 | B2-improve-team | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Built. "?" and the Set check fixes kept under the changes. Options that raise the score but were not chosen stand unticked. | yes |
+| B2 | B2-improve-team-font-1.3 | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | As B2. | yes |
+| B2a | B2a-improve-team-searching | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | needs logic | Built. "?" kept. The bar follows the time used, as the engine does not know how many tries are left. | yes |
+| B2b | B2b-improve-team-none | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Built. "?" kept. Shows only when the Set check has nothing either. | yes |
+| B2c | B2c-improve-team-timeout | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Built. "?" kept. "Keep looking" runs the search again with warm caches; it does not go on from the stop. "Why not this one?" stands under it. | yes |
+| B2d | B2d-improve-team-cannot-run | feature/teams/page/ImproveSheet.kt, core/domain/brain/TeamImprover.kt | change | Built. "?" kept. | yes |
+| B3 | B3-fit-team | feature/teams/page/FitPreviewSheet.kt, feature/teams/page/FitWholeTeam.kt, core/domain/brain/FitPreview.kt | needs logic | Built. "?" kept. Stat Points show the whole spread, not only the stats that change. | yes |
+| B3a | B3a-fit-one | feature/teams/page/PokemonSheet.kt, feature/teams/page/FitPreviewSheet.kt | change | Built. As B3. | yes |
+| B3b | B3b-fit-progress | feature/teams/page/FitPreviewSheet.kt, feature/teams/page/FitWholeTeam.kt, core/domain/brain/FitPreview.kt | needs logic | Built. "?" kept. | yes |
+| B4 | B4-optimize-setup | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Built. "Auto: Hyper offense" takes two lines in its button. On narrow screens and with large text the role stands under the name. The reason for the Auto role shows in the preview, behind the details. | yes |
+| B4a | B4a-optimize-role | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | restyle | Built. | yes |
+| B5 | B5-optimize-preview | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Built. Stat Points show the whole spread. The second count line is behind the details. | yes |
+| B5a | B5a-optimize-preview-survives | feature/teams/page/OptimizeTeam.kt, core/domain/pro/prep/TeamOptimize.kt | change | Built. As B5. | yes |
 | B6 | B6-best6-setup | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | Chips become sprite rows. Must have max 5 matches; Leave out has no limit in app, design says up to five each. | no |
 | B6 | B6-best6-setup-font-1.3 | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | As B6, larger text. | no |
 | B6a | B6a-best6-setup-none-owned | feature/teams/brainui/BestSixScreen.kt, feature/teams/brainui/BestSixViewModel.kt | change | App still builds from all Pokémon when none is marked; design disables Build team. App rule wins. | no |
@@ -573,11 +573,41 @@ Not checked
 | B12g | B12g-steps-complete | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | Grade and Save exist; "Still open", "Improve team" link and "Start over" with confirm are new. | no |
 | B12h | B12h-steps-added | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | change | "Added" is disabled today; design second tap removes. App removes from the team strip. | no |
 | B12i | B12i-steps-filling | feature/teams/brainui/GuidedBuildScreen.kt, core/domain/brain/GuidedBuild.kt | restyle | Exists as "Filling the rest… 60%"; button Cancel becomes Stop, picks kept. | no |
-| B13 | B13-score-details | feature/teams/brainui/EditorBrainOverview.kt, feature/teams/page/SummaryTab.kt | change | Folding card in Summary becomes a page: most lost points first, tap opens tab, "?" new. 14 parts and maximums match. | no |
-| B14 | B14-suggest | feature/teams/brainui/SuggestPokemon.kt | change | App puts My Pokémon first, best overall holds only not owned; "Show all" new; "Why not this one?" row dropped. | no |
-| B15 | B15-proven-cores | feature/teams/page/ProvenCoresSection.kt, core/domain/brain/ProvenCores.kt | change | Row expands with gold start button and makes a new team; app fills the open empty team at once. | no |
-| B16 | B16-dont-suggest | feature/settings/DontSuggest.kt | restyle | Not merged, w-yours (0.50.0): this team, every team, suggest again exist; also for moves and items. | no |
-| B16a | B16a-dont-suggest-done | feature/settings/DontSuggest.kt | restyle | Not merged, w-yours (0.50.0): message with Undo exists, wording differs. | no |
+| B13 | B13-score-details | feature/teams/brainui/EditorBrainOverview.kt, feature/teams/page/SummaryTab.kt | change | Built. The engine's own reasons are longer than the samples and wrap. "Not final" line, all reasons, Fit whole team and the tournament team row kept. | yes |
+| B14 | B14-suggest | feature/teams/brainui/SuggestPokemon.kt | change | Built. "Why not this one?" row kept under "Show all". | yes |
+| B15 | B15-proven-cores | feature/teams/page/ProvenCoresSection.kt, core/domain/brain/ProvenCores.kt | change | Built. Source line kept. | yes |
+| B16 | B16-dont-suggest | feature/settings/DontSuggest.kt | restyle | Built. The page icon is the app's own note icon. | yes |
+| B16a | B16a-dont-suggest-done | feature/settings/DontSuggest.kt | restyle | Built, with the message on the Suggest rows. The board draws the Pokémon picker, which is batch 6. | yes |
+
+### Batch 7a: differences and notes
+
+Boards B1 to B5a and B13 to B16a, compared in light and dark. Sample numbers and names differ from the app's test team.
+
+Kept although no board draws it:
+- "?" in the sheets Check gaps, Improve team and Fit whole team.
+- The Set check fixes in Improve team, under the changes.
+- "Why not this one?" in Suggest a Pokémon. The row has the look of the other link rows (`WhyNotLine`, also used by part two).
+- In Score details: the "Not final" line, "Every reason", Fit whole team and the tournament team row.
+- The source line of the proven cores.
+
+Left out:
+- The Top N footer in the sheets. The Summary's "vs Top 20" sets it and the Summary's footer names the source.
+- The hint "Mark the Pokémon you have" and its button in Suggest a Pokémon, when My Pokémon is not used.
+- The caption "Its usual sets go in" of the proven cores.
+- The attack tables of members that do not change, in Optimize vs meta.
+- The grades before and after in the rows of Check gaps. The gain in points stands there.
+
+What works differently now:
+- Every sheet states the real score of exactly the ticked changes, worked out off the main thread.
+- No sheet offers a change that adds nothing. Fit whole team drops a new set worth less than 0.1 as shown, unless its old set would break a team rule beside the others. The Fit engine itself is unchanged.
+- "Other options" in Improve team may lower the score. The loss is shown and they start unticked.
+- Optimize vs meta stops and drops its result when the team changes, and stops when the Summary tab is left. Its result does not survive a rotation, as before.
+- Undo takes back only what Apply changed, and only where nobody changed it since.
+- Forms with the same types and stats take one row in Suggest a Pokémon.
+
+Texts not on a board: "Stopped before every change was tried.", "Stopping…", "No change closes this gap without costing team score.", "No Pokémon raises the score of this team.", "The team changed meanwhile. Run it again.", "Auto chose …", "Fit again", "Every reason", "Changed N Pokémon", "Optimized N Pokémon" and the gap badges Missing, Thin, 1 answer, Speed plan, Tie, No strong hit and Few.
+
+Shared parts: `EngineParts.kt` is new and shared with part two. In `PixelButton` with `opensList`, words that wrap leave the arrow its room.
 
 ## 8. Battle prep, board, sharing (28)
 

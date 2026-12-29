@@ -1,11 +1,17 @@
 package app.pokihelp.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -18,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -32,36 +39,30 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.withBlock
 import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.ConfirmDialog
+import app.pokihelp.core.designsystem.components.ItemTile
+import app.pokihelp.core.designsystem.components.NothingSelected
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSnackbarWindow
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.fewPicksLine
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.feature.teams.teamLabel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.runtime.saveable.rememberSaveable
-import app.pokihelp.core.designsystem.art.TypeIcon
-import app.pokihelp.core.designsystem.components.ConfirmDialog
-import app.pokihelp.core.designsystem.components.ItemTile
-import app.pokihelp.core.designsystem.components.NothingSelected
-import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.TextLink
-import app.pokihelp.core.domain.brain.fewPicksLine
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 internal const val DONT_SUGGEST = "Don't suggest"
 internal const val SUGGEST_AGAIN = "Suggest again"
@@ -122,8 +123,8 @@ class DontSuggest internal constructor(internal val store: BlocksStore, private 
             }
             val said = when (choice) {
                 SUGGEST_AGAIN -> "${t.name} can be suggested again"
-                THIS_TEAM -> "${t.name} won't be suggested for this team"
-                else -> "${t.name} won't be suggested"
+                THIS_TEAM -> "Won't suggest ${t.name} for this team"
+                else -> "Won't suggest ${t.name}"
             }
             say(ok, said) { now -> putBack(now, before, t) }
         }
@@ -181,16 +182,16 @@ internal fun DontSuggestHost(dont: DontSuggest, state: BlocksState) {
                 dont.asking = listOf(t)
             }
         }) { dont.asking = null }
-        else ActionSheet(if (isBlocked(state.blocks, one, team)) one.name else "$DONT_SUGGEST ${one.name}", blockChoices(state.blocks, one, team).map { choice ->
-            SheetAction(choice, if (choice == SUGGEST_AGAIN) PixelIcons.restore else if (choice == THIS_TEAM) PixelIcons.teams else PixelIcons.cross, choiceDetail(choice)) { dont.choose(one, choice, team) }
+        else ActionSheet(if (isBlocked(state.blocks, one, team)) one.name else "$DONT_SUGGEST ${one.name}", blockChoices(state.blocks, one, team).mapIndexed { i, choice ->
+            val pick = { dont.choose(one, choice, team) }
+            val row = when (choice) {
+                THIS_TEAM -> SheetAction(choice, Glyphs.note.icon, onClick = pick)
+                EVERY_TEAM -> SheetAction(choice, Glyphs.ban.icon, onClick = pick)
+                else -> SheetAction(choice, PixelIcons.restore, onClick = pick)
+            }
+            if (i > 0) row.apart() else row
         }) { dont.asking = null }
     }
-}
-
-private fun choiceDetail(choice: String): String = when (choice) {
-    THIS_TEAM -> "Only while you build or improve this team"
-    EVERY_TEAM -> "Every team, Best 6 and the builders"
-    else -> "Take it off your list"
 }
 
 private fun kindIcon(kind: BlockKind) = when (kind) { BlockKind.POKEMON -> PixelIcons.dex; BlockKind.MOVE -> PixelIcons.swap; BlockKind.ITEM -> PixelIcons.sparkle }

@@ -10,6 +10,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.damage.priorityLands
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
+import kotlin.math.roundToInt
 
 /** What a fix changes, in the words of its row: "Change a move", "Change item", "Change ability", "Change nature", "Change Stat Points", "Swap a Pokémon". */
 enum class FixKind(val label: String) {
@@ -45,6 +46,10 @@ enum class GapStage { OWN, SWAPS, DONE }
 data class TeamGap(
     val key: String, val title: String, val severity: Double, val fixes: List<GapFix>,
     val stage: GapStage = GapStage.DONE, val why: String? = null, val fixedAbove: String? = null,
+    /** What the gap's own score part got, "1 of 4", for a gap that is one part's points; null for the others. */
+    val points: String? = null,
+    /** For the Switch-ins gap, whose [title] names only the worst attack: how many attacks have no safe switch-in; 0 for the others. */
+    val open: Int = 0,
 )
 
 /**
@@ -119,7 +124,7 @@ private class GapTimeUp : RuntimeException(null, null, false, false)
  * Both steps in one budget; the sheet runs them one after the other with [GapCheck].
  */
 fun checkGaps(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null, budgetMs: Long = GAP_TOTAL_MS, checkCancel: () -> Unit = {}): GapReport =
-    GapCheck.fresh(brain, slots, anchor).swaps(budgetMs, checkCancel)
+    GapCheck.fresh(brain, slots, anchor).swaps(budgetMs, checkCancel = checkCancel)
 
 /**
  * One team's Check gaps in two steps that share their caches (owner 2026-12-25): [own] finds the gaps and their own fixes, [swaps]
@@ -131,13 +136,13 @@ class GapCheck private constructor(private val brain: TeamBrain, private val tea
     private val search: GapSearch? by lazy { (brain as? DefaultTeamBrain)?.let { GapSearch(it, team, anchor) } }
 
     /** The gaps and their own fixes; a gap that may still get a swap is [GapStage.SWAPS]. */
-    fun own(budgetMs: Long = GAP_BUDGET_MS, checkCancel: () -> Unit = {}): GapReport = run(false, budgetMs, checkCancel)
+    fun own(budgetMs: Long = GAP_BUDGET_MS, onStep: (done: Int, of: Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {}): GapReport = run(false, budgetMs, onStep, checkCancel)
 
     /** The own fixes still missing, then the swaps. */
-    fun swaps(budgetMs: Long = GAP_TOTAL_MS, checkCancel: () -> Unit = {}): GapReport = run(true, budgetMs, checkCancel)
+    fun swaps(budgetMs: Long = GAP_TOTAL_MS, onStep: (done: Int, of: Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {}): GapReport = run(true, budgetMs, onStep, checkCancel)
 
-    private fun run(swaps: Boolean, budgetMs: Long, checkCancel: () -> Unit): GapReport =
-        search?.run(swaps, budgetMs, checkCancel) ?: brain.score(team).let { GapReport(it.total, emptyList(), beforeGrade = it.grade) }
+    private fun run(swaps: Boolean, budgetMs: Long, onStep: (Int, Int) -> Unit, checkCancel: () -> Unit): GapReport =
+        search?.run(swaps, budgetMs, onStep, checkCancel) ?: brain.score(team).let { GapReport(it.total, emptyList(), beforeGrade = it.grade) }
 
     companion object {
         /** Checks kept, most recent last. */
@@ -652,6 +657,11 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             .map { (f, gain) -> fix(g, f.kind, f.slot, f.next, f.why, gain).also { shown[f.slot to f.next] = it.line } }
     }
 
+    /** "1 of 4": the points of the Switch-ins part, whose gap names only its worst attack. */
+    private fun pointsOf(key: String): String? = if (key != "switch") null else "${part(score, Part.SWITCH_INS).roundToInt()} of ${b.scorer.max(Part.SWITCH_INS).roundToInt()}"
+
+    private fun openOf(key: String): Int = if (key != "switch") 0 else score.parts.firstOrNull { it.part == Part.SWITCH_INS }?.reasons.orEmpty().count { it.points < 0 }
+
     /** No fix of its own: the one above that helps here too ("Baxcalibur → Tinkaton above also helps here."), else the gap's own words. */
     fun noFixWhy(g: Gap): String? = shownAbove[g.key]?.let { "$it above also helps here." } ?: g.explain(g)
 
@@ -661,21 +671,26 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
      * cut short by the clock or [checkCancel] leaves nothing half done: the next call does it again from the caches.
      */
     @Synchronized
-    fun run(swapsToo: Boolean, budgetMs: Long, checkCancel: () -> Unit): GapReport {
+    fun run(swapsToo: Boolean, budgetMs: Long, onStep: (done: Int, of: Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit): GapReport {
         this.checkCancel = checkCancel
+        // Each gap has two searches: its own fixes, then its swaps.
+        fun step() = onStep(ownDone.size + swapsDone.size, 2 * found.size)
         deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
         var timedOut = false
         try {
+            step()
             // Own fixes for every gap first, so each gap has its rows even when the swaps run out of time.
             for (g in found) if (g.key !in ownDone) {
                 fixes[g.key] = take(g, ownFixes(g), FIXES_PER_GAP)
                 ownDone += g.key
+                step()
             }
             if (orders == null) orders = orderRows()
             if (swapsToo) for (g in found) if (g.key !in swapsDone) {
                 val have = fixes[g.key].orEmpty()
                 if (have.size < FIXES_PER_GAP) fixes[g.key] = have + take(g, swapFixes(g), FIXES_PER_GAP - have.size)
                 swapsDone += g.key
+                step()
             }
         } catch (_: GapTimeUp) {
             timedOut = true
@@ -687,7 +702,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 g.key in swapsDone || !g.swaps || rows.size >= FIXES_PER_GAP -> GapStage.DONE
                 else -> GapStage.SWAPS
             }
-            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key])
+            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key], pointsOf(g.key), openOf(g.key))
         }, timedOut, cover, score.grade, orders.orEmpty())
     }
 }

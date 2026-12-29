@@ -29,7 +29,7 @@ import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.OPTIMIZE_TEAM
-import app.pokihelp.feature.teams.page.OptimizePreviewBody
+import app.pokihelp.feature.teams.page.OptimizePreviewList
 import app.pokihelp.feature.teams.page.OptimizeSetupBody
 import app.pokihelp.feature.teams.page.autoRoles
 import app.pokihelp.feature.teams.page.makeSpreadSource
@@ -63,16 +63,16 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
         PickerDialogPreview(OPTIMIZE_TEAM, look.dark) {
             val team = OptimizeFixtures.ownerTeam
             val autos = autoRoles(OptimizeFixtures.data, team)
-            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, 20, {}, {}) {}
+            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, emptySet(), 20, {}, { _, _ -> }, {}) {}
         }
     }
 
     @Test fun teamPreviewBeats() = snap("optimize_team_beats") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6)
     }
 
     @Test fun teamPreviewSurvives() = snap("optimize_team_survives") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6)
     }
 
     @Test fun makeSpread() = snap("optimize_makespread") {

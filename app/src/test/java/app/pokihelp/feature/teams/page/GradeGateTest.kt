@@ -68,7 +68,6 @@ class GradeGateTest {
 
         // Check gaps: the fix carries the brain's grade after it.
         val fix = GapFix(FixKind.MOVE, "x", "", 6.0, Change(0, ChangeKind.SET, "A", "A", "B", "") { it }, grade = brain.score(proposed).grade)
-        val shown = beforeAfter(80.0, fix, 6, brain.score(team).grade)
-        assertEquals("Score 80 → 86", shown) // A to A: the grade is not repeated, and never "→ S"
+        assertEquals(Grade.A, fix.grade) // never S by its total alone
     }
 }

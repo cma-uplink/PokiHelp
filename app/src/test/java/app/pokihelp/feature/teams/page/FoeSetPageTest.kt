@@ -16,6 +16,6 @@ class FoeSetPageTest {
         assertFalse(damage.contains("FoeSetSheet"))
         val page = source("TeamPage.kt")
         assertTrue(page.contains("data, state, mostUsed, damage.onFoeSet) { foeSetKey = null; foeSetLast = null }"))
-        assertTrue(page.contains("&& foeSet == null && fullLine == null) Column(")) // the team page steps aside while it is open
+        assertTrue(page.contains("&& foeSet == null && fullLine == null && plan == null && detail == null) Column(")) // the team page steps aside while it is open
     }
 }

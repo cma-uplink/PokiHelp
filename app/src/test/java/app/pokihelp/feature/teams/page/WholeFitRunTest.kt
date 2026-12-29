@@ -33,7 +33,7 @@ class WholeFitRunTest {
 
     private fun run(scope: TestScope, changed: Int = 2) = WholeFitRun(
         scope, StandardTestDispatcher(scope.testScheduler),
-        fit = { _, s, _, _ -> WholeFit(if (changed == 0) s else fitted, changed, 3, 60.0, 64.0, listOf("adds Fake Out")) },
+        fit = { _, s, _, _, _ -> WholeFit(if (changed == 0) s else fitted, changed, 3, 60.0, 64.0, listOf("adds Fake Out")) },
         explain = { _, was, now, _ -> preview(was, now) },
     )
 
@@ -98,8 +98,42 @@ class WholeFitRunTest {
         assertEquals("Every set already fits your team.", r.message)
     }
 
+    /** Stop ends the search before the next member and shows the sets that are ready; it never applies them. */
+    @Test fun `Stop shows what is ready`() {
+        val scope = TestScope()
+        var asked = false
+        val r = WholeFitRun(
+            scope, StandardTestDispatcher(scope.testScheduler),
+            fit = { _, _, _, _, stop -> asked = stop(); WholeFit(fitted, 2, 3, 60.0, 64.0, emptyList()) }, explain = { _, was, now, _ -> preview(was, now) },
+        )
+        r.start(brain, team) { team }
+        r.stop()
+        scope.advanceUntilIdle()
+        assertTrue("the search is told", asked)
+        assertTrue(r.open)
+        assertNotNull(r.preview)
+    }
+
+    @Test fun `Stop before anything is ready says so`() {
+        val scope = TestScope()
+        val r = run(scope, changed = 0)
+        r.start(brain, team) { team }
+        r.stop()
+        scope.advanceUntilIdle()
+        assertEquals(FIT_ALL_STOPPED, r.message)
+        r.cancel()
+        assertNull(r.message)
+    }
+
+    @Test fun `a member's reason reads as one sentence`() {
+        assertEquals("Rillaboom beats their Archaludon: 2HKO with High Horsepower", ofMember("Rillaboom", "Beats their Archaludon: 2HKO with High Horsepower"))
+        assertEquals("Archaludon loses to their Garchomp (it 2HKOs yours)", ofMember("Archaludon", "Loses: their Garchomp (it 2HKOs yours)"))
+        assertEquals("Archaludon loses Body Press", ofMember("Archaludon", "Loses: Body Press"))
+        assertEquals("Archaludon: Speed 105 (was 85)", ofMember("Archaludon", "Speed 105 (was 85)"))
+    }
+
     @Test fun `no change in the slot list`() {
-        assertEquals("No change: Incineroar, Farigiraf", noChangeLine(listOf("Incineroar", "Farigiraf")))
+        assertEquals("Unchanged: Incineroar, Farigiraf", noChangeLine(listOf("Incineroar", "Farigiraf")))
         assertNull(noChangeLine(emptyList()))
     }
 }
