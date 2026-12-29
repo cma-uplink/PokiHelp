@@ -118,7 +118,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
     private val g = GuidedBuild(b)
     private val duels = HashMap<Pair<TeamSlot, TeamSlot>, DuelResult>()
     private val wins = HashMap<Pair<TeamSlot, TeamSlot>, List<Win>>()
-    /** The main Pokémon's other dangers without the ones the problem already names. */
+    /** The main PokÃ©mon's other dangers without the ones the problem already names. */
     private val also = focus.also.filter { a -> focus.dangers.none { it.foe.slot == a.foe.slot && it.attack.id == a.attack.id } }
     private val answered: DoubleArray by lazy { if (others.isEmpty()) DoubleArray(b.threats.size) else b.scorer.answers(others) }
 
@@ -131,7 +131,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
     private fun stoppedByTerrain(m: Member, foe: Member, mv: Move): Boolean =
         terrain(m) == Terrain.PSYCHIC && foe.grounded && effectivePriority(mv, m.ability, 100.0, Terrain.PSYCHIC) > 0
 
-    /** No reason to pick a Pokémon: a turn lost after the hit, a second Steel Beam, or three 70% hits in a row. */
+    /** No reason to pick a PokÃ©mon: a turn lost after the hit, a second Steel Beam, or three 70% hits in a row. */
     private fun shaky(h: DuelHit): Boolean {
         val uses = h.uses ?: return false
         return h.moveId in NEVER_SUGGESTED || uses > 1 && h.moveId in ONE_GO || h.accuracy.pow(uses) < SURE_ENOUGH

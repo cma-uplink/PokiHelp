@@ -79,30 +79,21 @@ private const val MIN_FILL = 0.12
 /** Foes a type problem reads when the player's own top list has fewer carriers than [MIN_CARRIERS]. */
 private const val WIDE_TOP = 50
 private const val MIN_CARRIERS = 3
-/** A gain past this counts no further for an empty place: with few Pok�mon on the team any strong one adds that much. */
+/** A gain past this counts no further for an empty place: with few Pokémon on the team any strong one adds that much. */
 private const val FULL_GAIN = 12.0
-/** Base stats under this on a Pok�mon outside the usage ranks: nobody plays it for a reason. */
+/** Base stats under this on a Pokémon outside the usage ranks: nobody plays it for a reason. */
 private const val PLAIN_STATS = 500
-
-/** The slots as six places. */
-internal fun sixPlaces(slots: List<TeamSlot>): List<TeamSlot> = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
 
 /** Any lock or kept move holds the Pokémon in its place. */
 internal fun held(s: TeamSlot): Boolean = s.speciesId != null && (s.keep.isNotEmpty() || s.locks != SlotLocks.NONE)
-
-/** The place of the main Pokémon: the one marked, else the Mega, else none. */
-internal fun mainPlace(b: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): Int? {
-    val id = main?.let { anchorTarget(b.data, it)?.speciesId ?: it }
-    slots.indexOfFirst { it.speciesId != null && it.speciesId == id }.takeIf { it >= 0 }?.let { return it }
-    return slots.indices.firstOrNull { b.member(slots[it])?.isMega == true }
-}
 
 /** Why the Pokémon in [place] may not be replaced, in one line; null when it may. */
 internal fun whyStays(b: DefaultTeamBrain, slots: List<TeamSlot>, place: Int, r: BuilderRequest): String? {
     val m = b.member(slots[place]) ?: return null
     if (held(slots[place])) return "${m.name} is locked"
     if (r.limit == ChangeLimit.SETS) return "Only sets may change, so ${m.name} stays"
-    if (place == mainPlace(b, slots, r.main)) return "${m.name} is your main Pokémon"
+    if (place in r.release) return null // the player let it go
+    if (place == mainSlotOf(b.data, slots, r.main)) return "${m.name} is your main Pokémon"
     for ((role, name) in listOf(Role.TRICK_ROOM to "Trick Room", Role.TAILWIND to "Tailwind")) {
         if (role in m.roles && b.membersOf(slots).count { role in it.roles } == 1) return "${m.name} is your only $name setter"
     }
@@ -266,7 +257,7 @@ internal class Chooser(
     private val data = b.data
     private val rest = slots.mapIndexed { i, s -> if (i == place) TeamSlot() else s }
     val others = b.membersOf(rest)
-    val mainAt = mainPlace(b, slots, r.main)?.takeIf { it != place }
+    val mainAt = mainSlotOf(b.data, slots, r.main)?.takeIf { it != place }
     val main = mainAt?.let { b.member(slots[it]) }
     val focus by lazy { focusOf(b, others, main, r, slots[place]) }
     private val plans = planFor(others, main, r.style)
@@ -363,7 +354,7 @@ internal class Chooser(
     /** Whether anybody's usage is known: offline without it, nobody is held back for being rare. */
     private val ranked by lazy { b.swapPool.orEmpty().any { b.usageRank(it) != null } }
 
-    /** What people bring comes first; a Pok�mon hardly anyone plays needs a clearly better case. */
+    /** What people bring comes first; a Pokémon hardly anyone plays needs a clearly better case. */
     private fun rank(id: String): Double = when (b.usageRank(id) ?: if (ranked) Int.MAX_VALUE else 100) {
         in 1..20 -> 2.5
         in 21..50 -> 1.2
@@ -392,7 +383,7 @@ internal class Chooser(
         }
     }
 
-    /** The Pok�mon players bring beside the main one: 1.5 for the most common partner, less further down. */
+    /** The Pokémon players bring beside the main one: 1.5 for the most common partner, less further down. */
     private val partners by lazy { main?.let { m -> (b.context.usageFor(m.form.id) ?: b.context.usageFor(m.id))?.teammates }.orEmpty() }
     private fun partner(m: Member): Double = partners.indexOf(m.slot.speciesId).let { if (it < 0) 0.0 else 1.5 * (1 - minOf(it, 10) / 10.0) }
 

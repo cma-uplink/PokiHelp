@@ -9,6 +9,8 @@ import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.TAILWIND_FAST
 import app.pokihelp.core.domain.brain.TeamStyle
 import app.pokihelp.core.domain.brain.battleName
+import app.pokihelp.core.domain.brain.isDual
+import app.pokihelp.core.domain.brain.perishPlan
 import app.pokihelp.core.domain.brain.stylesOf
 import app.pokihelp.core.domain.brain.wordList
 import app.pokihelp.core.domain.displayName
@@ -124,6 +126,9 @@ private const val TEAM_WIDE = 99
 /** Whether [slots] already plays [style], in the words the app uses for a team ([stylesOf]). */
 internal fun hasStyle(data: GameData, slots: List<TeamSlot>, style: BuilderStyle, facts: (TeamSlot) -> Member?): Boolean {
     if (style == BuilderStyle.ANY) return true
+    // These two have their own rules: the counts below only say how far a team is from them.
+    if (style == BuilderStyle.BOTH) return isDual(slots.mapNotNull(facts))
+    if (style == BuilderStyle.PERISH_SONG) return perishPlan(slots.mapNotNull(facts)) != null
     val now = stylesOf(data, slots)
     return when (style) {
         BuilderStyle.TRICK_ROOM -> TeamStyle.TRICK_ROOM in now
