@@ -45,6 +45,8 @@ data class BuilderRequest(
     val ownedOnly: Boolean = false, val exclude: Set<String> = emptySet(),
     /** "Only tune the sets" for one Pokémon (the slot editor); null tunes all six. */
     val onlySlot: Int? = null,
+    /** Protected places (the main Pokémon, the only speed setter) the player allowed to go: "Allow it" on a [StyleNeed]. Their locks still hold. */
+    val release: Set<Int> = emptySet(),
 )
 
 /** Two locks that can't both hold, or a lock the game doesn't allow; [text] is the whole line the player reads. */

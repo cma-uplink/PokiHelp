@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.TeamBrain
 import java.util.WeakHashMap
@@ -14,10 +15,10 @@ internal data class PickerScoreKey(
     val others: List<TeamSlot>, val index: Int, val doubles: Boolean, val shares: Map<String, Double>, val teammates: Map<String, List<String>>,
 )
 
-/** The key for slot [index] of [slots]: only what scoring reads (no shiny, no Keep locks). */
+/** The key for slot [index] of [slots]: only what scoring reads (no shiny, no locks). */
 internal fun pickerScoreKey(slots: List<TeamSlot>, index: Int, doubles: Boolean, shares: Map<String, Double>, teammates: Map<String, List<String>>): PickerScoreKey =
     PickerScoreKey(
-        slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s.copy(shiny = false, keep = emptySet()) }, index, doubles, shares, teammates,
+        slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s.copy(shiny = false, keep = emptySet(), locks = SlotLocks.NONE) }, index, doubles, shares, teammates,
     )
 
 /** The last [capacity] finished score lists, least recently used out first. Thread-safe. */

@@ -139,6 +139,7 @@ fun undoChange(now: Team, before: Team, after: Team): Team = now.copy(slots = no
     fun <T> back(read: (TeamSlot) -> T): T = if (read(old) != read(new) && read(s) == read(new)) read(old) else read(s)
     s.copy(
         ability = back { it.ability }, item = back { it.item }, nature = back { it.nature }, sp = back { it.sp }, keep = back { it.keep },
+        locks = back { it.locks },
         moves = s.moves.indices.map { m -> back { it.moves.getOrNull(m) } },
     )
 })
