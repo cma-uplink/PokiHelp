@@ -233,47 +233,61 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| C1 | C1-damage | feature/calc/CalcScreen.kt, feature/calc/CalcResultCard.kt, feature/calc/SidePanel.kt, feature/calc/SideSwitch.kt, feature/calc/ItemSwaps.kt, feature/calc/CalcActionRow.kt | change | Order and sizes differ; swaps lack an Undo message. Share, Meta set and Spread hit are not drawn. | no |
-| C1 | C1-damage-font-1.3 | feature/calc/CalcScreen.kt, feature/calc/CalcTools.kt | change | Same changes as C1; Pro tools shrinks to its icon at large text. | no |
-| C1 | C1-damage-tablet | feature/calc/CalcScreen.kt, ui/Panes.kt | new | Calc is one scrolling column today; the two panes are a new layout. Other ways needs C1g. | no |
-| C1a | C1a-damage-defender | feature/calc/SidePanel.kt, feature/calc/CalcLogic.kt, feature/calc/CalcExtrasUi.kt | needs logic | Missing: Defense boost on the defender. damageOf accepts defenderBoosts; Side has no field and the page no control. | no |
-| C1b | C1b-damage-pinned | feature/calc/PinnedVerdict.kt | change | 80 dp card with side switch today; design one 40 dp line. | no |
-| C1c | C1c-damage-immune | feature/calc/CalcResultCard.kt, feature/calc/CalcLogic.kt | change | No effect verdict exists. unsure: which blocks hide today. | no |
-| C1d | C1d-damage-no-move | feature/calc/CalcScreen.kt, feature/calc/CalcLogic.kt | new | The calc always picks a move; only Ditto has none. The state without a move is new. | no |
-| C1e | C1e-damage-rolls | feature/calc/CalcResultCard.kt | change | The 16 rolls exist; the KO mark on each roll is new. | no |
-| C1f | C1f-damage-multi-hit | feature/calc/CalcCards.kt | change | Hit chips and the odds option exist; layout and place differ. | no |
-| C1g | C1g-damage-other-ways | feature/calc/OtherWays.kt, feature/calc/OtherWaysCard.kt | needs logic | Missing: other ways for the Damage tab, new damage and KO per single change. Only Reverse has them today. | no |
-| C2 | C2-field | feature/calc/FieldPanel.kt | change | Same seven rows, +N and Clear with Undo; closed, text replaces the preset chips. | no |
-| C3 | C3-more-conditions | feature/calc/CalcCards.kt, feature/calc/CalcLogic.kt | needs logic | Missing: stages for Def, SpA, SpD and Spe. Side holds one attack stage only. | no |
-| C3a | C3a-more-conditions-special | feature/calc/SidePanel.kt, feature/calc/CalcCards.kt | change | Counter stepper and ability switch exist; place differs. | no |
-| C4 | C4-choose-pokemon | feature/calc/CalcPickers.kt | change | Team rows show team and slot today; set summary and usage are new. | no |
-| C5 | C5-choose-move | feature/calc/CalcPickers.kt | needs logic | Missing: expected damage per move against the defender. Search is also new. | no |
-| C6 | C6-choose-ability | feature/calc/CalcExtrasUi.kt | change | Usage share is new. Show all abilities is not drawn and would be lost. | no |
-| C7 | C7-choose-item | feature/teams/TeamSheets.kt, feature/teams/page/ItemPicker.kt | change | The team picker is reused; the calc passes popular order but no usage percent. | no |
-| C8 | C8-choose-nature | feature/teams/TeamSheets.kt, feature/teams/page/NaturePicker.kt | change | The team picker is reused; the calc passes no usage and no stat changes. | no |
-| C9 | C9-max-damage | feature/calc/MaxDamageCard.kt, feature/calc/MaxDamage.kt, feature/calc/OptimizeViews.kt | change | Two features today: Max damage into this defender (not drawn) and Optimize vs meta. Undo after Use is new. | no |
-| C9a | C9a-max-damage-checking | feature/calc/MaxDamageCard.kt, feature/calc/OptimizeViews.kt | change | Progress is a share of the work; the count 8 of 20 must be derived. | no |
-| C9b | C9b-max-damage-best | feature/calc/MaxDamageCard.kt, feature/calc/OptimizeViews.kt | change | The state exists as a disabled button with its reason. | no |
-| C9c | C9c-max-damage-failed | feature/calc/MaxDamageCard.kt | change | Text exists; the Try again button is new. | no |
-| C10 | C10-reverse | feature/calc/ReverseTab.kt, feature/calc/ReverseTradeUi.kt, feature/calc/ReverseCalc.kt, feature/calc/LiveAndHit.kt | needs logic | Missing: 3 hits, a third nature row with Survives %, Tailwind in Live both hits. Four modes today, stacked in design. | no |
-| C10a | C10a-reverse-not-possible | feature/calc/ReverseTab.kt | change | Not possible badge and the closest line exist; layout differs. | no |
-| C11 | C11-saved | feature/calc/SavedTab.kt, feature/calc/SavedCalcs.kt | needs logic | Missing: an own name on a saved calc, damage and KO on rows. Recent keeps 30, design 20. | no |
-| C11a | C11a-saved-empty | feature/calc/SavedTab.kt | change | Hint text exists; mascot and Open Damage button are new. | no |
-| C12 | C12-compare | feature/calc/CompareCard.kt, feature/calc/CompareLogic.kt | change | Compare is a card under the result today; design puts it in the result's place. | no |
-| C12a | C12a-compare-different | feature/calc/CompareCard.kt, feature/calc/CompareLogic.kt | change | What's different list exists; layout differs. | no |
-| C13 | C13-pro-tools | feature/calc/CalcTools.kt | restyle | Same five tools; captions are worded differently. | no |
-| C14 | C14-vs-meta | feature/prep/MassCalcScreen.kt, feature/prep/VsMetaWords.kt | change | Verdict rule differs: app weighs all common sets, design lowest and highest rolls. Row tap opens Calc today. | no |
-| C14 | C14-vs-meta-tablet | feature/prep/MassCalcScreen.kt, ui/Panes.kt | new | Two cards per row on a wide screen today; the matchup detail pane is new. | no |
-| C14a | C14a-vs-meta-test | feature/prep/MassCalcScreen.kt | needs logic | Missing: Icy Wind and Parting Shot drops, Top 40 and 50. App averages the top 3 spreads, design takes the worst. | no |
-| C14b | C14b-vs-meta-line | feature/prep/VsMetaLineSheet.kt, core/designsystem/components/WideLineSheet.kt | change | A sheet with zoom, detail and list today; design is a page with one row under the line. | no |
-| C14c | C14c-vs-meta-help | feature/prep/MassCalcScreen.kt | restyle | Guide sheet exists; the verdict text must follow the rule that is kept. | no |
-| C14d | C14d-vs-meta-none | feature/prep/MassCalcScreen.kt | change | Plain note today; the Try again button is new. | no |
-| C15 | C15-ko-odds | feature/prep/KoOddsScreen.kt, core/domain/pro/prep/KoOdds.kt | needs logic | Missing: Sitrus, Poison, Burn and Leech Seed at turn end, damage per attack row, separate crit and miss results. | no |
-| C16 | C16-optimizer | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | change | Leftover is an ordered stat list today, design one stat. App allows 6 goals, design 4. Editing a goal is new. | no |
-| C16c | C16c-optimizer-start | feature/prep/OptimizerScreen.kt | change | Start state exists with Find spread disabled; content differs slightly. | no |
-| C16a | C16a-optimizer-add-goal | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | Missing: 3 hits. Rolls and KO chance choices and the top threats grid are not drawn. | no |
-| C16a2 | C16a2-optimizer-goal-fields | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | Missing: Their Tailwind on a speed goal. The other fields exist. | no |
-| C16b | C16b-optimizer-none | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | Missing: the closest plan. The search returns no plan when a Must goal fails. | no |
+| C1 | C1-damage | feature/calc/CalcScreen.kt, feature/calc/CalcResultCard.kt, feature/calc/SidePanel.kt, feature/calc/SideSwitch.kt, feature/calc/ItemSwaps.kt, feature/calc/CalcActionRow.kt | change | | yes |
+| C1 | C1-damage-font-1.3 | feature/calc/CalcScreen.kt, feature/calc/CalcTools.kt | change | | yes |
+| C1 | C1-damage-tablet | feature/calc/CalcScreen.kt, ui/Panes.kt | new | | yes |
+| C1a | C1a-damage-defender | feature/calc/SidePanel.kt, feature/calc/CalcLogic.kt, feature/calc/CalcExtrasUi.kt | needs logic | | yes |
+| C1b | C1b-damage-pinned | feature/calc/PinnedVerdict.kt | change | | yes |
+| C1c | C1c-damage-immune | feature/calc/CalcResultCard.kt, feature/calc/CalcLogic.kt | change | | yes |
+| C1d | C1d-damage-no-move | feature/calc/CalcScreen.kt, feature/calc/CalcLogic.kt | new | | yes |
+| C1e | C1e-damage-rolls | feature/calc/CalcResultCard.kt | change | | yes |
+| C1f | C1f-damage-multi-hit | feature/calc/CalcCards.kt | change | | yes |
+| C1g | C1g-damage-other-ways | feature/calc/OtherWays.kt, feature/calc/OtherWaysCard.kt | needs logic | More kinds of change than drawn (Helping Hand, another own move). | yes |
+| C2 | C2-field | feature/calc/FieldPanel.kt | change | Field pictures stand at a whole pixel scale. | yes |
+| C3 | C3-more-conditions | feature/calc/CalcCards.kt, feature/calc/CalcLogic.kt | needs logic | | yes |
+| C3a | C3a-more-conditions-special | feature/calc/SidePanel.kt, feature/calc/CalcCards.kt | change | | yes |
+| C4 | C4-choose-pokemon | feature/calc/CalcPickers.kt | change | | yes |
+| C5 | C5-choose-move | feature/calc/CalcPickers.kt | needs logic | | yes |
+| C6 | C6-choose-ability | feature/calc/CalcExtrasUi.kt | change | "Show all abilities" added under the list. | yes |
+| C7 | C7-choose-item | feature/teams/TeamSheets.kt, feature/teams/page/ItemPicker.kt | change | Live data has no item shares per format; the row says where the share is from. | yes |
+| C8 | C8-choose-nature | feature/teams/TeamSheets.kt, feature/teams/page/NaturePicker.kt | change | | yes |
+| C9 | C9-max-damage | feature/calc/MaxDamageCard.kt, feature/calc/MaxDamage.kt, feature/calc/OptimizeViews.kt | change | "Into <defender>" row added for the older Max damage into this defender. | yes |
+| C9a | C9a-max-damage-checking | feature/calc/MaxDamageCard.kt, feature/calc/OptimizeViews.kt | change | | yes |
+| C9b | C9b-max-damage-best | feature/calc/MaxDamageCard.kt, feature/calc/OptimizeViews.kt | change | | yes |
+| C9c | C9c-max-damage-failed | feature/calc/MaxDamageCard.kt | change | | yes |
+| C10 | C10-reverse | feature/calc/ReverseTab.kt, feature/calc/ReverseTradeUi.kt, feature/calc/ReverseCalc.kt, feature/calc/LiveAndHit.kt | needs logic | | yes |
+| C10a | C10a-reverse-not-possible | feature/calc/ReverseTab.kt | change | The closest build is the engine's: when no split of SP helps it names the first one. | yes |
+| C11 | C11-saved | feature/calc/SavedTab.kt, feature/calc/SavedCalcs.kt | needs logic | Recent keeps 30, not 20. | yes |
+| C11a | C11a-saved-empty | feature/calc/SavedTab.kt | change | Mascot 64 dp, board 74 (whole pixel scale). | yes |
+| C12 | C12-compare | feature/calc/CompareCard.kt, feature/calc/CompareLogic.kt | change | Verdict words follow the app's rule. | yes |
+| C12a | C12a-compare-different | feature/calc/CompareCard.kt, feature/calc/CompareLogic.kt | change | | yes |
+| C13 | C13-pro-tools | feature/calc/CalcTools.kt | restyle | Optimize SP, Vs the meta and KO odds keep their own tool pictures, the ones board X1 draws. | yes |
+| C14 | C14-vs-meta | feature/prep/MassCalcScreen.kt, feature/prep/VsMetaWords.kt | change | Verdicts keep the app's rule, over all common sets. | yes |
+| C14 | C14-vs-meta-tablet | feature/prep/MassCalcScreen.kt, ui/Panes.kt | new | The shell's top bar spans both panes. | yes |
+| C14a | C14a-vs-meta-test | feature/prep/MassCalcScreen.kt | needs logic | Row "Worst matchups first" added; three spreads are averaged as before, not the worst one. | yes |
+| C14b | C14b-vs-meta-line | feature/prep/VsMetaSheet.kt, core/designsystem/components/DamageLine.kt | change | Sprites overlap when many foes stand close. | yes |
+| C14c | C14c-vs-meta-help | feature/prep/MassCalcScreen.kt | restyle | "Even" is explained by the app's rule: a Speed tie, or no KO either way. Rows 49 dp (shared help sheet), board 53. | yes |
+| C14d | C14d-vs-meta-none | feature/prep/MassCalcScreen.kt | change | Mascot 64 dp, board 74 (whole pixel scale). | yes |
+| C15 | C15-ko-odds | feature/prep/KoOddsScreen.kt, core/domain/pro/prep/KoOdds.kt | needs logic | "Same as turn 1" shows once turn 2 differs. | yes |
+| C16 | C16-optimizer | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | change | An arrow on each plan opens its numbers. Six goals and several leftover stats stay. | yes |
+| C16c | C16c-optimizer-start | feature/prep/OptimizerScreen.kt | change | | yes |
+| C16a | C16a-optimizer-add-goal | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | Row "More" added for the rarer choices. | yes |
+| C16a2 | C16a2-optimizer-goal-fields | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | Row "More" added for the rarer choices. | yes |
+| C16b | C16b-optimizer-none | feature/prep/OptimizerScreen.kt, core/domain/pro/prep/SpreadOptimizer.kt | needs logic | An arrow on the plan opens its numbers. | yes |
+
+**Batch 4: differences and notes**
+
+- Everywhere: type and category pictures are the app's own drawings; a sub page's title starts 4 dp further right and its bottom bar follows the shell. Live data has ranks and places only, so a percentage shows only with Smogon data or inside one Pokémon's own sets, with its source named.
+- Damage: the attacker keeps its attack stage in the field it always had, the other stages are new fields that are not in old saved calcs. "Share calc", "Meta set" and "Copy as Showdown" are in the menu of the copy button. "Spread hit" is a row under the result. "Show all abilities" is under the ability list. The attacker's Intimidate and the Pro mode layouts stay.
+- Field: the preset chips of the closed row are gone, its line of words says what is on. Friend Guard, Armor Tail and the abilities on the field stay.
+- Max damage: "Into" the defender of the calc stays, as a row under the search over the foes.
+- Reverse: the other side's tile switches between Survive and KO; the table of plans is replaced by the three nature rows; other ways and what hits back are behind one arrow.
+- Saved: a long press renames. Recent keeps 30 calcs. Compare: the full verdict, Speed and what can miss are behind "What's different".
+- Vs the meta: the verdict rule, the average over three spreads and the weight of a foe's common sets are the engine's and stay. New: Icy Wind and Parting Shot, Top 40 and 50. "On Both, You or Them" shows once a stat drop is on, so a drop can still be for one side. Who moves first, the foe's other sets and moves that can miss are in the detail of a row. Where the sets are from is at the end of the list.
+- KO odds: the critical hit switch of the calc is not taken along. The big number leaves out critical hits and misses; the lines under it count them ("With both" only when a move can miss). New at the end of a turn: Leech Seed, poison, bad poison and burn. Grassy Terrain and sand follow Conditions, which also holds start HP, Intimidate and "Spread moves hit one target". The chance by turn 1 stands beside "Turn 1" when there is one. Turn 2 repeats turn 1 until it is changed.
+- Optimize SP: a goal opens again with a tap. "More" in its sheet holds the foe's build and item, the roll, my Choice Scarf, Trick Room and the grid of top foes. A set that is not from a team has only "To calc", because there is no slot to save to. The closest plan is the same search with every Must switched off.
+- Shared parts changed: select row (a picture may be wider than 20 dp), field panel (other title, own rows), switch row (bold title), action sheet (lines between its rows), top bar (a page can put buttons in it), damage ruler (now only the lanes the Speed line uses). New: damage line, best hit block, the line between two panes.
+- Not checked: a real phone, TalkBack by ear, live data on a device.
 
 ## 5. Teams and team page (56)
 
