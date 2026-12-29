@@ -54,9 +54,9 @@ internal object TrackerSample {
                 listOf(LoggedEvent.Hp(foe(2), 0), LoggedEvent.SwitchIn(foe(3), 1)),
                 listOf(LoggedEvent.Hp(foe(0), 0), LoggedEvent.SwitchIn(foe(5), 0), LoggedEvent.SwitchIn(my(0), 0), LoggedEvent.Field(FieldKey.WEATHER.key, Weather.RAIN.name), LoggedEvent.Hp(my(0), peli * 71 / 100)),
                 listOf(
-                    LoggedEvent.Move(my(0), "tailwind"), LoggedEvent.Move(foe(5), "direclaw", listOf(my(3)), listOf(chomp * 70 / 100), calculated = true), LoggedEvent.SetStatus(my(3), Status.POISON),
+                    LoggedEvent.Move(my(0), "tailwind"), LoggedEvent.Move(foe(5), "direclaw", listOf(my(3)), listOf(chomp * 70 / 100), calculatedFor = listOf(my(3))), LoggedEvent.SetStatus(my(3), Status.POISON),
                     LoggedEvent.Hp(foe(5), 64), LoggedEvent.Item(foe(5), "whiteherb", gone = true), LoggedEvent.Stage(foe(5), DEF, -1), LoggedEvent.Stage(foe(5), SPD, -1),
-                    LoggedEvent.Move(foe(5), "closecombat", listOf(my(3)), listOf(chomp * 38 / 100), calculated = true),
+                    LoggedEvent.Move(foe(5), "closecombat", listOf(my(3)), listOf(chomp * 38 / 100), calculatedFor = listOf(my(3))),
                 ),
             ))),
         )
@@ -79,7 +79,8 @@ internal object TrackerSample {
         val field = r.fieldState(true)
         val opp = s.oppPreview.withIndex().filter { it.value != null }.associate { (j, id) ->
             val b = r.observations[j].fold(engine.inference.prior(id!!)) { b, o -> engine.inference.update(b, o) }
-            j to OppRead(b, false, engine.inference.speed(b, theirStateOf(r.theirs[j], field), field), engine.inference.speed(b, TheirSpeedState(), field.copy(theirTailwind = false)))
+            j to OppRead(b, false, engine.inference.speed(b, theirStateOf(r.theirs[j], field), field), engine.inference.speed(b, TheirSpeedState(), field.copy(theirTailwind = false)),
+                if (r.earlierSpeedSeen(j)) r.observations[j].take(r.gameStart[j]).fold(engine.inference.prior(id)) { x, o -> engine.inference.update(x, o) }.let { engine.inference.speed(it, TheirSpeedState(), field.copy(theirTailwind = false)) } else null)
         }
         return TrackerState(s, r, opp, engine)
     }

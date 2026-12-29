@@ -1,5 +1,7 @@
 package app.pokihelp.boards
 
+import app.pokihelp.feature.ranked.versionRecord
+import app.pokihelp.feature.ranked.versionStats
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -109,9 +111,9 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
     @Composable
     private fun Fix(read: LossRead) = PushedPage {
         Log()
-        PixelBottomSheet({}, title = AFTER_LOSS) { AfterLossBody(read, false, data, rain.slots) }
+        PixelBottomSheet({}, title = AFTER_LOSS) { AfterLossBody(read, false, data, rain.slots, record = versionRecord(log, log[1])) }
     }
-    private val fix = MatchupFix(Change(1, ChangeKind.SET, "Archaludon", "Leftovers", "Chople Berry", "") { it }, "Lives through both hits", "You lose Leftovers", 82.4, 82.0)
+    private val fix = MatchupFix(Change(1, ChangeKind.SET, "Archaludon", "Leftovers", "Chople Berry", "") { it }, "Lives through both hits", "You lose Leftovers", 82.0, 82.4)
     @Test @Board("R2-fix-what-beat-you") fun fix() = board { Fix(LossRead(LossReport(sneasler, 3, 4, fix), searching = false)) }
     @Test @Board("R2a-fix-what-beat-you-working") fun fixWorking() {
         compose.mainClock.autoAdvance = false
@@ -145,7 +147,7 @@ class RankedBoardsTest(look: String) : BoardTest(look) {
         add(7, 3, room, steelFoe, listOf("indeedee", "torkoal"), listOf("sneasler", "indeedeef"))
     }
     @Composable
-    private fun Stats() = MatchStatsContent(data, many, BattleFormat.DOUBLES, null, "rain", teams, emptyList(), { "12 Dec, 14:32" }, {}, {}, {}, {})
+    private fun Stats() = MatchStatsContent(data, many, BattleFormat.DOUBLES, null, "rain", teams, versionStats("rain", BattleFormat.DOUBLES, many, rain.slots, emptyList()) { "12 Dec, 14:32" }, {}, {}, {}, {})
     @Test @Board("R4-match-stats") fun stats() = board { PushedPage { Stats() } }
 
     private fun goal(kind: GoalKind, target: Int) = Goal(kind.name, kind, target)

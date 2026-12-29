@@ -1,5 +1,10 @@
 package app.pokihelp.screenshots
 
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement
+import app.pokihelp.feature.tracker.PairBody
+import app.pokihelp.feature.ranked.versionStats
+import app.pokihelp.feature.ranked.MatchStatsContent
+import app.pokihelp.core.domain.pro.live.pairNumbers
 import app.pokihelp.core.designsystem.PokiDarkColors
 import androidx.compose.ui.graphics.toArgb
 import java.time.ZoneId
@@ -87,11 +92,11 @@ import org.robolectric.annotation.Config
 class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     private val darkEdge = PokiDarkColors.outline.toArgb()
 
-    private fun check(rows: Int = 48, fields: Boolean = false, content: @Composable () -> Unit) {
+    private fun check(dense: Regex? = null, fields: Boolean = false, content: @Composable () -> Unit) {
         show(content)
         compose.onRoot().checkRoboAccessibility(
             RoborazziATFAccessibilityCheckOptions(
-                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings(rows, fields)),
+                RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, suppressions = notFindings(dense, fields)),
                 RoborazziATFAccessibilityChecker.CheckLevel.Warning,
             ),
         )
@@ -101,18 +106,23 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
      * Not findings: text partly scrolled out under a fading edge (ATF marks it itself; the fade is the measured colour), and the
      * Pokémon page's "Moves" tab beside its Usage tab's "Moves" section heading, the same word for the same thing on purpose.
      * [fields]: in the dark a text field's edge has more pixels than its short text, so ATF reads the edge's colour as the text's ([darkEdge]).
-     * [rows]: the least height in dp of rows the board stacks closer than 48dp. Each takes 48dp, but the next one covers the rest.
+     * [dense]: what the rows say that a board stacks 36 to 44dp apart. Each is 48dp high itself, but the next one covers the rest of it.
      */
-    private fun notFindings(rows: Int, fields: Boolean) = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
+    private fun notFindings(dense: Regex?, fields: Boolean) = object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
         override fun describeTo(description: Description) { description.appendText("text against a scrolling edge, or the Moves tab and heading") }
         override fun matchesSafely(item: AccessibilityViewCheckResult): Boolean {
             val m = item.metadata ?: return false
             return m.getBoolean("KEY_IS_AGAINST_SCROLLABLE_EDGE", false) ||
                 (item.accessibilityHierarchyCheck.simpleName == "DuplicateSpeakableTextCheck" && m.getString("KEY_SPEAKABLE_TEXT", "") == "Moves") ||
                 (fields && item.accessibilityHierarchyCheck.simpleName == "TextContrastCheck" && m.getInt("KEY_FOREGROUND_COLOR", 0) == darkEdge) ||
-                (item.accessibilityHierarchyCheck.simpleName == "TouchTargetSizeCheck" && m.getInt("KEY_HEIGHT", 0) in rows..47 && m.getInt("KEY_WIDTH", 0) >= 48)
+                (item.accessibilityHierarchyCheck.simpleName == "TouchTargetSizeCheck" && dense != null && m.getInt("KEY_HEIGHT", 0) in 36..47 && m.getInt("KEY_WIDTH", 0) >= 48 &&
+                    item.element?.let { dense.containsMatchIn(words(it)) } == true)
         }
     }
+
+    /** What a row says: its own words, or those of the texts in it. */
+    private fun words(e: ViewHierarchyElement): String =
+        (e.contentDescription ?: e.text)?.toString() ?: (0 until e.childViewCount).joinToString(" ") { words(e.getChildView(it)) }
 
     @Test fun dexList() = check { DexContent(previewDetailData, DexFilters(), {}, {}, {}, {}, {}, {}, {}) }
     @Test fun pokemonStats() = check { DetailContent(previewDetailState(DetailTab.STATS), previewDetailData, object : DetailActions {}, {}, {}, {}) }
@@ -151,7 +161,18 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun trackerPreview() = check {
         Column { PreviewPage(TrackerSample.data, TrackerSample.read(TrackerSample.battle.session.copy(stage = TrackerStage.PREVIEW)), PlanState(null, null), TrackerSample.usage, 2, PreviewCalls()) }
     }
-    @Test fun trackerBattle() = check(rows = 40) { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
+    @Test fun trackerBattle() = check(CALC_ROWS) { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
+    /** The pair pop-up's move rows, 36dp apart. */
+    @Test fun trackerPair() = check(MOVE_ROWS) {
+        val live = TrackerSample.live
+        val m = live.matchups!!.first()
+        PairBody(TrackerSample.data, live, m, Result.success(pairNumbers(TrackerSample.data, live.view, m.mine, m.theirs))) {}
+    }
+    @Test fun matchStats() = check(STAT_ROWS) {
+        val m = TrackerSample.record
+        val log = List(12) { m.copy(id = "m$it", at = m.at - it, result = if (it < 7) MatchResult.WIN else MatchResult.LOSS) }
+        MatchStatsContent(TrackerSample.data, log, BattleFormat.DOUBLES, null, "rain", listOf(TrackerSample.TEAM), versionStats("rain", BattleFormat.DOUBLES, log, TrackerSample.TEAM.slots, emptyList()) { "" }, {}, {}, {}, {})
+    }
     @Test fun matchLog() = check {
         val m = TrackerSample.record
         MatchLogContent(
@@ -168,6 +189,15 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
             listOf(Season("dec", "Season Dec 2026", "2026-12-01", "2026-12-31", goals, ranks = listOf(RatingPoint(1, 9_000), RatingPoint(2, 8_420)))), listOf(TrackerSample.record),
             LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), false, {}, {}, { _, _, _ -> }, { _, _ -> }, {},
         )
+    }
+
+    /** The rows and part heads that stand closer than 48dp, by their words. */
+    private companion object {
+        /** "Garchomp, Earthquake on Kingambit: 53–64%, 2HKO" and the three part heads. */
+        val CALC_ROWS = Regex("""^.+, .+ on .+: .+%, |^Live calcs|^Turn ideas|^Seen in """)
+        val MOVE_ROWS = Regex("""%""")
+        /** "Charizard, 58.3% (7-5)" and "Charizard, in 12 of 12 battles, 100%". */
+        val STAT_ROWS = Regex("""\(\d+-\d+\)|, in \d+ of \d+ battles, """)
     }
 
     private fun team(tab: TeamTab) {

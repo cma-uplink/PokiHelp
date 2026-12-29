@@ -1,5 +1,14 @@
 package app.pokihelp.boards
 
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.ui.Routes
+import app.pokihelp.feature.promode.ProSwitchBar
+import androidx.compose.runtime.CompositionLocalProvider
+import app.pokihelp.feature.tracker.SavedBar
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Before
 import app.pokihelp.boards.TrackerSample.ideas
@@ -56,7 +65,7 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
     @Composable
     private fun Setup(s: TrackerSession = setup) = Column { SetupPage(data, s, listOf(TEAM), true, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) }
     @Test @Board("K1-tracker-set-up") fun setUp() = board { Setup() }
-    @Test @Board("K1a-tracker-in-progress") fun inProgress() = board { Setup(); ResumeDialog(data, battle.session, NOW, {}, {}) }
+    @Test @Board("K1a-tracker-in-progress") fun inProgress() = board { Battle(); ResumeDialog(data, battle.session, NOW, {}, {}) }
 
     private val preview get() = read(battle.session.copy(stage = TrackerStage.PREVIEW, games = listOf(GameLog(myBrought = listOf(0, 3, 4), myLeads = listOf(0, 4), oppLeads = listOf(0, 2)))))
     private val plan = PlanState(BringPlan(listOf(0, 4, 3, 1), listOf(0, 4), listOf(3, 1), 0.6, emptyList(), emptyList(), emptyList()), null)
@@ -66,11 +75,18 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("K2a-tracker-guess") fun guess() { show { Preview() }; tap("Whimsicott"); save() }
 
     @Composable
-    private fun Battle(st: TrackerState = battle, ideas: IdeasState = IdeasState.Closed, over: @Composable () -> Unit = {}) {
-        BattlePage(data, st, live, ideas, usage, object : TrackerCalls {}, {})
+    private fun Battle(st: TrackerState = battle, ideas: IdeasState = IdeasState.Closed, saved: Boolean = false, over: @Composable () -> Unit = {}) {
+        var open by remember { mutableStateOf(false) }
+        val calls = remember { object : TrackerCalls { override fun ideas(open_: Boolean) { open = open_ } } }
+        BattlePage(data, st, live, ideas, usage, calls, {}, ideasOpen = open, savedBar = if (saved) ({ SavedBar(st.session, {}, {}) {} }) else null)
         over()
     }
     @Test @Board("K3-tracker-battle") fun battlePage() = board { Battle() }
+    /** Not a board of its own: the same page under the tool switch that Pro mode adds. */
+    @Test @Board("K3-tracker-battle") fun battleInProMode() {
+        show { CompositionLocalProvider(LocalProMode provides true) { Column { ProSwitchBar(Routes.TRACKER) {}; Battle() } } }
+        save("K3-tracker-battle-pro")
+    }
     @Test @Board("K3-tracker-battle-font-1.3") fun battleLarge() = board { Battle() }
     @Test @Board("K3-tracker-battle-tablet") fun battleTablet() = board { Battle(ideas = ideas) }
     @Test @Board("K3a-tracker-live-calcs") fun liveCalcs() { show { Battle() }; tap("Live calcs"); save() }
@@ -90,7 +106,8 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("K4k-log-pokemon") fun pokemon() { show { Battle() }; tap("Kingambit"); save() }
     @Test @Board("K4l-log-matchup") fun matchup() {
         show { Battle() }
-        compose.onAllNodes(hasContentDescription("Garchomp, Earthquake on Sneasler", substring = true)).onFirst().performClick()
+        tap("Live calcs")
+        compose.onAllNodes(hasContentDescription("Garchomp, ", substring = true) and hasContentDescription(" on Kingambit", substring = true)).onFirst().performClick()
         settle(); save()
     }
     @Test @Board("K4m-log-paste-team") fun paste() = board {
@@ -99,7 +116,7 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
 
     @Test @Board("K5-end-game") fun end() { show { Battle { EndGameSheet(data, battle, EndState.Idle, 1612, { _, _, _, _ -> }, {}) {} } }; tap("Win"); save() }
     private fun won(vararg r: MatchResult) = battle.session.copy(setName = "Winter set", games = r.map { battle.session.game.copy(result = it) })
-    @Test @Board("K5a-end-game-saved") fun saved() = board { Battle { SetSheet(won(MatchResult.WIN), {}, {}) {} } }
-    @Test @Board("K5b-end-set-saved") fun setSaved() = board { Battle { SetEndSheet(won(MatchResult.WIN, MatchResult.LOSS, MatchResult.WIN), {}, {}) {} } }
+    @Test @Board("K5a-end-game-saved") fun saved() = board { Battle(read(won(MatchResult.WIN)), saved = true) { SetSheet(won(MatchResult.WIN), {}, {}) {} } }
+    @Test @Board("K5b-end-set-saved") fun setSaved() = board { Battle(read(won(MatchResult.WIN, MatchResult.LOSS, MatchResult.WIN)), saved = true) { SetEndSheet(won(MatchResult.WIN, MatchResult.LOSS, MatchResult.WIN), {}, {}) {} } }
     @Test @Board("K5c-end-log-full") fun full() = board { Battle { EndGameSheet(data, battle, EndState.ConfirmDrop, 1612, { _, _, _, _ -> }, {}) {} } }
 }

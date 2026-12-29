@@ -562,19 +562,19 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 | K3 | K3-tracker-battle-tablet | feature/tracker/TrackerBattle.kt | needs logic | Built. Extra: "Change" at the log, the data line under the live calcs, "How turn ideas work". | yes |
 | K3a | K3a-tracker-live-calcs | feature/tracker/TrackerBattle.kt | change | Built. The warnings and the data line stay under the rows. | yes |
 | K3b | K3b-tracker-turn-ideas | feature/tracker/TrackerBattle.kt | change | Built. In Doubles an idea is for both of yours, so a row has two sprites and two moves. A tap opens the other reasons and the risk. | yes |
-| K3c | K3c-tracker-earlier-games | feature/tracker/TrackerBattle.kt | change | Built. A row can also name an ability and a Speed that was seen. | yes |
+| K3c | K3c-tracker-earlier-games | feature/tracker/TrackerBattle.kt | change | Built. A row can also name an ability and a Speed that was seen. Only the games before this one count, not a pasted team. | yes |
 | K4a | K4a-log-move-who | feature/tracker/TrackerLog.kt | change | Built. | yes |
 | K4b | K4b-log-move-which | feature/tracker/TrackerLog.kt | change | Built. | yes |
 | K4c | K4c-log-move-target | feature/tracker/TrackerLog.kt | change | Built. | yes |
-| K4d | K4d-log-move-hp | feature/tracker/TrackerLog.kt | needs logic | Built. Your own Pokémon shows its real HP ("0 / 185"), a foe a percent. | yes |
+| K4d | K4d-log-move-hp | feature/tracker/TrackerLog.kt | needs logic | Built. Your own Pokémon shows its real HP ("0 / 185"), a foe a percent. A number you did not touch follows Crit. | yes |
 | K4e | K4e-log-item | feature/tracker/TrackerLog.kt | change | Built. | yes |
 | K4f | K4f-log-ability | feature/tracker/TrackerLog.kt | change | Built. Only the foes are in the strip: your own abilities are known. | yes |
 | K4g | K4g-log-switch | feature/tracker/TrackerLog.kt | change | Built. | yes |
 | K4h | K4h-log-fainted | feature/tracker/TrackerLog.kt | change | Built. | yes |
-| K4i | K4i-log-field | feature/tracker/TrackerLog.kt | needs logic | Built. Turns can be set by hand. Damp Rock and the like are not counted by themselves (engine rule), so the caption says to set them. | yes |
+| K4i | K4i-log-field | feature/tracker/TrackerLog.kt | needs logic | Built. Turns can be set by hand. Your own rocks and Light Clay are counted; see the notes for when the app cannot tell who set the weather. | yes |
 | K4j | K4j-log-more | feature/tracker/TrackerLog.kt | needs logic | Built. Extra: "End without saving". The shared sheet draws its icons in its own way. | yes |
-| K4k | K4k-log-pokemon | feature/tracker/TrackerMon.kt | needs logic | Built. The live numbers count Speed and your own Attack stages; the other stages are noted only, and the card says so. The card is a little lower than on the board (shared limit) and scrolls. | yes |
-| K4l | K4l-log-matchup | feature/tracker/TrackerBattle.kt, core/domain/pro/live/PairNumbers.kt | needs logic | Built. Extra: a line that says what the numbers stand for. | yes |
+| K4k | K4k-log-pokemon | feature/tracker/TrackerMon.kt | needs logic | Built. The live numbers count Speed and your own Attack stages; the other stages are noted only, and the card says so. The card is as high as drawn and scrolls. | yes |
+| K4l | K4l-log-matchup | feature/tracker/TrackerBattle.kt, core/domain/pro/live/PairNumbers.kt | needs logic | Built. Extra: a line that says what the numbers stand for. A move that has no room beside its numbers gets its own line. | yes |
 | K4m | K4m-log-paste-team | feature/tracker/TrackerPaste.kt | needs logic | Built. | yes |
 | K5 | K5-end-game | feature/tracker/TrackerEnd.kt | needs logic | Built. | yes |
 | K5a | K5a-end-game-saved | feature/tracker/TrackerEnd.kt | change | Built. | yes |
@@ -585,28 +585,31 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 | R1 | R1-match-log-tablet | feature/ranked/MatchLogScreen.kt | change | Built. | yes |
 | R1a | R1a-match-log-empty | feature/ranked/MatchLogScreen.kt | change | Built. The mascot is a little smaller than on the board (shared picture). | yes |
 | R1b | R1b-match-log-filtered | feature/ranked/MatchLogScreen.kt | change | Built. The page bar stays while the list scrolls. | yes |
-| R2 | R2-fix-what-beat-you | feature/ranked/AfterLossSheet.kt, core/domain/brain/AfterLoss.kt | needs logic | Built. The line under the foe says how many of yours it beats; the app does not know which hits did it. Open team opens the team page. | yes |
+| R2 | R2-fix-what-beat-you | feature/ranked/AfterLossSheet.kt, core/domain/brain/AfterLoss.kt | needs logic | Built. The line under the foe says how many of yours it beats; the app does not know which hits did it. Open team opens the team page. Extra: the record of the version, and a note when the team has changed since. After Apply the match keeps the key of the new version and shows its record. | yes |
 | R2a | R2a-fix-what-beat-you-working | feature/ranked/AfterLossSheet.kt | needs logic | Built. | yes |
 | R2b | R2b-fix-what-beat-you-none | feature/ranked/AfterLossSheet.kt | needs logic | Built. | yes |
 | R3 | R3-match-edit | feature/ranked/MatchEditScreen.kt | change | Built. The time follows the phone (12 or 24 hours). | yes |
 | R3a | R3a-match-discard | feature/ranked/MatchEditScreen.kt | restyle | Built. The dim behind a dialog is the shared one of PixelDialog. | yes |
 | R3b | R3b-match-deleted | feature/ranked/MatchLogScreen.kt, ui/PokiHelpAppUi.kt | change | Built. Swipe, long press or the bin deletes. | yes |
 | R4 | R4-match-stats | feature/ranked/MatchStatsScreen.kt, feature/ranked/MatchStats.kt | needs logic | Built. Format is Doubles, Singles or All: a match does not store its regulation. Extra: "Show the N versions". | yes |
-| R5 | R5-season-goals | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | needs logic | Built. "Add goal" goes once every kind has a goal (R5a hides used kinds). Extra rows: New season, Match log. | yes |
+| R5 | R5-season-goals | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | needs logic | Built. "Add goal" goes once every kind has a goal (R5a hides used kinds). Extra rows: New season, Match log. Another season also says when it ended and how many goals were done. | yes |
 | R5a | R5a-goal-type | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
 | R5b | R5b-goal-number | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
 | R5c | R5c-season-edit | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
 | R5d | R5d-season-none | feature/ranked/SeasonsScreen.kt | restyle | Built. Mascot as in R1a. | yes |
-| R5e | R5e-season-all-done | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | new | Built. Shown once; mascot as in R1a. | yes |
+| R5e | R5e-season-all-done | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | new | Built. Shown once; mascot as in R1a. Under the goals the edit row, the reminder, the other seasons, New season and Match log stay. | yes |
 
 ### Batch 11: differences and notes
 
-- Team records (answer 2): a match stores a second key made of Pokémon, moves, items and abilities. A nature or Stat Point change keeps the record. Old matches have no such key; the app finds it through the saved versions of the team, and nothing stored is rewritten or lost. Tested with old data.
+- Team records (answer 2): a match stores a second key made of Pokémon, moves, items and abilities. A nature or Stat Point change keeps the record. The order of Pokémon and moves does not matter. Old matches have no such key: after an update the app looks it up once in the saved versions of the team and writes it into the match, so the record stays when that version is gone. No other field changes. Tested with 0.51.0 data. A match whose version is gone already keeps counting under "Before".
 - Rank goal (answer 3): a number that ticks itself off with the ranks you log. An old goal with a word ("Master") stays, is ticked by hand and can be given a number.
+- Turns with an item: a move of yours counts its rock or Light Clay. Weather or terrain ticked by hand counts it when one of yours with that ability came in this turn and no foe out could have set it; a screen ticked by hand when everyone of yours out who knows the move holds Light Clay. In every other case, and always for a foe, the short time counts and can be changed by hand.
+- A spread move keeps for each target whether you set its HP or the app calculated it. Only what you set teaches the app something about their set.
+- The match log beside a second pane asks before an unsaved match closes. The team filter leaves an open match alone.
 - Limits stay: 3,000 matches; a win rate goal counts from 20 matches; weather and terrain 5 turns, Tailwind 4, screens 5.
 - Defense, Sp. Atk and Sp. Def stages are logged and shown; the live numbers do not count them (no change to the calculations).
 - The tracker has no mascot on the boards, so its lines and moments are no longer used by the app. The shared mascot code and its tests stay.
-- The live calc rows are 40dp apart as on K3. Each row asks for a 48dp target, but the next row covers 8dp of it, so the reachable height is 40dp. The accessibility test allows this for the battle page only.
+- The live calc rows are 40dp apart as on K3. Each row asks for a 48dp target, but the next row covers 8dp of it, so the reachable height is 40dp. The accessibility test names these rows, the part heads (40dp), the move rows of K4l (36dp) and the rows of R4 (40 and 44dp); every other row must reach 48dp.
 - The bottom bar under the R pages and its absence in the tracker are the shell's (batch 1).
 - The board tests are `boards/TrackerBoardsTest.kt` and `boards/RankedBoardsTest.kt`; their sample is a real battle, so numbers and orders differ from the boards.
 
