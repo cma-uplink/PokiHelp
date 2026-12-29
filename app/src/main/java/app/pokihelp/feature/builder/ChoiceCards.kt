@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
@@ -124,6 +125,12 @@ fun ChoiceCards(
     }
 }
 
+/**
+ * Whether the points a pick adds say something: only on a full team. Before that they mostly measure that a place is filled, and an alternative
+ * could show more than the best pick.
+ */
+internal fun gainCounts(slots: List<TeamSlot>): Boolean = slots.size == TEAM_SIZE && slots.all { it.speciesId != null }
+
 /** One pick: picture, name with what it does to the score, how it helps, Add. The best pick stands open; an alternative opens with a tap on its words. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -148,7 +155,7 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.realName(name), style = t.cardTitle)
-                        EngineGain(p.gain)
+                        if (gainCounts(p.slots)) EngineGain(p.gain)
                         if (p.owned) MiniTag("Owned", dense = true)
                     }
                     Text(p.kind.label, style = t.label)

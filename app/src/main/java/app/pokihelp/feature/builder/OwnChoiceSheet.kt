@@ -74,7 +74,7 @@ internal fun OwnChoiceSheet(own: OwnUi, slots: List<TeamSlot>, data: GameData, o
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 statusGlyph(tone)?.let { PixelGlyph(it, height = 12.dp, tint = statusInk(tone)) }
                                 Text(v.fit.label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.cardTitle)
-                                v.gain?.let { EngineGain(it) }
+                                v.gain?.takeIf { v.slots?.let(::gainCounts) == true }?.let { EngineGain(it) }
                             }
                             v.place?.let { Text(placeLine(it, slots, data), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
