@@ -15,8 +15,10 @@ class CompactFiltersScanTest {
 
     @Test fun everyOptionPanelUsesCompactRows() {
         for (p in listOf(
-            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerSheets.kt", "feature/board/BoardScreen.kt", "feature/dex/DexScreen.kt",
+            "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerSheets.kt", "feature/board/BoardScreen.kt",
         )) assertTrue(p, "CompactFilterRow(" in src(p))
+        // The Dex and a Pokémon's moves share the one filter sheet of design 0.51.
+        assertTrue("MoveFilterSheet(" in src("feature/dex/DexScreen.kt") && "MoveFilterSheet(" in src("feature/dex/DetailMoves.kt"))
     }
 
     @Test fun theMovePanelHasNoBigChipsAllChipsOrDropDown() {

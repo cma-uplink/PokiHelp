@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.Spacer
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PickLine
@@ -94,7 +95,8 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
     item(contentType = "moveFilters") { SideInsets(tabItem) { MoveFilters(state, actions) } }
     if (state.shownMoves.isEmpty()) item(contentType = "empty") { SideInsets(tabItem) { NoMovesMatch(state, actions) } }
-    else item(contentType = "moveHeads") { SideInsets(tabItem) { MoveHeads(Modifier.padding(horizontal = detailPad())) } }
+    // Over its neighbours: the Key's 48dp target reaches past its line.
+    else item(contentType = "moveHeads") { SideInsets(tabItem.zIndex(1f)) { MoveHeads(Modifier.padding(horizontal = detailPad())) } }
     items(state.shownMoves, key = { it.id }, contentType = { "move" }) { m ->
         SideInsets(tabItem) {
             Column(Modifier.padding(horizontal = detailPad())) {
@@ -129,15 +131,17 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
     var legend by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType.caption
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth().zIndex(1f)) {
+    Column(modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().drawnHeight(23.dp), verticalAlignment = Alignment.CenterVertically) {
+        // No wider than its words, so it takes only a corner of the button above and the row below.
         Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the key") { legend = true }.clearAndSetSemantics { contentDescription = "Key"; role = Role.Button },
+            Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the key") { legend = true }.clearAndSetSemantics { contentDescription = "Key"; role = Role.Button },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Key", style = t, color = ink)
             PixelGlyph(Glyphs.help, 11.dp, tint = ink)
         }
+        Spacer(Modifier.weight(1f))
         MoveListHeader(Modifier.width(IntrinsicSize.Max))
     }
     PixelDivider(color = MaterialTheme.colorScheme.outline)
