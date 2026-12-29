@@ -125,10 +125,11 @@ class WholeFitRunTest {
         assertNull(r.message)
     }
 
-    @Test fun `a member whose new set costs score starts unticked`() {
-        val p = preview(team, fitted).let { it.copy(members = listOf(it.members[0].copy(gain = 3.0), it.members[1].copy(gain = -1.0))) }
-        assertEquals(setOf(2), fitUnticked(p))
-        assertEquals(emptySet<Int>(), fitUnticked(p.copy(members = p.members.drop(1)))) // one Pokémon has no box
+    @Test fun `a member's reason reads as one sentence`() {
+        assertEquals("Rillaboom beats their Archaludon: 2HKO with High Horsepower", ofMember("Rillaboom", "Beats their Archaludon: 2HKO with High Horsepower"))
+        assertEquals("Archaludon loses to their Garchomp (it 2HKOs yours)", ofMember("Archaludon", "Loses: their Garchomp (it 2HKOs yours)"))
+        assertEquals("Archaludon loses Body Press", ofMember("Archaludon", "Loses: Body Press"))
+        assertEquals("Archaludon: Speed 105 (was 85)", ofMember("Archaludon", "Speed 105 (was 85)"))
     }
 
     @Test fun `no change in the slot list`() {

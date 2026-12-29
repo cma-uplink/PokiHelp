@@ -54,6 +54,9 @@ class FitAndGapsUiTest {
         assertEquals(GapWords("Open to Dragon", "4 weak", StatusTone.WARN), words("weak:Dragon", "Weak to Dragon: 4 of 6"))
         assertEquals(GapWords("No Fake Out", "Missing", StatusTone.WARN), words("fakeout", "No Fake Out"))
         assertEquals("1 of 4", words("switch", "No safe switch-in", "1 of 4").badge)
+        val open = TeamGap("switch", "No safe switch-in into Kingambit's Kowtow Cleave", 3.0, emptyList(), points = "1 of 4", open = 3)
+        assertEquals("3 switch-ins open", gapWords(open).title)
+        assertEquals("1 switch-in open", gapWords(open.copy(open = 1)).title)
         // Not read as expected: the title stays whole.
         assertEquals(GapWords("Weak to Shadow", "Weak", StatusTone.WARN), words("weak:Shadow", "Weak to Shadow"))
     }

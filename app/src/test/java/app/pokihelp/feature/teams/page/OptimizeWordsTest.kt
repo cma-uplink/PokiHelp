@@ -48,7 +48,27 @@ class OptimizeWordsTest {
             optimizeCosts(m.copy(scoreNote = null, loses = "Loses: OHKO on Sneasler · now OHKO'd by Rillaboom · 2 more · Gives up: OHKO on Kingambit (Aura Sphere)")),
         )
         assertEquals(emptyList<String>(), optimizeCosts(m.copy(scoreNote = null, loses = null)))
-        assertEquals(setOf(m.slot), optimizeUnticked(t.copy(members = listOf(m.copy(teamScore = 80.0 to 78.0)))))
-        assertEquals(emptySet<Int>(), optimizeUnticked(t.copy(members = listOf(m.copy(teamScore = 80.0 to 81.0)))))
+    }
+
+    /** A role that lowers the score starts unticked, but not the only change: without a box it could never be ticked. */
+    @Test fun aLoweringRoleStartsUntickedOnlyWhereItHasABox() {
+        val t = optimizeTeam(OptimizeFixtures.data, OptimizeFixtures.ownerTeam, (0..5).associateWith { RoleChoice.AUTO }, OptimizeFixtures.top(20))
+        val m = t.members.first { it.changed }.copy(teamScore = 80.0 to 78.0)
+        val other = m.copy(slot = (m.slot + 1) % 6, teamScore = 80.0 to 81.0)
+        assertEquals(setOf(m.slot), optimizeUnticked(t.copy(members = listOf(m, other))))
+        assertEquals(emptySet<Int>(), optimizeUnticked(t.copy(members = listOf(m))))
+    }
+
+    /** What the search found is for the team it worked on: another team drops it, the same team keeps it. */
+    @Test fun anotherTeamDropsTheRun() {
+        val team = OptimizeFixtures.ownerTeam
+        val run = TeamOptimizeRun(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default))
+        run.start(OptimizeFixtures.data, team, mapOf(0 to RoleChoice.AUTO), OptimizeFixtures.top(20), doubles = true)
+        run.follow(team)
+        assertEquals(null, run.message)
+        run.follow(team.reversed())
+        assertEquals(false, run.running)
+        assertEquals(null, run.preview)
+        assertEquals(TEAM_CHANGED, run.message)
     }
 }

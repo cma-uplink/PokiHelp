@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.HeldBack
@@ -59,6 +60,12 @@ class ImproveSheetTest {
         assertEquals(listOf(true, true, false), all.map { it.good })
         assertEquals("Beats their Sylveon: 2HKO with Wave Crash", shortReason(all[0]).text)
         assertEquals("Loses: their Whimsicott", shortReason(all[2]).text)
+    }
+
+    /** The set check's first line is the problem it fixes, never a gain. */
+    @Test fun aSetCheckStartsWithTheProblem() {
+        val c = Change(1, ChangeKind.SET, "Archaludon", "Set check", "Body Press → Dragon Pulse", "Body Press is rare on Archaludon\nBeats their Garchomp: OHKO with Dragon Pulse\nLoses: Body Press", 0.4) { it }
+        assertEquals(listOf(StatusTone.WARN, StatusTone.GOOD, StatusTone.BAD), changeReasons(c).map { it.tone })
     }
 
     @Test fun theSearchSaysWhatItTries() {
