@@ -185,6 +185,7 @@ private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
     return slot.moves.withIndex().mapNotNull { (place, id) ->
         id ?: return@mapNotNull null
         if (keyMoveGroup(id) != null) return@mapNotNull null
+        if ((id == PERISH_SONG || id in TRAP_MOVES) && perishPlan(ms) != null) return@mapNotNull null
         val rank = ranked.indexOfFirst { it.first.id == id }
         if (rank in 0 until 8 || (rank >= 0 && ranked[rank].second >= RARE_MOVE_SHARE)) return@mapNotNull null
         // The team's only source of a job (speed control, Fake Out…) is never rare enough to drop.
