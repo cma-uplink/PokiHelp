@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,18 +97,18 @@ internal fun SummaryTab(
     val statusRows: @Composable (List<Headline>) -> Unit = { list -> list.forEachIndexed { i, h -> if (i > 0) PixelDivider(); StatusRow(h) { onTab(h.tab) } } }
     val buttons: @Composable () -> Unit = {
         val empty = slots.indexOfFirst { it.speciesId == null }
-        BuilderButtons(build?.let { b -> { b.open() } }, build?.takeIf { empty >= 0 }?.let { b -> { b.fill(empty) } }, empties = TEAM_SIZE - filled, Modifier.tourSpot(TourSpot.Improve))
+        BuilderButtons(build?.let { b -> { b.open() } }, build?.takeIf { empty >= 0 }?.let { b -> { b.fill(empty) } }, empties = TEAM_SIZE - filled, Modifier.tourSpot(TourSpot.TeamImprove))
     }
     val plays2 = part.pilot
     val blocks = buildList<Block> {
         add(Block(0) {
-            GradeRow(part.score, pending, onDetails) { against(isLargeText()) }
+            Box(Modifier.tourSpot(TourSpot.TeamGrade)) { GradeRow(part.score, pending, onDetails) { against(isLargeText()) } }
         })
         val score = part.score != null || pending
         if (full && score) {
             if (learn != null && !pending) add(Block(0) { learn() })
             add(Block(0, buttons))
-            add(Block(0) { Column { statusRows(lines) } })
+            add(Block(0) { Column(Modifier.tourSpot(TourSpot.TeamChecks)) { statusRows(lines) } })
         } else {
             add(Block(0) { Column { statusRows(lines.filter { it.tab != TeamTab.THREATS }) } })
             if (score) { // what the app says besides about a team that is not complete

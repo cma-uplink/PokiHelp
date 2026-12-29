@@ -66,24 +66,29 @@ internal fun OwnChoiceSheet(own: OwnUi, slots: List<TeamSlot>, data: GameData, o
                 own.failed -> EngineFailed(OWN_FAILED, onRetry)
                 v == null -> EngineProgress("Checking how it fits", null, null, null)
                 v.impossible != null -> MarkedLine(v.impossible, StatusTone.BAD)
-                else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    val tone = fitTone(v.fit)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        FixSprite(data, shown, size = Sprites.row)
-                        Column(Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                statusGlyph(tone)?.let { PixelGlyph(it, height = 12.dp, tint = statusInk(tone)) }
-                                Text(v.fit.label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.cardTitle)
-                                v.gain?.takeIf { v.slots?.let(::gainCounts) == true }?.let { EngineGain(it) }
-                            }
-                            v.place?.let { Text(placeLine(it, slots, data), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                    }
-                    BothSides(v.good, v.catches)
-                }
+                else -> OwnVerdictView(v, slots, data)
             }
         }
     }
+}
+
+/** The verdict: how well it fits, whose place it takes, and both sides. */
+@Composable
+internal fun OwnVerdictView(v: OwnVerdict, slots: List<TeamSlot>, data: GameData, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    val shown = v.slots?.let { s -> v.place?.let(s::getOrNull) } ?: TeamSlot(v.speciesId)
+    val tone = fitTone(v.fit)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        FixSprite(data, shown, size = Sprites.row)
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                statusGlyph(tone)?.let { PixelGlyph(it, height = 12.dp, tint = statusInk(tone)) }
+                Text(v.fit.label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.cardTitle)
+                v.gain?.takeIf { v.slots?.let(::gainCounts) == true }?.let { EngineGain(it) }
+            }
+            v.place?.let { Text(placeLine(it, slots, data), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    BothSides(v.good, v.catches)
 }
 
 /** Chooses one Pokémon in a card over the page: search, types and the usage ranking. */

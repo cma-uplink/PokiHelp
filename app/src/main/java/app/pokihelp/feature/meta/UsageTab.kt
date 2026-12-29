@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,7 +180,7 @@ internal fun UsageTab(
             }
             if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped.padding(top = Spacing.sm)) }
             itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
-                Column(Capped.openBesideMark(r.id)) { // marked while its page is open beside (wave 3 item 3)
+                Column(Capped.tourSpot(TourSpot.MetaUsage.takeIf { i == 0 }).openBesideMark(r.id)) { // marked while its page is open beside (wave 3 item 3)
                     if (i > 0) PixelDivider()
                     HeldRow(r.id, { onOpen(r.id) }) { MetaUsageRow(r, usageSetLine(r.mon, data), { onOpen(r.id) }, trend = trend) }
                 }
@@ -203,7 +205,7 @@ private fun HeldRow(id: String, onOpen: () -> Unit, content: @Composable () -> U
 
 /** Above the tiers: what they are, the switch for names under the sprites, and Share as a picture. */
 @Composable
-private fun TiersHead(names: Boolean, onNames: (Boolean) -> Unit, onShare: () -> Unit) = Row(Capped.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TiersHead(names: Boolean, onNames: (Boolean) -> Unit, onShare: () -> Unit) = Row(Capped.tourSpot(TourSpot.MetaTiers).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     SectionLabel(TIERS_HEADING, Modifier.weight(1f).padding(top = Rhythm.header))
     Row(
         Modifier.heightIn(min = 48.dp).toggleable(names, role = Role.Switch, onValueChange = onNames).padding(horizontal = Spacing.sm),

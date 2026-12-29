@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -111,7 +113,7 @@ internal fun TeamsTab(
             return@MetaList
         }
         item(key = "filters") {
-            Row(Capped.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Capped.tourSpot(TourSpot.MetaTeams).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilterChipOf(WITH_CHIP, filter.with.size, open) { open = !open }
                 FilterChipOf(WITHOUT_CHIP, filter.without.size, open) { open = !open }
                 Spacer(Modifier.weight(1f))

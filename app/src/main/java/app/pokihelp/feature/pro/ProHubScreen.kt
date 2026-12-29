@@ -92,11 +92,12 @@ enum class ProTool(val title: String, val line: String, val route: String?, val 
     MATCH_LOG("Match log", "Wins and losses", Routes.matches()),
     SEASONS("Season goals", "How far you are", Routes.SEASONS),
     DRILLS("Train", "Quiz and drills", Routes.drills(), "quiz drills practice"),
+    GUIDE("Guide", "How to use the app", Routes.GUIDE, "help tour lessons tutorial learn"),
 }
 
 data class ProSection(val title: String, val tools: List<ProTool>)
 
-/** Basics, then (spec 8.1) Battle, Prep, Ranked, Practice; a flagged row shows only when its flag is true, a section with no rows is hidden. */
+/** Basics, then (spec 8.1) Battle, Prep, Ranked, Learn; a flagged row shows only when its flag is true, a section with no rows is hidden. */
 fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
     ProSection("Basics", listOf(ProTool.CALC, ProTool.SPEED, ProTool.TYPE_CHART, ProTool.COUNTERS, ProTool.BUILD, ProTool.MY_POKEMON, ProTool.MATCHUP, ProTool.RULES)),
     ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker }, ProTool.BOARD)),
@@ -105,7 +106,7 @@ fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
         (if (flags.prep) listOf(ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS) else emptyList()) + listOfNotNull(ProTool.TEAM_SHEET.takeIf { flags.sheet }),
     ),
     ProSection("Ranked", if (flags.ranked) listOf(ProTool.MATCH_LOG, ProTool.SEASONS) else emptyList()),
-    ProSection("Practice", listOfNotNull(ProTool.DRILLS.takeIf { flags.drills })),
+    ProSection("Learn", listOfNotNull(ProTool.GUIDE, ProTool.DRILLS.takeIf { flags.drills })),
 ).filter { it.tools.isNotEmpty() }
 
 /** What the tool's icon stands for: each tool has its own, and only the damage calc shares its tab's (it is the Calc tab). */
@@ -127,6 +128,7 @@ val ProTool.meaning: IconMeaning get() = when (this) {
     ProTool.MATCH_LOG -> IconMeaning.MatchLog
     ProTool.SEASONS -> IconMeaning.Seasons
     ProTool.DRILLS -> IconMeaning.Train
+    ProTool.GUIDE -> IconMeaning.Suggestions
 }
 
 /** All tools, route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */

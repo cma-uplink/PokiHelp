@@ -91,6 +91,9 @@ const val OFFLINE_TITLE = "No battle data yet"
 const val OFFLINE_BODY = "Connect to load data"
 const val TRY_AGAIN = "Try again"
 
+/** One of [META_TABS], and on Usage the list or the [tiers]. */
+data class MetaShown(val tab: String, val tiers: Boolean = false)
+
 /** P1, the Meta tab (spec 8.2): Usage | Movers | Teams | Watchlist, following the top bar's format. */
 @Composable
 fun MetaScreen(
@@ -99,6 +102,7 @@ fun MetaScreen(
     onPlanAgainst: (foe: String) -> Unit = {}, // Teams: "Plan against this team", a [foeKey] for the battle planner
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Meta tab tapped again
     moversAsked: MutableState<Boolean>? = null, // the widget and the watchlist alerts open Movers; read once
+    show: MetaShown? = null, // the guide's copy of the page: what a card is about
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -149,6 +153,7 @@ fun MetaScreen(
     var usageSearching by rememberSaveable { mutableStateOf(false) } // the search field stands in the header's place
     // Wisp idea 9: List or Tiers, kept here for the same reason.
     var usageView by rememberSaveable { mutableStateOf(0) }
+    if (show != null) LaunchedEffect(show) { tab = META_TABS.indexOf(show.tab); usageView = if (show.tiers) TIERS_VIEW else 0 }
     // UI wave B32: the Tiers view's "Names" switch (names under the sprites), kept for the same reason.
     var tierNames by rememberSaveable { mutableStateOf(false) }
     val say = { text: String -> scope.launch { snackbar.showResult(text, ResultKind.Failure) }; Unit }

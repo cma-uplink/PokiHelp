@@ -1,5 +1,7 @@
 package app.pokihelp.feature.builder
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.FoldRow
@@ -95,11 +97,11 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
     if (ui.step == BuildStep.SET && ui.main != null) SetHead(ui, data, act)
     if (v == null) { if (ui.trouble == null) SkeletonRows(count = 3); return }
     when (ui.step) {
-        BuildStep.SET -> { SectionLabel("What it does"); Lines(v.lines, all = true) }
+        BuildStep.SET -> Column(Modifier.tourSpot(TourSpot.BuilderJob)) { SectionLabel("What it does"); Lines(v.lines, all = true) }
         BuildStep.SPEED -> Speeds(v.speeds.filter { offered(it.style, ui.styles) }, ui, act)
-        BuildStep.STOPS -> { v.stoppers.forEach { StopperRow(it) }; Lines(v.lines, all = true) }
+        BuildStep.STOPS -> { Column(Modifier.tourSpot(TourSpot.BuilderStops)) { v.stoppers.forEach { StopperRow(it) } }; Lines(v.lines, all = true) }
         BuildStep.HELP, BuildStep.SUPPORT, BuildStep.GAPS -> {
-            Lines(v.lines)
+            Column(Modifier.tourSpot(TourSpot.BuilderGaps.takeIf { ui.step == BuildStep.GAPS })) { Lines(v.lines) }
             if (ui.full) Text("All six are chosen", Modifier.padding(vertical = Spacing.sm), style = t.body, color = soft)
             v.choices.forEachIndexed { i, c ->
                 if (i > 0) Spacer(Modifier.height(Spacing.lg))
@@ -131,22 +133,24 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
     val main = ui.main ?: return
     val species = anchorTarget(data, main)?.speciesId
     val slot = ui.slots.firstOrNull { it.speciesId == species }
-    AnchorHeader(data, main, slot, act.onChange)
+    Column(Modifier.tourSpot(TourSpot.BuilderMain)) { AnchorHeader(data, main, slot, act.onChange) }
     if (slot == null || slot.moves.all { it == null }) return
-    SectionLabel("Tap to lock")
-    slot.moves.indices.chunked(if (LocalDensity.current.fontScale >= 1.5f) 1 else 2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            pair.forEach { i ->
-                val name = slot.moves[i]?.let { data.movesById[it]?.name }
-                Box(Modifier.weight(1f)) { if (name != null) LockChip(name, i in slot.keep, Modifier.fillMaxWidth()) { act.onKeepMove(i) } }
+    Column(Modifier.tourSpot(TourSpot.BuilderLocks)) {
+        SectionLabel("Tap to lock")
+        slot.moves.indices.chunked(if (LocalDensity.current.fontScale >= 1.5f) 1 else 2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                pair.forEach { i ->
+                    val name = slot.moves[i]?.let { data.movesById[it]?.name }
+                    Box(Modifier.weight(1f)) { if (name != null) LockChip(name, i in slot.keep, Modifier.fillMaxWidth()) { act.onKeepMove(i) } }
+                }
             }
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val locked = lockedParts(slot)
+            SET_PARTS.forEach { p -> LockChip(p.label, p in locked) { act.onKeepPart(p) } }
+        }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        val locked = lockedParts(slot)
-        SET_PARTS.forEach { p -> LockChip(p.label, p in locked) { act.onKeepPart(p) } }
-    }
-    EngineLinkRow(EDIT_SET, null, act.onEditSet)
+    EngineLinkRow(EDIT_SET, null, act.onEditSet, Modifier.tourSpot(TourSpot.BuilderEditSet))
     PixelDivider()
 }
 
@@ -156,7 +160,7 @@ private fun LockChip(label: String, on: Boolean, modifier: Modifier = Modifier, 
 
 /** Which Pokémon the choices may use, in one line until it is opened. */
 @Composable
-internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions, style: Boolean = false) {
+internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions, style: Boolean = false) = Column(Modifier.tourSpot(TourSpot.BuilderLimits)) {
     var open by rememberSaveable { mutableStateOf(false) }
     val r = remember(ui.slots, ui.style, ui.exclude, ui.ownedOnly) { BuilderRequest(BuilderTask.AROUND, ui.slots, limit = ChangeLimit.ANY, style = ui.style, ownedOnly = ui.ownedOnly, exclude = ui.exclude) }
     val width = filterLabelWidth(listOf("Style", "From", "Leave out"))
@@ -168,7 +172,7 @@ internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions, style: 
 // ---------------------------------------------------------------- 2: the speed plan
 
 @Composable
-private fun Speeds(speeds: List<SpeedChoice>, ui: BuildUi, act: BuildActions) = Column(Modifier.padding(top = Spacing.sm).selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun Speeds(speeds: List<SpeedChoice>, ui: BuildUi, act: BuildActions) = Column(Modifier.tourSpot(TourSpot.BuilderSpeed).padding(top = Spacing.sm).selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val mine = speeds.firstOrNull { it.style == ui.style } ?: speeds.firstOrNull { it.advised }
     speeds.forEach { SpeedRow(it, it === mine) { act.onStyle(it.style) } }
 }

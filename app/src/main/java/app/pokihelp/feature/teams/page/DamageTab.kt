@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.guide.LESSON_IMPROVE
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +105,7 @@ internal val DAMAGE_HELP = HelpTopic(
         "The bar's colour: red is a likely KO in one hit, orange in two, sand in three or more. The striped end is the roll.",
         "Tap an attack to open it in Calc with both sets. Hold it for its KO chance, its accuracy and what changes it.",
     ),
+    lesson = LESSON_IMPROVE,
 )
 
 /** What Damage can ask for. [onFoeSet]'s null puts back the set the foe came with. */
@@ -172,14 +176,16 @@ internal fun DamageTab(
     val duel = part.duel
     val foes = againstRow(part)
 
-    SectionLabel("Your Pokémon", Modifier.padding(top = Spacing.sm))
-    if (part.members.isEmpty()) Text("Add Pokémon to see their damage.", Modifier.heightIn(min = 48.dp).padding(vertical = 12.dp), style = t.body)
-    else MemberRow(part.members, pickedMember(part, requested), act.onMine)
-    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        SectionLabel("Against", Modifier.weight(1f))
-        Box(Modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) { against() }
+    Column(Modifier.tourSpot(TourSpot.TeamDamage)) {
+        SectionLabel("Your Pokémon", Modifier.padding(top = Spacing.sm))
+        if (part.members.isEmpty()) Text("Add Pokémon to see their damage.", Modifier.heightIn(min = 48.dp).padding(vertical = 12.dp), style = t.body)
+        else MemberRow(part.members, pickedMember(part, requested), act.onMine)
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("Against", Modifier.weight(1f))
+            Box(Modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) { against() }
+        }
+        FoeRow(foes, pickedFoeKey(part, requested), act.onFoe, if (data != null) { { sheet = if (foes.isEmpty()) DamageSheet.ANY_FOE else DamageSheet.FOES } } else null)
     }
-    FoeRow(foes, pickedFoeKey(part, requested), act.onFoe, if (data != null) { { sheet = if (foes.isEmpty()) DamageSheet.ANY_FOE else DamageSheet.FOES } } else null)
 
     if (stale) {
         Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { repeat(2) { SkeletonCard(lines = 3) } }

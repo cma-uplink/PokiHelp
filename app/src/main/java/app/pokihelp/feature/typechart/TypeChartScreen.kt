@@ -1,5 +1,8 @@
 package app.pokihelp.feature.typechart
 
+import app.pokihelp.feature.guide.LESSON_BASICS
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -100,6 +103,7 @@ val TypeChartHelp = HelpTopic(
         "Full chart: tap a cell, or slide your finger. Tap a line of the result to see the moves of its types.",
     ),
     "Dragon + Ground (Garchomp) takes ×4 from Ice and ×0 from Electric.",
+    lesson = LESSON_BASICS,
 )
 
 /** The three views of the page, in the order of its control. */
@@ -152,7 +156,7 @@ fun TypeChartContent(
 
 /** The picker: all 18 types at once, six in a row (three with large text). */
 @Composable
-private fun TypeGrid(picked: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(TAG_GAP)) {
+private fun TypeGrid(picked: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) = Column(modifier.tourSpot(TourSpot.TypePicker), verticalArrangement = Arrangement.spacedBy(TAG_GAP)) {
     val columns = typeTileColumns()
     ALL_TYPES.chunked(columns).forEach { line ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TAG_GAP)) {
@@ -207,7 +211,7 @@ private fun Result(chart: TypeChart, view: ChartView, picked: List<String>, onCl
         groups.forEachIndexed { i, (m, types) ->
             val word = "${timesText(m)} ${if (attacking) strikeWord(m) else defendWord(m)}"
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                Modifier.tourSpot(when (m) { 2.0 -> TourSpot.TypeDouble; 0.5 -> TourSpot.TypeHalf; 0.0 -> TourSpot.TypeZero; else -> null }).fillMaxWidth().heightIn(min = 48.dp)
                     .pixelClickable(role = Role.Button, onClickLabel = if (types.size == 1) "Show ${types[0]} moves" else "List the types") { if (types.size == 1) onType(types[0]) else listed = i }
                     .clearAndSetSemantics { contentDescription = "$word: ${types.joinToString(", ")}" }.padding(vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,

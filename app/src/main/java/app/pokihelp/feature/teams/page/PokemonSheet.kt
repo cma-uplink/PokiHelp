@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -265,14 +267,14 @@ private fun SlotEditorContent(
         val tips = sources.tips(data, state, index, tipsOpen)
 
         val abilitySection: @Composable () -> Unit = {
-            SetSection("Ability", Modifier.bringIntoViewRequester(abilityPart), tight = true) {
+            SetSection("Ability", Modifier.tourSpot(TourSpot.SlotAbility).bringIntoViewRequester(abilityPart), tight = true) {
                 AbilityPart(view, form, usage, battleMoves, data) { actions.onAbility(index, it) }
                 // The Mega's ability is fixed while the stone is held; the choice above is kept for when it goes.
                 view.megaAbility?.let { Text(megaAbilityLabel(it), Modifier.padding(top = 2.dp), style = MaterialTheme.pokiType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         val itemSection: @Composable (Boolean) -> Unit = { divider ->
-            SetSection("Item", tight = true, divider = divider) {
+            SetSection("Item", Modifier.tourSpot(TourSpot.SlotItem), tight = true, divider = divider) {
                 SelectRow(
                     "Item", view.itemName ?: "Choose an item", { picker = Picker.ITEM }, labelShown = false, empty = slot.item == null,
                     leading = slot.item?.let { id -> { ItemArt(id, state.megaTypes[id], ITEM_FIELD_ART) } },
@@ -283,13 +285,13 @@ private fun SlotEditorContent(
             }
         }
         val natureSection: @Composable (Boolean) -> Unit = { divider ->
-            SetSection("Nature", tight = true, divider = divider) {
+            SetSection("Nature", Modifier.tourSpot(TourSpot.SlotNature), tight = true, divider = divider) {
                 if (natureOpen(slot)) SelectRow("Nature", "Choose a nature", { picker = Picker.NATURE }, labelShown = false, empty = true)
                 else NatureField(slot.nature, { picker = Picker.NATURE }, bare = true)
             }
         }
         val movesSection: @Composable () -> Unit = {
-            SetSection("Moves", tight = true, trailing = if (battleMoves.isEmpty()) null else ({ SetMoveLockHeads() })) {
+            SetSection("Moves", Modifier.tourSpot(TourSpot.SlotMoves), tight = true, trailing = if (battleMoves.isEmpty()) null else ({ SetMoveLockHeads() })) {
                 // The Summary's own check, so a move it can't learn is flagged here too, under the move that is wrong.
                 val rosterIds = remember(state.roster) { state.roster.mapTo(HashSet()) { it.id } }
                 val breaks = remember(data, rosterIds, slots, index) { placeMoveBreaks(data, slot, breaksIn(data, rosterIds, slots, index, SheetField.MOVES)) }
@@ -302,7 +304,7 @@ private fun SlotEditorContent(
         }
         val pointsSection: @Composable (Boolean) -> Unit = { divider ->
             SetSection(
-                "Stat points", Modifier.bringIntoViewRequester(pointsPart), tight = true, divider = divider,
+                "Stat points", Modifier.tourSpot(TourSpot.SlotPoints).bringIntoViewRequester(pointsPart), tight = true, divider = divider,
                 trailing = { PointsSpent(slot.sp, state.rules.maxSpTotal, state.rules.maxSpPerStat, hints.source) },
             ) {
                 StatPointsGrid(form, slot.sp, slot.nature, state.rules.maxSpPerStat, { s, n -> actions.onSp(index, s, n) }, canRaise = slot.sp.total < state.rules.maxSpTotal, startOpen = start.stat)
@@ -313,7 +315,7 @@ private fun SlotEditorContent(
         // One gold action with every way to tune the set behind it; an untouched set offers a saved build beside it.
         val buttons: @Composable () -> Unit = {
             val build = builds.firstOrNull { it.label == USE_MY_BUILD }?.takeIf { untouched(slot) }?.let { b -> SlotButton(b.label, b.label, b.onClick) }
-            SlotButtons(SlotButton(TUNE_SET, TUNE_SET) { tuning = true }, build)
+            Box(Modifier.tourSpot(TourSpot.SlotTune)) { SlotButtons(SlotButton(TUNE_SET, TUNE_SET) { tuning = true }, build) }
         }
         val checkPart: @Composable () -> Unit = {
             if (check.flags.isNotEmpty()) {
@@ -347,12 +349,12 @@ private fun SlotEditorContent(
             }
         }
         val header: @Composable (Boolean, Dp, Dp) -> Unit = { compact, side, pad ->
-            SheetHeader(
+            Box(Modifier.tourSpot(TourSpot.SlotHead)) { SheetHeader(
                 view, look, compact, canUndo, actions::onUndo, pickItem, { picker = Picker.MEGA }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
                 onBack = onDismiss, onChange = onChange, onCalc = { onDismiss(); nav.onOpenInCalc(slot) },
                 onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }, // the form shown: Mega Meganium opens Mega Meganium
                 stoneName = stoneName, baseName = displayName(species), side = side, pad = pad, main = isMain,
-            )
+            ) }
         }
 
         var compact by remember { mutableStateOf(false) }

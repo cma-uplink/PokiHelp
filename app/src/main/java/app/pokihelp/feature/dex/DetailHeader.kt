@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.spriteFrameFill
 import androidx.compose.ui.graphics.luminance
 import app.pokihelp.core.domain.displayName
@@ -213,12 +215,12 @@ private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTa
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 HeroSprite(state, taps.onViewer)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
+                    Box(Modifier.tourSpot(TourSpot.PokemonTypes)) { TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } } }
                     LegalLine(state.species.isUpcoming, if (fit.numberInTitle) null else number, numberColor)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (state.group.size > 1) FormControl(state, actions, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (state.group.size > 1) FormControl(state, actions, Modifier.weight(1f).tourSpot(TourSpot.PokemonForms)) else Spacer(Modifier.weight(1f))
                 ShinyToggle(state, actions)
             }
             ActionRow(state, actions, taps, canAdd, tall = true)
@@ -236,11 +238,11 @@ private fun WideHero(state: DetailUiState, actions: DetailActions, taps: HeroTap
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NameAndNumber(state, dexNumber(state.species.num), MaterialTheme.pokiType.title, headerSoftInk(state))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
+                Box(Modifier.tourSpot(TourSpot.PokemonTypes)) { TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } } }
                 LegalLine(state.species.isUpcoming, null, LocalContentColor.current)
             }
         }
-        if (state.group.size > 1) FormControl(state, actions, Modifier.width(176.dp), labelShown = false) // so the types and "Champions legal" keep one line
+        if (state.group.size > 1) FormControl(state, actions, Modifier.width(176.dp).tourSpot(TourSpot.PokemonForms), labelShown = false) // so the types and "Champions legal" keep one line
         ShinyToggle(state, actions)
     }
     ActionRow(state, actions, taps, canAdd, tall = false)

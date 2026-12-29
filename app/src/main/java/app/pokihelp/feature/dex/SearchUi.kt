@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.feature.guide.LESSON_DEX
 import androidx.compose.foundation.layout.offset
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.SectionLabel
@@ -155,6 +156,7 @@ val DEX_HELP = HelpTopic(
         "You can type filters too, like spe>100 or move:trick room.",
     ),
     "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
+    lesson = LESSON_DEX,
 )
 
 private val MOVES_HELP = HelpTopic(

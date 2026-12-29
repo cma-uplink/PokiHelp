@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.guide.LESSON_IMPROVE
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.feature.teams.brainui.EngineLinkRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +63,7 @@ internal val DEFENSE_HELP = HelpTopic(
         "Teal edge: two or more resist it and fewer than two are weak.",
         "Abilities and held items count. Tap a type to see who is weak, neutral or resists it, and to find fixes.",
     ),
+    lesson = LESSON_IMPROVE,
 )
 
 /** The grid's tiles in type order, so a type is always in the same place. */
@@ -105,7 +109,7 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onEdit: (Int) -> U
         if (open.isEmpty()) "No shared weak spot" else "Open to", open.map { it.type }, defenseWord(open.size),
         if (open.isEmpty()) StatusTone.GOOD else if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, DEFENSE_HELP,
     )
-    TypeCountGrid(gridTiles(part).map(::defenseCell)) { type -> opened = type }
+    Box(Modifier.tourSpot(TourSpot.TeamDefense)) { TypeCountGrid(gridTiles(part).map(::defenseCell)) { type -> opened = type } }
     if (part.noAbility.isNotEmpty()) Muted("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", Modifier.padding(top = Spacing.sm))
     part.types.firstOrNull { it.type == opened }?.let { tile -> ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }) { opened = null; onOpenWeakness(tile.type) } }
 }
