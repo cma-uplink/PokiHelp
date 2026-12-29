@@ -571,35 +571,54 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| X1 | X1-all-tools | feature/pro/ProHubScreen.kt | change | Same tools and order; rows become two-column tiles with shorter captions. Team sheet's team picker must stay. | no |
-| X1 | X1-all-tools-tablet | feature/pro/ProHubScreen.kt | change | Same 17 tools and order; one-column rows become four columns of tiles beside the rail. | no |
-| X2 | X2-stat-tiers | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | Missing: shared ranks on ties and comparing with the 32 SP value. Stat select replaces tabs; BST has no place. | no |
-| X2 | X2-stat-tiers-font-1.3 | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | Same content as X2 at large text; follows X2. | no |
-| X2 | X2-stat-tiers-tablet | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | New two-pane layout with Adjust and Modifiers open; same values as X2. | no |
-| X2a | X2a-stat-tiers-modifiers | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | Missing: modifiers for every row (today only the pin), Electric Terrain speed abilities, Clear. Trick Room not drawn. | no |
-| X2b | X2b-stat-tiers-adjust | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | Neutral/+10%/-10% control becomes a named nature select; SP slider exists. | no |
-| X2c | X2c-stat-tiers-my-team | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | Team mode exists. Missing: last opened team (first team today) and the 'N of 6 moves first' count. | no |
-| X2d | X2d-stat-tiers-choose | feature/speed/StatPicker.kt, feature/speed/SpeedViewModel.kt | needs logic | Picker exists. Missing: 'From your teams' section that brings the slot's own SP and nature. | no |
-| X2e | X2e-stat-tiers-not-pinned | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | State exists without the You column; new wording and place of the choose button. | no |
-| X3 | X3-type-chart | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | change | Defending two types exists; chart moves to its own tab, results and picker reordered. | no |
-| X3a | X3a-type-chart-attacking | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | needs logic | Missing: up to four attacking types with the best result. Today one type, also showing x1/2 and x0. | no |
-| X3b | X3b-type-chart-full | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | change | Matrix with tap traces exists on the same page; becomes a tab, with a sliding-finger trace. | no |
-| X3c | X3c-type-chart-empty | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | restyle | Hint for no chosen type exists. | no |
-| X4 | X4-find-by-matchup | feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | needs logic | Missing: calculated reasons (move OHKOs it) and usage rank order. Today reasons are type-based, own Pokémon first, then BST. | no |
-| X4a | X4a-find-by-matchup-types | core/designsystem/components/TypePickerSheet.kt, feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | change | Type picker sheet exists, maximum four types in both. | no |
-| X4a2 | X4a2-find-by-matchup-verb | feature/teams/weakness/MatchFinderLogic.kt | needs logic | Missing: fourth verb 'hit hard'; app has resist, immune and weak only. | no |
-| X4b | X4b-find-by-matchup-none | feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | change | No-results state exists; wording and suggested way out differ. | no |
-| X5 | X5-weakness-page | feature/teams/weakness/WeaknessScreen.kt, feature/teams/weakness/WeaknessLogic.kt | needs logic | Missing: score change for berry, move and ability fixes; 'you have it' terrain row. unsure: move share of sets per threat. | no |
-| X6 | X6-regulation | feature/regulation/RegulationScreen.kt, feature/regulation/RegulationLogic.kt | needs logic | Missing: reading start/end into days left and bar; screen always says not announced. Current regulation has no end in the data. | no |
-| X6a | X6a-regulation-detail | feature/regulation/RegulationDetailScreen.kt | change | Names become sprites and item tiles; legal list gets search and usage order (usage data exists). | no |
-| X6b | X6b-regulation-no-end | feature/regulation/RegulationScreen.kt | change | The only state the app shows today; becomes one compact line. | no |
-| X7 | X7-rules-guide | feature/rules/RulesScreen.kt, feature/rules/RulesLogic.kt, assets/rules.json | needs logic | Missing: category per rule for the chips. Search and 24 rules exist; Species Clause and Grassy Terrain are not own entries. | no |
-| X8 | X8-train | feature/drills/DrillsScreen.kt, feature/drills/QuizCard.kt, core/domain/Quiz.kt | needs logic | Missing: ten-question daily quiz with one try, saved score and streak on it. Today one type question a day. | no |
-| X8a | X8a-train-question | feature/drills/DrillsScreen.kt, feature/drills/QuizCard.kt | needs logic | Missing: mixed ten-question run and ask-before-leaving; the question view itself exists. | no |
-| X8b | X8b-train-right | feature/drills/DrillsScreen.kt, feature/drills/QuizCard.kt | needs logic | Answer view exists. Missing: automatic next question after three seconds in Practice. | no |
-| X8c | X8c-train-wrong | feature/drills/DrillsScreen.kt, feature/drills/QuizCard.kt | needs logic | Missing: 'Open in Calc' with the question's pair (Drill keeps text and sprites only); OHKO answers are three, not Yes/No. | no |
-| X8d | X8d-train-end | feature/drills/DrillsScreen.kt, feature/drills/QuizCard.kt, feature/drills/DrillScoreStore.kt | needs logic | Score end exists for drills. Missing: marks that reopen a question, day streak for the ten-question quiz. | no |
-| X8e | X8e-train-lead | feature/drills/DrillsScreen.kt, core/domain/drills/Drills.kt | needs logic | Missing: grading any pair the user taps. Today a choice from listed pairs. | no |
+| X1 | X1-all-tools | feature/pro/ProHubScreen.kt | change | Icons are the app's own. | yes |
+| X1 | X1-all-tools-tablet | feature/pro/ProHubScreen.kt | change | Icons are the app's own. | yes |
+| X2 | X2-stat-tiers | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | Data only. | yes |
+| X2 | X2-stat-tiers-font-1.3 | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | Data only. | yes |
+| X2 | X2-stat-tiers-tablet | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | The pane starts under the top bar and "?" stands at the end of the whole bar. "Only <name>" and "More" added. | yes |
+| X2a | X2a-stat-tiers-modifiers | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | "More" added (Trick Room). The stepper tiles are 40 wide as everywhere in the app, not 48. | yes |
+| X2b | X2b-stat-tiers-adjust | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | "Only <name>" added (Scarf, paralysis and stage of it alone). | yes |
+| X2c | X2c-stat-tiers-my-team | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | needs logic | No search icon: there is nothing to search in a team. | yes |
+| X2d | X2d-stat-tiers-choose | feature/speed/SpeedSheets.kt, feature/speed/SpeedViewModel.kt | needs logic | "Show more" when the teams have more than three. | yes |
+| X2e | X2e-stat-tiers-not-pinned | feature/speed/SpeedScreen.kt, feature/speed/SpeedLogic.kt | change | Data only. | yes |
+| X3 | X3-type-chart | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | change | Data only. | yes |
+| X3a | X3a-type-chart-attacking | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | needs logic | ×½ and ×0 stay as lines under ×2. | yes |
+| X3b | X3b-type-chart-full | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | change | Data only. | yes |
+| X3c | X3c-type-chart-empty | feature/typechart/TypeChartScreen.kt, feature/typechart/TypeChartLogic.kt | restyle | Nothing. | yes |
+| X4 | X4-find-by-matchup | feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | needs logic | No "OHKOs it" reason (see notes). | yes |
+| X4a | X4a-find-by-matchup-types | core/designsystem/components/TypePickerSheet.kt, feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | change | Data only. | yes |
+| X4a2 | X4a2-find-by-matchup-verb | feature/teams/weakness/MatchFinderLogic.kt | needs logic | Nothing. | yes |
+| X4b | X4b-find-by-matchup-none | feature/teams/weakness/MatchFinderScreen.kt, feature/teams/weakness/MatchFinderLogic.kt | change | The mascot has the size of all empty pages, so the lines stand up to 8 dp higher. The source is under it. | yes |
+| X5 | X5-weakness-page | feature/teams/weakness/WeaknessScreen.kt, feature/teams/weakness/WeaknessLogic.kt | needs logic | ×4 and ×0 stand under their sprite. Lists longer than two get "Show more". | yes |
+| X6 | X6-regulation | feature/regulation/RegulationScreen.kt, feature/regulation/RegulationLogic.kt | needs logic | No days left or bar: the data has no end date. | yes |
+| X6a | X6a-regulation-detail | feature/regulation/RegulationDetailScreen.kt | change | Same; "Added" is longer. | yes |
+| X6b | X6b-regulation-no-end | feature/regulation/RegulationScreen.kt | change | Nothing. | yes |
+| X7 | X7-rules-guide | feature/rules/RulesScreen.kt, feature/rules/RulesLogic.kt, assets/rules.json | needs logic | Has a "?" and an arrow for the whole text; link words differ (see notes). | yes |
+| X8 | X8-train | feature/drills/DrillsScreen.kt, feature/drills/DrillPages.kt, core/domain/drills/Drills.kt | needs logic | "Practice as" and the source under the drills. | yes |
+| X8a | X8a-train-question | feature/drills/DrillsScreen.kt, feature/drills/DrillPages.kt | needs logic | Nothing. | yes |
+| X8b | X8b-train-right | feature/drills/DrillsScreen.kt, feature/drills/DrillPages.kt | needs logic | Nothing. | yes |
+| X8c | X8c-train-wrong | feature/drills/DrillsScreen.kt, feature/drills/DrillPages.kt | needs logic | "Sometimes" added; the sentence names damage and chance only. | yes |
+| X8d | X8d-train-end | feature/drills/DrillsScreen.kt, feature/drills/DrillPages.kt, feature/drills/DrillScoreStore.kt | needs logic | The mascot has the size of all empty pages, so the lines stand up to 8 dp lower. | yes |
+| X8e | X8e-train-lead | feature/drills/DrillsScreen.kt, core/domain/drills/Drills.kt | needs logic | Data only. | yes |
+
+**Batch 10: differences and notes**
+
+- Everywhere: live data has ranks and places only, so a "%" of a board is a place ("#7") unless the Smogon file is in use; the source then stands under the list. Sprites and type pictures are the app's own.
+- All tools: the same tools as before. "Team sheet" still asks for a team first.
+- Stat tiers: the table starts under the bar on a tablet, as the pane beside it does. "Base stat total" is the seventh line of "Rank by", which also has "Lowest first" and the type filter.
+- Stat tiers, Modifiers: they count for every Pokémon. "Field" takes Tailwind and one weather or terrain together. "More" keeps Trick Room and, for My team, My and Their Tailwind.
+- Stat tiers, Adjust: the closed line "Only Garchomp" keeps the Choice Scarf, paralysis and stage of that Pokémon alone, and "Outspeeds X% of top 50" with its source.
+- Stat tiers, My team: opens with the team edited last, because the app does not store which one was opened last. Hold "My team" to choose another.
+- Type chart: a tap on a type in a result lists its moves. The types of a result keep their pictures also when that takes one more line, as on the board.
+- Find by matchup: a reason names types, abilities and ×4 hits. "Stomping Tantrum OHKOs it" would need a damage calculation for every Pokémon of the list and is left out. "Hits with" (take away a type the picked Pokémon hits with), where its types come from, and the source stand at the end of the list. Opened from a team, its weak types are chips under the sentence.
+- Weakness page: a tap on a threat opens what the move does to the team, a tap on a fix opens why. "Also weak to" and "All Pokémon that resist" stand at the end. A number appears when the brain has scored that change; Undo takes back only what the fix changed.
+- Regulation: the days left and the bar show only when the data has an end date; no regulation in the data has a future one yet, so no board shows them. The words behind "?" are new, because the board has the sign but no text.
+- Rules guide: the arrow that opens the whole text stands at the title. A link to a regulations page is called "Regulation rules".
+- Train: the daily quiz has two type questions, three OHKO and five Speed questions. It has one try: every answer is saved at once, and leaving asks first. The streak of the old one-question quiz goes on. A daily drill also has one try now.
+- Train, OHKO: the drills know three answers, so "Sometimes" stands under Yes and No. The sentence says the damage and the chance; the drill hits one target, so the board's line about two targets is not true for it.
+- Train, Speed: what is up on the field (Tailwind, Trick Room, a Scarf, paralysis) is one line under the question.
+- Train, Lead: after "Check" the best pair, why, and the names of both teams stand in its place. "Practice as" (one of the player's own teams) is under the drills while Practice is chosen.
+- Train: the source of the questions stands on the start page and under the score.
 
 ## 11. Tracker, match log, seasons (45)
 

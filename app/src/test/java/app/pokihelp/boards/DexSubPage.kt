@@ -25,18 +25,21 @@ private val TABS = listOf(
     PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
 )
 
-/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own), and the tabs below or, with [rail], beside it. */
+/**
+ * A page opened from a tab as the shell draws it: its bar with Back and [title] (its own title when the page sets one), and the tabs below or, with [rail],
+ * beside it, [tab] lit.
+ */
 @Composable
-internal fun DexSubPage(title: String? = null, rail: Boolean = false, content: @Composable () -> Unit) {
+internal fun DexSubPage(title: String? = null, rail: Boolean = false, tab: Int = 1, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
     val help = remember { TopBarHelp() } // the "?" of the page itself
     CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
         Row(Modifier.fillMaxSize()) {
-            if (rail) PixelNavigationRail(TABS, 1, {})
+            if (rail) PixelNavigationRail(TABS, tab, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title ?: own.current.orEmpty(), help.current) {}
+                SubTopBar(own.current ?: title.orEmpty(), help.current, own.note) {}
                 Box(Modifier.weight(1f)) { content() }
-                if (!rail) PixelNavigationBar(TABS, 1, {})
+                if (!rail) PixelNavigationBar(TABS, tab, {})
             }
         }
     }
