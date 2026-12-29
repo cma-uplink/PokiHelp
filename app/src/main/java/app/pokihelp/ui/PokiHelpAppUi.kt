@@ -333,8 +333,9 @@ object Routes {
 
     // Pro tools (pro spec 4.4). Ids are URL-safe.
     const val PRO = "pro"
-    const val TOURNAMENT = "tournament/{id}"
-    fun tournament(id: String) = "tournament/$id"
+    const val TOURNAMENT = "tournament/{id}?team={team}"
+    /** [team]: the place in the tournament's list of the team that stands open; null opens the first one. */
+    fun tournament(id: String, team: Int? = null) = query("tournament/$id", "team" to team?.toString())
     const val OPTIMIZER = "optimizer?team={team}&slot={slot}"
     fun optimizer(team: String? = null, slot: Int? = null) = query("optimizer", "team" to team, "slot" to slot?.toString())
     const val MASS_CALC = "masscalc?team={team}&slot={slot}"
@@ -685,7 +686,7 @@ fun PokiHelpAppUi(
                             Routes.TEAM_HISTORY -> "History"
                             Routes.TEAM_DIFF -> "Compare versions"
                             Routes.PRO -> "All tools"
-                            Routes.TOURNAMENT -> "Tournament"
+                            Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
                             Routes.OPTIMIZER -> "Spread optimizer"
                             Routes.MASS_CALC -> "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
@@ -807,7 +808,7 @@ fun PokiHelpAppUi(
                                 val d = data
                                 if (META_READY && d != null) PokemonBeside("meta", entry, d) { openPokemon ->
                                     MetaScreen(
-                                        d, onOpenPokemon = openPokemon, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
+                                        d, onOpenPokemon = openPokemon, onOpenTournament = { id, team -> open(entry, Routes.tournament(id, team)) },
                                         onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
                                         onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
                                         scrollToTop = remember(reselects) { reselects.of(Routes.META) },
@@ -944,8 +945,13 @@ fun PokiHelpAppUi(
                             composable(Routes.PRO) { entry -> Dissolving {
                                 data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.TOURNAMENT, arguments = listOf(str("id"))) { entry -> Dissolving {
-                                data?.let { TournamentScreen(it, entry.arg("id").orEmpty(), onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            composable(Routes.TOURNAMENT, arguments = listOf(str("id"), optional("team"))) { entry -> Dissolving {
+                                data?.let {
+                                    TournamentScreen(
+                                        it, entry.arg("id").orEmpty(), entry.arg("team")?.toIntOrNull(), onOpenTeam = { id -> open(entry, Routes.team(id)) },
+                                        onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
+                                    )
+                                } ?: LoadingSkeleton()
                             } }
                             composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
@@ -1269,7 +1275,7 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
 }
 
 @Composable
-private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
+internal fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
     PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
 }
 

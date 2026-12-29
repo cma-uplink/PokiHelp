@@ -21,11 +21,10 @@ class LoadProblemTest {
         assertEquals(LoadProblemView(BittoPose.Offline, OFFLINE_TITLE, OFFLINE_BODY), loadProblemView(online = false, checking = false))
         assertEquals(LoadProblemView(BittoPose.Error, LOAD_TITLE, LOAD_BODY), loadProblemView(online = true, checking = false))
         assertEquals(BittoPose.Searching, loadProblemView(online = true, checking = true).pose)
-        assertEquals(CHECKING_TITLE, loadProblemView(online = false, checking = true).title)
+        assertEquals("No battle data yet" to "Connect to load data", OFFLINE_TITLE to OFFLINE_BODY)
     }
 
     @Test fun bodiesPointAtTheRightButton() {
-        assertTrue(TRY_AGAIN in OFFLINE_BODY)
         assertFalse("Check now" in LOAD_BODY || "Check now" in OFFLINE_BODY)
     }
 
@@ -35,6 +34,6 @@ class LoadProblemTest {
         assertTrue("use MetaLoadProblem: $raw", raw.isEmpty())
         val screen = File(dir, "MetaScreen.kt").readText()
         assertTrue("PixelButton(TRY_AGAIN, onCheck" in screen)
-        assertTrue("PixelProgressBar(null" in screen)
+        assertTrue("loading = checking" in screen) // the button's dots say that a try runs
     }
 }

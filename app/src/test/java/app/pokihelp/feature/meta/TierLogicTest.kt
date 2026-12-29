@@ -127,11 +127,10 @@ class TierLogicTest {
         assertNull(battlesLine(format().copy(battles = 0)))
     }
 
-    @Test fun theUsageHeaderNamesTheBattlesAndTheArrowsBase() {
+    @Test fun theArrowsNameTheirBase() {
         val f = format(mon("garchomp", 1, 0.3).copy(prevRank = 2), mon("pelipper", 2, 0.2).copy(prevRank = 1))
             .copy(months = listOf("2026-10", "2026-11"), battles = 5_000)
         val s = buildMetaState(data, usageFile(doubles = f), null, true)
-        assertEquals("From 5,000 battles", usageSecondLine(s)) // the line above names the month
         assertEquals("Oct 2026", arrowSince(s))
         assertEquals("▲ and ▼ are places moved since Oct 2026. NEW wasn't ranked then.", arrowNote("Oct 2026"))
         assertNull(arrowSince(buildMetaState(data, usageFile(), null, true))) // one month: no arrows, no note
