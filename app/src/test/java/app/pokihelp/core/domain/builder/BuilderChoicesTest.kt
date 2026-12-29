@@ -272,6 +272,15 @@ class BuilderChoicesTest {
         }
     }
 
+    /** Every set that is offered can be played as it is: four moves, also where the team's rules took one out (a second Fake Out). */
+    @Test fun everyOfferedSetHasFourMoves() {
+        val team = MetaBrainFixture.usualTeam("dragonite", "garchomp", "sneasler", "heatran", "incineroar", "archaludon")
+        val c = builderChoose(brain, BuilderRequest(BuilderTask.FIX, team, problem = BuilderProblem.Type("Ice")), null, 600_000L) {}
+        val picks = listOfNotNull(c.best) + c.alsoGood
+        assertTrue("${picks.map { it.speciesId }}", picks.size >= 4)
+        for (p in picks) assertTrue("${p.speciesId}: ${p.set.moves}", p.set.moves.none { it == null })
+    }
+
     @Test fun cancelStopsIt() {
         var n = 0
         assertThrows(CancellationException::class.java) { builderChoose(brain, request(pinsir)) { if (++n > 3) throw CancellationException() } }

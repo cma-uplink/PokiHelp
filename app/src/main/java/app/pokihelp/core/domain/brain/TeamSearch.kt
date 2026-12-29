@@ -115,7 +115,7 @@ data class SearchResult(
  */
 class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: TeamEvaluator = scorerEvaluator(brain.scorer)) {
     private val data = brain.data
-    private val memberCache = HashMap<TeamSlot, Member?>()
+    private val memberCache = java.util.Collections.synchronizedMap(HashMap<TeamSlot, Member?>()) // the builder reads its candidates on several threads
     private val rosterIds by lazy { brain.roster.mapTo(HashSet()) { it.id } }
     private val tournamentTeams by lazy { brain.context.metaTeams.filter { TOURNAMENT_TEAM.matches(it.name) } }
     private val threatWeights by lazy { brain.weights }

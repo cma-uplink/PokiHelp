@@ -1,5 +1,8 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.brain.attackFor
+import app.pokihelp.core.domain.brain.FAKE_OUT
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.Species
@@ -73,6 +76,8 @@ private const val LATE_SCORES = 10
 private const val FIRST_SCORES = 2
 /** Of each kind of help, this many leaders are among them. */
 private const val PER_KIND = 3
+/** Species read per place while the place itself is still open. */
+private const val QUICK_LOOK = 8
 /** The wider list beside the used ones: this many, by a cheap look at types and stats. */
 private const val WIDER = 45
 /** A pick this far under the best one is no real alternative. */
@@ -252,6 +257,19 @@ internal fun focusOf(b: DefaultTeamBrain, others: List<Member>, main: Member?, r
     }
 }
 
+private val CORES = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+
+/** [work] on every element over the processor's cores, in order. [cancel] is asked between the rounds, on this thread only; [stop] ends it early. */
+internal fun <T, R> List<T>.readTogether(cancel: () -> Unit, round: Int = 2 * CORES, stop: (List<R>) -> Boolean = { false }, work: (T) -> R): List<R> {
+    val out = ArrayList<R>(size)
+    for (part in chunked(round)) {
+        cancel()
+        if (stop(out)) break
+        if (part.size == 1) out += work(part[0]) else part.parallelStream().map { listOf(work(it)) }.toArray().forEach { @Suppress("UNCHECKED_CAST") out.addAll(it as List<R>) }
+    }
+    return out
+}
+
 /** One candidate with its quick value and, for the leaders, its full score. */
 internal class Cand(val slot: TeamSlot, val m: Member, val read: HelpRead, val owned: Boolean, val estimate: Double, val value: Double) {
     var gain = 0.0
@@ -290,8 +308,6 @@ internal class Chooser(
         val byId = roster.associateBy { it.id }
         val used = b.swapPool.orEmpty().sortedBy { b.usageRank(it) ?: Int.MAX_VALUE }.mapNotNull(byId::get)
         val first = (partners.mapNotNull(byId::get) + used + roster.filter { it.id in b.ownedIds }).distinctBy { it.id }
-        if (!wide && first.isNotEmpty()) return first
-        val have = first.mapTo(HashSet()) { it.id }
         val dangers = (focus.dangers + focus.also).groupBy { it.type }.mapValues { (_, ds) -> ds.sumOf { it.weight } }
         val sum = dangers.values.sum().coerceAtLeast(1e-6)
         val foes = (focus.dangers.map { it.foe } + focus.foes.map { it.member }).distinctBy { it.slot }
@@ -300,6 +316,9 @@ internal class Chooser(
             val hits = if (foes.isEmpty()) 0.0 else foes.count { f -> s.types.any { f.takesFrom(it) > 1.0 } }.toDouble() / foes.size
             return takes * 1.5 + hits + (s.baseStats.total - 400) / 100.0
         }
+        // The quick look asks which place gains most, not who is best there: a few that look right for the problem answer that.
+        if (!wide && first.isNotEmpty()) return first.sortedWith(compareBy({ -look(it) }, { it.id })).take(if (r.problem == null) 3 * QUICK_LOOK else QUICK_LOOK)
+        val have = first.mapTo(HashSet()) { it.id }
         return first + roster.filter { it.id !in have }.sortedWith(compareBy({ -look(it) }, { it.id })).take(WIDER)
     }
 
@@ -337,6 +356,25 @@ internal class Chooser(
         if (main != null && m != null && weatherClash(b, listOf(main.slot, m.slot), main)) {
             abilityIds(species).firstOrNull { it != out[0].ability && it !in FIELD_SETTER_ABILITIES && it !in data.notInChampionsAbilities }
                 ?.let { ab -> out += repairSet(data, out[0].copy(ability = ab), SetContext(plans.plan, heldItems + b.bans.items, moves = b.usageFor(species.id)?.moves.orEmpty().associate { it.first.id to it.second }, rain = false, bannedMoves = b.bans.moves)) }
+        }
+        return out
+    }
+
+    /** [s] with four moves: a place its team rules emptied (a second Fake Out) goes to the next move people run on it. */
+    private fun complete(s: TeamSlot): TeamSlot {
+        if (s.moves.none { it == null }) return s
+        val shares = b.builds.usageOf(s).moveShares
+        val species = data.speciesById.getValue(s.speciesId!!)
+        val choice = s.item in CHOICE_ITEMS
+        var out = s
+        for (p in s.moves.indices) if (out.moves[p] == null) {
+            fun ok(id: String): Boolean {
+                val mv = data.movesById[id] ?: return false
+                return id in species.learnset && id !in out.moves && id != FAKE_OUT && id !in NEVER_SUGGESTED && id !in b.bans.moves && !misplacedMove(id, shares[id] ?: 0.0, null, s.item) &&
+                    !(id in PROTECT_MOVES && out.moves.any { it in PROTECT_MOVES }) && (mv.category != "Status" || !choice && s.item != "assaultvest")
+            }
+            val next = shares.entries.sortedByDescending { it.value }.map { it.key }.firstOrNull(::ok) ?: attackFor(b, on(out), place, p)?.takeIf(::ok) ?: continue
+            out = out.copy(moves = out.moves.toMutableList().also { it[p] = next })
         }
         return out
     }
@@ -413,10 +451,9 @@ internal class Chooser(
     }
 
     /** Every candidate worth a look with its quick value, best first, one per species. */
-    fun rough(wide: Boolean = true): List<Cand> = species(wide).flatMap { sp ->
-        cancel()
-        sets(sp).flatMap { (s, own) -> fitted(s, own) }.distinct().filter { legal(it) }.mapNotNull { candidate(it, sp.id in b.ownedIds) }
-    }.sortedWith(compareBy({ -it.value }, { it.slot.speciesId })).distinctBy { formKey(it.m.species) }
+    fun rough(wide: Boolean = true): List<Cand> = species(wide).readTogether(cancel) { sp ->
+        sets(sp).flatMap { (s, own) -> fitted(s, own).map { if (own) it else complete(it) } }.distinct().filter { legal(it) }.mapNotNull { candidate(it, sp.id in b.ownedIds) }
+    }.flatten().sortedWith(compareBy({ -it.value }, { it.slot.speciesId })).distinctBy { formKey(it.m.species) }
 
     /** A swap keeps the team's jobs: the only Fake Out user, redirector or screens setter goes only for one that does the same. */
     private fun legal(s: TeamSlot): Boolean {
@@ -428,7 +465,7 @@ internal class Chooser(
     }
 
     /** What the member in this place does that nobody else on the team does, once it kept a Pokémon out. */
-    private var onlyJob: String? = null
+    @Volatile private var onlyJob: String? = null
     private val outName = if (replaces) b.member(slots[place])?.name else null
 
     private fun useful(c: Cand, best: Cand): Boolean =
@@ -452,15 +489,12 @@ internal class Chooser(
                 (first + byValue.filter { c -> first.none { it.read.kind == c.read.kind } }.distinctBy { it.read.kind } + byValue).distinct()
             }
         val base = b.score(slots, cancel).total
-        var timedOut = false
-        val scored = ArrayList<Cand>()
-        for (c in leaders) {
-            cancel()
-            if (System.nanoTime() > deadline && enough(scored)) { timedOut = true; break }
-            c.gain = b.score(on(c.slot), cancel).total - base
+        val scored = leaders.readTogether(cancel, CORES, stop = { System.nanoTime() > deadline && enough(it) }) { c ->
+            c.gain = b.score(on(c.slot)).total - base
             c.final = c.value - worth(c.estimate) + worth(c.gain)
-            scored += c
+            c
         }
+        val timedOut = scored.size < leaders.size
         val ranked = scored.sortedWith(compareBy({ -it.final }, { it.slot.speciesId }))
         val top = ranked.firstOrNull { useful(it, it) }
         val good = if (top == null) emptyList() else ranked.filter { it === top || useful(it, top) }
@@ -622,8 +656,9 @@ internal fun builderChoose(b: DefaultTeamBrain, r: BuilderRequest, place: Int?, 
     var first: BuilderChoice? = null
     for (i in order) {
         val c = Chooser(b, slots, i, r, cancel).choose(end)
-        if (c.best != null) return c
-        first = first ?: c
+        // With no problem to solve a swap has to pay for itself: a place where the best one costs points is only the last resort.
+        if (c.best != null && (r.problem != null || c.best.gain >= 0.0)) return c
+        if (first == null || first.best == null && c.best != null) first = c
         if (System.nanoTime() > end) break
     }
     return first!!

@@ -77,7 +77,7 @@ private fun usageItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, ok: (St
  * The attack that best takes move place [place] for [slot]: its species' most used attack not on the set, else the brain's own top
  * option for that place (Mega Launcher, STAB and coverage counted); null when there is none.
  */
-private fun attackFor(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, place: Int): String? {
+internal fun attackFor(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, place: Int): String? {
     val slot = team[i]
     val species = b.data.speciesById[slot.speciesId] ?: return null
     fun attack(id: String) = b.data.movesById[id]?.let { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT } == true

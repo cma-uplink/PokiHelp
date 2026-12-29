@@ -89,11 +89,15 @@ internal fun slotName(data: GameData, slot: TeamSlot?): String = slot?.let { s -
  */
 @Composable
 fun ChoiceCards(
-    choice: BuilderChoice, data: GameData, onAdd: (BuilderPick) -> Unit, onNotForMe: (BuilderPick, NotForMe) -> Unit, onOwn: () -> Unit,
+    choice: BuilderChoice, data: GameData, onAdd: (BuilderPick) -> Unit, onNotForMe: (BuilderPick, NotForMe) -> Unit, onOwn: () -> Unit, slots: List<TeamSlot> = emptyList(),
 ) = Column(Modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     var asking by remember(choice) { mutableStateOf<BuilderPick?>(null) }
     if (choice.title.isNotBlank()) Text(choice.title, Modifier.padding(bottom = Spacing.sm).semantics { heading() }, style = t.midTitle)
+    // Nobody should find out after "Add" who had to go.
+    choice.best?.place?.takeIf { slots.getOrNull(it)?.speciesId != null }?.let {
+        Text(placeLine(it, slots, data), Modifier.padding(bottom = Spacing.sm), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     choice.alreadyFine?.let { MarkedLine(it, StatusTone.GOOD, Modifier.padding(bottom = Spacing.sm)) }
     val best = choice.best
     if (best != null) {

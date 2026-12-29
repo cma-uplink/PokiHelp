@@ -142,7 +142,7 @@ private fun DonePage(ui: BuilderUi.Done, data: GameData, act: BuilderActions, us
         if (r.timedOut) EngineTimeout(KEEP_LOOKING, act.onKeepLooking, spoken = "Keep looking for more")
         ui.choice?.let { c ->
             Column(Modifier.padding(top = if (ui.place == null) Spacing.lg else 0.dp)) {
-                ChoiceCards(c, data, { act.onApply(it.slots) }, { p, why -> act.onNotForMe(p.speciesId, why) }, { picking = true })
+                ChoiceCards(c, data, { act.onApply(it.slots) }, { p, why -> act.onNotForMe(p.speciesId, why) }, { picking = true }, r.request.slots)
             }
         }
         if (ui.choosing) EngineProgress("Looking for the next one", null, null, null)

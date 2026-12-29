@@ -116,8 +116,9 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
     val data = b.data
     private val model = switchInModel(b)
     private val g = GuidedBuild(b)
-    private val duels = HashMap<Pair<TeamSlot, TeamSlot>, DuelResult>()
-    private val wins = HashMap<Pair<TeamSlot, TeamSlot>, List<Win>>()
+    // Candidates are read on several threads ([readTogether]).
+    private val duels = java.util.concurrent.ConcurrentHashMap<Pair<TeamSlot, TeamSlot>, DuelResult>()
+    private val wins = java.util.concurrent.ConcurrentHashMap<Pair<TeamSlot, TeamSlot>, List<Win>>()
     /** The main Pokémon's other dangers without the ones the problem already names. */
     private val also = focus.also.filter { a -> focus.dangers.none { it.foe.slot == a.foe.slot && it.attack.id == a.attack.id } }
     private val answered: DoubleArray by lazy { if (others.isEmpty()) DoubleArray(b.threats.size) else b.scorer.answers(others) }

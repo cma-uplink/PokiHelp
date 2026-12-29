@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.brain.setCheck
+import app.pokihelp.core.domain.brain.SetFlagKind
 import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.SlotLocks
@@ -144,7 +146,7 @@ private class ImproveRun(
         val styled = start !== team
         var changes = if (!styled) found.changes else applyChanges(start, found.changes).let { e -> if (hasStyle(data, e, r.style) { app.pokihelp.core.domain.brain.memberFacts(data, it) }) e else start }
             .let { e -> explained(on, team, e, changesBetween(data, team, e), found.changes) }
-        val more = ArrayList(found.options)
+        val more = found.options.filterTo(ArrayList()) { played(on, applyChanges(team, changes), it) }
         meter.part(0.9f, GAP_BUDGET_MS)
         val end = applyChanges(team, changes)
         // Without a full team the empty places come first; the choices of the next steps fill them.
@@ -155,7 +157,7 @@ private class ImproveRun(
                 val now = applyChanges(team, changes)
                 val next = applyChanges(end, listOf(f.change))
                 val facts = matchupFacts(on, end, next, f.change.slot)
-                if (!facts.hasFact && f.gain < OPTION_MIN) return@forEach
+                if (!facts.hasFact && f.gain < OPTION_MIN || !played(on, end, f.change)) return@forEach
                 // Improve team keeps every job; a swap that gives one up is offered here with that said.
                 val job = if (f.kind == FixKind.SWAP) jobBreak(end, f.change.slot, next[f.change.slot], on::member) else null
                 val why = f.why.replaceFirstChar { it.uppercase() }
@@ -193,6 +195,14 @@ private class ImproveRun(
     }
 
     /** The choice for the place that helps most, and what the team's own sets can do about the problem. */
+    /** [c] brings no move that hardly anyone runs on that Pokémon: points for Scary Face on a Heatran are no advice for a player. */
+    private fun played(on: DefaultTeamBrain, from: List<TeamSlot>, c: Change): Boolean {
+        fun rare(slots: List<TeamSlot>) = setCheck(on, slots, c.slot).count { it.kind == SetFlagKind.RARE_MOVE }
+        val next = applyChanges(from, listOf(c))
+        val same = next[c.slot].speciesId == from[c.slot].speciesId
+        return next[c.slot].moves == from[c.slot].moves || rare(next) <= if (same) rare(from) else 0
+    }
+
     private fun fix(): Found {
         val sets = LockGuard.of(data, r.copy(limit = ChangeLimit.SETS), b.ownedIds)
         var changes = emptyList<Change>()
@@ -213,6 +223,7 @@ private class ImproveRun(
                 if (changes.isNotEmpty() && TeamMatchups(board, now).all.first { it.rank == m.rank }.beatenBy.isNotEmpty()) continue
                 val f = FixSearch(board, now, anchor, judge = b, slack = PICKED_SLACK, guard = sets).fix(m, meter.tick, team.indices.filterTo(HashSet()) { it !in open }, left) { late = true } ?: continue
                 val row = f.change.copy(reason = listOfNotNull(f.fixes, f.costs?.let { c -> c.lines().joinToString("\n") { if (it.startsWith("Loses:")) it else "Loses: ${it.removePrefix("You lose ")}" } }).joinToString("\n"), gain = f.after - f.before)
+                if (!played(b, now, row)) continue
                 if (row.gain > EPS && changes.none { it.slot == row.slot }) changes = changes + row else more += row
             }
         }
@@ -220,7 +231,7 @@ private class ImproveRun(
             val end = applyChanges(team, changes)
             if (end.count { it.speciesId != null } < app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS) return@let
             val gap = GapCheck.fresh(b, end, null, sets).own(GAP_BUDGET_MS, checkCancel = meter.tick).gaps.firstOrNull { it.key == "weak:${p.type}" }
-            gap?.fixes.orEmpty().forEach { f ->
+            gap?.fixes.orEmpty().filter { played(b, end, it.change) }.forEach { f ->
                 val row = f.change.copy(reason = matchupFacts(b, end, applyChanges(end, listOf(f.change)), f.change.slot).reason(listOf(f.why)), gain = f.gain)
                 if (changes.none { it.slot == row.slot } && f == gap?.fixes?.first()) changes = changes + row else more += row
             }
