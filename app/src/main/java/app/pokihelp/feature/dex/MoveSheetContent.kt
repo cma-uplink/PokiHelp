@@ -135,7 +135,7 @@ internal fun MoveHalfSheet(
 
 /** The usage of the player's format as far as it is there; never a request. */
 @Composable
-private fun rememberUsageAtHand(data: GameData): BestUsage? {
+internal fun rememberUsageAtHand(data: GameData): BestUsage? {
     val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
     return rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false)
 }

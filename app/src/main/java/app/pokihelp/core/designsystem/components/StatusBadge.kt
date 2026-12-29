@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.ScaleStep
@@ -52,9 +53,10 @@ fun statusName(tone: StatusTone): String? = when (tone) {
     StatusTone.NEUTRAL -> null
 }
 
-/** The badge with its tone's own glyph ([statusIcon]): the form the team tabs and the grade use. */
+/** The badge with its tone's own glyph ([statusIcon]): the form the team tabs and the grade use. [pad]: its side padding, 6 in a column of badges. */
 @Composable
-fun StatusBadge(text: String, tone: StatusTone, modifier: Modifier = Modifier) = StatusBadge(text, statusIcon(tone), tone, modifier)
+fun StatusBadge(text: String, tone: StatusTone, modifier: Modifier = Modifier, pad: Dp = BADGE_PAD, align: Alignment.Horizontal = Alignment.CenterHorizontally) =
+    StatusBadge(text, statusIcon(tone), tone, modifier, pad, align)
 
 /** The fill, the ink and the 1dp edge of a tone (the design's `.bdg` and `.grd`): the badge and the grade tile share them. */
 data class ToneColors(val fill: Color, val ink: Color, val edge: Color)
@@ -76,10 +78,12 @@ fun toneColors(tone: StatusTone): ToneColors {
  * [icon] draws as the tone's own mark, so a status never has two pictures; any other [icon] (a swap, a star) stays.
  */
 @Composable
-fun StatusBadge(text: String, icon: ImageVector, tone: StatusTone, modifier: Modifier = Modifier) {
+fun StatusBadge(
+    text: String, icon: ImageVector, tone: StatusTone, modifier: Modifier = Modifier, pad: Dp = BADGE_PAD, align: Alignment.Horizontal = Alignment.CenterHorizontally,
+) {
     val glyph = if (StatusPictures.any { it === icon }) statusGlyph(tone) else null
     val k = toneColors(tone)
-    StatusBadgeBody(text, k.fill, k.ink, k.edge, modifier) { BadgeIcon(glyph, icon, k.ink) }
+    StatusBadgeBody(text, k.fill, k.ink, k.edge, modifier, pad, align) { BadgeIcon(glyph, icon, k.ink) }
 }
 
 /** The same tag in a scale step's colours (faster / tie / slower). */
@@ -100,6 +104,8 @@ private val StatusPictures by lazy {
     listOf(PixelIcons.check, PixelIcons.warn, PixelIcons.cross, PixelIcons.minus, Glyphs.check.icon, Glyphs.watch.icon, Glyphs.problem.icon)
 }
 
+private val BADGE_PAD = 8.dp
+
 /** The height of a mark in a badge. */
 private val MARK_H = 10.dp
 
@@ -108,10 +114,10 @@ private fun BadgeIcon(glyph: Glyph?, icon: ImageVector, ink: Color) =
     if (glyph != null) PixelGlyph(glyph, height = MARK_H, tint = ink) else PixelImage(icon, 16.dp, null, tint = ink)
 
 @Composable
-private fun StatusBadgeBody(text: String, bg: Color, fg: Color, edge: Color, modifier: Modifier, mark: @Composable () -> Unit) {
+private fun StatusBadgeBody(text: String, bg: Color, fg: Color, edge: Color, modifier: Modifier, pad: Dp = BADGE_PAD, align: Alignment.Horizontal = Alignment.CenterHorizontally, mark: @Composable () -> Unit) {
     Row(
-        modifier.heightIn(min = 24.dp).pixelSurface(shape = PixelShapes.c2, fill = bg, borderColor = edge).padding(horizontal = 8.dp, vertical = 2.dp), // a wrapped sentence keeps off the border
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, // centred in a badge that fills its column
+        modifier.heightIn(min = 24.dp).pixelSurface(shape = PixelShapes.c2, fill = bg, borderColor = edge).padding(horizontal = pad, vertical = 2.dp), // a wrapped sentence keeps off the border
+        horizontalArrangement = Arrangement.spacedBy(6.dp, align), verticalAlignment = Alignment.CenterVertically, // centred in a badge that fills its column
     ) {
         mark()
         PixelText(text, style = MaterialTheme.pokiType.label.forLabel(text), color = fg, maxLines = Int.MAX_VALUE)

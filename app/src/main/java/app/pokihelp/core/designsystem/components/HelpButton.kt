@@ -100,6 +100,9 @@ fun MoreInTopBar(action: MoreAction) {
 class TopBarTitle {
     var current: String? by mutableStateOf(null)
         internal set
+    /** A short word at the bar's end ("3 of 10"). */
+    var note: String? by mutableStateOf(null)
+        internal set
 }
 
 val LocalTopBarTitle = staticCompositionLocalOf<TopBarTitle?> { null }
@@ -111,6 +114,16 @@ fun TitleInTopBar(title: String) {
     DisposableEffect(bar, title) {
         bar?.current = title
         onDispose { if (bar?.current == title) bar.current = null }
+    }
+}
+
+/** Puts [note] at the end of the top bar while this screen is shown ("3 of 10" beside a quiz's title). */
+@Composable
+fun NoteInTopBar(note: String) {
+    val bar = LocalTopBarTitle.current
+    DisposableEffect(bar, note) {
+        bar?.note = note
+        onDispose { if (bar?.note == note) bar.note = null }
     }
 }
 
