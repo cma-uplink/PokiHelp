@@ -39,9 +39,9 @@ fun tierSwatch(name: String, dark: Boolean): TierSwatch = if (dark) when (name) 
 }
 
 /** The room a tier's letter and the gap after it take, and a sprite tile's width and gap; with names the tile grows with the text. In dp. */
-internal const val TIER_LEFT = 52f
+internal const val TIER_LEFT = 48f
 internal const val TIER_CELL = 40f
-internal const val TIER_GAP = 7f
+internal const val TIER_GAP = 8f
 internal const val TIER_NAME_CELL = 88f
 internal const val TIER_NAME_GAP = 6f
 

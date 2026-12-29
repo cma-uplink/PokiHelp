@@ -142,7 +142,7 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 | H7c | H7c-update-ready | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. The step "Installing" has no board and stays. | yes |
 | H7d | H7d-update-permission | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | restyle | Same. | yes |
 | H7e | H7e-update-failed | feature/update/UpdateDialog.kt, feature/update/UpdateDialogState.kt | change | The exact reason stays above "Your version still works". Without a retry only a gold "Release page" is shown. | yes |
-| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | "Report bug" first says what the log holds and who sends it (a second step, until page S6 exists), then opens the prepared GitHub issue (owner's rule), not mail. | yes |
+| H8 | H8-crash-notice | core/crash/CrashNotice.kt, feature/settings/ReportProblem.kt | change | "Report bug" opens the Last crash page (S6), where the log can be read and sent as a GitHub issue (owner's rule), not mail. | yes |
 | H9a | H9a-launch | ../../../res/values/themes.xml, ../../../res/drawable | change | Same drawing as the app icon. | yes |
 | H9b | H9b-app-icon | ../../../res/drawable/ic_launcher_background.xml, ../../../res/mipmap-anydpi-v26/ic_launcher.xml | restyle | Text and picture of H9b disagree: the text says orb 72 of 108, the picture draws it at 48 of the 72 a launcher shows. The app follows the picture, because it is what the owner saw. Compared in app/build/boards/icon-compare.png, not on a phone. | yes |
 | H9c | H9c-widget | widget/MetaNowWidget.kt, widget/WidgetLogic.kt | needs logic | The credit line stays, so the pictures stand higher. Changes are places. The loading picture is one layout for both sizes: at 4 × 1 the blocks are smaller with the bar under them, and a grey bar stands for the format, which is not known yet. | yes |
@@ -175,7 +175,6 @@ Widget and notifications
 For other batches
 - `HideBottomBar()` (ui/PokiHelpAppUi.kt) hides the bar on a full page. The slot editor uses it; the foe set page of the Damage tab does not yet.
 - "Show all" in Search can open the Dex lists once batch 2 is merged.
-- `CrashReportStep` (core/crash/CrashNotice.kt) stands in for page S6: `onReport` in `CrashNoticeHost` is the one place to change once that page exists.
 - Search opens a move with the Dex's sheet; batch 2 makes its own callable from there.
 - The share cards carry the new app icon at one or two pixels a cell; the V7 boards draw a small orb: batch 8.
 
@@ -581,25 +580,25 @@ Not checked
 | M1 | M1-usage-font-1.3 | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | As M1. The format pill is shorter and the tabs are taller (app shell). | yes |
 | M1 | M1-usage-tablet | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1. List pane 420 dp instead of 480, open row marked by an ink bar and a notch, top bar over both panes (shared shell). The page beside opens with its short header (batch 3). | yes |
 | M1a | M1a-usage-search | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | As M1: no percent on live rows. | yes |
-| M1b | M1b-usage-smogon | feature/meta/MetaScreen.kt | restyle | | yes |
+| M1b | M1b-usage-smogon | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | restyle | At 320 dp a long name takes a second line, or its types go under it. | yes |
 | M1c | M1c-usage-ranks-only | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | "Percentages are not available" shows only while there is no 7-day history; after that the arrows show. | yes |
 | M1d | M1d-usage-offline | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | new | As M1: no percent on live rows. | yes |
 | M1d2 | M1d2-usage-offline-empty | feature/meta/MetaScreen.kt | change | Mascot a little smaller (shared empty state). | yes |
 | M1e | M1e-usage-loading | feature/meta/MetaScreen.kt | change | | yes |
-| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Arrows compare 7 days for live ranks. | yes |
+| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Arrows compare 7 days for live ranks. Sprites stand 8 dp apart, 7 on the board, so each is a 48 dp touch target. | yes |
 | M2a | M2a-tiers-names | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | | yes |
-| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | New and Trend lines stay, folded, above the source line. The source line names the real source (Smogon); live ranks say "Compared with the ladder on <date>" and show places. Rows are 48 dp high, 36 on the board: they are touch targets. | yes |
+| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | New and Trend lines stay, folded, above the source line. The source line names the real source (Smogon); live ranks say "Compared with the ladder on <date>" and show places. | yes |
 | M3a | M3a-movers-too-early | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | change | Shows only when live ranks have no 7-day history and there are no two monthly files. | yes |
 | M3b | M3b-movers-none | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | restyle | The source line names the real source (Smogon). | yes |
 | M4 | M4-teams | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
 | M4a | M4a-teams-filters | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
 | M4b | M4b-teams-none | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | restyle | Mascot a little smaller (shared empty state). | yes |
-| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | "Plan against this team" uses the teams picture: the app has no flag picture. | yes |
-| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | The top bar is 4 dp taller (shared). No bottom bar on this page (app shell). "Open Limitless" is a little wider (shared button). | yes |
+| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | | yes |
+| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | The top bar is 4 dp taller (shared). No bottom bar on this page (app shell). | yes |
 | M5a | M5a-tournament-text | feature/meta/TournamentScreen.kt | restyle | Text uses the phone's own monospace font. Guessed Stat Points and natures are left out. | yes |
-| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Contents follow the app: top 12 and risers. "New on list" badge stays. Live change is in places. "Also watch" rows are 48 dp high, 40 on the board. | yes |
+| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Contents follow the app: top 12 and risers. "New on list" badge stays. Live change is in places. | yes |
 | M6a | M6a-watchlist-none | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Mascot a little smaller (shared empty state). | yes |
-| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | "Find counters" stays as a last row. | yes |
+| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | "Find counters" stays under the options. One line below it says whether the longer search still runs; a change it finds joins the list, by gain, when "Show" is tapped. | yes |
 | M6c | M6c-watchlist-no-team | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | restyle | Mascot a little smaller (shared empty state). | yes |
 | M7 | M7-about-data | feature/meta/MetaSourceHeader.kt | change | Usage says "Percentages are not available" and Change says "Places since <date>" for live ranks. "More about these numbers" keeps the longer notes behind an arrow. | yes |
 
@@ -613,18 +612,21 @@ Differences on several boards
 
 Controls and pictures left out or changed
 - The watchlist row opens the team's Threats tab; it cannot scroll to that Pokémon there.
-- There is no flag picture; the row menu uses the teams picture.
 
 Features no board shows, and where they are
-- New Pokémon and trend lines: folded at the end of Movers.
+- New Pokémon and trend lines: folded at the end of Movers. The Smogon usage list also shows each trend line where the row has room: phones from about 411 dp wide at the normal text size, and one-pane tablets. Not at 360 dp and not beside an open page, where the boards draw none.
 - "New on list" badge: on the watchlist row. "Also watch": under the list.
 - "Find counters": last row of the Fix sheet.
 - Empty team: its own state on the Watchlist tab.
 - Long notes, credits and the Data status link: in the "?" sheet behind "More about these numbers".
 
 New logic
-- Fix options show what goes, what comes, the score gained and what the team gives up (WatchFixes.kt); a fix can be undone from its message.
+- Fix options show what goes, what comes, the score gained and what the team gives up (WatchFixes.kt). Only changes that raise the score and pass the rules of Improve team are offered.
+- Undo puts back only the slot the fix changed, on the newest copy of the team. When that slot changed since, it says so and changes nothing.
+- Back closes the Usage search first.
 - A tournament page opens on the team that was tapped (tournament/{id}?team=n).
+
+Movers and "Also watch" rows are 48 dp high instead of 36 and 40: rows right under each other cannot reach a 48 dp touch height otherwise, and the rule for 48 dp targets wins.
 
 Not checked
 - On a phone or emulator, and with a real lost connection.
@@ -724,47 +726,96 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| S1 | S1-settings | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | All rows exist except Backup (says 'Coming later') and Credits as a link; Suggestions moves up, boxes go. | no |
-| S1 | S1-settings-font-1.3 | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | Follows S1; controls already go under the name when they don't fit. | no |
-| S1 | S1-settings-tablet | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, ui/Panes.kt | new | No two-pane Settings today; sections left, chosen section right. | no |
-| S1a | S1a-settings-pictures-running | feature/settings/PictureProgress.kt, feature/settings/SettingsScreen.kt | needs logic | Progress, time left and Stop exist. Missing: Android notification while downloading. | no |
-| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | App update row exists. Missing: 'new data found' step with Load; the check loads data by itself. | no |
-| S1c | S1c-settings-check-states | feature/settings/SettingsScreen.kt | restyle | Checking, up to date and failed states exist for app and data. | no |
-| S1d | S1d-settings-alerts-off | feature/settings/SettingsScreen.kt | change | Row exists at the end of the group, moves to the top. App refuses to switch on while Android blocks. | no |
-| S2 | S2-dont-suggest-list | feature/settings/DontSuggest.kt | change | Exists as a dialog (0.50.0, merged in rd-int); becomes a page with sprites. App also lists moves and items. | no |
-| S2a | S2a-dont-suggest-empty | feature/settings/DontSuggest.kt | change | Empty text exists; becomes a page state. | no |
-| S2b | S2b-dont-suggest-too-many | feature/settings/DontSuggest.kt, feature/teams/brainui/FewPicksNote.kt | change | Warning exists on the builders only; add to the list, link from the note. | no |
-| S2c | S2c-dont-suggest-removed | feature/settings/DontSuggest.kt | change | Remove exists; Undo exists only when blocking, not in this list. | no |
-| S2d | S2d-dont-suggest-clear | feature/settings/DontSuggest.kt | restyle | Question before clearing exists; main button must lose its gold. | no |
-| S3 | S3-data-status | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | Exists; Try again only where something is wrong. Order of groups same, footer moves. | no |
-| S3a | S3a-data-status-open | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | needs logic | Rows open today with text lines. Missing: size of each source on the phone. | no |
-| S3b | S3b-data-status-fetched | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | Once-a-day limit, wait time and disabled button exist; note moves under the button. | no |
-| S4 | S4-backup | feature/teams/TeamDataUi.kt, feature/teams/TeamsScreen.kt, feature/settings/SettingsScreen.kt | change | Both actions exist in the Teams menu only; add to Settings. | no |
-| S4a | S4a-backup-restored | feature/teams/TeamBackup.kt, feature/teams/BackupExtras.kt | needs logic | Today one message text. Missing: backup date in the file and doubles counted outside teams. | no |
-| S4b | S4b-backup-wrong-file | feature/teams/TeamDataUi.kt, feature/teams/TeamsViewModel.kt | change | Today a message; becomes a sheet with 'Choose another file'. | no |
-| S4c | S4c-data-damaged | feature/teams/TeamDataUi.kt, feature/teams/TeamsScreen.kt | needs logic | Missing: start-up check over all stores. Today each screen has its own Start fresh; damaged file is kept. | no |
-| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Sheet exists but opens a GitHub issue. Missing: mail address and mail text, crash log offer. | no |
-| S6 | S6-last-crash | feature/settings/LastCrashRow.kt | change | Exists as a dialog with Report bug, Copy, Clear; becomes a page. | no |
-| S7 | S7-terms | feature/settings/LegalScreen.kt, assets/legal/terms.md | restyle | Page and real text exist; keep the app's text, board text is a placeholder. | no |
-| S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | Page and real text exist; keep the app's text, board text is a placeholder. | no |
-| S8 | S8-credits | feature/settings/CreditsSection.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Today inside Settings, grouped by licence; becomes a page. Font entry on the board is not in the notices. | no |
-| Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | SkeletonRows exists; match real row places and wait 200 ms. | no |
-| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | SkeletonCard exists; real frame and same height as loaded are new. | no |
-| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Title and close exist; skeleton body inside pop-ups to be made common. | no |
-| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Online check is used on Meta only; one common line on every live-data page is new. | no |
-| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Per-screen error states exist with different words; one common page and row. | no |
-| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Separate texts exist (Team, Pokémon, Move, Item not found); 'Go to Home' button is new. | no |
-| Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Exists, 56 high; 48 high, swipe to close and one common host are new. | no |
-| Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Exists with Undo; app times are 10 s or until dismissed, design 8 s. | no |
-| Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | unsure: no keyboard rule found in the snackbar component; place depends on each screen. | no |
-| Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Sheet exists; text lines become at most five marked rows and a drawn example. Settings help alone has eight. | no |
-| Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Dialog exists; most questions use ActionSheet today and move to it. | no |
-| Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Delete questions use ActionSheet with a destructive row; becomes the dialog. | no |
-| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | No menu at the row; long press opens the peek card or an action sheet with these actions. | no |
-| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | No pull-to-refresh anywhere; refresh calls exist, limited to once a day. | no |
-| Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | PixelTextBox has no error state; only separate texts in some sheets. | no |
-| Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | Typing SP exists; limit beside the box and select-all follow one shared look. | no |
-| Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | disabledReason exists: caption under the button, spoken by TalkBack. | no |
-| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | Rail and one pane exist; one-line top bar and sheets at most 480 wide are new. | no |
-| Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | PageBesideEmpty exists for Pokémon and teams; mascot and wording change. | no |
-| Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Long press on a type symbol shows its name already. | no |
+| S1 | S1-settings | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, feature/settings/SettingsPage.kt | change | The "?" with the help stays in the top bar. The section icons are the app's own art. | yes |
+| S1 | S1-settings-font-1.3 | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | Same as S1; the space under a section label is a few dp larger. | yes |
+| S1 | S1-settings-tablet | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, ui/Panes.kt | new | Same as S1. | yes |
+| S1a | S1a-settings-pictures-running | feature/settings/PictureProgress.kt, core/data/sprites/PictureNotice.kt | needs logic | Same. A quiet notification shows the progress while the app is in the background. | yes |
+| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | Same. After Load the row says "Up to date". Only the button in Settings asks first; the check every 6 hours still loads by itself. | yes |
+| S1c | S1c-settings-check-states | feature/settings/SettingsScreen.kt | restyle | Same. | yes |
+| S1d | S1d-settings-alerts-off | feature/settings/SettingsScreen.kt | change | Same. The switches keep the choice while Android blocks. | yes |
+| S2 | S2-dont-suggest-list | feature/settings/DontSuggest.kt | change | Moves and items keep their own groups in the list. | yes |
+| S2a | S2a-dont-suggest-empty | feature/settings/DontSuggest.kt | change | Same; the mascot is 64 dp. | yes |
+| S2b | S2b-dont-suggest-too-many | feature/settings/DontSuggest.kt, feature/teams/brainui/FewPicksNote.kt | change | Same. The note on the team builders opens this list. | yes |
+| S2c | S2c-dont-suggest-removed | feature/settings/DontSuggest.kt | change | Same. | yes |
+| S2d | S2d-dont-suggest-clear | feature/settings/DontSuggest.kt | restyle | Same. | yes |
+| S3 | S3-data-status | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | No "Tournament results" row under Live data: the app has no such live source. Tournament teams are under the app data files. | yes |
+| S3a | S3a-data-status-open | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | needs logic | Same. | yes |
+| S3b | S3b-data-status-fetched | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | The open row also shows its facts. | yes |
+| S4 | S4-backup | feature/backup/BackupHost.kt, feature/backup/BackupFlow.kt | change | One caption more under the rows: what the file has, and that Restore removes nothing. With a damaged file on the phone there is a third row, "Save the damaged file". | yes |
+| S4a | S4a-backup-restored | feature/backup/BackupHost.kt, feature/backup/RestoreRows.kt, feature/teams/BackupExtras.kt | needs logic | A file from an older version has no date and says "Backup restored". | yes |
+| S4b | S4b-backup-wrong-file | feature/backup/BackupHost.kt | change | Same. | yes |
+| S4c | S4c-data-damaged | feature/backup/BackupHost.kt, feature/backup/Damage.kt | needs logic | Same; behind it is the loading picture of Home. Under the two buttons there is the link "Save the damaged file", and the "Start fresh" question says where to save it later. | yes |
+| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Opens a GitHub issue, not a mail (owner answer 6). A caption says that it opens a public issue and that Problem adds the Android version and phone model. The crash log switch shows only when there is a log. | yes |
+| S6 | S6-last-crash | feature/settings/LastCrash.kt, core/crash/CrashNotice.kt | change | No "?": a caption under the log says that it stays on the phone and that "Report bug" opens a public GitHub issue. | yes |
+| S7 | S7-terms | feature/settings/LegalScreen.kt, assets/legal/terms.md | restyle | The app's real text, which is longer and has bullets. | yes |
+| S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | The app's real text, which is longer and has bullets. | yes |
+| S8 | S8-credits | feature/settings/CreditsScreen.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Lists the real notices, the own pixel font among them, with the full licence texts. | yes |
+| Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | Same; the board shows a paler moment of the pulse. | yes |
+| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. | part ready, not on its pages yet |
+| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. | part ready, not on its pages yet |
+| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Same. The shared line is on Home; other pages take it with their batch. | yes |
+| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
+| Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
+| Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | The keyboard is the phone's own. | yes |
+| Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Same; the sheet is a few dp taller. | yes |
+| Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
+| Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
+| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. | part ready, not on its pages yet |
+| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | The shared part only. | part ready, not on its pages yet |
+| Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | Same. | yes |
+| Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | The keyboard is the phone's own. | yes |
+| Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | Same. | yes |
+| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | The shared part only. | part ready, not on its pages yet |
+| Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | Same; the mascot is 64 dp. | yes |
+| Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Same. | yes |
+
+### Batch 12: differences and notes
+
+Compared: 44 of 44.
+
+General
+- The mascot is always drawn at a whole pixel scale: 64 dp where a board has 74 dp. In dark mode it has a grey outline.
+- The Z boards are shared parts. Their pictures are drawn from those parts with sample rows, not from the finished pages.
+- The gap between the back arrow and the title is 4 dp wider than on the boards. It is the shared top bar.
+
+Kept, on no board
+- The help behind the "?" on Settings (five short lines) and Data status. What a report opens and sends stands on S5 and S6, and what a backup holds on S4.
+- Blocked moves and items in the "Don't suggest" list.
+- Alerts that Android blocks keep the user's choice and start again when Android allows them.
+- Credits: "Open the site", the disclaimer and the link for questions and removal requests at the end.
+- "Report bug" in the crash notice opens the Last crash page first. "Copy" is there.
+
+Gone
+- The boxes around the settings groups, the "Don't suggest" and "Last crash" pop-ups, the credits inside Settings, the megabytes in the picture progress line.
+
+Backup
+- The file keeps version 1 and has one new field, `savedAt`. Older files restore as before and older apps can read new files.
+- Teams and Settings use the same backup and restore.
+- Damaged data (S4c) is asked about once per app start, before the first-run questions. Back or a tap outside asks again at the next start.
+- "Start fresh" empties the damaged parts and keeps a copy of each damaged file. The "Start fresh" buttons on Teams, My Pokémon, Seasons, Matches, Settings and Don't suggest ask with the same dialog.
+- "Restore a backup" empties only the damaged parts that the file has. The other parts stay as they are and the question comes back. A restore from Teams or Settings does the same.
+- A part that could not be emptied is named in the message.
+- "Save the damaged file" writes one zip with all damaged files to a place the user picks. Nothing is sent: the files hold personal data.
+- A damaged file of team versions or drill scores starts over by itself, as before, but now keeps a copy first.
+- After a damaged settings file is emptied, the first-run questions come once more; after a restore they do not.
+
+For other batches
+- `NumberBox` and `PixelTextField` are shared parts, ready for the pages of the other batches. For the shared states see "After all batches".
+
+Not checked
+- Nothing was run on a device or emulator: the file picker, a real download notification, real Android alert settings, TalkBack.
+
+## After all batches: put the shared states on their pages
+
+The parts are ready and drawn (Z boards). These pages do not use them yet.
+
+- `LoadProblemState`, unreadable (Z3): Meta Usage, Movers, Teams, and others whose file or server answer is broken. A part of a page uses the one-row form with "Try again" (H1d). Pages with damaged user data keep "Start fresh" and never say "Your teams are safe".
+- `LoadProblemState`, not found (Z4): DetailScreen, CompareScreen, AbilityPage, ItemPage, the move page, TeamEditorScreen, TeamSheetScreen, HistoryScreen, TeamDiffScreen, TournamentScreen, RegulationDetailScreen, the match page, OwnedBuildScreen.
+- `RefreshSpot` (Z9): Meta, keeping the once-a-day limit.
+- `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
+- `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
+- `OfflineLine` (Z2): every page with live data. Only Home has it.
+- Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
+- `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.

@@ -9,7 +9,6 @@ import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.feature.datastatus.DataStatusContent
 import app.pokihelp.feature.datastatus.DataStatusFiles
 import app.pokihelp.feature.settings.DataCheckState
-import app.pokihelp.feature.settings.offlineStatus
 import org.junit.Test
 import java.io.File
 
@@ -23,8 +22,8 @@ class DataStatusScreenshotTest(look: Look) : ScreenshotTest(look) {
             doubles = true, files = files, retry = emptyMap(), fileCheck = DataCheckState.Idle,
             usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
             tournaments = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), teamLists = null, dataVersion = 202612132, regulation = "Reg M-D",
-            pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false)),
-            onRetryLive = {}, onCheckFiles = {}, onDownloadPictures = {},
+            pictures = SpriteProgress(800, 800, 1_334_603, running = false),
+            onRetryLive = {}, onCheckFiles = {}, onDownloadPictures = {}, onStopPictures = {},
         )
     }
 

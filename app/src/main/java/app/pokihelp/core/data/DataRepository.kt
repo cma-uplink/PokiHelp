@@ -21,8 +21,8 @@ fun interface Fetcher {
 
 enum class UpdateResult { UPDATED, UP_TO_DATE, SKIPPED_RECENT, FAILED }
 
-/** [lastCheckAt]: when a check last reached the server; [downloadSavedAt]: when the downloaded copy in use was saved, null for the built-in copy. */
-data class GameDataFileStatus(val lastCheckAt: Long?, val downloadSavedAt: Long?)
+/** [lastCheckAt]: when a check last reached the server; [downloadSavedAt]: when the downloaded copy in use was saved, null for the built-in copy; [bytes]: the size of the copy in use. */
+data class GameDataFileStatus(val lastCheckAt: Long?, val downloadSavedAt: Long?, val bytes: Long? = null)
 
 class DataRepository(
     /** Opens the bundled champions.json; [load] closes it. */
@@ -42,6 +42,12 @@ class DataRepository(
     private val loadLock = Any() // the app start, the view model, the widget and the alert job may all ask at once
     private val _data = MutableStateFlow<GameData?>(null)
     val data: StateFlow<GameData?> = _data.asStateFlow()
+
+    /** Newer data [findUpdate] saw and nobody loaded yet: its text and version. Memory only; the next check finds it again. */
+    private var foundText: String? = null
+    private val _found = MutableStateFlow<Long?>(null)
+    /** The dataVersion of newer data that is found but not loaded; null without any. */
+    val found: StateFlow<Long?> = _found.asStateFlow()
 
     private fun parseValid(text: String): GameData? = runCatching { parseGameData(text) }.getOrNull()
         ?.takeIf { GameDataValidator.problems(it, minLegal).isEmpty() }
@@ -76,9 +82,26 @@ class DataRepository(
     }
 
     /** Never throws (other than cancellation): any I/O or fetcher error yields FAILED and leaves current data untouched. */
-    suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(io) {
+    suspend fun checkForUpdate(force: Boolean = false): UpdateResult = guarded { doCheck(force, use = true) }
+
+    /**
+     * Settings "Check data": asks the server now and only says whether there is newer data ([found]); [loadFound] puts it in use.
+     * UPDATED never comes back from here. Never throws, as [checkForUpdate].
+     */
+    suspend fun findUpdate(): UpdateResult = guarded { doCheck(force = true, use = false) }
+
+    /** Settings "Load": saves and publishes the data [findUpdate] found. FAILED leaves it found, so Load can be tried again. */
+    suspend fun loadFound(): UpdateResult = guarded {
+        val text = foundText ?: return@guarded UpdateResult.UP_TO_DATE
+        val fresh = parseValid(text) ?: return@guarded UpdateResult.FAILED
+        if (fresh.dataVersion <= (_data.value ?: load()).dataVersion) { forgetFound(); UpdateResult.UP_TO_DATE } else use(text, fresh)
+    }
+
+    private fun forgetFound() { foundText = null; _found.value = null }
+
+    private suspend fun guarded(work: suspend () -> UpdateResult): UpdateResult = withContext(io) {
         try {
-            checkLock.withLock { doCheck(force) }
+            checkLock.withLock { work() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -87,7 +110,7 @@ class DataRepository(
         }
     }
 
-    private suspend fun doCheck(force: Boolean): UpdateResult {
+    private suspend fun doCheck(force: Boolean, use: Boolean): UpdateResult {
         val last = lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
         if (!force && now() - last in 0 until CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
         dir.mkdirs()
@@ -98,13 +121,19 @@ class DataRepository(
         val fresh = parseValid(text) ?: return UpdateResult.FAILED
         lastCheckFile.writeText(now().toString())
         val current = _data.value ?: load()
-        if (fresh.dataVersion <= current.dataVersion) return UpdateResult.UP_TO_DATE
+        if (fresh.dataVersion <= current.dataVersion) { forgetFound(); return UpdateResult.UP_TO_DATE }
+        if (!use) { foundText = text; _found.value = fresh.dataVersion; return UpdateResult.UP_TO_DATE }
+        return use(text, fresh)
+    }
 
+    private fun use(text: String, fresh: GameData): UpdateResult {
+        dir.mkdirs()
         // Write to a temp file then atomically replace, so a partial file is never loaded.
         val tmp = File(dir, "champions.json.tmp")
         tmp.writeText(text)
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         _data.value = fresh
+        forgetFound()
         return UpdateResult.UPDATED
     }
 
@@ -117,8 +146,12 @@ class DataRepository(
         val current = _data.value?.dataVersion
         val downloaded = runCatching { file.takeIf { it.exists() }?.inputStream()?.let { peekTopLevelLong(it, "dataVersion") } }.getOrNull()
         val saved = if (current != null && downloaded == current) runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 } else null
-        GameDataFileStatus(checked, saved)
+        val bytes = if (saved != null) runCatching { file.length() }.getOrNull() else runCatching { bundledBytes }.getOrNull()
+        GameDataFileStatus(checked, saved, bytes)
     }
+
+    /** The built-in copy's size, counted once, when the data status page asks. */
+    private val bundledBytes: Long by lazy { bundled().use { s -> val part = ByteArray(65_536); generateSequence { s.read(part).takeIf { it >= 0 } }.sumOf { it.toLong() } } }
 
     companion object {
         const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L

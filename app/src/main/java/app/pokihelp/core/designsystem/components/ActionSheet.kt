@@ -131,6 +131,24 @@ internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: (
     }
 }
 
+/** One way on in a sheet that offers a few: 56dp over its divider, the [icon] in a 24dp column, the title over one caption, and a chevron. */
+@Composable
+fun SheetLinkRow(label: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) = Column(modifier.fillMaxWidth()) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 55.dp).pixelClickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(ACTION_ICON_COLUMN), contentAlignment = Alignment.Center) { icon() }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.pokiType.cardTitle)
+            Text(detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+        }
+        PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
+    }
+    PixelDivider()
+}
+
 /** The menu of a held row: 232dp wide, c8, 48dp rows, at most six; under the row, or above it near the bottom edge. */
 private val MENU_WIDTH = 232.dp
 private val MENU_GAP = 8.dp

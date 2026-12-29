@@ -178,7 +178,7 @@ private fun TournamentFacts(t: Tournament, modifier: Modifier) = Column(modifier
         Text(tournamentFacts(t), Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (link != null) PixelButton(
             "Open Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, icon = Glyphs.external.icon, size = PixelButtonSize.Compact,
-            spokenText = "Open ${t.name} on Limitless",
+            spokenText = "Open ${t.name} on Limitless", tight = true,
         )
     }
     PixelDivider()

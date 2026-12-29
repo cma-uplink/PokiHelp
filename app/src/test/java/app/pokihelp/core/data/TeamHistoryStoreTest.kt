@@ -166,9 +166,15 @@ class TeamHistoryStoreTest {
         assertNotNull(ds.data.first()[stringPreferencesKey("h_gone")])
     }
 
-    /** Only the parse-and-reset half: the replacement write's file rename can't replace a file on a Windows JVM. */
-    @Test fun corruptFileStartsEmpty() = runBlocking {
-        assertEquals(emptyPreferences(), historyCorruptionHandler().handleCorruption(CorruptionException("bad proto")))
+    /** Only the copy-and-reset half: the replacement write's file rename can't replace a file on a Windows JVM. */
+    @Test fun aDamagedFileStartsEmptyOnceACopyIsKept() = runBlocking {
+        val file = app.pokihelp.tempPrefsFile().apply { writeText("bad proto") }
+        val aside = java.io.File(file.path + ".aside")
+        val handler = emptyAfterCopy(StoreFile(file, aside) { 5L })
+        assertEquals(emptyPreferences(), handler.handleCorruption(CorruptionException("bad proto")))
+        assertEquals("bad proto", java.io.File(aside, "${file.name}-5.copy").readText())
+        file.delete()
+        assertTrue("without a copy nothing is replaced", runCatching { handler.handleCorruption(CorruptionException("bad proto")) }.exceptionOrNull() is java.io.IOException)
     }
 
     @Test fun unreadableFileMeansNoRestoreSoNothingChanges() = runTest {

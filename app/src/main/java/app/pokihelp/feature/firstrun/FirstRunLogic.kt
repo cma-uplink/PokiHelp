@@ -6,6 +6,9 @@ import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.domain.displayName
 import kotlin.math.roundToInt
+import app.pokihelp.core.data.Preferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** Where the first-run flow stands: the format question, the Default or Pro view, the offline-pictures offer, then the app itself. */
 enum class FirstRunStep { FORMAT, VIEW, PICTURES, DONE }
@@ -19,6 +22,14 @@ fun firstRunStep(formatAsked: Boolean, viewAsked: Boolean, picturesOffered: Bool
     picturesOffered -> FirstRunStep.DONE
     !viewAsked -> FirstRunStep.VIEW
     else -> FirstRunStep.PICTURES
+}
+
+/**
+ * The step as the answers in [prefs] come in. A settings file that can't be read belongs to someone who used the app: no questions
+ * then, as no answer could be saved and they would come back at every start. The damaged-data pop-up asks what to do instead.
+ */
+fun firstRunSteps(prefs: Preferences): Flow<FirstRunStep> = combine(prefs.unreadable, prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered) { unreadable, format, view, pictures ->
+    if (unreadable) FirstRunStep.DONE else firstRunStep(format, view, pictures)
 }
 
 /**
