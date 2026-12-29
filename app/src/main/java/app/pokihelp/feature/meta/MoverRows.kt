@@ -35,6 +35,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.components.DenseTableRow
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -88,8 +89,9 @@ internal fun sectionSparkRange(rows: List<UsageRow>, months: List<String>): Stri
 /** The Movers tab's numbers can't be worked out yet: live ranks without a week of history and no month of Smogon's to stand in, or only one month. */
 internal fun moversTooEarly(s: MetaState): Boolean = s.liveMovers == null && (s.format == null || compareMonth(s.format) == null)
 
-/** The day or month a list compares with, and whether it is the live ladder. */
-internal fun moversCompare(s: MetaState): String = s.liveMovers?.let { liveCompareText(it.since) } ?: COMPARED_LAST_MONTH
+/** The day or month a list compares with. Monthly movers name their source: "Smogon · compared with last month". */
+internal fun moversCompare(s: MetaState): String = s.liveMovers?.let { liveCompareText(it.since) }
+    ?: s.file?.takeIf { s.format != null }?.let { "${it.label} · ${COMPARED_LAST_MONTH.replaceFirstChar(Char::lowercase)}" } ?: COMPARED_LAST_MONTH
 
 /**
  * The Movers tab (M3): what it compares with, Share and the "?", the top riser on one line (never repeated below), then Rising and
@@ -134,7 +136,7 @@ internal fun MoversTab(s: MetaState, list: LazyListState, checking: Boolean, onC
                 if (rest.new.isNotEmpty()) moverTable("new", "New", rest.new, null, onOpen, newOpen) { newOpen = !newOpen }
                 val lines = if (live != null || f == null) emptyList() else (listOfNotNull(hero?.row) + rest.rising + rest.falling).filter { trendPoints(it.mon.trend) != null }
                 if (lines.isNotEmpty()) item(key = "trends") {
-                    Column(Capped.padding(top = 12.dp)) {
+                    Column(Capped.padding(top = 12.dp, bottom = 12.dp)) { // the source line below reaches up; the arrow row keeps its 48dp
                         SectionLabel(trendsTitle(lines, f!!.months), open = trendsOpen, onToggle = { trendsOpen = !trendsOpen })
                         if (trendsOpen) lines.forEach { r -> TrendRow(r) { onOpen(r.id) } }
                     }
@@ -182,7 +184,7 @@ private fun TopRiserRow(row: UsageRow, onClick: () -> Unit, modifier: Modifier =
 private fun NumberCell(design: Int, content: @Composable () -> Unit) =
     Box(Modifier.widthIn(min = with(LocalDensity.current) { design.sp.toDp() }), contentAlignment = Alignment.CenterEnd) { content() }
 
-/** Rising, Falling or New: a head with the columns' names, then one 36dp line each. [none] null with no rows draws nothing; [onToggle] folds the table. */
+/** Rising, Falling or New: a head with the columns' names, then one 48dp line each. [none] null with no rows draws nothing; [onToggle] folds the table. */
 private fun LazyListScope.moverTable(
     key: String, title: String, rows: List<UsageRow>, none: String?, onOpen: (String) -> Unit, open: Boolean = true, onToggle: (() -> Unit)? = null,
 ) {
@@ -217,18 +219,10 @@ private fun MoverRowItem(row: UsageRow, onClick: () -> Unit) = MoverLine(row, on
 @Composable
 private fun TrendRow(row: UsageRow, onClick: () -> Unit) = MoverLine(row, onClick) { TrendLine(row.mon.trend) }
 
-/** One line of a table: sprite, name, and what its columns hold; the whole line opens the Pokémon. */
+/** One 48dp line of a table (the design draws 36, too low to tap safely) with its divider; the whole line opens the Pokémon. */
 @Composable
 private fun MoverLine(row: UsageRow, onClick: () -> Unit, columns: @Composable () -> Unit) = Column(Modifier.openBesideMark(row.id)) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
-            .clearAndSetSemantics { contentDescription = row.spoken },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SpriteSlot(row.species.spriteId, row.species.types.first(), 28.dp, contentDescription = null)
-        Text(row.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
-        columns()
-    }
+    DenseTableRow(row.name, row.species.types.first(), row.species.spriteId, row.spoken, onClick, height = 48.dp, onClickLabel = "Open ${row.name}") { columns() }
     PixelDivider()
 }
 

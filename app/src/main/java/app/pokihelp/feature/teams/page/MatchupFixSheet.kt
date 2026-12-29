@@ -37,6 +37,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyph
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
@@ -75,14 +76,21 @@ internal const val FIX_NONE = "No single change fixes this."
 internal const val FIX_OUT_OF_TIME = "Ran out of time looking for a fix."
 internal const val FIX_AGAIN = "Keep looking"
 internal const val FIX_FAILED = "The search can't run for this team right now. Your team is not changed."
+internal const val FIX_RETRY = "Try again"
+internal const val NEXT_OUT_OF_TIME = "Ran out of time looking for another fix."
+internal const val NEXT_FAILED = "The search for another fix failed."
 
 /** What the fix is asked for: the brain, the team, its Built-around anchor and the foe. An answer to another one is never shown. */
 internal data class FixRequest(val brain: DefaultTeamBrain, val slots: List<TeamSlot>, val anchor: String?, val foe: String)
 
+/** The search for one more fix: nothing to say, it ran out of time, or it failed. */
+internal enum class NextFix { NONE, TIMED_OUT, FAILED }
+
 internal sealed interface FixUi {
     data object Working : FixUi
-    /** [timedOut]: no fix because the time ran out, not because there is none. [too]: other foes the team answers with it. [more]: another fix was found. */
-    data class Done(val fix: MatchupFix?, val timedOut: Boolean = false, val too: List<String> = emptyList(), val more: Boolean = false) : FixUi
+    /** [timedOut]: no fix because the time ran out, not because there is none. [too]: other foes the team answers with it. [more]: another fix was found.
+     * [next]: how the search for another fix ended, when it did not end by itself. */
+    data class Done(val fix: MatchupFix?, val timedOut: Boolean = false, val too: List<String> = emptyList(), val more: Boolean = false, val next: NextFix = NextFix.NONE) : FixUi
     data object Failed : FixUi
 }
 
@@ -133,11 +141,18 @@ internal fun MatchupFixSheet(brain: DefaultTeamBrain, slots: List<TeamSlot>, anc
     PixelBottomSheet(onDismiss, title = "Fix $name") {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
             MatchupFixBody(
-                if (shown != null) FixUi.Done(shown.fix, too = shown.too, more = found.size > at + 1) else end ?: FixUi.Working,
+                if (shown != null) FixUi.Done(shown.fix, too = shown.too, more = found.size > at + 1, next = if (found.size > at + 1) NextFix.NONE else nextFix(end)) else end ?: FixUi.Working,
                 brain.context.data, slots, onAgain = { end = null; runs++ }, onImprove = onImprove, onNext = { at++ },
             ) { fix -> onApply(fix.change) }
         }
     }
+}
+
+/** How the search ended, for the sheet that already shows a fix. */
+internal fun nextFix(end: FixUi?): NextFix = when {
+    end is FixUi.Failed -> NextFix.FAILED
+    end is FixUi.Done && end.timedOut -> NextFix.TIMED_OUT
+    else -> NextFix.NONE
 }
 
 /** The sheet's content without the search, also under a lost match; [onImprove] null leaves its button out. */
@@ -153,7 +168,10 @@ internal fun MatchupFixBody(ui: FixUi, data: GameData, slots: List<TeamSlot>, on
             }
             PixelProgressBar(null, Modifier.padding(bottom = Spacing.md), MaterialTheme.pokiColors.value)
         }
-        FixUi.Failed -> NoteRow(FIX_FAILED)
+        FixUi.Failed -> {
+            NoteRow(FIX_FAILED)
+            PixelButton(FIX_RETRY, onAgain, Modifier.fillMaxWidth().padding(top = Spacing.sm))
+        }
         is FixUi.Done -> {
             val fix = ui.fix
             if (fix == null) {
@@ -167,8 +185,8 @@ internal fun MatchupFixBody(ui: FixUi, data: GameData, slots: List<TeamSlot>, on
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                 val swap = fix.change.kind == ChangeKind.SWAP
-                FixSprite(data, slots.getOrNull(fix.change.slot), greyed = swap)
-                if (swap) FixSprite(data, applyChanges(slots, listOf(fix.change))[fix.change.slot])
+                FixSprite(data, slots.getOrNull(fix.change.slot), greyed = swap, size = Sprites.row)
+                if (swap) FixSprite(data, applyChanges(slots, listOf(fix.change))[fix.change.slot], size = Sprites.row)
                 Text(fixTitle(fix.change), Modifier.weight(1f).semantics { heading() }, style = t.midTitle)
             }
             PixelDivider()
@@ -186,6 +204,10 @@ internal fun MatchupFixBody(ui: FixUi, data: GameData, slots: List<TeamSlot>, on
             if (ui.more) {
                 PixelDivider()
                 NameCaptionRow("Next fix", null, onNext)
+            } else if (ui.next != NextFix.NONE) {
+                val late = ui.next == NextFix.TIMED_OUT
+                PixelDivider()
+                NameCaptionRow(if (late) FIX_AGAIN else FIX_RETRY, if (late) NEXT_OUT_OF_TIME else NEXT_FAILED, onAgain)
             }
             PixelButton("Apply", { onApply(fix) }, Modifier.fillMaxWidth(), spokenText = "Apply: ${fixTitle(fix.change)}", feedback = Feedback.Success)
         }

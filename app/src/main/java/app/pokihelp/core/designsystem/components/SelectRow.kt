@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
@@ -34,7 +35,7 @@ import app.pokihelp.core.designsystem.pokiType
 @Composable
 fun SelectRow(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, labelShown: Boolean = true,
-    leading: (@Composable () -> Unit)? = null, value: @Composable (colour: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, leadingWidth: Dp = 20.dp, value: @Composable (colour: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
@@ -46,7 +47,7 @@ fun SelectRow(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (labelShown) Text(label, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-            leading?.let { Box(Modifier.widthIn(min = 20.dp), contentAlignment = Alignment.Center) { it() } }
+            leading?.let { Box(Modifier.widthIn(min = leadingWidth), contentAlignment = Alignment.Center) { it() } }
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelGlyph(Glyphs.chevronDown, tint = c.onSurface)
         }
@@ -57,8 +58,8 @@ fun SelectRow(
 @Composable
 fun SelectRow(
     label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, labelShown: Boolean = true,
-    empty: Boolean = false, leading: (@Composable () -> Unit)? = null,
-) = SelectRow(label, onClick, modifier, enabled, labelShown, leading) { colour -> SelectValue(value, if (empty) MaterialTheme.colorScheme.onSurfaceVariant else colour) }
+    empty: Boolean = false, leading: (@Composable () -> Unit)? = null, leadingWidth: Dp = 20.dp,
+) = SelectRow(label, onClick, modifier, enabled, labelShown, leading, leadingWidth) { colour -> SelectValue(value, if (empty) MaterialTheme.colorScheme.onSurfaceVariant else colour) }
 
 /** The value of a [SelectRow]: one line in 500, "…" when it does not fit; the whole of it is spoken. */
 @Composable

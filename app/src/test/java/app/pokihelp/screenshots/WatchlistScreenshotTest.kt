@@ -35,7 +35,7 @@ class WatchlistScreenshotTest(look: Look) : ScreenshotTest(look) {
         format = flowOf(BattleFormat.DOUBLES),
         teams = MutableStateFlow(TeamsState(listOf(Team("a", "Rain Balance", BrainFixtures.meta[1].slots)))),
         pending = flowOf(emptyMap()),
-        brains = flowOf(BrainFixtures.usageBrain()),
+        brains = { flowOf(BrainFixtures.usageBrain()) },
         check = { UpdateResult.UP_TO_DATE },
         save = { false },
         applyEdit = {},

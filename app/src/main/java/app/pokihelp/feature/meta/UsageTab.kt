@@ -1,9 +1,12 @@
 package app.pokihelp.feature.meta
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
@@ -46,8 +50,12 @@ import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.ui.LocalOpenBeside
+import app.pokihelp.ui.LocalPaneLayout
 import app.pokihelp.ui.openBesideMark
 
 /** What stands between the Usage header and its list: the source, or what is missing. */
@@ -67,8 +75,8 @@ fun usageLine(s: MetaState, online: Boolean): UsageLine = when {
 /** The day the Usage list was built: the live ranks' or the file's. */
 internal fun usageWords(s: MetaState): SourceWords? = s.live?.let { liveWords(it.updated) } ?: s.file?.let { fileWords(it.label, it.generatedAt) }
 
-/** "Offline · saved 26 Dec 2026". */
-fun offlineText(s: MetaState): String = listOfNotNull("Offline", (s.live?.updated ?: s.file?.generatedAt)?.let { "saved ${dateText(it)}" }).joinToString(" · ")
+/** "Offline · saved 26 Dec 2026"; a list that is not the live one is named: "Offline · Smogon · saved 15 Dec 2026". */
+fun offlineText(s: MetaState): String = listOfNotNull("Offline", s.file?.label?.takeIf { s.live == null }, (s.live?.updated ?: s.file?.generatedAt)?.let { "saved ${dateText(it)}" }).joinToString(" · ")
 
 const val USAGE_SEARCH = "Search Pokémon"
 
@@ -102,6 +110,7 @@ internal fun UsageTab(
     fallback: FallbackRetry = FallbackRetry(), onFallbackRetry: () -> Unit = {}, onFallbackShown: () -> Unit = {},
 ) {
     AskForTopSets(data, s.doubles)
+    BackHandler(searching) { onQuery(""); onSearching(false) } // Back ends the search first, as its cross does
     val rows = s.live?.rows ?: s.rows
     val shown = remember(rows, query, searching) { if (searching) filterRows(rows, query) else rows }
     val tiers = remember(rows) { tiersByRank(rows) }
@@ -109,35 +118,43 @@ internal fun UsageTab(
     var sharing by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
     var wholeTier by rememberSaveable { mutableStateOf(false) } // the last tier opened past its three lines
-    val info = usageTabInfo(s, listOfNotNull(arrowSince(s)?.let(::arrowNote)))
-    MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        item(key = "view") {
-            UsageHeadRow(view, onView, query, onQuery, searching, onSearching, { about = true }, Capped.padding(bottom = if (searching || usageLine(s, online) == UsageLine.SOURCE) Spacing.xs else 0.dp))
-        }
-        if (!searching) item(key = "line") {
-            when (usageLine(s, online)) {
-                UsageLine.SOURCE -> usageWords(s)?.let { MetaSourceLine(it.text, { about = true }, Capped, it.spoken) }
-                UsageLine.OFFLINE -> MetaStatusLine(offlineText(s), Capped) { RetryButton(checking, true, onCheck, "Check for new meta data again") }
-                UsageLine.RANKS_ONLY -> MetaStatusLine(LIVE_USAGE_MEANS, Capped)
-                UsageLine.SMOGON -> {
-                    LaunchedEffect(s.doubles) { onFallbackShown() } // the gate, read from files when the line shows
-                    LiveFallbackNotice(fallback, onFallbackRetry, Capped)
+    val info = usageTabInfo(s, listOfNotNull(SET_SHARE_NOTE, arrowSince(s)?.let(::arrowNote)))
+    // The board with a page beside draws no trend lines, so only a list with the window to itself has them.
+    val alone = !LocalPaneLayout.current.two && LocalOpenBeside.current == null
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val trend = alone && trendFits(minOf(maxWidth - screenPadding() * 2, MaxContentWidth).value, scale)
+        MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
+            item(key = "view") {
+                UsageHeadRow(view, onView, query, onQuery, searching, onSearching, { about = true }, Capped.padding(bottom = if (searching || usageLine(s, online) == UsageLine.SOURCE) Spacing.xs else 0.dp))
+            }
+            if (!searching) item(key = "line") {
+                when (usageLine(s, online)) {
+                    UsageLine.SOURCE -> usageWords(s)?.let { MetaSourceLine(it.text, { about = true }, Capped, it.spoken) }
+                    UsageLine.OFFLINE -> MetaStatusLine(offlineText(s), Capped) { RetryButton(checking, true, onCheck, "Check for new meta data again") }
+                    UsageLine.RANKS_ONLY -> MetaStatusLine(LIVE_USAGE_MEANS, Capped)
+                    UsageLine.SMOGON -> {
+                        LaunchedEffect(s.doubles) { onFallbackShown() } // the gate, read from files when the line shows
+                        LiveFallbackNotice(fallback, onFallbackRetry, Capped)
+                    }
                 }
             }
-        }
-        if (!searching && view == TIERS_VIEW) {
-            item(key = "tiers-head") { TiersHead(names, onNames) { sharing = true } }
-            items(tiers, key = { "tier-${it.name}" }) { t ->
-                val folds = t.name == LAST_TIER && !wholeTier
-                TierRow(t, data, megaTypes, onOpen, Capped, names = names, lines = if (folds) TIER_LINES else Int.MAX_VALUE) { wholeTier = true }
+            // The search takes the line's place, but shares that are not the live list's keep their source's name.
+            if (searching && s.live == null) usageWords(s)?.let { w -> item(key = "line") { MetaSourceLine(w.text, { about = true }, Capped, w.spoken) } }
+            if (!searching && view == TIERS_VIEW) {
+                item(key = "tiers-head") { TiersHead(names, onNames) { sharing = true } }
+                items(tiers, key = { "tier-${it.name}" }) { t ->
+                    val folds = t.name == LAST_TIER && !wholeTier
+                    TierRow(t, data, megaTypes, onOpen, Capped, names = names, lines = if (folds) TIER_LINES else Int.MAX_VALUE) { wholeTier = true }
+                }
+                return@MetaList
             }
-            return@MetaList
-        }
-        if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped.padding(top = Spacing.sm)) }
-        itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
-            Column(Capped.openBesideMark(r.id)) { // marked while its page is open beside (wave 3 item 3)
-                if (i > 0) PixelDivider()
-                MetaUsageRow(r, usageSetLine(r.mon, data), { onOpen(r.id) })
+            if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped.padding(top = Spacing.sm)) }
+            itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
+                Column(Capped.openBesideMark(r.id)) { // marked while its page is open beside (wave 3 item 3)
+                    if (i > 0) PixelDivider()
+                    MetaUsageRow(r, usageSetLine(r.mon, data), { onOpen(r.id) }, trend = trend)
+                }
             }
         }
     }
@@ -178,6 +195,7 @@ internal fun UsageLoading(
     checking: Boolean = false, onCheck: () -> Unit = {},
 ) {
     var about by rememberSaveable { mutableStateOf(false) }
+    BackHandler(searching) { onQuery(""); onSearching(false) }
     MetaList(list, gap = 0.dp) {
         item(key = "view") { UsageHeadRow(view, onView, query, onQuery, searching, onSearching, { about = true }, Capped) }
         item(key = "loading") {

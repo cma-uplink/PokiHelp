@@ -169,7 +169,7 @@ class LiveUsageScreensTest {
         // Check now under live ranks also asks for them again, within Task 1's limits.
         val refreshed = mutableListOf<Boolean>()
         val vm = MetaViewModel(
-            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
             { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = { flowOf(live) }, refreshLive = { refreshed += it; true },
         )
@@ -300,7 +300,7 @@ class LiveUsageScreensTest {
         ).apply { load() }
         assertFalse(r.refreshLive(true)) // offline first launch: Smogon shows, and the 1h back-off starts
         val vm = MetaViewModel(
-            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
             { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
             shown = r::shownUsage, refreshLive = r::refreshLive,
         )
@@ -354,7 +354,7 @@ class LiveUsageScreensTest {
         suspend fun visit(vararg steps: BestUsage): WatchUi.Ready {
             val best = MutableStateFlow(steps.first())
             val vm = MetaViewModel(
-                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), emptyFlow(),
+                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), { emptyFlow() },
                 { UpdateResult.UP_TO_DATE }, { true }, { }, { store[it] }, { k, v -> store[k] = v }, { "id" }, work = Dispatchers.Unconfined,
                 watchUsage = { best },
             )

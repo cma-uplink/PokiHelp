@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,9 +75,9 @@ fun isUnfinished(v: SlotView, rules: Rules): Boolean = v.slot.speciesId != null 
     (v.slot.item == null || v.slot.ability == null || v.slot.moves.count { it != null } < minOf(MOVES_PER_SLOT, v.learnable.size) || v.slot.sp.total < rules.maxSpTotal)
 
 /** What TalkBack says for a card. */
-internal fun cardWords(index: Int, name: String?, item: String?, unfinished: Boolean): String =
+internal fun cardWords(index: Int, name: String?, item: String?, unfinished: Boolean, check: Boolean = false): String =
     if (name == null) "Slot ${index + 1}, empty. Pick a Pokémon"
-    else "Slot ${index + 1}, $name, ${item ?: "no item"}" + if (unfinished) ", unfinished" else ""
+    else "Slot ${index + 1}, $name, ${item ?: "no item"}" + (if (unfinished) ", unfinished" else "") + if (check) ", its set has something to check" else ""
 
 /** The slot under a member from [index] let go [dx] px away, in cells of [cellW] (cell and gap); past the edge, the nearest one. Right is slot 1 in RTL. */
 internal fun dropTarget(index: Int, dx: Float, cellW: Float, rtl: Boolean = false): Int =
@@ -88,7 +93,12 @@ fun Team.withSlotsSwapped(a: Int, b: Int): Team =
     copy(slots = slots.mapIndexed { i, s -> when (i) { a -> slots[b]; b -> slots[a]; else -> s } })
 
 /** Where the six stand: in a row of their own under the bar, or in the bar itself, small (scrolled) or full size (a wide page). */
-internal enum class StripPlace(val sprite: Dp, val gap: Dp) { ROW(Sprites.party, 8.dp), BAR(Sprites.inline, 4.dp), WIDE_BAR(Sprites.party, 8.dp) }
+internal enum class StripPlace(val sprite: Dp, val gap: Dp) {
+    ROW(Sprites.party, 8.dp), BAR(Sprites.inline, 4.dp), WIDE_BAR(Sprites.party, 8.dp);
+
+    /** All six and the gaps between them. */
+    val width: Dp get() = sprite * TEAM_SIZE + gap * (TEAM_SIZE - 1)
+}
 
 /** The sprite's side on a strip [widthDp] wide: [place]'s own, or the whole dp that still lets six stand beside each other. */
 internal fun stripSprite(widthDp: Float, place: StripPlace): Int =
@@ -106,6 +116,7 @@ private val LIFT_UP = 14.dp
 @Composable
 internal fun TeamStrip(
     slots: List<SlotView>, rules: Rules, megaTypes: Map<String, List<String>>, place: StripPlace, onOpen: (Int) -> Unit, onSwap: (Int, Int) -> Unit, modifier: Modifier = Modifier,
+    flagged: Set<Int> = emptySet(), // slots with something in the set check
 ) {
     var dragged by remember { mutableStateOf<Int?>(null) }
     var by by remember { mutableFloatStateOf(0f) }
@@ -132,7 +143,7 @@ internal fun TeamStrip(
         Row(horizontalArrangement = Arrangement.spacedBy(place.gap), verticalAlignment = Alignment.CenterVertically) {
             slots.forEachIndexed { i, v ->
                 val species = v.species
-                val words = cardWords(i, species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules))
+                val words = cardWords(i, species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules), i in flagged)
                 Box(
                     Modifier.size(side, 48.dp)
                         .pointerInput(i, species?.id, rtl, cell) {
@@ -173,37 +184,65 @@ internal fun TeamStrip(
                                 if (i < TEAM_SIZE - 1) CustomAccessibilityAction("Move right") { swap(i, i + 1); true } else null,
                             )
                         }
-                        .pixelClickable { onOpen(i) },
+                        // While one is held the row is no button: no pressed look on the place it left.
+                        .then(if (dragged == null) Modifier.pixelClickable { onOpen(i) } else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     val look = slotLook(v)
                     if (look == null) EmptySlot(side)
                     else if (dragged == i) Box(Modifier.size(side).pixelSurface(spriteFrameShape(side), MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.outlineVariant))
-                    else SlotSprite(v, side, rules, megaTypes)
+                    else SlotSprite(v, side, rules, megaTypes, i in flagged)
                     if (dragged != null && over == i && dragged != i) Box(Modifier.requiredSize(side + 6.dp).pixelBorder(2.dp, MaterialTheme.pokiColors.value, spriteFrameShape(side)))
                 }
             }
         }
         dragged?.let { i ->
             val grown = side + LIFT_GROW
+            // Over the row, never part of its height: the tabs under it stay where they are.
             Box(
-                Modifier.zIndex(1f).offset(y = (48.dp - side) / 2 - LIFT_UP)
+                Modifier.zIndex(1f).matchParentSize().wrapContentSize(Alignment.TopStart, unbounded = true).offset(y = (48.dp - side) / 2 - LIFT_UP)
                     .offset { IntOffset((cell * i + by * (if (rtl) -1 else 1) - (LIFT_GROW / 2).toPx()).roundToInt(), 0) }.clearAndSetSemantics {},
             ) {
                 Box(Modifier.offset(y = 4.dp).size(grown).background(MaterialTheme.pokiColors.scrim, spriteFrameShape(grown)))
-                SlotSprite(slots[i], grown, rules, megaTypes)
+                SlotSprite(slots[i], grown, rules, megaTypes, i in flagged)
             }
         }
     }
 }
 
-/** One member's sprite; the small strip in the bar has no room for the item. */
+/**
+ * The six in the bar once the header has scrolled away (T2a): 32dp sprites that show who is on the team. The whole strip is one 48dp
+ * target back to the top ([onTop]), where each one opens; six targets of their own would be 36dp wide. The sprites are drawn into the
+ * empty edge of the buttons beside them; the target is not.
+ */
 @Composable
-private fun SlotSprite(v: SlotView, side: Dp, rules: Rules, megaTypes: Map<String, List<String>>) {
+internal fun MiniStrip(slots: List<SlotView>, onTop: () -> Unit) {
+    val names = slots.mapNotNull { v -> v.species?.let(::displayName) }.joinToString(", ")
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(48.dp).semantics(mergeDescendants = true) { contentDescription = "Your team: $names" }.pixelClickable(role = Role.Button, onClickLabel = "Back to the top", onClick = onTop),
+        contentAlignment = Alignment.Center,
+    ) {
+        val width = minOf(StripPlace.BAR.width, maxWidth + BAR_REACH * 2)
+        val side = stripSprite(width.value, StripPlace.BAR).dp
+        Row(Modifier.requiredWidth(width), Arrangement.spacedBy(StripPlace.BAR.gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            slots.forEach { v ->
+                val look = slotLook(v)
+                if (look == null) EmptySlot(side, plus = false, quiet = true) else SpriteSlot(look.spriteId, look.types.first(), side, shiny = look.shiny, contentDescription = null, peekable = false)
+            }
+        }
+    }
+}
+
+/** The empty part of the 48dp buttons at both sides of the strip that its sprites may be drawn into. */
+private val BAR_REACH = 10.dp
+
+/** One member's sprite. "!" stands for a choice left to make or something in the set check; the Summary says which. */
+@Composable
+private fun SlotSprite(v: SlotView, side: Dp, rules: Rules, megaTypes: Map<String, List<String>>, flagged: Boolean) {
     val look = slotLook(v) ?: return
-    val item = v.slot.item.takeIf { side > Sprites.row }
+    val item = v.slot.item
     SpriteSlot(
         look.spriteId, look.types.first(), side, shiny = look.shiny, contentDescription = null, peekable = false, // a hold drags the slot
-        itemId = item, itemMegaTypes = item?.let { megaTypes[it] }, watch = isUnfinished(v, rules) && side > Sprites.row,
+        itemId = item, itemMegaTypes = item?.let { megaTypes[it] }, watch = isUnfinished(v, rules) || flagged,
     )
 }

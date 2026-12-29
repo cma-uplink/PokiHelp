@@ -1,10 +1,13 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.ui.geometry.Offset
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.OrderFix
+import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,8 +50,39 @@ class SpeedLinePageTest {
         val plain = speedPart(AnalysisInput(data, emptySet(), teamOf(garchomp).slots, true, null, Foes.Team("Rival", emptyList()))).lines.first().battler
         assertEquals(-1, slowed(plain, icyWind = true, paralysis = false).boosts[Stat.SPE])
         assertEquals(plain, slowed(plain, icyWind = false, paralysis = false))
-        listOf(plain.copy(ability = "clearbody"), plain.copy(item = "clearamulet")).forEach { assertEquals(it, slowed(it, icyWind = true, paralysis = false)) }
-        listOf(plain.copy(ability = "limber"), plain.copy(types = listOf("Electric"))).forEach { assertEquals(it, slowed(it, icyWind = false, paralysis = true)) }
+        listOf(plain.copy(ability = "clearbody"), plain.copy(ability = "mirrorarmor"), plain.copy(ability = "shielddust"),
+            plain.copy(item = "clearamulet"), plain.copy(item = "covertcloak"), plain.copy(item = "whiteherb")).forEach { assertEquals(it, slowed(it, icyWind = true, paralysis = false)) }
+        listOf(plain.copy(ability = "limber"), plain.copy(ability = "purifyingsalt"), plain.copy(types = listOf("Electric"))).forEach { assertEquals(it, slowed(it, icyWind = false, paralysis = true)) }
+    }
+
+    /** Contrary turns Icy Wind's drop around and Simple doubles it; Covert Cloak stops the move's effect before either. */
+    @Test fun abilitiesThatChangeTheDropCount() {
+        val plain = speedPart(AnalysisInput(data, emptySet(), teamOf(garchomp).slots, true, null, Foes.Team("Rival", emptyList()))).lines.first().battler
+        fun drop(b: app.pokihelp.core.domain.damage.Battler) = slowed(b, icyWind = true, paralysis = false).boosts[Stat.SPE] ?: 0
+        assertEquals(1, drop(plain.copy(ability = "contrary")))
+        assertEquals(-2, drop(plain.copy(ability = "simple")))
+        assertEquals(0, drop(plain.copy(ability = "contrary", item = "covertcloak")))
+    }
+
+    /** B14: a sprite's target is 48 where its neighbours leave the room, and a tap goes to the nearest sprite. */
+    @Test fun aTapGoesToTheNearestSprite() {
+        val spots = listOf(Offset(0f, 0f), Offset(36f, 0f), Offset(200f, 0f))
+        assertEquals(listOf(36f, 36f, 48f), spotTargets(spots, 32f))
+        assertEquals(listOf(32f, 32f), spotTargets(listOf(Offset(0f, 0f), Offset(10f, 4f)), 32f))
+        assertEquals(1, nearestSpot(spots, Offset(20f, 5f)))
+        assertEquals(0, nearestSpot(spots, Offset(16f, -10f)))
+        assertEquals(2, nearestSpot(spots, Offset(222f, 0f)))
+        assertNull(nearestSpot(spots, Offset(120f, 0f)))
+    }
+
+    /** A15: a tie-break that costs the team score is told without its fix. */
+    @Test fun aTieFixThatLowersTheScoreIsLeftOut() {
+        val order = OwnOrder(0, 1, "tie", "why", OrderFix(0, garchomp.copy(item = "lifeorb"), "line", null))
+        val slots = listOf(garchomp, torkoal)
+        fun score(changed: Double) = { s: List<TeamSlot> -> if (s[0].item == "lifeorb") changed else 70.0 }
+        assertNull(gainfulOrders(listOf(order), slots, score(69.5)).single().fix)
+        assertEquals(listOf(order), gainfulOrders(listOf(order), slots, score(70.0)))
+        assertEquals(listOf(order), gainfulOrders(listOf(order), slots, score(71.0)))
     }
 
     @Test fun eachSpriteIsReadWithItsNameAndSpeed() {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import androidx.lifecycle.viewModelScope
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
 import app.pokihelp.SlowStore
@@ -9,19 +10,19 @@ import app.pokihelp.core.data.TeamHistoryStore
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.TeamsState
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -140,6 +141,26 @@ class HistoryViewModelTest {
         assertEquals(emptyList<Team>(), applied)
         collector.cancel()
         vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire later on the released Main
+    }
+
+    /** Compare: a score that can't be worked out is said, instead of a tile that loads for ever. */
+    @Test fun aFailedScoreIsSaid() = runBlocking {
+        val store = TeamHistoryStore(MemoryPrefsStore(), flowOf(teams), CoroutineScope(Dispatchers.Default), debounceMs = 0)
+        store.restore(Team("t", "Seed"), TeamVersion("x", 0, Team("t", "Old")))
+        val id = store.versions("t").first().versions.last().id
+        val vm = TeamDiffViewModel(data, "t", id, "now", flowOf(teams), flowOf(emptyMap()), store, flow { error("no brain") }, work = Dispatchers.Unconfined)
+        assertTrue(withTimeout(5_000) { vm.scoreFailed.first { it } })
+        assertEquals(null, vm.score.value)
+        assertEquals(listOf("The score can't be worked out right now."), noGradeWords(null, true, "20 Dec", "Now"))
+        assertEquals(emptyList<String>(), noGradeWords(null, false, "20 Dec", "Now"))
+        assertEquals(listOf(null, "1 Pokémon unchanged", "4 Pokémon unchanged"), listOf(0, 1, 4).map(::unchangedWords))
+        vm.viewModelScope.cancel()
+    }
+
+    @Test fun aSideWithoutAGradeSaysWhy() {
+        val brain = app.pokihelp.core.domain.brain.BrainFixtures.usageBrain()
+        val two = brain.score(listOf(TeamSlot("garchomp"), TeamSlot("rillaboom")) + List(4) { TeamSlot() })
+        assertEquals(listOf("20 Dec: no grade with 2 of 6 Pokémon", "Now: no grade with 2 of 6 Pokémon"), noGradeWords(ScoreChange(two, two, emptyList()), false, "20 Dec", "Now"))
     }
 
     /** state is WhileSubscribed: keep one subscriber so it stays up. */

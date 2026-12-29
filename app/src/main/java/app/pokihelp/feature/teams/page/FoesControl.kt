@@ -152,7 +152,7 @@ internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, 
     val close = { next = null; onClose() }
     when (sheet) {
         FoeSheet.SOURCE -> PixelBottomSheet(close, title = "Check against") {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
                 SectionLabel("Top Pokémon")
                 SegmentedControl(
                     foeCountLabels(), if (foes is Foes.Top) foeCountIndex(choices.count) else -1, { i -> choices.onCount(TEAM_FOE_COUNTS[i]); close() }, Modifier.fillMaxWidth(),
@@ -162,10 +162,10 @@ internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, 
                 fun list(label: String, meaning: IconMeaning?, icon: ImageVector, act: () -> Unit) =
                     if (meaning != null) SheetAction(label, meaning, null, opensList = true, onClick = act) else SheetAction(label, icon, null, null, opensList = true, onClick = act)
                 val rows = listOfNotNull(
-                    (if (sample) list("A sample team", null, PixelIcons.star) { next = FoeSheet.TOURNAMENT } else list("A tournament team", IconMeaning.BestSix, PixelIcons.trophy) { next = FoeSheet.TOURNAMENT })
+                    (if (sample) list("A sample team", null, PixelIcons.starFilled) { next = FoeSheet.TOURNAMENT } else list("A tournament team", IconMeaning.BestSix, PixelIcons.trophy) { next = FoeSheet.TOURNAMENT })
                         .takeIf { tournament.isNotEmpty() },
                     list("One of my teams", null, Glyphs.person.icon) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
-                    list("Paste a team", null, Glyphs.copy.icon) { close(); choices.onPaste() },
+                    list("Paste a team", null, PixelIcons.copy) { close(); choices.onPaste() },
                     list("Scan a team", null, Glyphs.qr.icon) { close(); choices.onScan() },
                 )
                 rows.forEachIndexed { i, a -> if (i > 0) PixelDivider(); ActionRow(a, onClick = a.onClick) }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.notchCells
 import app.pokihelp.core.designsystem.selection
@@ -89,8 +91,13 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 /** The tabs that open a page beside their list on a wide window. */
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
-/** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
-internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route == Routes.CALC || route == Routes.MASS_CALC
+/** Pages that use the whole width off a phone: a page beside the list, or two panes of their own. */
+internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.TEAM ||
+    route == Routes.CALC || route == Routes.MASS_CALC
+
+/** How wide the shell draws [route]: the whole window where two panes may stand, else one column of at most [MaxContentWidth]. */
+internal fun shellWidth(route: String?, widthClass: WidthClass, windowHeight: Dp): Modifier =
+    if (usesWholeWidth(route) && mayShowPageBeside(widthClass, windowHeight)) Modifier else Modifier.widthIn(max = MaxContentWidth)
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }

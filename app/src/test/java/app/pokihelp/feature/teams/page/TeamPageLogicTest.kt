@@ -52,6 +52,7 @@ class TeamPageLogicTest {
         assertEquals("Slot 1, empty. Pick a Pokémon", cardWords(0, null, null, false))
         assertEquals("Slot 2, Incineroar, Sitrus Berry", cardWords(1, "Incineroar", "Sitrus Berry", false))
         assertEquals("Slot 3, Weavile, no item, unfinished", cardWords(2, "Weavile", null, true))
+        assertEquals("Slot 2, Incineroar, Sitrus Berry, its set has something to check", cardWords(1, "Incineroar", "Sitrus Berry", false, check = true))
     }
 
     @Test fun theTabsAreOneRowInTabOrder() =

@@ -232,7 +232,7 @@ internal fun PokemonPicker(
     val clearFilters = { filterText = ""; typeNames = emptyList(); mine = MineFilter.ANY }
     // Nothing to show yet: the first pass is still running. A search or another order doesn't need to wait for it.
     val working = order == PickSort.FITS && fitsShown == null && fits !is Load.Failed
-    val few = remember(brain) { brain?.let(::fewPicksLine) }
+    val few = remember(brain) { brain?.let(::fewPicksLine)?.let { "$it $LIFT_BLOCKS" } }
     val blocked = remember(brain) { (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty() }
     val large = isLargeText()
     fun open(s: PickerSheet) { fromFilters = sheet == PickerSheet.FILTERS; sheet = s }
@@ -488,3 +488,6 @@ private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, double
         else -> InfoText("Counting tournament teams.")
     }
 }
+
+/** What to do about a list that is too short, after [fewPicksLine]; the button under it opens that page. */
+private const val LIFT_BLOCKS = "Lift some blocks in Settings › Suggestions."

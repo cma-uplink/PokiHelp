@@ -71,11 +71,18 @@ internal fun FoeSetPage(
 ) {
     HideBottomBar()
     BackHandler(onBack = onDismiss)
-    // What "Undo changes" goes back to: the set the foe came with. For a foe that was already edited the page learns it once it is put back.
+    // What "Undo changes" goes back to: the set the foe came with. A foe that was already edited brings it only once it is put back:
+    // until then ([waiting]) an answer that still has the edit, worked out before the Undo, is passed over.
     var set by remember(foe.key) { mutableStateOf(foe.slot) }
     var changed by remember(foe.key) { mutableStateOf(foe.edited) }
-    var undone by remember(foe.key) { mutableStateOf(false) }
-    LaunchedEffect(foe) { if (undone) { set = foe.slot; undone = false } }
+    var original by remember(foe.key) { mutableStateOf(foe.slot.takeIf { !foe.edited }) }
+    var waiting by remember(foe.key) { mutableStateOf(false) }
+    var touched by remember(foe.key) { mutableStateOf(false) } // until the first change here the page follows the foe, as after a rotation
+    LaunchedEffect(foe) {
+        if (!foe.edited) original = foe.slot
+        if (waiting && !foe.edited) { set = foe.slot; waiting = false }
+        else if (!touched) { set = foe.slot; changed = foe.edited }
+    }
     val state = remember(set, page.items) { buildEditorState(Team("", "", listOf(set)), data, emptyList(), page.items) }
     val view = state.slots.first()
     val species = view.species ?: return
@@ -83,7 +90,7 @@ internal fun FoeSetPage(
     val usage = remember(set.speciesId, set.item, mostUsed) { pickerUsage(mostUsed(set)) }
     var pick by rememberSaveable { mutableStateOf(if (startOpen) FoePick.POINTS else null) }
     var move by rememberSaveable { mutableIntStateOf(0) }
-    val edit = { next: TeamSlot -> set = next; changed = true; undone = false; onSet(foe.key, next) }
+    val edit = { next: TeamSlot -> set = next; touched = true; changed = true; waiting = false; onSet(foe.key, next) }
     val close = { pick = null }
     val name = displayName(foe.species)
 
@@ -108,13 +115,13 @@ internal fun FoeSetPage(
                 view.moves.forEachIndexed { i, m ->
                     SelectRow(
                         "Move ${i + 1}", m?.name ?: "Add a move", { move = i; pick = FoePick.MOVE }, labelShown = false, empty = m == null,
-                        leading = m?.let { { TypeIcon(it.type, nameOnLongPress = false) } },
+                        leading = m?.let { { TypeIcon(it.type, nameOnLongPress = false) } }, leadingWidth = 16.dp,
                     )
                 }
             }
             view.stoneNote?.let { NoteRow(it, tone = StatusTone.WARN) }
             if (changed) PixelButton(
-                "Undo changes", { onSet(foe.key, null); changed = false; undone = true }, Modifier.fillMaxWidth().padding(top = Spacing.lg), PixelButtonStyle.Secondary,
+                "Undo changes", { onSet(foe.key, null); touched = true; changed = false; original?.let { set = it } ?: run { waiting = true } }, Modifier.fillMaxWidth().padding(top = Spacing.lg), PixelButtonStyle.Secondary,
                 spokenText = "Undo changes to $name's set",
             )
         }
@@ -134,7 +141,7 @@ internal fun FoeSetPage(
             { natureEffect(form.baseStats, legalSp(data, set.sp), it, state.rules.maxSpPerStat) }, { edit(set.copy(nature = it)); close() }, close,
         )
         FoePick.POINTS -> PixelBottomSheet(close, title = "Stat Points") {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     PointsSpent(set.sp, state.rules.maxSpTotal, state.rules.maxSpPerStat)
                 }

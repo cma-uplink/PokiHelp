@@ -53,7 +53,6 @@ import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.midTitle
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.usageValueText
@@ -109,7 +108,7 @@ internal fun ThreatsTab(
     wide: Boolean = false, startOpen: String? = null, onOpen: (ThreatRow) -> Unit,
 ) {
     if (!part.hasTeam || part.rows.isEmpty()) {
-        Column(if (wide) Modifier.padding(horizontal = screenPadding()) else Modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(if (wide) Modifier.padding(horizontal = WIDE_PAGE_PAD) else Modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { against() }
             Text(if (part.hasTeam) "There is nobody to check against yet. Pick a team above." else "Add Pokémon to see how your team handles them.", style = MaterialTheme.pokiType.body)
             FoesSource(part.foes)
@@ -125,7 +124,7 @@ internal fun ThreatsTab(
     val chosen = if (wide) part.rows.firstOrNull { it.foe == open } ?: shown.firstOrNull() ?: handled.first() else null
     val row: @Composable (ThreatRow) -> Unit = { r ->
         val isOpen = if (wide) r.foe == chosen?.foe else r.foe == open
-        ThreatRowView(r, foeUsage(part.foes, r), fix(r), isOpen, wide) { open = if (isOpen && !wide) null else r.foe }
+        ThreatRowView(r, part.foes, foeUsage(part.foes, r), fix(r), isOpen, wide) { open = if (isOpen && !wide) null else r.foe }
         if (isOpen && !wide) ThreatDetail(r, part.foes) { onOpen(r) }
     }
     val list: @Composable () -> Unit = {
@@ -182,12 +181,13 @@ private fun ThreatTitle(r: ThreatRow, usage: String?, onFix: (() -> Unit)?) =
 
 /** One foe (T6): its name, usage and badge, then both best hits with "Fix" ([onFix]) beside them. A tap opens the team against it. */
 @Composable
-private fun ThreatRowView(r: ThreatRow, usage: String?, onFix: (() -> Unit)?, open: Boolean, wide: Boolean, onToggle: () -> Unit) {
+private fun ThreatRowView(r: ThreatRow, foes: Foes, usage: String?, onFix: (() -> Unit)?, open: Boolean, wide: Boolean, onToggle: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val large = isLargeText()
     Row(
         (if (wide && open) Modifier.wider(Spacing.sm).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.sm) else Modifier).fillMaxWidth()
+            .semantics { contentDescription = threatSpoken(r, foes); stateDescription = if (open) "Open" else "Closed" }
             .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Show your team against it") { onToggle() }.padding(top = Spacing.sm, bottom = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
@@ -196,7 +196,7 @@ private fun ThreatRowView(r: ThreatRow, usage: String?, onFix: (() -> Unit)?, op
             if (large && usage != null) Text(usage, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = t.caption, color = soft)
         }
         Column(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = threatSpoken(r); stateDescription = if (open) "Open" else "Closed" },
+            Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Row(Modifier.clearAndSetSemantics {}.heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +224,7 @@ private fun HitLine(who: String, h: Hit?, hp: Int, other: Hit?, none: String, co
     val note = h?.let { hitNote(it, hp, other) }
     val falls = isFallsNote(note)
     val words = who + listOfNotNull(h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", ")
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { // a space
         if (large) Text(words + h?.let { " ${wholeRange(it).replace("–", "\u2060–\u2060")}" }.orEmpty(), Modifier.weight(1f, fill = false), style = style, color = color)
         else {
             Text(words, Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -272,9 +272,12 @@ internal fun ThreatDetail(r: ThreatRow, foes: Foes, onDamage: () -> Unit) = Colu
     }
     // Live data has places only, so its sets are named without their share.
     if (names) r.setCount?.let { c ->
-        Text(r.sets?.takeIf { (foes as? Foes.Top)?.usage?.rankOnly == false } ?: "Not beaten: ${c.lost.joinToString(", ")}", style = t.caption, color = soft)
+        Text(sharesText(r, foes) ?: "Not beaten: ${c.lost.joinToString(", ")}", style = t.caption, color = soft)
     }
 }
+
+/** The foe's sets with their share ("Beats 78% of its sets · …"), only where the shares are known: live data has places only. */
+internal fun sharesText(r: ThreatRow, foes: Foes): String? = r.sets?.takeIf { (foes as? Foes.Top)?.usage?.rankOnly == false }
 
 /** "Beats it", "Loses", or "Even" for a duel that goes either way. */
 internal fun duelWord(d: MemberDuel): Pair<String, StatusTone> = when (d.beats) { true -> "Beats it" to StatusTone.GOOD; false -> "Loses" to StatusTone.BAD; null -> "Even" to StatusTone.NEUTRAL }
@@ -314,12 +317,12 @@ internal fun wholeRange(h: Hit): String = "${h.damage.minPercent.toInt()}–${h.
  * "may fall first" when [other], the hit that comes before it, is likely to end its user. */
 internal fun hitNote(h: Hit, hp: Int, other: Hit?): String? = h.catch ?: when (hp) { 100 -> null; 0 -> if (other != null && other.damage.minPercent < 100) "may fall first" else "falls first"; else -> "at $hp% HP" }
 
-/** What TalkBack says for a row. */
-internal fun threatSpoken(r: ThreatRow): String {
+/** What TalkBack says for a row. The common sets are counted, and named with their share only where [sharesText] knows it. */
+internal fun threatSpoken(r: ThreatRow, foes: Foes): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
     return "${displayName(r.species)}. ${threatLabel(r)}. Your best, ${displayName(b.species)}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
-        needsWords(b)?.let { " $it" }.orEmpty() + r.sets?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
+        needsWords(b)?.let { " $it" }.orEmpty() + (sharesText(r, foes) ?: r.setCount?.let(::setCountText))?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
 }
 
 /** Under a row whose win depends on it: "Only in Torkoal's Sun."; or whose duel turns on Trick Room: "Under your Trick Room." */

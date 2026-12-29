@@ -58,7 +58,6 @@ import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.ListDetailPanes
 import app.pokihelp.ui.LocalOpenBeside
 import app.pokihelp.ui.LocalPageBeside
-import app.pokihelp.ui.Routes
 import app.pokihelp.ui.SubTopBar
 import app.pokihelp.ui.paneLayoutFor
 import org.junit.Test

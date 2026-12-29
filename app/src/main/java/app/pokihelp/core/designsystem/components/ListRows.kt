@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -97,10 +98,7 @@ fun RankedPokemonRow(
         }
         SpriteSlot(spriteId, frameType ?: types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis) // large text: a long name takes a second line
-                types.forEach { TypeIcon(it) }
-            }
+            NameAndTypes(name, types)
             if (caption != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (captionType != null) TypeIcon(captionType)
                 Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -163,6 +161,45 @@ fun LeadRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, v
     Text(title, (if (valueBeside) Modifier.widthIn(min = 56.dp) else Modifier.weight(1f)).padding(start = if (leading != null) 4.dp else 0.dp).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier), style = if (strong) MaterialTheme.pokiType.cardTitle else MaterialTheme.pokiType.body)
     if (value != null) Text(value, if (valueBeside) Modifier.weight(1f) else Modifier, style = if (strongValue) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.body, color = if (strongValue) Color.Unspecified else soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     PixelGlyph(when (open) { null -> Glyphs.chevronRight; true -> Glyphs.chevronUp; false -> Glyphs.chevronDown }, tint = soft)
+}
+
+/**
+ * A name with its types after it, never cut on a phone: one that is too long takes a second line beside the types, and where two lines
+ * there are too narrow for its words, the types go under it.
+ */
+@Composable
+private fun NameAndTypes(name: String, types: List<String>) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.pokiType.cardTitle
+    // Words are kept whole: a line that breaks inside "Rotom-Wash" is no line.
+    fun lines(room: Int): Int {
+        fun width(s: String) = measurer.measure(s, style, softWrap = false, maxLines = 1).size.width
+        var line = ""
+        var n = 1
+        for (word in name.split(' ')) {
+            if (width(word) > room) return Int.MAX_VALUE
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (width(longer) <= room) line = longer else { n++; line = word }
+        }
+        return n
+    }
+    Layout({
+        Text(name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeIcon(it) } }
+    }) { (text, icons), k ->
+        val marks = icons.measure(Constraints())
+        val gap = if (types.isEmpty()) 0 else 6.dp.roundToPx()
+        val room = (k.maxWidth - marks.width - gap).coerceAtLeast(0)
+        val under = types.isNotEmpty() && text.maxIntrinsicWidth(Constraints.Infinity) > room && lines(room) > 2
+        val word = text.measure(Constraints(maxWidth = if (under) k.maxWidth else room))
+        if (under) {
+            val y = word.height + 2.dp.roundToPx()
+            layout(maxOf(word.width, marks.width), y + marks.height) { word.placeRelative(0, 0); marks.placeRelative(0, y) }
+        } else {
+            val h = maxOf(word.height, marks.height)
+            layout(word.width + gap + marks.width, h) { word.placeRelative(0, (h - word.height) / 2); marks.placeRelative(word.width + gap, (h - marks.height) / 2) }
+        }
+    }
 }
 
 /** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */

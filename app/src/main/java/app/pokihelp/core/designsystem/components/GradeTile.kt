@@ -19,8 +19,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pixelSurface
 
-/** The two grade tiles: Small in a list row or a card, Large as a page's anchor. [letter] is the pixel letter, a whole step of its font. */
-enum class GradeSize(val side: Dp, val letter: Dp) { Small(40.dp, 22.dp), Large(56.dp, 33.dp) }
+/** The two grade tiles: Small in a list row or a card, Large as a page's anchor. [letter] is the pixel letter, a whole step of its font; [count] is "4/6" in the same face. */
+enum class GradeSize(val side: Dp, val letter: Dp, val count: Dp) { Small(40.dp, 22.dp, 13.dp), Large(56.dp, 33.dp, 22.dp) }
 
 /**
  * A team's grade in its tone's fill, ink and edge (S and A good, B and C watch, D problem; never gold). The letter is the pixel face,
@@ -31,7 +31,7 @@ enum class GradeSize(val side: Dp, val letter: Dp) { Small(40.dp, 22.dp), Large(
 fun GradeTile(text: String, tone: StatusTone, size: GradeSize, modifier: Modifier = Modifier) {
     // A count or "–" is no grade: it stands on the quiet tile the empty slots have.
     val k = if (tone == StatusTone.NEUTRAL) MaterialTheme.colorScheme.let { ToneColors(it.surfaceContainer, it.onSurface, it.outlineVariant) } else toneColors(tone)
-    val sp = with(LocalDensity.current) { (if (text.length == 1) size.letter else COUNT_SIZE).toSp() }
+    val sp = with(LocalDensity.current) { (if (text.length == 1) size.letter else size.count).toSp() }
     Box(
         modifier.sizeIn(minWidth = size.side, minHeight = size.side)
             .pixelSurface(shape = if (size == GradeSize.Small) PixelShapes.c2 else PixelShapes.c4, fill = k.fill, borderColor = k.edge)
@@ -41,6 +41,3 @@ fun GradeTile(text: String, tone: StatusTone, size: GradeSize, modifier: Modifie
         Text(text, style = TextStyle(fontFamily = AppFont.Pixel, fontSize = sp, lineHeight = sp, fontSynthesis = FontSynthesis.None), color = k.ink, maxLines = 1, softWrap = false)
     }
 }
-
-/** "4/6" in the pixel face, on both tiles. */
-private val COUNT_SIZE = 13.dp

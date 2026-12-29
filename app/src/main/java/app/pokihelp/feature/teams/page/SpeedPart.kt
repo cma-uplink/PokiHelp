@@ -6,11 +6,13 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.ownOrder
 import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.DROP_BLOCKERS
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.Status
@@ -131,7 +133,14 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
     // A top list is many possible foes, not who leads: only a chosen team's setters count for turn 1.
     return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine), speedFoesNote(input.data, input.foes),
-        (input.brain as? DefaultTeamBrain)?.let { ownOrder(it, input.slots) }.orEmpty())
+        (input.brain as? DefaultTeamBrain)?.let { b -> gainfulOrders(ownOrder(b, input.slots), input.slots) { b.score(it).total } }.orEmpty())
+}
+
+/** [orders] without the fixes that lower the team's [score]: the tie is still told. */
+internal fun gainfulOrders(orders: List<OwnOrder>, slots: List<TeamSlot>, score: (List<TeamSlot>) -> Double): List<OwnOrder> {
+    if (orders.none { it.fix != null }) return orders
+    val now = score(slots)
+    return orders.map { o -> if (o.fix?.let { f -> lowers(score(slots.mapIndexed { i, s -> if (i == f.slot) f.next else s }) - now) } == true) o.copy(fix = null) else o }
 }
 
 /** [turnOne] for the six in [slots] and the foe builds [foes]: the default field of Threats, Damage and the counter finder, so all agree with Speed. */
@@ -171,20 +180,29 @@ data class SpeedSwitches(
     fun summary(t: TurnOne = TurnOne.NONE): String? = listOfNotNull(
         "Trick Room".takeIf { trickRoom }, weatherWord(weatherIn(t)).takeIf { weatherIn(t) != Weather.NONE },
         terrainWord(terrainIn(t)).takeIf { terrainIn(t) != Terrain.NONE },
-        "your Tailwind".takeIf { myTailwind }, "your Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Scarf".takeIf { foeScarf },
+        "your Tailwind".takeIf { myTailwind }, "Choice Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Choice Scarf".takeIf { foeScarf },
         "Icy Wind on yours".takeIf { myIcyWind }, "yours paralyzed".takeIf { myParalysis }, "Icy Wind on foes".takeIf { foeIcyWind }, "foes paralyzed".takeIf { foeParalysis },
     ).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
 
 internal fun weatherWord(w: Weather) = w.name.lowercase().replaceFirstChar(Char::uppercase)
 
-/** Abilities and the item that keep the other side from lowering a stat. */
-private val KEEPS_SPEED = setOf("clearbody", "whitesmoke", "fullmetalbody")
+/** Items that keep Icy Wind's drop off: Clear Amulet stops it and White Herb puts the stage back. */
+private val KEEPS_SPEED_ITEMS = setOf("clearamulet", "whiteherb")
 
-/** [b] after a foe's Icy Wind and paralyzed: one stage less Speed unless something keeps it, and never a paralyzed Electric type or Limber. */
+/**
+ * [b] after a foe's Icy Wind and paralyzed (Showdown). Shield Dust and Covert Cloak stop the move's effect as a whole; else Contrary
+ * turns the drop around, and [DROP_BLOCKERS] or an item in [KEEPS_SPEED_ITEMS] keep it off. Paralysis follows [StatusRules].
+ */
 internal fun slowed(b: Battler, icyWind: Boolean, paralysis: Boolean): Battler {
-    val drop = when { !icyWind || b.ability in KEEPS_SPEED || b.item == "clearamulet" -> 0; b.ability == "contrary" -> 1; b.ability == "simple" -> -2; else -> -1 }
-    val hit = paralysis && b.ability != "limber" && b.types.none { it.equals("electric", ignoreCase = true) }
+    val drop = when {
+        !icyWind || b.ability == "shielddust" || b.item == "covertcloak" -> 0
+        b.ability == "contrary" -> 1
+        b.ability in DROP_BLOCKERS || b.item in KEEPS_SPEED_ITEMS -> 0
+        b.ability == "simple" -> -2
+        else -> -1
+    }
+    val hit = paralysis && StatusRules.allowed(Status.PARALYSIS, b.types, b.ability)
     return b.copy(boosts = if (drop == 0) b.boosts else b.boosts + (Stat.SPE to (b.boosts[Stat.SPE] ?: 0) + drop), status = if (hit) Status.PARALYSIS else b.status)
 }
 

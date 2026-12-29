@@ -71,24 +71,33 @@ internal fun ColumnScope.WhichMegaBody(data: GameData, view: SlotView, onPick: (
     }
 }
 
-/** "Replace which move?" (T10e): a tip's move has no free place. A locked move is dimmed and can't be chosen. */
+/**
+ * "Replace which move?" (T10e): a tip's move has no free place. A locked move is dimmed and can't be chosen. With [onUnlock] the move comes
+ * from another page ("Where does Protect go?"): the free places are listed too, and a tap on a locked move unlocks it first.
+ */
 @Composable
-internal fun ReplaceMoveDialog(data: GameData, slot: TeamSlot, moveId: String, onPick: (Int) -> Unit, onDismiss: () -> Unit) =
-    PickerDialog("Replace which move?", onDismiss) { ReplaceMoveBody(data, slot, moveId, onPick) }
+internal fun ReplaceMoveDialog(data: GameData, slot: TeamSlot, moveId: String, onPick: (Int) -> Unit, onUnlock: ((Int) -> Unit)? = null, onDismiss: () -> Unit) =
+    PickerDialog(if (onUnlock == null) "Replace which move?" else "Where does ${data.movesById[moveId]?.name ?: moveId} go?", onDismiss) { ReplaceMoveBody(data, slot, moveId, onPick, onUnlock) }
 
 @Composable
-internal fun ColumnScope.ReplaceMoveBody(data: GameData, slot: TeamSlot, moveId: String, onPick: (Int) -> Unit) {
+internal fun ColumnScope.ReplaceMoveBody(data: GameData, slot: TeamSlot, moveId: String, onPick: (Int) -> Unit, onUnlock: ((Int) -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        Text("${data.movesById[moveId]?.name ?: moveId} goes in its place", Modifier.padding(bottom = 4.dp), style = t.body, color = soft)
+        if (onUnlock == null) Text("${data.movesById[moveId]?.name ?: moveId} goes in its place", Modifier.padding(bottom = 4.dp), style = t.body, color = soft)
         slot.moves.withIndex().filter { it.value != null }.forEachIndexed { n, (i, id) ->
             val m = data.movesById[id] ?: return@forEachIndexed
             val locked = i in slot.keep
             if (n > 0) PixelDivider()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (locked) LOCKED_ALPHA else 1f)
-                    .then(if (locked) Modifier.semantics(mergeDescendants = true) { disabled(); stateDescription = "Locked" } else Modifier.pixelClickable(role = Role.Button) { onPick(i) })
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (locked && onUnlock == null) LOCKED_ALPHA else 1f)
+                    .then(
+                        when {
+                            !locked -> Modifier.pixelClickable(role = Role.Button) { onPick(i) }
+                            onUnlock != null -> Modifier.pixelClickable(role = Role.Button, onClickLabel = "Unlock it first") { onUnlock(i) }.semantics { stateDescription = "Locked" }
+                            else -> Modifier.semantics(mergeDescendants = true) { disabled(); stateDescription = "Locked" }
+                        },
+                    )
                     .padding(top = 6.dp, bottom = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -99,8 +108,15 @@ internal fun ColumnScope.ReplaceMoveBody(data: GameData, slot: TeamSlot, moveId:
                 }
                 if (locked) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PixelGlyph(Glyphs.lock)
-                    Text("Locked", style = t.caption)
+                    Text(if (onUnlock == null) "Locked" else "Tap to unlock", style = t.caption)
                 } else if (m.power > 0) Text("${m.power} BP", style = t.numberDense, color = soft, maxLines = 1, softWrap = false)
+            }
+        }
+        if (onUnlock != null) slot.moves.indices.filter { slot.moves[it] == null }.forEach { i ->
+            PixelDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { onPick(i) }, verticalAlignment = Alignment.CenterVertically) {
+                Text("Move ${i + 1}", Modifier.weight(1f), style = t.cardTitle)
+                Text("Empty", style = t.caption, color = soft)
             }
         }
     }

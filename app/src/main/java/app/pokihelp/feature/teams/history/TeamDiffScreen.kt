@@ -84,6 +84,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val score by vm.score.collectAsStateWithLifecycle()
+    val scoreFailed by vm.scoreFailed.collectAsStateWithLifecycle()
     val history = historyViewModel(data, teamId)
     val versions by history.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -96,24 +97,27 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
             DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
             DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
             DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
-            is DiffUi.Ready -> TeamDiffContent(s, score, data, label, onRestore = if (b == "now" && version != null && !s.diff.isEmpty) ({ history.restore(version, label(version.at)) }) else null)
+            is DiffUi.Ready -> TeamDiffContent(s, score, data, label, onRestore = if (b == "now" && version != null && !s.diff.isEmpty) ({ history.restore(version, label(version.at)) }) else null, scoreFailed = scoreFailed)
         }
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/** Before and after with grade and score, then one block for the team's own changes and one for each changed Pokémon, and "Restore this version" ([onRestore], null hides it). */
+/** Before and after with grade and score, then one block for the team's own changes and one for each changed Pokémon, and "Restore this version" ([onRestore], null hides it). [scoreFailed]: there will be no score, so none is waited for. */
 @Composable
-fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, label: (Long) -> String = rememberTimeLabel(), onRestore: (() -> Unit)? = null) {
+fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, label: (Long) -> String = rememberTimeLabel(), onRestore: (() -> Unit)? = null, scoreFailed: Boolean = false) {
     var why by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.xs, bottom = Spacing.lg)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Side(label(state.fromAt), score?.before, Modifier.weight(1f)) {}
+            Side(label(state.fromAt), score?.before, scoreFailed, Modifier.weight(1f)) {}
             PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Side(state.toAt?.let(label) ?: "Now", score?.after, Modifier.weight(1f)) {
+            Side(state.toAt?.let(label) ?: "Now", score?.after, scoreFailed, Modifier.weight(1f)) {
                 val gain = score?.let { it.after.total.roundToInt() - it.before.total.roundToInt() }
                 if (gain != null) ChangeNumber(if (gain > 0) "+$gain" else if (gain < 0) "−${-gain}" else "±0", if (gain == 0) null else gain > 0, style = MaterialTheme.pokiType.label)
             }
+        }
+        noGradeWords(score, scoreFailed, label(state.fromAt), state.toAt?.let(label) ?: "Now").forEach {
+            Text(it, Modifier.padding(bottom = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelDivider()
         if (state.diff.isEmpty) Text("No changes", Modifier.padding(vertical = Spacing.md), style = MaterialTheme.pokiType.body)
@@ -123,6 +127,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
             state.diff.slots.forEach { s ->
                 DiffBlock(s.name, data?.speciesById?.get(s.speciesId)?.let { sp -> { SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, shiny = s.shiny, contentDescription = null) } }, diffLines(s.changes))
             }
+            unchangedWords(state.diff.unchanged)?.let { Text(it, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (score != null && score.reasons.isNotEmpty()) {
             FoldRow("Why the score changed", why, { why = !why }, strong = false)
@@ -132,12 +137,23 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
     }
 }
 
-/** One side of the head: when, its grade and score, and what stands after the score ([end]). A team under six has its count in the tile. */
+/** Why a side of the comparison has no grade: too few Pokémon, or a score that can't be worked out ([failed]). */
+internal fun noGradeWords(score: ScoreChange?, failed: Boolean, from: String, to: String): List<String> = when {
+    score != null -> listOf(from to score.before, to to score.after).filter { it.second.grade == null }.map { (name, s) -> "$name: no grade with ${s.filled} of $TEAM_SIZE Pokémon" }
+    failed -> listOf("The score can't be worked out right now.")
+    else -> emptyList()
+}
+
+/** "4 Pokémon unchanged"; null for none. */
+internal fun unchangedWords(n: Int): String? = if (n > 0) "$n Pokémon unchanged" else null
+
+/** One side of the head: when, its grade and score ("–" when there is none to come), and what stands after the score ([end]). A team under six has its count in the tile. */
 @Composable
-private fun Side(name: String, score: TeamScore?, modifier: Modifier, end: @Composable RowScope.() -> Unit) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+private fun Side(name: String, score: TeamScore?, failed: Boolean, modifier: Modifier, end: @Composable RowScope.() -> Unit) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
     Text(name, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.heightIn(min = 40.dp).semantics { if (score != null) contentDescription = gradeView(score).spoken }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        if (score == null) SkeletonBlock(Modifier.size(40.dp), PixelShapes.c2)
+        if (score == null && failed) GradeTile("–", StatusTone.NEUTRAL, GradeSize.Small)
+        else if (score == null) SkeletonBlock(Modifier.size(40.dp), PixelShapes.c2)
         else {
             GradeTile(score.grade?.name ?: "${score.filled}/$TEAM_SIZE", if (score.grade == null) StatusTone.NEUTRAL else gradeView(score).tone, GradeSize.Small)
             Text("${score.total.roundToInt()}", style = MaterialTheme.pokiType.numberMid)

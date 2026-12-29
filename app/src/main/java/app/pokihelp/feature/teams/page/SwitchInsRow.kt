@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,6 +124,9 @@ internal fun SwitchInsBlock(report: SwitchInReport, data: GameData, startOpen: B
     }
 }
 
+/** The widest the answer beside a threat gets; the threat has the rest. */
+private val ANSWER_WIDTH = 140.dp
+
 @Composable
 private fun SwitchRow(l: SwitchLine, report: SwitchInReport, data: GameData) {
     var why by rememberSaveable { mutableStateOf(false) }
@@ -139,7 +143,7 @@ private fun SwitchRow(l: SwitchLine, report: SwitchInReport, data: GameData) {
                 Text(l.threat.name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(l.attack, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {
+            Column(Modifier.widthIn(max = ANSWER_WIDTH), horizontalAlignment = Alignment.End) {
                 l.who?.let { Text(it.name, style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Text(l.note, style = t.caption, color = soft, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             }

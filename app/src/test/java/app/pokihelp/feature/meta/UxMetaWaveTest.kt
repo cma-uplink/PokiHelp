@@ -35,10 +35,10 @@ class UxMetaWaveTest {
     }
 
     @Test fun tierGridHasSixColumnsOnAPhoneAndThreeWithNames() {
-        assertEquals(6, tierColumns(276f, names = false, fontScale = 1f)) // 360 dp phone: the row after the letter tile
-        assertEquals(3, tierColumns(276f, names = true, fontScale = 1f))
+        assertEquals(6, tierColumns(280f, names = false, fontScale = 1f)) // 360 dp phone: the row after the letter tile
+        assertEquals(3, tierColumns(280f, names = true, fontScale = 1f))
         assertTrue(tierColumns(600f, names = false, fontScale = 1f) > 6) // a wide pane fills its width
-        assertTrue(tierColumns(276f, names = true, fontScale = 1.3f) <= 3) // larger names need more room
+        assertTrue(tierColumns(280f, names = true, fontScale = 1.3f) <= 3) // larger names need more room
         assertTrue(tierColumns(20f, names = false, fontScale = 1f) >= 1)
     }
 

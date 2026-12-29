@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
@@ -87,6 +88,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.teamSetCheck
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.MoveToFolderSheet
@@ -100,9 +102,12 @@ import app.pokihelp.feature.teams.previewEditorState
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.ui.LocalPageBeside
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.mayShowPageBeside
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where the page leads. Every default does nothing, for previews. */
@@ -171,6 +176,7 @@ fun TeamPage(
     // kept per tab as the page scrolls; on a switch the new tab's place is restored once it has been laid out.
     val reduced = rememberReducedMotion()
     val wide = LocalWidthClass.current == WidthClass.Expanded && !LocalPageBeside.current
+    val panes = wide && mayShowPageBeside(LocalWidthClass.current, LocalWindowHeight.current) // a phone held sideways is too low for two
     val tabScroll = rememberSaveable { IntArray(TeamTab.entries.size) }
     LaunchedEffect(tab) {
         val target = tabScroll[tab.ordinal]
@@ -193,23 +199,34 @@ fun TeamPage(
             onRemoved(message) { undoSlot(team.slots[i], was, now, ::put) }
         }
     }
+    // The slots with something in the set check, for the "!" on their sprites; the old answer stays until the next one is there.
+    val coach = analysis?.input?.brain as? DefaultTeamBrain
+    val flagged by produceState(emptySet<Int>(), coach, state.team.slots) {
+        value = if (coach == null) emptySet() else withContext(Dispatchers.Default) { runCatching { teamSetCheck(coach, state.team.slots).mapTo(HashSet()) { it.slot } }.getOrDefault(emptySet()) }
+    }
     var speedLine by rememberSaveable { mutableStateOf(false) } // the Speed line on a page of its own (T8b)
     val fullLine = analysis?.speed?.takeIf { speedLine && it.members.isNotEmpty() }
-    var foeSet by remember { mutableStateOf<Foe?>(null) } // the Damage tab's foe set, open as a full page
-    val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+    // The Damage tab's foe set, open as a full page: the foe's key is kept over a rotation, the foe itself comes back with Damage.
+    var foeSetKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var foeSetLast by remember { mutableStateOf<Foe?>(null) }
+    val foeSet = foeSetKey?.let { k -> analysis?.damage?.foe?.takeIf { it.key == k } ?: foeSetLast?.takeIf { it.key == k } }
+    var incoming by rememberSaveable { mutableStateOf<String?>(null) } // a move the Offense tab suggests, on its way into the slot
+    val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; incoming = null; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+    val putMove: (Int, String) -> Unit = { i, id -> edit(i, null); incoming = id }
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
     if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null && fullLine == null) Column(modifier.fillMaxSize()) {
         // A page of its own on a wide window has the six in its bar; scrolled away, the six take the name's place at 32dp (T2a).
-        val strip: @Composable (StripPlace, Modifier) -> Unit = { place, m -> TeamStrip(state.slots, state.rules, state.megaTypes, place, { edit(it, null) }, actions::onSwap, m) }
+        val strip: @Composable (StripPlace, Modifier) -> Unit = { place, m -> TeamStrip(state.slots, state.rules, state.megaTypes, place, { edit(it, null) }, actions::onSwap, m, flagged) }
         val inBar = compact && !wide
+        val toTop = rememberCoroutineScope()
         TeamBar(
             state.team.name.takeUnless { inBar }, nav.onBack, onRename = { sheet = PageSheet.RENAME },
-            strip = if (inBar) ({ strip(StripPlace.BAR, Modifier.widthIn(max = BAR_STRIP_WIDTH)) }) else null,
+            strip = if (inBar) ({ MiniStrip(state.slots) { toTop.launch { if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0) } } }) else null,
         ) {
-            if (wide) strip(StripPlace.WIDE_BAR, Modifier.width(WIDE_STRIP_WIDTH))
+            if (wide) strip(StripPlace.WIDE_BAR, Modifier.padding(end = Spacing.md).width(StripPlace.WIDE_BAR.width))
             PixelIconButton(Glyphs.undo.icon, if (canUndo) "Undo" else "Undo, nothing to undo", actions::onUndo, enabled = canUndo, boxed = false, iconSize = AppIconSize.bar)
             PixelIconButton(PixelIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 12.dp), boxed = false)
         }
@@ -224,13 +241,13 @@ fun TeamPage(
         val tabMotion = rememberTabMotion(tab.ordinal)
         val swipe = Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
         val open: @Composable () -> Unit = {
-            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches, { foeSet = it }, wide, { sheet = PageSheet.IMPROVE }, onSlot, { speedLine = true }) { speedSwitches = it }
+            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, { sheet = PageSheet.IMPROVE }, onSlot, { speedLine = true }) { speedSwitches = it }
         }
         CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
-            if (!empty && wide && tab in WIDE_TABS && analysis?.has(tab) == true) Box(swipe.tabContent(tabMotion)) { open() }
+            if (!empty && panes && tab in WIDE_TABS && analysis?.has(tab) == true) Box(swipe.tabContent(tabMotion)) { open() }
             // The shared tab-content wrapper (item 11): the new tab steps in from the side it was swiped from.
-            else Column(swipe.verticalScroll(scroll).tabContent(tabMotion).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg)) {
+            else Column(swipe.verticalScroll(scroll).tabContent(tabMotion).padding(horizontal = if (wide) WIDE_PAGE_PAD else screenPadding()).padding(bottom = Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
                 if (empty) EmptyTeam(
                     onAdd = { edit(0, null) },
                     onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
@@ -238,15 +255,15 @@ fun TeamPage(
                     onCore = if (data != null) { { sheet = PageSheet.CORES } } else null,
                 )
                 else open()
-            }
+            } }
         }
     }
 
     if (fullLine != null && sheet != PageSheet.POKEMON) CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
-        SpeedLinePage(fullLine, speedSwitches, { speedSwitches = it }, { edit(it, null) }) { speedLine = false }
+        InPlace { SpeedLinePage(fullLine, speedSwitches, { speedSwitches = it }, { edit(it, null) }) { speedLine = false } }
     }
     // The foe's set from the Damage tab: a page in the team page's place, like the slot editor (the owner, 2026-12-26).
-    foeSet?.let { f -> if (data != null) FoeSetPage(analysis?.damage?.foe?.takeIf { it.key == f.key } ?: f, data, state, mostUsed, damage.onFoeSet) { foeSet = null } }
+    foeSet?.let { f -> if (data != null) InPlace { FoeSetPage(f, data, state, mostUsed, damage.onFoeSet) { foeSetKey = null; foeSetLast = null } } }
     val close = { sheet = null }
     val brain = analysis?.input?.brain
     when (sheet) {
@@ -262,13 +279,13 @@ fun TeamPage(
                 actions.onClearSlot(at)
                 onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
-            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain, mostUsedOf = mostUsed,
+            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain, mostUsedOf = mostUsed, incoming = incoming,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
-            state.roster, owned, data, state.team.slots, slot, brain, picker, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close,
+            state.roster, owned, data, state.team.slots, slot, brain, picker, { actions.onSpecies(slot, it); field = null; incoming = null; sheet = PageSheet.POKEMON }, close,
             onWhyNot = { why -> why.slots?.let { actions.onReplaceTeam(state.team.copy(slots = it)) }; close() },
-            onOpenSettings = { close(); nav.onOpenTool(Routes.SETTINGS) },
+            onOpenSettings = { close(); nav.onOpenTool(Routes.DONT_SUGGEST) },
         )
         PageSheet.MENU -> TeamMenuSheet(
             teamTitle(state.team.name),
@@ -343,9 +360,12 @@ private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () 
     rows.forEachIndexed { i, a -> if (i > 0) PixelDivider(); ActionRow(a, onClick = a.onClick) }
 }
 
-/** The room the six take in the bar: 32dp sprites with 4dp between them, or 48dp with 8dp. */
-private val BAR_STRIP_WIDTH = StripPlace.BAR.sprite * TEAM_SIZE + StripPlace.BAR.gap * (TEAM_SIZE - 1)
-private val WIDE_STRIP_WIDTH = StripPlace.WIDE_BAR.sprite * TEAM_SIZE + StripPlace.WIDE_BAR.gap * (TEAM_SIZE - 1)
+/** A page of one column that stands in the team page's place: the team page may be as wide as the window, these are not. */
+@Composable
+private fun InPlace(page: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = MaxContentWidth).fillMaxSize()) { page() } }
+
+/** The room at both sides of a wide page and of each of its panes. */
+internal val WIDE_PAGE_PAD = Spacing.xl
 
 /** The tabs that stand in two panes on a wide page. */
 private val WIDE_TABS = setOf(TeamTab.SUMMARY, TeamTab.THREATS)
@@ -375,7 +395,7 @@ internal fun TeamBar(name: String?, onBack: () -> Unit, onRename: (() -> Unit)? 
 @Composable
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
-    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
+    onEdit: (slot: Int, SheetField?) -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
     speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, onImprove: () -> Unit, onSlot: SlotChange, onSpeedLine: () -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
@@ -401,7 +421,7 @@ private fun OpenTab(
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain as? DefaultTeamBrain
                 val slots = state.team.slots
-                OffenseTab(analysis.offense!!, updating, remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }) { onEdit(it, SheetField.MOVES) }
+                OffenseTab(analysis.offense!!, updating, remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }, onMove) { onEdit(it, SheetField.MOVES) }
             }
             TeamTab.THREATS -> {
                 val part = analysis.threats!!

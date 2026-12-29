@@ -24,7 +24,7 @@ class FallbackRetryTest {
     @After fun tearDown() = releaseMain()
 
     private fun vm(gate: () -> LiveRetry, retry: (Boolean) -> Boolean, sent: MutableList<Boolean>, fresh: Boolean = true) = MetaViewModel(
-        RealData.data, flowOf(null), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+        RealData.data, flowOf(null), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), { emptyFlow() },
         { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
         liveGate = { gate() }, retryLive = { d -> sent += d; retry(d) }, fetchedJustNow = { fresh },
     )

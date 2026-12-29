@@ -4,6 +4,7 @@ import android.content.ClipData
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -90,6 +93,8 @@ import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.components.cardSlots
 import app.pokihelp.core.designsystem.components.drawnSize
 import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.components.rowMetrics
+import app.pokihelp.core.designsystem.components.shortenKeepingTail
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.components.statusName
@@ -119,7 +124,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What a team's row needs: [grade] for the tile (null: not worked out, or no Pokémon), [warning] the word at the end of the name, and
- * [lines] the format and the last change, longest wording first ([teamCardLines]); the list speaks them.
+ * [lines] the format and the last change, longest wording first ([teamCardLines]); the row speaks them and its menu shows them.
  */
 data class TeamListItem(
     val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null,
@@ -147,7 +152,7 @@ fun TeamsScreen(
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores, brains = container.brainHub.brains(data)) }
+            initializer { TeamsViewModel(data, container.teams, container.teamSaver, brains = container.brainHub.brains(data)) }
         },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
@@ -165,6 +170,7 @@ fun TeamsScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val folderChoice = rememberSaveable { mutableStateOf<String?>(null) }
     var sharing by rememberSaveable { mutableStateOf<String?>(null) } // the team whose Share sheet (and picture or QR) is open
     var shareMenu by rememberSaveable { mutableStateOf(false) }
     var pictureNow by rememberSaveable { mutableStateOf(false) } // "Share picture": straight to the team card
@@ -179,15 +185,12 @@ fun TeamsScreen(
             }
         }
     }
-    val restoring by vm.restoring.collectAsStateWithLifecycle()
-    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showResult("Restoring…", ResultKind.Neutral, duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
-    val backup = rememberTeamBackup(vm)
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
             "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, or update it, then try again.", modifier,
-        ) { DamagedTeamsActions(backup, vm::startFresh) }
+        ) { DamagedTeamsActions(container.backup::open, vm::startFresh) }
         return
     }
     val list = s.teams
@@ -225,14 +228,15 @@ fun TeamsScreen(
                 }
             }
         },
-        onBackup = backup.backup,
-        onRestore = backup.restore,
+        onBackup = container.backup::backUp,
+        onRestore = container.backup::chooseFile,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
         listState = listState,
         battleActions = { id ->
             onOpenRoute?.let { open -> app.pokihelp.feature.teams.page.battleActions(id, { open(Routes.planner(id)) }, { open(Routes.metaCheck(id)) }, open) }.orEmpty()
         },
+        folderChoice = folderChoice,
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         MoveToFolderSheet(team.folder, folderCounts(list.map { it.folder }), { folder ->
@@ -246,7 +250,7 @@ fun TeamsScreen(
             }
         }, { moving = null })
     }
-    renamingFolder?.let { f -> FolderNameDialog(f, { vm.renameFolder(f, it); renamingFolder = null }, { renamingFolder = null }) }
+    renamingFolder?.let { f -> FolderNameDialog(f, { vm.renameFolder(f, it) { name -> if (folderChoice.value == f) folderChoice.value = name }; renamingFolder = null }, { renamingFolder = null }) }
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameDialog(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
@@ -307,27 +311,27 @@ fun TeamsContent(
     onShare: (String) -> Unit = {},
     onSharePicture: (String) -> Unit = {},
     battleActions: (teamId: String) -> List<SheetAction> = { emptyList() }, // Battle plan, Meta check and Compare teams
+    folderChoice: MutableState<String?> = rememberSaveable { mutableStateOf(null) }, // the folder the list shows; the caller moves it along with a new name
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by folderChoice
     var more by rememberSaveable { mutableStateOf(false) }
     var backup by rememberSaveable { mutableStateOf(false) }
     val folders = remember(items) { folderCounts(items.map { it.folder }) }
     val folder = chosen?.takeIf { it in folders } // a folder that emptied lets go of the list
     val backupActions = backupSheetActions(onBackup, onRestore)
+    // The chosen folder's own actions are in the bar's menu too; a hold on its chip opens them alone.
+    val barActions = folder?.let { folderActions("Rename folder", it, folders[it] ?: 0, onRenameFolder, onDeleteFolder) }.orEmpty().let { own -> own.take(1) + backupActions + own.drop(1) }
     // Sheets are hosted here, outside the list, so an open one adds nothing to it.
-    if (backupActions.isNotEmpty()) MoreInTopBar(MoreAction("More: " + backupActions.joinToString { it.label }) { backup = true }) // the bar's "⋯"
-    if (backup) ActionSheet("Back up and restore", backupActions) { backup = false }
+    if (barActions.isNotEmpty()) MoreInTopBar(MoreAction("More: " + barActions.joinToString { it.label }) { backup = true }) // the bar's "⋯"
+    if (backup) ActionSheet(if (folder == null) "Back up and restore" else "More", barActions) { backup = false }
     if (more) ActionSheet("More", moreTeamsMenu(onScan, onOpenCollection)) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
-        ActionSheet(t.name, teamRowMenu(t.id, onSharePicture, onShare, onRename, onDuplicate, onMove, battleActions(t.id), onDelete)) { teamOptions = null }
+        ActionSheet(t.name, teamRowMenu(t.id, onSharePicture, onShare, onRename, onDuplicate, onMove, battleActions(t.id), onDelete), about = t.lines.firstOrNull()) { teamOptions = null }
     }
     folderOptions?.let { f ->
-        ActionSheet(f, listOf(
-            SheetAction("Rename", Glyphs.pencil.icon) { onRenameFolder(f) },
-            SheetAction("Delete folder", Glyphs.trash.icon, (folders[f] ?: 0).let { if (it == 1) "Its team stays" else "Its $it teams stay" }, null, destructive = true) { onDeleteFolder(f) },
-        )) { folderOptions = null }
+        ActionSheet(f, folderActions("Rename", f, folders[f] ?: 0, onRenameFolder, onDeleteFolder)) { folderOptions = null }
     }
     val actions: @Composable () -> Unit = { TeamsActions(onNew, onImport, onOpenBestSix) { more = true } }
     val unreadableNote: @Composable () -> Unit = {
@@ -342,7 +346,7 @@ fun TeamsContent(
     val side = screenPadding()
     if (items.isEmpty()) {
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = side, end = side, top = Spacing.xs, bottom = Spacing.lg)) {
-            EmptyState(BittoPose.NoTeams, null, "Build a team of six, or paste one from Showdown, and see its weak spots.", Modifier.padding(vertical = Spacing.sm))
+            EmptyState(BittoPose.NoTeams, null, "Build a team of six, or paste one from Showdown, and see its weak spots.", Modifier.padding(top = Spacing.sm, bottom = Spacing.lg))
             actions()
             unreadableNote()
         }
@@ -412,7 +416,7 @@ private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) 
             GradeTile(t.grade?.square ?: if (filled == 0) "0/$TEAM_SIZE" else "$filled/$TEAM_SIZE", t.grade?.tone ?: StatusTone.NEUTRAL, GradeSize.Small)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TeamName(t.name, Modifier.weight(1f))
                     t.warning?.let { StatusText(it.text, it.tone) }
                 }
                 Row(Modifier.widthIn(max = SIX_WIDTH).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -428,12 +432,28 @@ private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) 
     }
 }
 
+/** The name on one line. Too long, the words before a tournament placing ("· 1st") give way, never the placing. */
+@Composable
+private fun TeamName(name: String, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val style = MaterialTheme.pokiType.cardTitle
+    val measurer = rowMetrics().measurer ?: rememberTextMeasurer()
+    val w = constraints.maxWidth
+    val shown = remember(name, style, w, measurer) { shortenKeepingTail(name) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= w } }
+    Text(shown, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 /** Six 32dp sprites with 4dp between them; on a narrower row the gaps give way. */
 private val SIX_WIDTH = Sprites.inline * 6 + Spacing.xs * 5
 
 /** The list's note when saved teams couldn't be read (they stay on disk untouched); the count and the pronoun agree. */
 internal fun unreadableWords(n: Int): String =
     if (n == 1) "1 team couldn't be read. It's kept as is." else "$n teams couldn't be read. They're kept as is."
+
+/** What can be done with the folder [name] of [teams] teams; deleting it keeps them. */
+internal fun folderActions(rename: String, name: String, teams: Int, onRename: (String) -> Unit, onDelete: (String) -> Unit): List<SheetAction> = listOf(
+    SheetAction(rename, Glyphs.pencil.icon) { onRename(name) },
+    SheetAction("Delete folder", Glyphs.trash.icon, if (teams == 1) "Its team stays" else "Its $teams teams stay", null, destructive = true) { onDelete(name) },
+)
 
 /** The other ways to a team, and the Pokémon the player owns. */
 internal fun moreTeamsMenu(onScan: () -> Unit, onOpenCollection: (() -> Unit)?): List<SheetAction> = listOfNotNull(

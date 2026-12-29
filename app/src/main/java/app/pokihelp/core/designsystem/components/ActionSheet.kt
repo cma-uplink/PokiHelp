@@ -93,9 +93,14 @@ internal fun menuOrder(actions: List<SheetAction>): List<SheetAction> = actions.
 @Composable
 fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = ActionSheet(title, actions, divided = false, onDismiss = onDismiss)
 
+/** The same with [about], one line on what the title names, over the rows. */
+@Composable
+fun ActionSheet(title: String, actions: List<SheetAction>, about: String?, onDismiss: () -> Unit) = ActionSheet(title, actions, divided = false, about = about, onDismiss = onDismiss)
+
 /** The same; [divided] puts a line between all rows (Pro tools). */
 @Composable
-fun ActionSheet(title: String, actions: List<SheetAction>, divided: Boolean, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+fun ActionSheet(title: String, actions: List<SheetAction>, divided: Boolean, about: String? = null, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+    about?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), divided)
 }
 
@@ -133,6 +138,24 @@ internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: (
         }
         if (a.opensList) PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
     }
+}
+
+/** One way on in a sheet that offers a few: 56dp over its divider, the [icon] in a 24dp column, the title over one caption, and a chevron. */
+@Composable
+fun SheetLinkRow(label: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) = Column(modifier.fillMaxWidth()) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 55.dp).pixelClickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(ACTION_ICON_COLUMN), contentAlignment = Alignment.Center) { icon() }
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.pokiType.cardTitle)
+            Text(detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+        }
+        PixelGlyph(Glyphs.chevronRight, tint = c.onSurfaceVariant)
+    }
+    PixelDivider()
 }
 
 /** The menu of a held row: 232dp wide, c8, 48dp rows, at most six; under the row, or above it near the bottom edge. */

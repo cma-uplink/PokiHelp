@@ -54,6 +54,7 @@ import app.pokihelp.feature.settings.FeedbackSheet
 import app.pokihelp.feature.settings.SEND_FEEDBACK
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.pokihelp.feature.settings.rememberLastCrash
 
 /** The bell's spoken label (Home's top bar). */
 const val WHATS_NEW = "What’s new"
@@ -78,7 +79,7 @@ fun WhatsNewBell(dot: Boolean, onClick: () -> Unit) = Box {
 @Composable
 fun WhatsNewHost(version: String, openIssue: (String) -> Unit, newer: Release? = null, onDismiss: () -> Unit) {
     var feedback by rememberSaveable { mutableStateOf(false) }
-    if (feedback) { FeedbackSheet(version, openIssue, onDismiss); return }
+    if (feedback) { FeedbackSheet(version, openIssue, rememberLastCrash().value?.text, onDismiss); return }
     val context = LocalContext.current
     val releases by produceState<List<Release>?>(null, context) {
         value = withContext(Dispatchers.IO) {

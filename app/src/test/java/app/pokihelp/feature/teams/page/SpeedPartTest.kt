@@ -96,7 +96,7 @@ class SpeedPartTest {
 
     @Test fun theSummaryNamesWhatIsOn() {
         assertNull(SpeedSwitches().summary())
-        assertEquals("Trick Room, Rain, your Tailwind, foe Scarf", SpeedSwitches(myTailwind = true, foeScarf = true, trickRoom = true, weather = Weather.RAIN).summary())
+        assertEquals("Trick Room, Rain, your Tailwind, foe Choice Scarf", SpeedSwitches(myTailwind = true, foeScarf = true, trickRoom = true, weather = Weather.RAIN).summary())
     }
 
     @Test fun surgeSurferDoublesInElectricTerrain() {

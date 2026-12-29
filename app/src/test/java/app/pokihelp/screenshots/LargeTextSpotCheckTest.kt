@@ -11,10 +11,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.core.data.sprites.SpriteProgress
-import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.CalcContent
@@ -26,9 +22,7 @@ import app.pokihelp.feature.dex.DexContent
 import app.pokihelp.feature.dex.DexFilters
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.previewDetailState
-import app.pokihelp.feature.settings.DataCheckState
 import app.pokihelp.feature.settings.SettingsContent
-import app.pokihelp.feature.settings.offlineStatus
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamsContent
 import app.pokihelp.feature.teams.page.NoSlotSources
@@ -49,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import app.pokihelp.feature.settings.SettingsActions
 
 /**
  * The key screens at 2× text (the largest Android offers): each must draw without a crash. The pictures go to
@@ -78,12 +73,7 @@ class LargeTextSpotCheckTest {
     @Test fun teamDamage() = team(TeamTab.DAMAGE)
     @Test fun slotEditor() = at2x("slot_editor") { SlotEditorPage(previewEditorState, 0, object : TeamEditorActions {}, previewTeamData, null, TeamPageNav(), {}, {}, {}, sources = NoSlotSources) }
     @Test fun settings() = at2x("settings") {
-        SettingsContent(
-            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", DataCheckState.Idle, UpdateState.Idle, true, "0.2.0",
-            {}, {}, {}, {}, reducedMotion = false, onReducedMotion = {}, haptics = true, onHaptics = {}, sounds = false, onSounds = {},
-            pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
-            onOpenUpdate = {},
-        )
+        SettingsContent(settingsSample, SettingsActions())
     }
 
     private fun team(tab: TeamTab) {

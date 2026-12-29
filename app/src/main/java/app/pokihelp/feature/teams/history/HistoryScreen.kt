@@ -192,6 +192,7 @@ fun HistoryContent(
             if (isNow) null else SheetAction("Compare with now", PixelIcons.compare) { onCompare(v.id, "now") },
             if (isNow) null else SheetAction("Restore", Glyphs.undo.icon, null, null) { onRestore(v, time) },
             SheetAction("Name", Glyphs.pencil.icon, null, null) { naming = v.id },
+            if (v.label != null) SheetAction("Remove name", PixelIcons.cross, null, null) { onName(v, "") } else null,
             if (state.versions.size > 2) SheetAction("Compare with another version", PixelIcons.compare, null, null) { picking = v.id } else null,
         )) { menu = null }
     }

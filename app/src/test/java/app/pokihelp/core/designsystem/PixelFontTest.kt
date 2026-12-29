@@ -43,7 +43,7 @@ class PixelFontTest {
         cp == 0x200B || cp == 0x2060 || cp == 0xFE0F || cp >= 0x1F000
 
     /** "Settings › Suggestions" stands in a note, which is always drawn in the body font. */
-    private val bodyFontOnly = setOf(0x203A to "BlockRules.kt")
+    private val bodyFontOnly = setOf(0x203A to "PokemonPicker.kt")
 
     @Test fun pixelFontCoversEveryUiCharacter() {
         val root = File("src/main/java")

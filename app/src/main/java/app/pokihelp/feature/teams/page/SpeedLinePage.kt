@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +38,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,6 +91,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -100,6 +104,22 @@ private val BAND = 16.dp
 private val TICK = 4.dp
 /** The room a name takes under its sprite on the full page. */
 private val NAME_WIDTH = 72.dp
+
+/** A tap this far from a sprite's middle (dp) still means it: half a 48dp target. */
+private const val TAP_REACH = 24f
+
+/** How far two places are apart in the direction they are furthest: squares of half that around each never overlap. */
+private fun apart(a: Offset, b: Offset) = maxOf(abs(a.x - b.x), abs(a.y - b.y))
+
+/** The side of each sprite's target in dp: 48 where the neighbours leave the room, else as far as halfway to the nearest one, never under [sprite]. */
+internal fun spotTargets(middles: List<Offset>, sprite: Float): List<Float> = middles.mapIndexed { i, m ->
+    val room = middles.filterIndexed { j, _ -> j != i }.minOfOrNull { apart(m, it) } ?: Float.MAX_VALUE
+    room.coerceIn(sprite, TAP_REACH * 2)
+}
+
+/** The sprite nearest to [tap], or null when none is within reach. */
+internal fun nearestSpot(middles: List<Offset>, tap: Offset): Int? =
+    middles.indices.minByOrNull { (middles[it] - tap).getDistanceSquared() }?.takeIf { apart(middles[it], tap) <= TAP_REACH }
 
 /** What TalkBack reads for a sprite on the full line: "Garchomp, yours, Speed 169". */
 fun speedMarkSpoken(r: SpeedRow): String = "${displayName(r.line.species)}, ${if (r.line.slot != null) "yours" else "foe"}, Speed ${r.speed}"
@@ -170,16 +190,26 @@ internal fun SpeedLineView(rows: List<SpeedRow>, trickRoom: Boolean, width: Dp, 
                 drawText(l, soft, Offset(x(speedFraction(v, lo, hi, false)).toPx() - l.size.width / 2f, top + (bottom - top - l.size.height) / 2f))
             }
         }
-        spots.forEach { s ->
+        val tops = spots.map { s -> if (s.mine) above - TICK - step * (s.lane + 1) + (size.step - size.sprite) else above + band + TICK + step * s.lane }
+        val middles = spots.mapIndexed { i, s -> Offset(x(s.fraction).value, (tops[i] + size.sprite / 2).value) }
+        val targets = remember(middles) { spotTargets(middles, size.sprite.value) }
+        val nearest by rememberUpdatedState { tap: Offset -> nearestSpot(middles, with(density) { Offset(tap.x.toDp().value, tap.y.toDp().value) })?.let { picked = spots[it].index } }
+        // Under the sprites: a tap between them picks the nearest one, so those that stand close are as easy to hit as the rest.
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { nearest(it) } })
+        spots.forEachIndexed { i, s ->
             val r = rows[s.index]
             val at = x(s.fraction)
-            val y = if (s.mine) above - TICK - step * (s.lane + 1) + (size.step - size.sprite) else above + band + TICK + step * s.lane
+            val y = tops[i]
+            val target = targets[i].dp
             Box(
-                Modifier.absoluteOffset(at - size.sprite / 2, y).size(size.sprite).semantics { contentDescription = speedMarkSpoken(r) }
+                Modifier.absoluteOffset(at - target / 2, y + (size.sprite - target) / 2).size(target).semantics { contentDescription = speedMarkSpoken(r) }
                     .pixelClickable(role = Role.Button, onClickLabel = "Explain") { picked = s.index },
+                contentAlignment = Alignment.Center,
             ) {
-                SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), size.sprite, shiny = shiny(r.line.slot), contentDescription = null, peekable = false)
-                if (picked == s.index) SpeedLineCard(rows, r, trickRoom, { onEdit(it); picked = -1 }) { picked = -1 }
+                Box(Modifier.size(size.sprite)) {
+                    SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), size.sprite, shiny = shiny(r.line.slot), contentDescription = null, peekable = false)
+                    if (picked == s.index) SpeedLineCard(rows, r, trickRoom, { onEdit(it); picked = -1 }) { picked = -1 }
+                }
             }
             if (names) Text(
                 displayName(r.line.species), Modifier.absoluteOffset(at - NAME_WIDTH / 2 + 1.dp, y + size.sprite + 1.dp).width(NAME_WIDTH - 2.dp).clearAndSetSemantics {},
@@ -288,9 +318,9 @@ internal fun SpeedLinePage(part: SpeedPart, switches: SpeedSwitches, onSwitches:
                 if (last == wide) return@LaunchedEffect
                 val half = with(density) { maxWidth.toPx() } / 2
                 val middle = (across.value + half) * (wide / last)
-                last = wide
                 withFrameNanos { } // the new width is measured, so the scroll can reach it
                 across.scrollTo((middle - half).roundToInt().coerceAtLeast(0))
+                last = wide // only now: a pinch that goes on starts again from the last place reached
             }
             Box(Modifier.horizontalScroll(across).padding(vertical = Spacing.lg)) {
                 SpeedLineView(rows, switches.trickRoom, wide, SpeedLineSize.PAGE, names = zoom >= NAMES_FROM) { onBack(); onEdit(it) }

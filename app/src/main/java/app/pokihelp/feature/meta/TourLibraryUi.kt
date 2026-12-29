@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.EventLine
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -134,7 +136,7 @@ internal fun TeamsTab(
         libraryGroups(shown).forEachIndexed { g, group ->
             stickyHeader(key = "event-${group.tournament.id}") { EventHeader(group.tournament, first = g == 0 || open) { onOpen(group.tournament.id, null) } }
             items(group.teams, key = { t -> foeKey(t) }) { t ->
-                TeamLine(t.team, data, remember(t, data) { librarySpoken(t, data) }, { onOpen(t.tournament.id, t.index) }, { chosen = foeKey(t) }, Capped)
+                TeamLine(t.team, data, remember(t, data) { librarySpoken(t, data) }, { onOpen(t.tournament.id, t.index) }, { chosen = foeKey(t) }, Capped, event = t.tournament.name)
             }
         }
         if (shown.isNotEmpty()) item(key = "credit") {
@@ -197,23 +199,14 @@ private fun RemoveMark(modifier: Modifier) = Box(
 /** One event's sticky line: its name over "21 Dec · 157 players", opening its page; opaque, as rows pass under it. */
 @Composable
 private fun EventHeader(t: Tournament, first: Boolean, onOpen: () -> Unit) = Column(Capped.background(MaterialTheme.colorScheme.background).padding(top = if (first) 0.dp else Spacing.sm)) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 47.dp).pixelClickable(role = Role.Button, onClickLabel = "Open tournament", onClick = onOpen).semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(eventLine(t), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    PixelDivider(color = MaterialTheme.colorScheme.outline)
+    EventLine(t.name, eventLine(t), onClick = onOpen, onClickLabel = "Open tournament") { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** One tournament team on a 48dp line: its place over its result, its six, and its menu. [open] is spoken where the row opens its sets in place; null where it opens a page. */
+/** One tournament team on a 48dp line: its place over its result, its six, and its menu. [open] is spoken where the row opens its sets in place; null where it opens a page.
+ * [event] is spoken with the menu where teams of several events are listed. */
 @Composable
 internal fun TeamLine(
-    team: TourTeam, data: GameData, spoken: String, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, open: Boolean? = null, divider: Boolean = true,
+    team: TourTeam, data: GameData, spoken: String, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, open: Boolean? = null, divider: Boolean = true, event: String? = null,
 ) = Column(modifier) {
     val t = MaterialTheme.pokiType
     val mons = remember(team, data) { teamSpecies(team, data) }
@@ -230,22 +223,27 @@ internal fun TeamLine(
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 // Six in one line on every phone: a narrow one draws them smaller.
-                val side = minOf(32f, (maxWidth.value - 5 * 4) / 6).toInt().dp
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), side, contentDescription = null) } }
+                val side = teamSpriteSide(maxWidth.value).dp
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), side, Modifier.testTag(TEAM_SPRITE_TAG), contentDescription = null) } }
             }
         }
-        PixelIconButton(PixelIcons.more, "More for the ${ordinal(team.placing)} place team", onMore, Modifier.drawnHeight(47.dp).pastEdge(), boxed = false)
+        PixelIconButton(PixelIcons.more, "More for the ${ordinal(team.placing)} place team" + event?.let { " of $it" }.orEmpty(), onMore, Modifier.drawnHeight(47.dp).pastEdge(), boxed = false)
     }
     if (divider) PixelDivider()
 }
 
-/** A team's menu (M4c). [onTournament] null leaves out "Open tournament": its page is already open. */
+/** The side of a team row's six sprites in [roomDp]: 32dp as drawn, less where six with 4dp between them do not fit. */
+internal fun teamSpriteSide(roomDp: Float): Int = minOf(32f, (roomDp - 5 * 4) / 6).toInt()
+
+internal const val TEAM_SPRITE_TAG = "team-sprite"
+
+/** A team's menu (M4c); its flag is the picture season goals have too. [onTournament] null leaves out "Open tournament": its page is already open. */
 @Composable
 internal fun TeamActions(title: String, onCopy: () -> Unit, onPlan: () -> Unit, onTournament: (() -> Unit)?, onDismiss: () -> Unit) = ActionSheet(
     title,
     listOfNotNull(
         SheetAction(COPY_TO_MY_TEAMS, Glyphs.copy.icon, null, onClick = onCopy),
-        SheetAction(PLAN_AGAINST, PixelIcons.teams, null, onClick = onPlan),
+        SheetAction(PLAN_AGAINST, IconMeaning.Seasons, null, onClick = onPlan),
         onTournament?.let { SheetAction("Open tournament", IconMeaning.BestSix, null, onClick = it) },
     ),
     onDismiss,

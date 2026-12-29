@@ -63,9 +63,12 @@ class LabelGroupTest {
         assertEquals(1, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/SheetHeader.kt")).count()) // the four small buttons
         assertTrue("LabelGroup(pixel = false)" in read("feature/teams/page/AbilityChooser.kt")) // wave 4: the ability chips moved there
         for (p in listOf(
-            "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/CounterScreen.kt", "feature/teams/TeamDataUi.kt",
+            "feature/calc/FieldPanel.kt", "feature/teams/CounterScreen.kt",
             "feature/tracker/TrackerSheets.kt", "feature/teams/page/MovePicker.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertTrue(p, "LabelGroup(" in read(p))
+        // The team page's chips stand in the compact row, which has one face for all; they need no group.
+        for (p in listOf("feature/teams/page/DamageTab.kt", "feature/teams/TeamDataUi.kt")) assertFalse(p, "PixelFilterChip(" in read(p))
+        assertFalse("forLabel" in read("core/designsystem/components/CompactFilterRow.kt"))
     }
 
     /** The bottom bar and the wide window's rail draw their words in the same face. */

@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -33,7 +32,6 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelSwitch
-import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -118,7 +116,7 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (help) HelpButton(LEARN_HELP, boxed = false)
             Row(
-                Modifier.weight(1f).drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).toggleable(s.on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
+                Modifier.weight(1f).heightIn(min = 48.dp).toggleable(s.on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(LEARN_HELP.title, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -127,9 +125,11 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
         }
         val line = learnLine(s) ?: return@Column
         val rest = if (s.games >= LEARN_MIN_GAMES && !s.unreadable) s.foes.drop(LEARN_NAMED) else emptyList()
+        // With an arrow the line is a target of its own, so it stands 48dp high under the switch's 48; without one it is only words and stays close.
         Row(
-            Modifier.fillMaxWidth().offset(y = (-6).dp).then(
-                if (rest.isEmpty()) Modifier.heightIn(min = 24.dp) else Modifier.drawnHeight(24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
+            Modifier.fillMaxWidth().then(
+                if (rest.isEmpty()) Modifier.offset(y = -LINE_UP).padding(bottom = 2.dp)
+                else Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
                     .pixelClickable(role = Role.Button, onClickLabel = if (all) "Show fewer" else "Show all") { all = !all },
             ),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
@@ -138,12 +138,15 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
             if (rest.isNotEmpty()) PixelGlyph(if (all) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
         }
         if (all) rest.forEach { (name, f) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(start = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().offset(y = (-2).dp).heightIn(min = 28.dp).padding(start = Spacing.xl), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f), style = t.body)
                 Text(timesText(f), style = t.numberDense, color = MaterialTheme.pokiColors.value)
             }
         }
     }
 }
+
+/** How far a line without a target of its own reaches into the empty part of the switch's row. */
+private val LINE_UP = 6.dp
 
 private fun timesText(f: Double): String = String.format(Locale.ROOT, "%.1f", f) + "×"

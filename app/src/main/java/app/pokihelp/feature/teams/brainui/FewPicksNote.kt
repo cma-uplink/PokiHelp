@@ -9,6 +9,16 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.fewPicksLine
 import app.pokihelp.ui.LocalAppContainer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
 
 /** Said before a build when the "Don't suggest" list leaves fewer than six Pokémon to pick from. */
 @Composable
@@ -20,6 +30,9 @@ internal fun FewPicksNote(data: GameData) {
     FewPicksLine(line)
 }
 
-/** The note itself: it wraps, as it says what to do. */
+/** The note itself: a tap opens the list, where blocks are lifted. */
 @Composable
-internal fun FewPicksLine(line: String) = ReasonLine(Reason("few-picks", line), oneLine = false)
+internal fun FewPicksLine(line: String, onOpen: () -> Unit = LocalDontSuggest.current?.openList ?: {}) =
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open the $DONT_SUGGEST list", onClick = onOpen), contentAlignment = Alignment.CenterStart) {
+        ReasonLine(Reason("few-picks", line), oneLine = false)
+    }

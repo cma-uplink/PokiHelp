@@ -53,10 +53,10 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
-import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.wider
@@ -122,7 +122,7 @@ internal fun speedPairsText(rows: List<SpeedRow>, trickRoom: Boolean): String =
     if (rows.any { it.line.slot == null }) firstPairs(rows, trickRoom).let { (wins, pairs) -> "You move first in $wins of $pairs pairs" } else "${rows.size} of yours by Speed"
 
 internal const val ORDER_TITLE = "Move order in your team"
-internal const val ORDER_KEPT = "Both sets have kept moves, so neither is changed."
+internal const val ORDER_KEPT = "No small change settles it without a cost."
 private const val ORDER_HELP =
     "The same Speed is a coin flip every turn. It shows only when one of them has to move first: it sets something up for the other, or starts a " +
         "combo with it. Apply moves the fewest Stat Points and keeps what the set outspeeds, survives and KOs, or says what you give up."
@@ -167,17 +167,17 @@ internal fun speedHelp(foesNote: String): HelpTopic = HelpTopic(
     ),
 )
 
-/** T8a: what is on for yours, for the foes and on the field; every switch changes the line behind the sheet at once. */
+/** T8a: what is on for yours, for the foes and on the field; every switch changes the line behind the sheet at once. Clear goes back to what turn 1 sets. */
 @Composable
 private fun SpeedConditionsSheet(s: SpeedSwitches, turn: TurnOne, foesNote: String, onChange: (SpeedSwitches) -> Unit, against: @Composable () -> Unit, onDismiss: () -> Unit) =
-    PixelBottomSheet(onDismiss, title = "Conditions", titleAction = { SheetClearAction("Clear", { onChange(SpeedSwitches(weather = Weather.NONE, terrain = Terrain.NONE)) }) }) {
+    PixelBottomSheet(onDismiss, title = "Conditions", titleAction = { TextLink("Clear", { onChange(SpeedSwitches()) }, Modifier.padding(horizontal = 12.dp), spoken = "Clear the conditions") }) {
         SpeedConditions(s, turn, foesNote, onChange, against)
     }
 
 /** The sheet's content. Below the switches: who the foes are, what turn 1 sets, and how to read the tab. */
 @Composable
 internal fun SpeedConditions(s: SpeedSwitches, turn: TurnOne, foesNote: String, onChange: (SpeedSwitches) -> Unit, against: @Composable () -> Unit) = Column(
-    Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+    Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg),
 ) {
     val weather = s.weatherIn(turn)
     val terrain = s.terrainIn(turn)
@@ -227,7 +227,7 @@ private fun SwitchPairs(all: List<OneSwitch>) = Column {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
             pair.forEach { one ->
                 Row(
-                    Modifier.weight(1f).drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics { contentDescription = one.spoken }
+                    Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = one.spoken }
                         .toggleable(one.on, role = Role.Switch, onValueChange = one.onChange),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -251,7 +251,7 @@ private fun SpeedRowView(r: SpeedRow, onOpen: (() -> Unit)?, open: Boolean = fal
     val species = r.line.species
     val words = speedRowSpoken(r)
     Row(
-        Modifier.fillMaxWidth().drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (onOpen != null) 48.dp else 44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
             .clearAndSetSemantics {
                 contentDescription = words
                 if (onOpen != null) { role = Role.Button; stateDescription = if (open) "Open" else "Closed"; onClick(if (open) "Close" else "Show its stats") { onOpen(); true } }

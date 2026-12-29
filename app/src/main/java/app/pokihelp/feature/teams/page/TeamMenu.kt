@@ -36,7 +36,7 @@ internal fun teamMenu(canRedo: Boolean, canImprove: Boolean = false, onPick: (Te
         SheetAction(label, glyph.icon, null, null, destructive = destructive) { onPick(pick) }
     return listOfNotNull(
         if (canRedo) row("Redo", Glyphs.redo, TeamMenuPick.REDO) else null,
-        if (canImprove) SheetAction(IMPROVE_TITLE, PixelIcons.star) { onPick(TeamMenuPick.IMPROVE) } else null,
+        if (canImprove) SheetAction(IMPROVE_TITLE, PixelIcons.starFilled) { onPick(TeamMenuPick.IMPROVE) } else null,
         row("Rename", Glyphs.pencil, TeamMenuPick.RENAME),
         row("Share", Glyphs.external, TeamMenuPick.SHARE),
         row("Notes", Glyphs.note, TeamMenuPick.NOTES),
@@ -75,7 +75,7 @@ internal fun TeamMenuSheet(title: String, menu: (onTools: () -> Unit) -> List<Sh
     PixelBottomSheet(onDismiss, title = if (inTools) "Tools" else title, onBack = if (inTools) ({ inTools = false }) else null) {
         BackHandler(enabled = inTools) { inTools = false }
         // The rows close the sheet themselves, all but Tools.
-        ActionRows(if (inTools) tools else menu { inTools = true }, {}, Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl))
+        ActionRows(if (inTools) tools else menu { inTools = true }, {}, Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg))
     }
 }
 

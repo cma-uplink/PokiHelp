@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
@@ -72,13 +74,13 @@ internal fun TierRow(
     val rows = tier.rows.chunked(cols)
     val folded = rows.size > lines
     Column {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             GradeTile(tier.name, tierTone(tier.name), GradeSize.Small, Modifier.clearAndSetSemantics { heading(); contentDescription = "${tier.name} tier, ${tierRanks(tier.name).lowercase()}" })
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (if (folded) rows.take(lines) else rows).forEach { line ->
                     Row {
                         line.forEachIndexed { i, r ->
-                            // The gap belongs to the tile before it, so the touch targets meet.
+                            // The gap belongs to the tile before it, so the touch targets meet, 48dp wide each; the last one of a line reaches into the margin.
                             TierTile(r, data, megaTypes, names, fontScale, last = i == cols - 1) { onOpen(r.id) }
                         }
                     }
@@ -100,9 +102,12 @@ internal fun TierRow(
 private fun TierTile(row: UsageRow, data: GameData, megaTypes: Map<String, List<String>>, names: Boolean, fontScale: Float, last: Boolean, onClick: () -> Unit) {
     val item = mainItem(row.mon, data)
     val cell = if (names) TIER_NAME_CELL * fontScale else TIER_CELL
-    val gap = if (last) 0f else if (names) TIER_NAME_GAP else TIER_GAP
+    val gap = if (names) TIER_NAME_GAP else TIER_GAP
     Box(
-        Modifier.width((cell + gap).dp).pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
+        (if (last) Modifier.layout { m, _ ->
+            val p = m.measure(Constraints())
+            layout(cell.dp.roundToPx(), p.height) { p.placeRelative(0, 0) }
+        } else Modifier).width((cell + gap).dp).pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
             .clearAndSetSemantics { contentDescription = tileSpoken(row, data) },
     ) {
         Column(Modifier.width(cell.dp).heightIn(min = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {

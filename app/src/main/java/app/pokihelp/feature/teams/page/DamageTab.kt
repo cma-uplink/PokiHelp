@@ -47,6 +47,7 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
@@ -65,6 +66,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -247,8 +249,9 @@ private fun FoeRow(foes: List<Foe>, picked: String?, onPick: (String) -> Unit, o
                 .clearAndSetSemantics { contentDescription = if (rest > 0) "$rest more foes and any other Pokémon" else "Any other Pokémon"; role = Role.Button; onClick { onMore(); true } },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(PICK_TILE).pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.raisedFill, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
-                if (rest > 0) Text("+$rest", Modifier.padding(bottom = 3.dp), style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false) else PixelIcon(PixelIcons.plus, null)
+            PixelSurface(Modifier.size(PICK_TILE), PixelShapes.c2, MaterialTheme.pokiColors.raisedFill, MaterialTheme.colorScheme.onSurface, depth = SlabDepth.Raised) {
+                val middle = Modifier.align(Alignment.Center).padding(bottom = 3.dp) // over the slab's edge
+                if (rest > 0) Text("+$rest", middle, style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false) else PixelIcon(PixelIcons.plus, null, middle)
             }
         }
     }
@@ -279,7 +282,7 @@ internal fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoke
 @Composable
 private fun FoeListSheet(data: GameData, foes: List<Foe>, picked: String?, onPick: (String) -> Unit, onAny: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Against") {
     val lines = remember(data, foes) { foes.map { foeSetLine(data, it) } }
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
         item(key = "any") { NameCaptionRow("Any other Pokémon", null, onAny, leading = { Box(Modifier.size(PICK_TILE), contentAlignment = Alignment.Center) { PixelIcon(PixelIcons.plus, null) } }, arrow = true) }
         itemsIndexed(foes, key = { _, f -> f.key }) { i, f ->
             NameCaptionRow(

@@ -51,7 +51,7 @@ class TeamHistoryBoardsTest(look: String) : BoardTest(look) {
         val v4 = v3.toMutableList().also { it[4] = r[4] }
         val v5 = v4.toMutableList().also {
             it[0] = r[0].copy(nature = Nature.BOLD, item = "sitrusberry").with("protect" to "wideguard")
-            it[5] = it[5].copy(item = "safetygoggles").with("knockoff" to "darkestlariat")
+            it[5] = it[5].copy(item = "safetygoggles").with("closecombat" to "darkestlariat")
             it[1] = r[1].copy(item = "leftovers")
         }
         val v6 = v5.toMutableList().also { it[3] = garchomp.copy(item = "choicescarf", nature = Nature.JOLLY) }

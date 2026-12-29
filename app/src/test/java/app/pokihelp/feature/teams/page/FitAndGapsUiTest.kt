@@ -79,7 +79,7 @@ class FitAndGapsUiTest {
         val cover = listOf(CoverNeed("weak:Dragon", "Dragon", type = "Dragon"), CoverNeed("fakeout", "Fake Out"), CoverNeed("threat:incineroar", "Incineroar"))
         assertEquals("Your next Pokémon should cover: Dragon, Fake Out, Incineroar", coverSpoken(cover))
         // Sprites are runtime-loaded, decorative: the line names the Pokémon.
-        assertTrue(sheet.contains("SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)"))
+        assertTrue(sheet.contains("SpriteSlot(form.spriteId, form.types.first(), size, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)"))
     }
 
     @Test fun theSheetReadsItsState() {

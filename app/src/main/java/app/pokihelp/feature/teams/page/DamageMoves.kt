@@ -70,7 +70,7 @@ internal fun MoveSection(from: Species, to: Species, lines: List<DamageLine>, on
     var notes by remember { mutableStateOf<DamageLine?>(null) }
     val names = displayName(from) to displayName(to)
     Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.sm).height(32.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).clearAndSetSemantics { contentDescription = "${names.first} attacks ${names.second}"; heading() },
+        Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xs).height(24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).clearAndSetSemantics { contentDescription = "${names.first} attacks ${names.second}"; heading() },
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(names.first.uppercase(), Modifier.weight(1f, fill = false), style = t.eyebrow, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -136,7 +136,7 @@ private fun hurtText(l: DamageLine): String? = l.hurt?.let { "At ${l.hurtHp}% HP
 /** The rest about one attack: its KO chance, effectiveness, priority, accuracy and any catch, and every item, ability or field that changed the number. */
 @Composable
 private fun MoveNotesSheet(l: DamageLine, onOpen: (CalcInputs) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = l.hit.move.name) {
-    Column(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         (rowNotes(l) + listOfNotNull(SPREAD_NOTE.takeIf { l.spread }, itemNote(l), hurtText(l))).forEach { Text(it, style = MaterialTheme.pokiType.body) }
         l.calc?.let { calc -> PixelButton("Open in Calc", { onDismiss(); onOpen(calc) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), PixelButtonStyle.Secondary, icon = PixelIcons.calc) }
     }

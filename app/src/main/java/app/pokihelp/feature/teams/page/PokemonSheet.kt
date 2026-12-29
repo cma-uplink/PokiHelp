@@ -119,6 +119,7 @@ internal fun SlotEditorPage(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
     doubles: Boolean = true, brain: TeamBrain? = null, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
+    incoming: String? = null, // a move to put in: the page opens on the choice of its place
     sources: SlotSources = AppSlotSources, start: SlotStart = SlotStart(),
 ) {
     TakeWholeWindow()
@@ -128,7 +129,7 @@ internal fun SlotEditorPage(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
     ) {
-        SlotEditorContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, doubles, brain, mostUsedOf, sources, start, messages)
+        SlotEditorContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, doubles, brain, mostUsedOf, sources, if (incoming != null) start.copy(replace = incoming) else start, messages, incoming)
         PixelSnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -167,7 +168,7 @@ internal fun lockedLine(moveName: String): String = "$moveName is locked. Unlock
 private fun SlotEditorContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField?, canUndo: Boolean,
-    doubles: Boolean, brain: TeamBrain?, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>?, sources: SlotSources, start: SlotStart, messages: SnackbarHostState,
+    doubles: Boolean, brain: TeamBrain?, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>?, sources: SlotSources, start: SlotStart, messages: SnackbarHostState, incoming: String?,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -435,7 +436,13 @@ private fun SlotEditorContent(
             Picker.MEGA -> WhichMegaDialog(data, view, pickItem, close)
             null -> {}
         }
-        replacement?.let { id -> ReplaceMoveDialog(data, slot, id, { at -> actions.onMove(index, at, id); replacement = null }) { replacement = null } }
+        // A move sent here from another page asks for its place at once: free ones too, and a locked move is unlocked first, never pushed out.
+        replacement?.let { id ->
+            ReplaceMoveDialog(
+                data, slot, id, { at -> actions.onMove(index, at, id); replacement = null },
+                onUnlock = if (id == incoming) ({ at -> actions.onKeep(index, at, false) }) else null,
+            ) { replacement = null }
+        }
         fit?.Preview(data, brain, slots) { p -> saying(fitLine(p.result, p.team[index])) { actions.onApplySlot(index, p.result.slot) } }
         moving?.let { m ->
             ItemMoveDialog(

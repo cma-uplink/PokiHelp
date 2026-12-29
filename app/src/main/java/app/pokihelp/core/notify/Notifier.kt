@@ -29,7 +29,9 @@ enum class NotifyKind(val channelId: String, val title: String, val notification
 }
 
 /** The running download has an id of its own: the "is available" alert is not replaced by it. */
-private const val DOWNLOAD_ID = 7110
+internal const val DOWNLOAD_ID = 7110
+/** The offline pictures' download, beside an app update that may run at the same time. */
+internal const val PICTURES_ID = 7111
 
 /** One notification id per saved team, so two teams' alerts never replace each other. */
 fun teamNotificationId(teamId: String): Int = 710_400 + (teamId.hashCode() and 0xFFFF)
@@ -88,9 +90,9 @@ object Notifier {
     }
 
     /** The hidden update download: silent, with its bar while it runs; null takes it away. */
-    fun postDownload(context: Context, note: DownloadNote?, tap: PendingIntent) {
+    fun postDownload(context: Context, note: DownloadNote?, tap: PendingIntent, id: Int = DOWNLOAD_ID) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (note == null) { nm.cancel(DOWNLOAD_ID); return }
+        if (note == null) { nm.cancel(id); return }
         if (!canNotify(context)) return
         ensureChannels(context)
         val b = NotificationCompat.Builder(context, NotifyKind.UPDATE.channelId)
@@ -102,7 +104,7 @@ object Notifier {
             .setOngoing(note.running)
             .setAutoCancel(!note.running)
         if (note.running) b.setProgress(100, note.percent ?: 0, note.percent == null)
-        try { nm.notify(DOWNLOAD_ID, b.build()) } catch (e: SecurityException) { } // permission withdrawn between the check and here
+        try { nm.notify(id, b.build()) } catch (e: SecurityException) { } // permission withdrawn between the check and here
     }
 
     /** At app start: a download that was running when the app was closed is over, so its notification goes. One that says how it ended stays. */

@@ -13,6 +13,7 @@ import app.pokihelp.feature.prep.setsVerdict
 import app.pokihelp.feature.prep.verdictCounts
 import app.pokihelp.feature.prep.threatFoeSets
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,7 +58,13 @@ class FoeSetsRowsTest {
 
     @Test fun theSpokenRowSaysIt() {
         val row = FoeSetsFixture.threats.rows.first { it.sets != null }
-        assertTrue(threatSpoken(row).contains(row.sets!!.substringBefore(" · ")))
+        assertTrue(threatSpoken(row, FoeSetsFixture.foes).contains(row.sets!!.substringBefore(" · ")))
+        // Live data knows places only: the row and TalkBack count the sets and give no share.
+        val live = FoeSetsFixture.foes.copy(usage = FoeSetsFixture.usage.copy(rankOnly = true))
+        assertNull(sharesText(row, live))
+        val spoken = threatSpoken(row, live)
+        assertFalse(spoken, "% of" in spoken)
+        assertTrue(spoken, setCountText(row.setCount!!) in spoken)
     }
 
     @Test fun vsMetaSaysWhichItemTurnsTheResult() {

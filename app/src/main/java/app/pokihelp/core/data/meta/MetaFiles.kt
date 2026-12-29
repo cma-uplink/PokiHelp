@@ -97,7 +97,7 @@ const val META_SCHEMA = 1
 const val SAMPLE_LABEL = "Sample"
 
 /** Hosts a downloaded file may link to (and their subdomains). */
-private val LINK_HOSTS = listOf("smogon.com", "limitlesstcg.com", "pokemonshowdown.com")
+private val LINK_HOSTS = listOf("smogon.com", "limitlesstcg.com", "pokemonshowdown.com", "championsbattledata.com")
 
 /** [url] when it is https on an allowed host; null otherwise (a bad or hijacked file must not open intent: or phishing links). */
 fun safeLink(url: String?): String? {

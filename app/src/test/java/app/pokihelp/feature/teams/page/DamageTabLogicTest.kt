@@ -77,7 +77,7 @@ class DamageTabLogicTest {
         assertEquals("spread ×0.75", rowNote(line(2, 2, spread = true)))
         assertEquals("", rowNote(line(2, 2)))
         // Knock Off names its bonus only while the target holds an item it can lose.
-        val knock = slot("incineroar", "intimidate", Nature.ADAMANT, fast, "knockoff")
+        val knock = slot("krookodile", "intimidate", Nature.ADAMANT, fast, "knockoff")
         assertEquals("item ×1.5", rowNote(part(knock, sneasler).duel!!.deals.single()))
         assertEquals("", rowNote(part(knock, garchomp).duel!!.deals.single()))
         // Five of a weak attack are not surely enough; five of 24.8% and up are.

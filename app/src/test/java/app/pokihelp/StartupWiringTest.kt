@@ -51,6 +51,6 @@ class StartupWiringTest {
     @Test fun theUpdateDialogWaitsForTheCrashPopUp() {
         val ui = file("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt")
         assertTrue(ui.contains("dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice)"))
-        assertTrue(ui.contains("CrashNoticeHost(openIssue) { crashNotice = it }"))
+        assertTrue(ui.contains("CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }"))
     }
 }
