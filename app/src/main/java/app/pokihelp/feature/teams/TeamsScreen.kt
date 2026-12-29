@@ -1,120 +1,138 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.ui.openBesideMark
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import app.pokihelp.core.designsystem.components.EMPTY_SLOT_NAME
-import app.pokihelp.core.designsystem.components.appIconVector
-import androidx.compose.runtime.CompositionLocalProvider
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.LocalNarrowWindow
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.rememberItemMotion
-import app.pokihelp.feature.collection.COLLECTION_READY
-import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
-
-
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
 import android.content.ClipData
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import app.pokihelp.core.designsystem.components.ScrollToTopOn
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.WidthClass
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import androidx.compose.runtime.mutableLongStateOf
-import app.pokihelp.feature.teams.brainui.GradeSquare
-import app.pokihelp.feature.teams.brainui.GradeView
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.EMPTY_SLOT_NAME
+import app.pokihelp.core.designsystem.components.EmptySlot
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.GradeSize
+import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.MoreInTopBar
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.TeamCard
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusText
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.core.designsystem.components.cardSlots
+import app.pokihelp.core.designsystem.components.drawnSize
+import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.components.statusName
+import app.pokihelp.core.designsystem.components.wider
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberItemMotion
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
+import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.share.NEEDS_A_POKEMON
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
-import app.pokihelp.feature.teams.share.teamCodeToCopy
 import app.pokihelp.feature.teams.share.startTeamScan
+import app.pokihelp.feature.teams.share.teamCodeToCopy
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalOpenBeside
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
+
+
 
 /**
- * What a TeamCard needs: empty slots show as "+" tiles. UI wave B18: [grade] for the tile (null: not worked out, or no Pokémon),
- * [lines] the line under the name, longest wording first ([teamCardLines]).
+ * What a team's row needs: [grade] for the tile (null: not worked out, or no Pokémon), [warning] the word at the end of the name, and
+ * [lines] the format and the last change, longest wording first ([teamCardLines]); the list speaks them.
  */
 data class TeamListItem(
     val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null,
-    val grade: GradeView? = null, val lines: List<String> = emptyList(),
+    val grade: GradeView? = null, val lines: List<String> = emptyList(), val warning: ListWarning? = null,
 )
 
 fun teamListItems(
-    teams: List<Team>, data: GameData, grades: Map<String, GradeView> = emptyMap(), lines: (Team) -> List<String> = { emptyList() },
+    teams: List<Team>, data: GameData, grades: Map<String, GradeView> = emptyMap(), warnings: Map<String, ListWarning> = emptyMap(), lines: (Team) -> List<String> = { emptyList() },
 ): List<TeamListItem> = teams.map { t ->
     TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
         s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name, s.shiny) } ?: TeamMember(null, "normal", EMPTY_SLOT_NAME)
-    }, t.folder, grades[t.id], lines(t))
+    }, t.folder, grades[t.id], lines(t), warnings[t.id])
 }
-
-/** The top button's words (UI wave B18): "Best 6" was also the name of the team it saves, so the button says what it does. */
-const val AUTO_BUILD = "Auto-build (Best 6)"
 
 @Composable
 fun TeamsScreen(
@@ -124,8 +142,8 @@ fun TeamsScreen(
     onOpenRoute: ((String) -> Unit)? = null, // wave 2: the long press's battle tools (Battle plan, Meta check, Compare teams)
 ) {
     val container = LocalAppContainer.current
-    val grid = rememberLazyGridState()
-    ScrollToTopOn(scrollToTop, grid)
+    val listState = rememberLazyListState()
+    ScrollToTopOn(scrollToTop, listState)
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory {
@@ -133,7 +151,7 @@ fun TeamsScreen(
         },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
-    val grades by vm.grades.collectAsStateWithLifecycle()
+    val glances by vm.glances.collectAsStateWithLifecycle()
     val edited by vm.edited.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // "edited 2 h ago" moves on by itself: the clock is read again each minute while the list shows.
@@ -176,14 +194,14 @@ fun TeamsScreen(
     val formatWord = format?.let { if (it == BattleFormat.DOUBLES) "Doubles" else "Singles" }
     val regulation = data.regulation.removePrefix("Reg ").ifBlank { null }
     TeamsContent(
-        items = remember(list, data, grades, edited, formatWord, now) {
-            teamListItems(list, data, grades) { t -> teamCardLines(formatWord, regulation, edited[t.id], now) }
+        items = remember(list, data, glances, edited, formatWord, now) {
+            teamListItems(list, data, glances.mapValues { it.value.grade }, glances.mapNotNull { (id, g) -> g.warning?.let { id to it } }.toMap()) { t -> teamCardLines(formatWord, regulation, edited[t.id], now) }
         },
         unreadable = s.unreadable,
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
-                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, or a team code, then tap Paste team", ResultKind.Failure)
+                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, or a team code, then tap Paste", ResultKind.Failure)
             }
         },
         // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
@@ -202,7 +220,7 @@ fun TeamsScreen(
             vm.deleteFolder(f) { ids ->
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showResult("Deleted folder $f. Its teams are in No folder.", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val r = snackbar.showResult("Deleted folder $f. Its teams stay.", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
                     if (r == SnackbarResult.ActionPerformed) vm.undoDeleteFolder(f, ids)
                 }
             }
@@ -211,17 +229,26 @@ fun TeamsScreen(
         onRestore = backup.restore,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
-        grid = grid,
+        listState = listState,
         battleActions = { id ->
             onOpenRoute?.let { open -> app.pokihelp.feature.teams.page.battleActions(id, { open(Routes.planner(id)) }, { open(Routes.metaCheck(id)) }, open) }.orEmpty()
         },
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
-        MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
+        MoveToFolderSheet(team.folder, folderCounts(list.map { it.folder }), { folder ->
+            moving = null
+            vm.moveToFolder(team.id, folder) { from, to ->
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showResult(movedWords(team.name.ifBlank { "the team" }, from, to), ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) vm.undoMove(team.id, from, to)
+                }
+            }
+        }, { moving = null })
     }
-    renamingFolder?.let { f -> FolderNameSheet(f, { vm.renameFolder(f, it); renamingFolder = null }, { renamingFolder = null }) }
+    renamingFolder?.let { f -> FolderNameDialog(f, { vm.renameFolder(f, it); renamingFolder = null }, { renamingFolder = null }) }
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
-        RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
+        RenameDialog(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
     // The owner (2026-12-26): Share from the long press, the same choices as the team page's Share.
     sharing?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
@@ -276,110 +303,155 @@ fun TeamsContent(
     onScan: () -> Unit = {},
     onOpenCollection: (() -> Unit)? = null,
     onOpenBestSix: (() -> Unit)? = null,
-    grid: LazyGridState = rememberLazyGridState(),
+    listState: LazyListState = rememberLazyListState(),
     onShare: (String) -> Unit = {},
     onSharePicture: (String) -> Unit = {},
-    battleActions: (teamId: String) -> List<SheetAction> = { emptyList() }, // wave 2: after Share on the long press
+    battleActions: (teamId: String) -> List<SheetAction> = { emptyList() }, // Battle plan, Meta check and Compare teams
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf(false) }
-    // One row at every size: the primary action, one more, and the rest behind one menu. With no team yet that one is Paste
-    // (the empty state talks about it) and Best 6 leads the menu; after that it is Best 6.
-    val none = items.isEmpty()
-    val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none }, onScan, onOpenCollection, onBackup, onRestore)
-    val actions: @Composable () -> Unit = {
-        // Equal halves with one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
-        Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelButton("New team", onNew, Modifier.weight(1f).heightIn(min = 48.dp), icon = PixelIcons.plus, shorter = listOf("New"))
-            // Wave 3 item 14: the empty state talks about pasting, so Paste is always beside New team there.
-            if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-            else onOpenBestSix?.let { best ->
-                PixelButton(
-                    AUTO_BUILD, best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix),
-                    shorter = listOf("Auto-build", "Best 6"), spokenText = "Auto-build the best 6",
-                )
-            }
-        }
-    }
-    // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
-    MoreInTopBar(MoreAction("More: " + menu.joinToString { it.label }) { more = true }) // the header's More; the same sheet opens
-    if (more) ActionSheet("More", menu) { more = false }
+    var backup by rememberSaveable { mutableStateOf(false) }
+    val folders = remember(items) { folderCounts(items.map { it.folder }) }
+    val folder = chosen?.takeIf { it in folders } // a folder that emptied lets go of the list
+    val backupActions = backupSheetActions(onBackup, onRestore)
+    // Sheets are hosted here, outside the list, so an open one adds nothing to it.
+    if (backupActions.isNotEmpty()) MoreInTopBar(MoreAction("More: " + backupActions.joinToString { it.label }) { backup = true }) // the bar's "⋯"
+    if (backup) ActionSheet("Back up and restore", backupActions) { backup = false }
+    if (more) ActionSheet("More", moreTeamsMenu(onScan, onOpenCollection)) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
-        // UI wave B18: Duplicate, Share and Delete (with Undo) lead the long press; Rename and Move stay (Share replaced Export, 2026-12-26).
-        ActionSheet(t.name, listOf(
-            SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
-            SheetAction("Share picture", ShareIcons.image, "The team card in ${AppIdentity.APP_NAME}'s style") { onSharePicture(t.id) },
-            SheetAction("Share", ShareIcons.share, "Text, team code or QR code") { onShare(t.id) },
-        ) + battleActions(t.id) + listOf(
-            SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
-            SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
-            SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },
-        )) { teamOptions = null }
+        ActionSheet(t.name, teamRowMenu(t.id, onSharePicture, onShare, onRename, onDuplicate, onMove, battleActions(t.id), onDelete)) { teamOptions = null }
     }
     folderOptions?.let { f ->
-        ActionSheet("Folder $f", listOf(
-            SheetAction("Rename folder", ShareIcons.rename) { onRenameFolder(f) },
-            SheetAction("Delete folder", PixelIcons.cross, "Its teams move to No folder. You can undo it right after.", null, destructive = true) { onDeleteFolder(f) },
+        ActionSheet(f, listOf(
+            SheetAction("Rename", Glyphs.pencil.icon) { onRenameFolder(f) },
+            SheetAction("Delete folder", Glyphs.trash.icon, (folders[f] ?: 0).let { if (it == 1) "Its team stays" else "Its $it teams stay" }, null, destructive = true) { onDeleteFolder(f) },
         )) { folderOptions = null }
     }
-    // Icon + words: some saved teams were written by another app version; they stay on disk untouched.
+    val actions: @Composable () -> Unit = { TeamsActions(onNew, onImport, onOpenBestSix) { more = true } }
     val unreadableNote: @Composable () -> Unit = {
-        if (unreadable > 0) NoteRow(unreadableWords(unreadable), tone = StatusTone.WARN)
+        if (unreadable > 0) Row(
+            Modifier.fillMaxWidth().padding(top = Spacing.xs).heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PixelGlyph(Glyphs.watch, tint = statusInk(StatusTone.WARN))
+            Text(unreadableWords(unreadable), Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        }
     }
+    val side = screenPadding()
     if (items.isEmpty()) {
-        Column(modifier.fillMaxSize().padding(screenPadding())) {
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = side, end = side, top = Spacing.xs, bottom = Spacing.lg)) {
+            EmptyState(BittoPose.NoTeams, null, "Build a team of six, or paste one from Showdown, and see its weak spots.", Modifier.padding(vertical = Spacing.sm))
+            actions()
             unreadableNote()
-            EmptyState(BittoPose.NoTeams, "No teams yet", "Build a team of six, or paste one from Showdown, and see its weak spots.", action = actions)
         }
         return
     }
-    val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    // Item 13: a deleted, restored or moved team (and its folder heading) steps into its new place instead of jumping.
+    val shown = remember(items, folder) { if (folder == null) items else items.filter { it.folder == folder } }
+    // Item 13: a deleted, restored or moved team steps into its new place instead of jumping.
     val motion = rememberItemMotion()
-    LazyVerticalGrid(
-        GridCells.Fixed(perRow), modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(screenPadding()),
-        horizontalArrangement = Arrangement.spacedBy(Rhythm.block), // each item brings its own space above it
-    ) {
-        if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(bottom = Rhythm.block)) { unreadableNote() } }
-        item(span = { GridItemSpan(maxLineSpan) }) { actions() }
-        // Once a folder exists its heading names each group, so "My teams" never stands over nothing.
-        val groups = groupByFolder(items) { it.folder }
-        val foldered = groups.any { it.folder != null }
-        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") { Box(Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut)) {
-            if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Spacing.sm)) // no 24dp band under New team (owner rule)
-        } }
-        itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
-            // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
-            TeamCard(
-                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block).openBesideMark(t.id), onClick = { onOpen(t.id) },
-                onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
-                leading = t.grade?.let { g -> { GradeSquare(g) } }, subtitle = t.lines, leadingSpoken = t.grade?.spoken,
-            ) {
-                // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
-                PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
+    LazyColumn(modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = side, end = side, top = Spacing.xs, bottom = Spacing.lg)) {
+        item(key = "actions") {
+            actions()
+            unreadableNote()
+            if (folders.isNotEmpty()) CompactFilterRow(
+                null, folders.map { (name, count) ->
+                    FilterOption("$name $count", name == folder, { chosen = name.takeIf { it != folder } }, spoken = "$name, ${if (count == 1) "1 team" else "$count teams"}", holdLabel = "Folder options") { folderOptions = name }
+                }, Modifier.padding(top = if (unreadable > 0) 0.dp else Spacing.xs), single = true, title = "Folders",
+            )
+        }
+        itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
+            Column(Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut)) {
+                if (i > 0) PixelDivider()
+                TeamRow(t, { onOpen(t.id) }) { teamOptions = t.id }
             }
-        } }
+        }
     }
 }
 
-/** The action row's widest: past this the primary button would be a banner on tablets. */
-private val ACTIONS_MAX = 420.dp
+/**
+ * New team, Paste, Best 6 and the menu on one line. Large text gives New team its own line over the other three. New team is plain
+ * while a team is open beside the list: that page has the screen's one gold button.
+ */
+@Composable
+private fun TeamsActions(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: (() -> Unit)?, onMore: () -> Unit) {
+    val style = if (LocalOpenBeside.current != null) PixelButtonStyle.Secondary else PixelButtonStyle.Primary
+    val tall = isLargeText()
+    @Composable
+    fun Others(m: Modifier) {
+        PixelButton("Paste", onPaste, m, PixelButtonStyle.Secondary, spokenText = "Paste team", pad = 10.dp)
+        if (onBestSix != null) PixelButton("Best 6", onBestSix, m, PixelButtonStyle.Secondary, spokenText = "Build the best 6", pad = 10.dp)
+        PixelButton("More", onMore, m, PixelButtonStyle.Secondary, spokenText = "More ways to add a team", pad = 10.dp, opensList = true)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (tall) PixelButton("New team", onNew, Modifier.fillMaxWidth(), style, PixelIcons.plus, pad = 8.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (!tall) PixelButton("New team", onNew, Modifier.weight(1f), style, PixelIcons.plus, shorter = listOf("New"), pad = 8.dp)
+            Others(if (tall) Modifier.weight(1f) else Modifier)
+        }
+    }
+}
 
-/** What the Teams tab keeps behind its More button, most used first; null leaves an action out. */
+/** One team: the grade (or how many are chosen), the name with its warning word, the six, and "⋯". Holding the row opens the same menu. */
+@Composable
+private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) {
+    val open = LocalOpenBeside.current == t.id
+    val filled = t.members.count { it.spriteId != null || it.name != EMPTY_SLOT_NAME }
+    val spoken = listOfNotNull(
+        t.name, t.grade?.spoken ?: "$filled of $TEAM_SIZE chosen".takeIf { filled < TEAM_SIZE }, t.warning?.let { "${statusName(it.tone)}: ${it.text}" },
+        t.lines.firstOrNull(), t.members.filter { it.name != EMPTY_SLOT_NAME }.joinToString { it.name }.ifEmpty { null },
+    ).joinToString(", ")
+    val row = Modifier.longPressAction("Options", onOptions).pixelClickable(role = Role.Button, onClick = onOpen)
+        .semantics(mergeDescendants = true) { contentDescription = spoken; if (open) selected = true }
+    Row(
+        if (open) Modifier.wider(Spacing.sm).background(MaterialTheme.colorScheme.surfaceContainer).then(row).padding(horizontal = Spacing.sm) else row,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            GradeTile(t.grade?.square ?: if (filled == 0) "0/$TEAM_SIZE" else "$filled/$TEAM_SIZE", t.grade?.tone ?: StatusTone.NEUTRAL, GradeSize.Small)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    t.warning?.let { StatusText(it.text, it.tone) }
+                }
+                Row(Modifier.widthIn(max = SIX_WIDTH).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    cardSlots(t.members).forEach { m ->
+                        if (m != null) SpriteSlot(m.spriteId, m.primaryType, Sprites.inline, shiny = m.shiny, contentDescription = null, peekable = false)
+                        else EmptySlot(Sprites.inline, plus = false, quiet = true)
+                    }
+                }
+            }
+        }
+        // The 48dp target reaches into the page's edge and the gap before it.
+        PixelIconButton(PixelIcons.more, "Options for ${t.name}", onOptions, Modifier.drawnSize(24.dp, 48.dp), boxed = false)
+    }
+}
+
+/** Six 32dp sprites with 4dp between them; on a narrower row the gaps give way. */
+private val SIX_WIDTH = Sprites.inline * 6 + Spacing.xs * 5
+
 /** The list's note when saved teams couldn't be read (they stay on disk untouched); the count and the pronoun agree. */
 internal fun unreadableWords(n: Int): String =
     if (n == 1) "1 team couldn't be read. It's kept as is." else "$n teams couldn't be read. They're kept as is."
 
-internal fun teamsMenu(
-    onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
-): List<SheetAction> = listOfNotNull(
-    onBestSix?.let { SheetAction(AUTO_BUILD, IconMeaning.BestSix, "The strongest six for you", it) },
-    onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text or a team code", it) },
-    SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
-    onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, "The Pokémon you own", it) },
-) + backupSheetActions(onBackup, onRestore)
+/** The other ways to a team, and the Pokémon the player owns. */
+internal fun moreTeamsMenu(onScan: () -> Unit, onOpenCollection: (() -> Unit)?): List<SheetAction> = listOfNotNull(
+    SheetAction("Scan QR", ShareIcons.qr, onClick = onScan),
+    onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, onClick = it) },
+)
+
+/** A team's menu in the list, for a hold or "⋯". */
+internal fun teamRowMenu(
+    id: String, onSharePicture: (String) -> Unit, onShare: (String) -> Unit, onRename: (String) -> Unit, onDuplicate: (String) -> Unit, onMove: (String) -> Unit,
+    battle: List<SheetAction>, onDelete: (String) -> Unit,
+): List<SheetAction> = listOf(
+    SheetAction("Share picture", Glyphs.picture.icon) { onSharePicture(id) },
+    SheetAction("Share", Glyphs.external.icon) { onShare(id) },
+    SheetAction("Rename", Glyphs.pencil.icon) { onRename(id) },
+    SheetAction("Duplicate", Glyphs.copy.icon) { onDuplicate(id) },
+    SheetAction("Move to folder", Glyphs.folder.icon) { onMove(id) },
+) + battle + SheetAction("Delete", Glyphs.trash.icon, null, null, destructive = true) { onDelete(id) }
 
 @Composable
 private fun TeamsPreview(dark: Boolean, empty: Boolean) = PokiHelpTheme(darkTheme = dark) {

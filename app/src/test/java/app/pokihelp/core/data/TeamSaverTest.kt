@@ -30,6 +30,19 @@ class TeamSaverTest {
         assertTrue(saver.failing.value.isEmpty())
     }
 
+    @Test fun tryAgainSavesAtOnceInsteadOfAfterTheWait() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "v0")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 600_000L } // far longer than this test waits
+        flaky.failWrites.set(1)
+        saver.save(Team("a", "v1"))
+        withTimeout(5_000) { saver.failing.first { "a" in it } }
+        withTimeout(5_000) { while (saver.pending.value.isNotEmpty()) { saver.retryNow(); delay(20) } }
+        assertEquals("v1", store.teams.first().teams.single().name)
+        withTimeout(5_000) { saver.failing.first { it.isEmpty() } }
+    }
+
     @Test fun deletedTeamIsNotBroughtBack() = runBlocking {
         val store = TeamsStore(FlakyStore())
         store.update { listOf(Team("a", "A")) }

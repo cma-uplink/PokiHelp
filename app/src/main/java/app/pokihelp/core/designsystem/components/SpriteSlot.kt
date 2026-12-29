@@ -270,9 +270,11 @@ private const val ITEM_SHIFT = 0.1f
  * A slot with no Pokémon in it: the raised fill with a step, and a green plus. The caller makes it a button and says what it adds.
  */
 @Composable
-fun EmptySlot(size: Dp, modifier: Modifier = Modifier, plus: Boolean = true) {
+fun EmptySlot(size: Dp, modifier: Modifier = Modifier, plus: Boolean = true, quiet: Boolean = false) {
     val x = MaterialTheme.pokiColors
-    Box(
+    val c = MaterialTheme.colorScheme
+    if (quiet) Box(modifier.size(size).pixelSurface(PixelShapes.c2, c.surfaceContainer, c.outlineVariant))
+    else Box(
         modifier.size(size).pixelSurface(spriteFrameShape(size), x.raisedFill, MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(x.slabStep)),
         contentAlignment = Alignment.Center,
     ) { if (plus) PixelIcon(PixelIcons.plus, null) }

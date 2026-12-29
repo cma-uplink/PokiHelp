@@ -311,6 +311,9 @@ object Glyphs {
         )
     }
 
+    /** [undo] the other way round. */
+    val redo by lazy { Glyph("redo", undo.rows.map { it.reversed() }) }
+
     /** Undo, in one colour. */
     val undo by lazy {
         g(

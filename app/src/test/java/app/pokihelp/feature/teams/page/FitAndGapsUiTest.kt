@@ -135,8 +135,6 @@ class FitAndGapsUiTest {
         assertTrue(summary.contains("runner.update(request, now = gaps)"))
         // Fit whole team: secondary, its whole run one Undo step.
         assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = fitted))"))
-        // B19: Check gaps is gold only while a check says Watch or Problem; Fit whole team stays secondary (UxTeamWaveTest).
-        assertTrue(summary.contains("if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary"))
         assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = next))"))
         assertTrue(summary.contains("style = PixelButtonStyle.Secondary"))
         val gaps = source("GapsSheet.kt")

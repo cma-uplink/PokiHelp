@@ -30,7 +30,9 @@ enum class GradeSize(val side: Dp, val letter: Dp) { Small(40.dp, 22.dp), Large(
  */
 @Composable
 fun GradeTile(text: String, tone: StatusTone, size: GradeSize, modifier: Modifier = Modifier) {
-    val k = toneColors(tone)
+    // A count is no grade: it stands on the quiet tile the empty slots have.
+    val count = tone == StatusTone.NEUTRAL && text.length > 1
+    val k = if (count) MaterialTheme.colorScheme.let { ToneColors(it.surfaceContainer, it.onSurface, it.outlineVariant) } else toneColors(tone)
     val sp = with(LocalDensity.current) { size.letter.toSp() }
     Box(
         modifier.sizeIn(minWidth = size.side, minHeight = size.side)

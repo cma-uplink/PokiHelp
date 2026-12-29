@@ -87,6 +87,9 @@ fun teamCardLines(format: String?, regulation: String?, editedAt: Long?, now: Lo
     ).distinct()
 }
 
+/** What the list shows of a team's score: the [grade] tile and the one word on its worst open point. */
+data class TeamGlance(val grade: GradeView, val warning: ListWarning? = null)
+
 /** An import that changed or dropped something: the saved team and what to tell the user. */
 data class ImportedTeam(val id: String, val notes: List<String>)
 
@@ -112,18 +115,18 @@ class TeamsViewModel(
     val edited: StateFlow<Map<String, Long>> = store.edited.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /**
-     * UI wave B18: each team's grade tile, by id, worked out one team after the other off the main thread (as Home does); a team
+     * Each team's grade tile and warning word, by id, worked out one team after the other off the main thread (as Home does); a team
      * whose six didn't change keeps its grade until the brain (the format) changes. Empty teams have none.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val grades: StateFlow<Map<String, GradeView>> = (brains?.let { b ->
-        var cache: Pair<TeamBrain, MutableMap<List<TeamSlot>, GradeView?>>? = null
+    val glances: StateFlow<Map<String, TeamGlance>> = (brains?.let { b ->
+        var cache: Pair<TeamBrain, MutableMap<List<TeamSlot>, TeamGlance?>>? = null
         combine(store.teams, b) { t, brain -> t.teams to brain }.transformLatest { (list, brain) ->
-            val known = cache?.takeIf { it.first === brain }?.second ?: HashMap<List<TeamSlot>, GradeView?>().also { cache = brain to it }
+            val known = cache?.takeIf { it.first === brain }?.second ?: HashMap<List<TeamSlot>, TeamGlance?>().also { cache = brain to it }
             fun shown() = list.mapNotNull { t -> known[t.slots]?.let { t.id to it } }.toMap()
             emit(shown())
             list.filter { t -> t.slots.any { it.speciesId != null } && t.slots !in known }.forEach { t ->
-                known[t.slots] = try { gradeView(brain.score(t.slots)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                known[t.slots] = try { brain.score(t.slots).let { TeamGlance(gradeView(it), teamWarning(it, t.slots, data)) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 emit(shown())
             }
         }.flowOn(work).catch { }
@@ -202,15 +205,24 @@ class TeamsViewModel(
         return result
     }
 
-    /** Moves a team into [folder] (cleaned; blank is No folder). */
-    fun moveToFolder(id: String, folder: String) = changeFolders { teamMovedTo(it, id, cleanFolderName(folder)) }
+    /** Moves a team into [folder] (cleaned; blank is no folder). [onMoved] gets where it came from and where it is now, for Undo. */
+    fun moveToFolder(id: String, folder: String, onMoved: (from: String?, to: String?) -> Unit = { _, _ -> }) {
+        val to = cleanFolderName(folder)
+        var from: String? = null
+        write(onSaved = { if (from != to) onMoved(from, to) }) { list ->
+            from = list.firstOrNull { it.id == id }?.folder
+            list.map { teamMovedTo(it, id, to) }
+        }
+    }
+
+    fun undoMove(id: String, from: String?, to: String?) = changeFolders { moveUndone(it, id, from, to) }
 
     fun renameFolder(from: String, to: String) {
         val name = cleanFolderName(to) ?: return
         changeFolders { folderRenamed(it, from, name) }
     }
 
-    /** Its teams move to No folder; no team is deleted. [onDeleted] gets the ids moved, for Undo. */
+    /** Its teams stay, without a folder. [onDeleted] gets the ids moved, for Undo. */
     fun deleteFolder(name: String, onDeleted: (List<String>) -> Unit = {}) {
         var moved = emptyList<String>()
         write(onSaved = { onDeleted(moved) }) { list ->

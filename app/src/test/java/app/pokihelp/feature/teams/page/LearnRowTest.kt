@@ -13,10 +13,8 @@ class LearnRowTest {
 
     @Test fun oneFoeReadsAsASentence() = assertEquals("Your games: Sneasler counts 1.6×", learnLine(LearnState(true, 12, foes.take(1))))
 
-    @Test fun threeAreNamedAndTheRestOnRequest() {
-        assertEquals("Your games: Sneasler counts 1.6×, Kingambit 1.4×, Garchomp 1.2×", learnLine(LearnState(true, 12, foes)))
-        assertEquals("Your games: Sneasler counts 1.6×, Kingambit 1.4×, Garchomp 1.2×, Incineroar 1.1×", learnLine(LearnState(true, 12, foes), all = true))
-    }
+    /** The closed line names the hardest one; the others are behind its arrow. */
+    @Test fun oneIsNamedAndTheRestWait() = assertEquals("Your games: Sneasler counts 1.6×", learnLine(LearnState(true, 12, foes)))
 
     @Test fun noFactorAndAnUnreadableLogAreSaid() {
         assertEquals("No Pokémon counts more after 12 games", learnLine(LearnState(true, 12)))

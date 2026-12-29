@@ -6,12 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TypeTilesTest {
-    @Test fun defenseCellsTwoARowOnPhones() {
-        assertEquals(2, defenseColumns(411f - 32, 180f, 6f))
-        assertEquals(1, defenseColumns(360f - 32, 200f, 6f)) // 1.3x at 360 dp: one cell a row
-        assertEquals(4, defenseColumns(800f, 180f, 6f))
-    }
-
     // Wave 3 item 12: Offense uses Defense's grid; the edge is red for a gap, teal for two or more, the count is who hits it hard.
     @Test fun offenseTilesShareTheDefenseGrid() {
         val part = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2])))

@@ -708,7 +708,7 @@ fun PokiHelpAppUi(
                             Routes.META_CHECK -> "Meta check"
                             Routes.TEAM_COMPARE -> "Compare teams"
                             Routes.TEAM_HISTORY -> "History"
-                            Routes.TEAM_DIFF -> "Compare versions"
+                            Routes.TEAM_DIFF -> if (currentEntry?.arguments?.getString("b") == "now") "Compare with now" else "Compare versions"
                             Routes.PRO -> "All tools"
                             Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
                             Routes.OPTIMIZER -> "Spread optimizer"

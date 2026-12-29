@@ -16,17 +16,18 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.RealData
@@ -42,6 +43,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,7 +54,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
 
 /** The Damage tab on screen: the two sprite rows pick, "+" opens the species search, a move row opens Calc, a chip changes the conditions. */
 @RunWith(RobolectricTestRunner::class)
@@ -88,12 +89,12 @@ class DamageTabUiTest {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         DamageTab(
-                            part, false, previewEditorState, data, { null }, TeamPageNav(onOpenMatchup = { seen.calc += it }),
+                            part, false, data, TeamPageNav(onOpenMatchup = { seen.calc += it }),
                             DamageActions(
                                 onMine = { seen.mine += it; asked = asked.copy(mine = it) }, onFoe = { seen.foes += it; asked = asked.copy(foe = it) },
                                 onConditions = { seen.conditions += it },
                             ),
-                            { _, _ -> }, requested = asked,
+                            {}, requested = asked,
                         )
                     }
                 }
@@ -116,7 +117,9 @@ class DamageTabUiTest {
 
     @Test fun thePlusTileOpensTheSpeciesSearchAndPicksAnyPokemon() {
         val seen = show()
-        compose.onNodeWithContentDescription("Any other Pokémon").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Any other Pokémon").performScrollTo().performClick() // the last tile: here all three foes fit, so only the search is behind it
+        compose.waitForIdle()
+        compose.onNodeWithText("Any other Pokémon").performClick() // the list of foes leads on to the search
         compose.waitForIdle()
         compose.onNodeWithText("Choose Pokémon").assertExists()
         compose.onNodeWithTag(app.pokihelp.core.designsystem.components.PICKER_DIALOG_TAG).assertExists() // the centred card, not a sheet
@@ -133,6 +136,9 @@ class DamageTabUiTest {
         assertEquals("garchomp", seen.calc.single().defender.speciesId)
         compose.onNode(hasText("Critical hit")).performScrollTo().performClick()
         assertTrue(seen.conditions.single().crit)
+        // Rain is a chip of its own; it goes on over what the abilities set, and off again.
+        compose.onNode(hasText("Rain")).performClick()
+        assertEquals(app.pokihelp.core.domain.damage.Weather.RAIN, seen.conditions.last().weather)
         // Trick Room is past the end of the Conditions line: "+N ▾" opens all of them in a pop-up.
         compose.onNode(hasContentDescription("more Conditions options", substring = true)).performScrollTo().performClick()
         compose.waitForIdle()
@@ -142,5 +148,9 @@ class DamageTabUiTest {
         compose.onNodeWithText("Open calc").assertDoesNotExist()
         compose.onNodeWithText("Sample").assertDoesNotExist()
         compose.onNode(hasText("Sample sets, not real usage")).assertExists()
+        // A long press on an attack says what else there is to know about it.
+        compose.onNode(hasContentDescription("Dragon Claw, Dragon, Physical", substring = true)).performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Open in Calc").assertExists()
     }
 }

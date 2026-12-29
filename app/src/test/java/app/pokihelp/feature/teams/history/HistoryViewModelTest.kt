@@ -72,11 +72,46 @@ class HistoryViewModelTest {
         withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
         val message = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }
         vm.restore(version, "Today 14:32")
-        assertEquals("Restored the version from Today 14:32.", message.await())
+        assertEquals("Restored the version from Today 14:32.", message.await().text)
+        assertEquals(stored, message.await().undo) // what Undo puts back
         assertEquals(listOf(Team("t", "Old", listOf(TeamSlot("garchomp")), folder = "Rain")), applied)
         assertEquals(listOf("before-restore", "restore", "before-restore", "restore"), store.versions("t").first().versions.map { it.kind })
         collector.cancel()
         vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire later on the released Main
+    }
+
+    @Test fun undoPutsTheTeamBackOnlyWhileNothingElseChanged() = runBlocking {
+        val store = TeamHistoryStore(MemoryPrefsStore(), flowOf(teams), CoroutineScope(Dispatchers.Default), debounceMs = 0)
+        val pending = MutableStateFlow<Map<String, Team>>(emptyMap())
+        val vm = HistoryViewModel(data, "t", flowOf(teams), pending, store, work = Dispatchers.Unconfined) { pending.value = mapOf("t" to it) }
+        val collector = CoroutineScope(Dispatchers.Default).launchCollect(vm)
+        withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
+        val message = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }
+        vm.restore(TeamVersion("x", 0, Team("t", "Old")), "Today 14:32")
+        val restored = message.await()
+        withTimeout(5_000) { vm.state.filterNotNull().first { it.current?.name == "Old" } }
+        vm.undoRestore(restored)
+        withTimeout(5_000) { vm.state.filterNotNull().first { it.current == stored } }
+        // A newer edit is never overwritten.
+        val edited = stored.copy(name = "Newer")
+        pending.value = mapOf("t" to edited)
+        withTimeout(5_000) { vm.state.filterNotNull().first { it.current == edited } }
+        val told = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }
+        vm.undoRestore(restored)
+        assertTrue(told.await().text.startsWith("Your team changed since"))
+        assertEquals(edited, pending.value["t"])
+        collector.cancel()
+        vm.viewModelScope.cancel()
+    }
+
+    @Test fun theNewestVersionIsNowWhileItIsTheTeamAsItStands() {
+        val v1 = TeamVersion("1", 1, Team("t", "A"), kind = "opened")
+        val v2 = TeamVersion("2", 2, stored.copy(folder = null))
+        val ui = buildHistoryUi(data, "t", teams, emptyMap(), HistoryState(listOf(v1, v2)))
+        assertEquals("2", ui.nowId)
+        assertEquals("Team made", ui.lines["1"])
+        assertEquals("Name: Stored", ui.lines["2"])
+        assertEquals(null, buildHistoryUi(data, "t", teams, mapOf("t" to Team("t", "Pending")), HistoryState(listOf(v1, v2))).nowId)
     }
 
     @Test fun leavingMidRestoreStillAppliesTheTeam() = runBlocking {
@@ -101,7 +136,7 @@ class HistoryViewModelTest {
         withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
         val message = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }
         vm.restore(TeamVersion("v", 0, stored.copy(folder = null)), "Today 14:32")
-        assertEquals("This version is the same as the team now.", message.await())
+        assertEquals("This version is the same as the team now.", message.await().text)
         assertEquals(emptyList<Team>(), applied)
         collector.cancel()
         vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire later on the released Main

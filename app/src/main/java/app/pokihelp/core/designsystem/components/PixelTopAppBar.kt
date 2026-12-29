@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -43,6 +44,7 @@ import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -52,22 +54,23 @@ import app.pokihelp.core.designsystem.titleSteps
 fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
     widthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) widthsPx.lastIndex else it }
 
-/** [help] adds an unboxed "?" before the [actions]; [titleEnd] sits right after the title. M3 TopAppBar restyled: 56dp (60dp with large text), the page's colour, no elevation, optional title icon, the title as written, stepping down when it does not fit. */
+/** [help] adds an unboxed "?" before the [actions]; [onTitle] makes the title a button, named by its first part for TalkBack ("Rename"); without a [title], [titleEnd] stands in its place; [titleEnd] sits right after the title. M3 TopAppBar restyled: 56dp (60dp with large text), the page's colour, no elevation, optional title icon, the title as written, stepping down when it does not fit. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: IconMeaning? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, onTitleCut: ((Boolean) -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: IconMeaning? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, onTitleCut: ((Boolean) -> Unit)? = null, onTitle: Pair<String, () -> Unit>? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
             // M3 puts the title 16dp in; in a narrow window the content starts earlier, so the title moves with it.
-            if (title != null) Row(Modifier.offset(x = if (navigationIcon == null) screenPadding() - 16.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (titleEnd == null) Spacing.sm else pillGap())) {
+            if (title == null) titleEnd?.invoke()
+            else Row(Modifier.offset(x = if (navigationIcon == null) screenPadding() - 16.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (titleEnd == null) Spacing.sm else pillGap())) {
                 if (titleIcon != null) AppIcon(titleIcon, null, size = AppIconSize.header)
                 val measurer = rememberTextMeasurer()
                 val styles = MaterialTheme.pokiType.titleSteps
                 val widths = remember(title, styles, measurer) { styles.map { measurer.measure(title, it).size.width } }
                 BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                     Text(
-                        title, Modifier.semantics { heading() },
+                        title, Modifier.then(if (onTitle != null) Modifier.pixelClickable(onClickLabel = onTitle.first, role = Role.Button, onClick = onTitle.second).padding(vertical = 13.dp) else Modifier).semantics { heading() },
                         style = styles[pickTitleStyleIndex(constraints.maxWidth, widths)], maxLines = 1, overflow = TextOverflow.Ellipsis,
                         onTextLayout = { onTitleCut?.invoke(it.hasVisualOverflow) },
                     )

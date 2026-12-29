@@ -26,11 +26,18 @@ class TeamFoldersTest {
 
     private val teams = listOf(Team("1", "A", folder = "vgc"), Team("2", "B"), Team("3", "C", folder = "Fun"), Team("4", "D", folder = "vgc"))
 
-    @Test fun groupsAreFoldersAToZThenNoFolder() {
-        val g = groupByFolder(teams) { it.folder }
-        assertEquals(listOf("Fun", "vgc", null), g.map { it.folder })
-        assertEquals(listOf("1", "4"), g[1].items.map { it.id }) // list order kept inside a folder
-        assertEquals(listOf("Fun", "vgc"), folderNames(teams))
+    @Test fun foldersAreCountedAToZ() {
+        assertEquals(listOf("Fun" to 1, "vgc" to 2), folderCounts(teams.map { it.folder }).toList())
+        assertEquals(emptyMap<String, Int>(), folderCounts(listOf(null, null)))
+    }
+
+    @Test fun undoOfAMoveNeverTouchesANewerOne() {
+        val moved = teamMovedTo(teams[0], "1", "Fun")
+        assertEquals("vgc", moveUndone(moved, "1", "vgc", "Fun").folder)
+        assertEquals("New", moveUndone(moved.copy(folder = "New"), "1", "vgc", "Fun").folder)
+        assertEquals("Fun", moveUndone(teams[2], "1", "vgc", "Fun").folder) // another team
+        assertEquals("Moved Rain to Fun", movedWords("Rain", "vgc", "Fun"))
+        assertEquals("Took Rain out of vgc", movedWords("Rain", "vgc", null))
     }
 
     @Test fun folderNamesAreCleaned() {

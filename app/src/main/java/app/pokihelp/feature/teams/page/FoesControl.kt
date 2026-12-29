@@ -1,25 +1,13 @@
 package app.pokihelp.feature.teams.page
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.keepParensTogether
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,10 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_FOE_COUNTS
@@ -43,20 +31,27 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionRow
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.choiceAction
+import app.pokihelp.core.designsystem.components.keepParensTogether
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.monthText
-import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.IncomingSheet
 import app.pokihelp.feature.teams.IncomingState
 import app.pokihelp.feature.teams.IncomingTeamViewModel
-import app.pokihelp.core.designsystem.components.SelectRow
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.core.designsystem.components.choiceAction
-import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.usageMon
 import kotlinx.coroutines.flow.filterNotNull
@@ -76,18 +71,6 @@ internal fun foeCountLabels(): List<String> = TEAM_FOE_COUNTS.map { "$it" }
 
 /** The size segment shown selected for [count]: its own, else the default's. */
 internal fun foeCountIndex(count: Int): Int = TEAM_FOE_COUNTS.indexOf(count).takeIf { it >= 0 } ?: TEAM_FOE_COUNTS.indexOf(TEAM_FOE_COUNT_DEFAULT)
-
-/** "Top" and a 10 · 20 · 30 · 40 · 50 segmented control, under the sheet's Top Pokémon row. Each segment is a 48dp target and says "Top 30" to TalkBack. */
-@Composable
-private fun FoeCountPicker(count: Int, onCount: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "Top", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-        )
-        SegmentedControl(foeCountLabels(), foeCountIndex(count), { i -> onCount(TEAM_FOE_COUNTS[i]) }, Modifier.weight(1f), contentDescriptions = TEAM_FOE_COUNTS.map { "Top $it" })
-    }
-}
 
 /** "Top 20 · Pokémon Champions Battle Data, updated 22 Dec 2026", "Top 20 · Smogon, Nov 2026", "Top 20 · Sample", or the team's name. */
 internal fun foesLabel(foes: Foes): String = when (foes) {
@@ -135,35 +118,18 @@ private enum class FoeSheet { SOURCE, TOURNAMENT, SAVED }
 internal fun foesChipText(foes: Foes): String = "vs ${foesShort(foes)}"
 
 /**
- * The control Threats and Speed share (B22): a small "vs Top 20 ▾" chip that opens the Check against sheet (the top list, or a
- * tournament, saved, pasted or scanned team). It sits in the tab's own summary card, not on a row of its own; the source line that
- * goes with it is the tab's footer ([FoesSource]).
+ * The small "vs Top 20 ▾" button of Summary, Threats and Damage: it opens the Check against sheet (the top list, or a tournament,
+ * saved, pasted or scanned team). [short]: without "vs", for large text and beside a label. The source line that goes with it is the
+ * tab's footer ([FoesSource]).
  */
 @Composable
-internal fun FoesChip(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices, modifier: Modifier = Modifier) {
+internal fun FoesChip(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices, modifier: Modifier = Modifier, short: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-        PixelSurface(
-            Modifier.clearAndSetSemantics { contentDescription = "Against ${foesShort(foes)}, change"; role = Role.Button; onClick { open = true; true } },
-            shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = { open = true },
-        ) {
-            Row(Modifier.heightIn(min = 32.dp).padding(start = 10.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    keepParensTogether(foesChipText(foes)), Modifier.widthIn(max = 220.dp), style = MaterialTheme.pokiType.body,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                PixelIcon(PixelIcons.chevronDown, null)
-            }
-        }
-    }
-    FoesSheets(data, foes, tournament, choices, open) { open = false }
-}
-
-/** The one control Threats, Speed and Damage share: the top list, or a tournament, saved, pasted or scanned team. */
-@Composable
-internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    SelectRow("Against", foesShort(foes), { open = true }, Modifier.fillMaxWidth())
+    val words = keepParensTogether(foesShort(foes))
+    PixelButton(
+        if (short) words else "vs $words", { open = true }, modifier.widthIn(max = 200.dp), PixelButtonStyle.Secondary, maxLines = 1,
+        spokenText = "Against ${foesShort(foes)}, change", size = PixelButtonSize.Compact, pad = if (short) 10.dp else 8.dp, opensList = true,
+    )
     FoesSheets(data, foes, tournament, choices, open) { open = false }
 }
 
@@ -185,20 +151,26 @@ internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, 
     // Live ladder foes carry the credit their API rules ask for, in full and linked (see foesSource): each tab gives it as its footer.
     val close = { next = null; onClose() }
     when (sheet) {
-        FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(
-            choiceAction("Top Pokémon", foes is Foes.Top, PixelIcons.meta, "The most used in this format") { choices.onFoes(null) }
-                .withBelow {
-                    Column {
-                        FoeCountPicker(choices.count) { n -> choices.onCount(n); close() }
-                        LearnRow()
-                    }
-                },
-            SheetAction(if (sample) "A sample team" else "A tournament team", PixelIcons.teams, if (sample) "Examples, not real results" else "Top placings, with their sets") { next = FoeSheet.TOURNAMENT }
-                .takeIf { tournament.isNotEmpty() },
-            SheetAction("One of my teams", PixelIcons.teams) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
-            SheetAction("Paste a team", PixelIcons.copy, "Showdown text or a pokepast.es link you copied", choices.onPaste),
-            SheetAction("Scan a team", ShareIcons.qr, "A QR code from a friend's phone", choices.onScan),
-        ), close)
+        FoeSheet.SOURCE -> PixelBottomSheet(close, title = "Check against") {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+                SectionLabel("Top Pokémon")
+                SegmentedControl(
+                    foeCountLabels(), if (foes is Foes.Top) foeCountIndex(choices.count) else -1, { i -> choices.onCount(TEAM_FOE_COUNTS[i]); close() }, Modifier.fillMaxWidth(),
+                    contentDescriptions = TEAM_FOE_COUNTS.map { "Top $it" },
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                fun list(label: String, meaning: IconMeaning?, icon: ImageVector, act: () -> Unit) =
+                    if (meaning != null) SheetAction(label, meaning, null, opensList = true, onClick = act) else SheetAction(label, icon, null, null, opensList = true, onClick = act)
+                val rows = listOfNotNull(
+                    (if (sample) list("A sample team", null, PixelIcons.star) { next = FoeSheet.TOURNAMENT } else list("A tournament team", IconMeaning.BestSix, PixelIcons.trophy) { next = FoeSheet.TOURNAMENT })
+                        .takeIf { tournament.isNotEmpty() },
+                    list("One of my teams", null, Glyphs.person.icon) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
+                    list("Paste a team", null, Glyphs.copy.icon) { close(); choices.onPaste() },
+                    list("Scan a team", null, Glyphs.qr.icon) { close(); choices.onScan() },
+                )
+                rows.forEachIndexed { i, a -> if (i > 0) PixelDivider(); ActionRow(a, onClick = a.onClick) }
+            }
+        }
         FoeSheet.TOURNAMENT -> ActionSheet(if (sample) "Sample teams" else "Tournament teams", teams(tournament.map { it.name to it.slots }), close)
         FoeSheet.SAVED -> ActionSheet("My teams", teams(choices.saved.map { it.name to it.slots }), close)
         null -> {}

@@ -1,10 +1,7 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.broughtField
-import app.pokihelp.core.domain.damage.Field
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.FoeSet
@@ -16,12 +13,15 @@ import app.pokihelp.core.domain.brain.handledShare
 import app.pokihelp.core.domain.brain.loses
 import app.pokihelp.core.domain.brain.setsLine
 import app.pokihelp.core.domain.brain.threatWeight
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.teams.usageMon
 
@@ -34,14 +34,23 @@ data class Duelist(
     val needs: String? = null, val trickRoom: Boolean = false,
 )
 
+/** One of your six against a foe, the way the foe's own row counts it: [beats] is true for an answer, false for a loss, null when it goes either way. */
+data class MemberDuel(val duel: Duelist, val beats: Boolean?)
+
+/** How many of a foe's [of] common sets the best answer beats, and the items of those it does not ([lost]). */
+data class SetCount(val beaten: Int, val of: Int, val lost: List<String>)
+
 /**
  * One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it in the field the two bring; [best] the
  * one that does best against it. [turnNote]: who would win or lose instead in a teammate's turn 1 weather or terrain, or null.
  * [sets]: what [best] does against the foe's other common sets, when they don't all go the same way ([setsLine]). [trouble]: how badly
  * the foe is handled, by its usage in a top list, as the team score weighs it ([handledShare], [threatWeight]); 0 = fully answered.
+ * [place]: its place in the foes' own order (a top list: by usage). [duels]: the whole team against it, those that win first.
+ * [setCount]: [best] against its common sets, null when only one is known.
  */
 data class ThreatRow(
     val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null, val sets: String? = null, val trouble: Double = 0.0,
+    val place: Int = 0, val duels: List<MemberDuel> = emptyList(), val setCount: SetCount? = null,
 ) {
     val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
 }
@@ -120,10 +129,19 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
             turnNote(duels, turn, mine, foe.species.id),
             if (known != null) scored!!.setsLine(m.build, known) else setsLine(data, values.getValue(m.slot), builds.map { it.set }),
             // A team's foes weigh the same: only the top list is in usage order.
+            place = place,
+            duels = duels.sortedWith(compareBy<Triple<Member, Judged, TurnDuel?>> { -answerOf(share(it.first)) }.thenComparing({ it.second }, BEST_DUEL))
+                .map { (who, honest) -> MemberDuel(duelist(who.slot, who.species, honest), share(who).let { s -> if (beats(s)) true else if (loses(s)) false else null }) },
+            setCount = setCount(data, if (known != null) scored!!.setResults(m.build, known) else builds.map { it.set }.zip(values.getValue(m.slot))),
             trouble = known?.trouble ?: (if (input.foes is Foes.Top) threatWeight(place) else 1.0) *
                 (1 - handledShare(duels.sumOf { answerOf(share(it.first)) }, duels.count { loses(share(it.first)) }, team.size)))
     }.sortedWith(compareBy({ it.level }, { -it.trouble })), assumedAbilities(data, input.slots))
 }
+
+/** [results] as a count; null for a foe with one known set. */
+private fun setCount(data: GameData, results: List<Pair<FoeSet, Double>>): SetCount? = if (results.size < 2) null else SetCount(
+    results.count { it.second >= 1.0 }, results.size, results.filter { it.second < 1.0 }.map { (s, _) -> s.slot.item?.let { data.itemsById[it]?.name ?: it } ?: "no item" }.distinct(),
+)
 
 /** "Venusaur wins in your Torkoal's Sun", or "Garchomp loses in your Rillaboom's Grassy Terrain": wins first, one line. */
 /** A duel judged again in turn 1's [field], which differs from the pair's [own]. */
@@ -153,15 +171,8 @@ fun duelist(slot: Int, species: Species, j: Judged) =
 /** "No answer", "One answer" or "Handled, 3 answers". */
 fun threatLabel(r: ThreatRow): String = if (r.level == ThreatLevel.HANDLED) "Handled, ${r.answers} answers" else r.level.label
 
-/** "3 of 20 have no answer, 5 only one", "All 20 answered, 12 by only one Pokémon" or "All 20 answered". */
-fun threatHeadline(part: ThreatsPart): String {
-    val all = part.rows.size
-    val one = part.thin
-    return when (val none = part.unanswered) {
-        0 -> "All $all answered" + if (one > 0) ", $one by only one Pokémon" else ""
-        else -> "$none of $all ${if (none == 1) "has" else "have"} no answer" + if (one > 0) ", $one only one" else ""
-    }
-}
+/** "17 of 20 answered": the foes at least one of the six beats. */
+fun threatHeadline(part: ThreatsPart): String = "${part.rows.size - part.unanswered} of ${part.rows.size} answered"
 
 /** "Garchomp is your only answer to 5 of them": the member most foes hang on, from three foes up. */
 fun onlyAnswer(part: ThreatsPart): String? {

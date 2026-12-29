@@ -59,6 +59,8 @@ object AppIconSize {
 object Sprites {
     val inline = 32.dp
     val row = 40.dp
+    /** The six in a team page's header. */
+    val party = 48.dp
     val hero = 56.dp
 }
 

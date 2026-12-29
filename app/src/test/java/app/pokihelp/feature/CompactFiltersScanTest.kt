@@ -44,10 +44,10 @@ class CompactFiltersScanTest {
             "feature/teams/page/MovePicker.kt", "feature/calc/FieldPanel.kt", "feature/tracker/TrackerSheets.kt", "feature/board/BoardScreen.kt",
             "feature/dex/DexScreen.kt", "feature/teams/page/SpeedTab.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertFalse(p, "horizontalScroll" in src(p))
-        // The Damage tab's sprite rows still scroll; its conditions are a filter row.
+        // The Damage tab's conditions are a filter row, and its sprite rows show what fits.
         val damage = src("feature/teams/page/DamageTab.kt")
-        assertFalse("horizontalScroll" in damage.substringAfter("private fun ConditionChips(").substringBefore("internal const val CONDITIONS"))
-        assertTrue("CompactFilterRow(CONDITIONS" in damage)
+        assertFalse("horizontalScroll" in damage)
+        assertTrue("CompactFilterRow(null, options, title = CONDITIONS)" in damage)
         assertTrue("CompactFilterRow(" in src("feature/teams/page/SpeedTab.kt"))
     }
 

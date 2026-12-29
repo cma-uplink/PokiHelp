@@ -92,6 +92,9 @@ data class PokiTypography(
     }
 }
 
+/** The title one step down (16/20): a tab's own headline and the answer in a sheet, under the screen's title. */
+val PokiTypography.midTitle: TextStyle get() = title.scaledBy(16f / 18f).copy(lineHeight = title.lineHeight * (20f / 22f))
+
 /** [PokiTypography.label]'s and [PokiTypography.tag]'s size at font 1.0. Label step-down lists are written in sp and divide by this. */
 const val LabelSp = 13f
 

@@ -101,6 +101,10 @@ internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitti
 private val ICON_COLUMN = 20.dp
 private val ICON_GAP = 8.dp
 
+/** The same in the tight form ([PixelButton]'s pad). */
+private val TIGHT_ICON_COLUMN = 16.dp
+private val TIGHT_GAP = 6.dp
+
 /**
  * c4, a 3dp step, at least 48dp tall (40dp [PixelButtonSize.Compact]; Pro mode 36dp), 16dp of side padding (12dp compact); see [PixelButtonStyle].
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
@@ -110,6 +114,8 @@ private val ICON_GAP = 8.dp
  * [loading]: three dots take the icon's place, the width stays what it was and taps do nothing; a button without an icon shows them
  * before its label, or before the first of [shorter] that leaves room for them ("Try again" becomes dots and "Try"). It grows only when
  * no wording leaves room, and shows the dots alone when it cannot grow.
+ * [pad]: the design's tight form for several buttons on one line: this side padding, and 6dp from the words to the icon or the
+ * chevron. [opensList] draws "▾" after the words: the button opens a menu or a list.
  */
 @Composable
 fun PixelButton(
@@ -127,11 +133,15 @@ fun PixelButton(
     size: PixelButtonSize = PixelButtonSize.Regular,
     loading: Boolean = false,
     feedback: Feedback? = Feedback.Tap, // Success for an action that changes the team at once (Apply, Autofill, Fit team)
+    pad: Dp? = null,
+    opensList: Boolean = false,
 ) {
     val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val compact = size == PixelButtonSize.Compact
     val dense = LocalDenseTokens.current
-    val padH = if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
+    val padH = pad ?: if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
+    val iconColumn = if (pad != null) TIGHT_ICON_COLUMN else ICON_COLUMN
+    val iconGap = if (pad != null) TIGHT_GAP else ICON_GAP
     val tile = if (compact) minOf(dense.buttonTile, Dense.buttonCompact) else dense.buttonTile
     val reason = disabledReason?.takeIf { !enabled }
     val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
@@ -148,14 +158,15 @@ fun PixelButton(
         feedback = feedback,
     ) {
         @Composable
-        fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+        fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(iconGap), verticalAlignment = Alignment.CenterVertically) {
             lead?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
+            if (opensList) PixelGlyph(Glyphs.chevronDown)
         }
         @Composable
         fun Face(label: String) {
             val rest: @Composable () -> Unit = {
-                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
+                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(Modifier.width(iconColumn), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
             }
             // A disabled tile has no step; its words stay where they were on the one that has.
             val face = Modifier.align(Alignment.Center).padding(bottom = if (enabled) 0.dp else 3.dp).padding(horizontal = padH, vertical = Spacing.xs)
@@ -172,7 +183,7 @@ fun PixelButton(
             val widths = remember(labels, labelStyle, measurer, groupPixel) { labels.map { measurer.measure(it, labelStyle.forLabel(it, groupPixel), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
-                val chromePx = with(density) { (padH * 2 + if (icon != null) ICON_COLUMN + ICON_GAP else 0.dp).roundToPx() }
+                val chromePx = with(density) { (padH * 2 + (if (icon != null) iconColumn + iconGap else 0.dp) + if (opensList) iconGap + Glyphs.chevronDown.width.dp else 0.dp).roundToPx() }
                 val room = if (constraints.hasBoundedWidth) constraints.maxWidth - chromePx else Int.MAX_VALUE
                 Face(labels[pickButtonLabel(widths, room)])
             }

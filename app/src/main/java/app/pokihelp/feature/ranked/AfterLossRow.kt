@@ -100,7 +100,7 @@ internal fun AfterLossBody(report: LossReport?, failed: Boolean, edited: Boolean
             report.worst == null -> Text(AFTER_LOSS_COVERED, style = t.body)
             else -> {
                 Text(worstLossLine(report)!!, style = t.body)
-                MatchupFixBody(FixUi.Done(report.fix, report.timedOut), data, slots, onAgain, onApply)
+                MatchupFixBody(FixUi.Done(report.fix, report.timedOut), data, slots, onAgain, onApply = onApply)
             }
         }
         Text(AFTER_LOSS_READS, style = t.body, color = muted)

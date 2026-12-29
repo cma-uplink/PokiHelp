@@ -66,6 +66,8 @@ class SheetAction private constructor(
 ) {
     /** This row with [content] under it, lined up with the label. Tapping [content] does not close the sheet; it closes it itself if it should. */
     fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart)
+    /** This row doing [onClick] instead. */
+    internal fun withClick(onClick: () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart)
     /** This row under a line of its own. */
     fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true)
 

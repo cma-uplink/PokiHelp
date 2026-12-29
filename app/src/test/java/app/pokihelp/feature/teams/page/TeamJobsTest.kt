@@ -52,7 +52,7 @@ class TeamJobsTest {
         assertTrue(taunt.who.any { "Taunt" in it.how })
         val roar = jobs(fast.map { if (it.speciesId == "garchomp") mon("garchomp", "earthquake", "protect", "dragonclaw", "roar") else it }).getValue(JobKind.TRICK_ROOM_ANSWER)
         assertEquals(JobStatus.PARTLY, roar.status)
-        assertEquals("Answer to Trick Room", JobKind.TRICK_ROOM_ANSWER.label)
+        assertEquals("Trick Room answer", JobKind.TRICK_ROOM_ANSWER.label)
         assertEquals("Every Pokémon attacks", JobKind.ATTACKS.label)
     }
 

@@ -6,16 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Item 14: the held member lifts, the slot under it shows the swap live, and the drop settles in steps.
+// Item 14, T2b: the held member grows, the slot under it gets an edge, and the drop settles in steps.
 class SlotDragTest {
-    @Test fun onlyTheSlotUnderTheFingerMoves() {
-        // Slot 1 held over slot 4: slot 4 slides three cells left into slot 1's place; the rest stay.
-        assertEquals(-3, swapPreviewShift(slot = 4, from = 1, over = 4))
-        assertEquals(listOf(0, 0, 0, 0, 0), listOf(0, 2, 3, 5, 1).map { swapPreviewShift(it, from = 1, over = 4) })
-    }
-
-    @Test fun overItsOwnSlotNothingMoves() = assertEquals(List(6) { 0 }, (0 until 6).map { swapPreviewShift(it, from = 2, over = 2) })
-
     @Test fun aDropSettlesOnTheTargetCell() {
         assertEquals(180f, settleOffset(from = 1, to = 4, cellW = 60f, rtl = false))
         assertEquals(-60f, settleOffset(from = 3, to = 2, cellW = 60f, rtl = false))
@@ -30,14 +22,14 @@ class SlotDragTest {
         assertEquals(2, dropTarget(1, 31f, 60f))
     }
 
-    @Test fun liftedNotHuge() = assertTrue(LIFT_SCALE in 1.05f..1.2f)
+    @Test fun aHeldMemberGrowsTo56() = assertEquals(56f, stripSprite(328f, StripPlace.ROW) + LIFT_GROW.value)
 
     // Feedback goes through the settings-aware path: a tick per slot crossed and Success on a drop that moves.
     @Test fun dragFeedbackFollowsTheSettings() {
         val src = File("src/main/java/app/pokihelp/feature/teams/page/TeamCards.kt").readText()
         assertFalse("LocalHapticFeedback" in src)
-        assertTrue("rememberFeedback()" in src && "Feedback.Step" in src && "Feedback.Success" in src)
-        assertTrue("Move to slot" in src) // the accessibility actions stay
+        assertTrue("rememberFeedback()" in src && "Feedback.LongPress" in src && "Feedback.Step" in src && "Feedback.Success" in src)
+        assertTrue("Move left" in src && "Move right" in src) // the accessibility actions stay
         assertTrue("if (reduced) snap()" in src)
     }
 }

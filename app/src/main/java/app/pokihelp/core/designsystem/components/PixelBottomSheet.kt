@@ -118,6 +118,7 @@ fun PixelBottomSheet(
     title: String? = null,
     titleAction: (@Composable () -> Unit)? = null, // a small action before the close X, such as SheetClearAction
     half: Boolean = false,
+    onBack: (() -> Unit)? = null, // a list opened from another in the same sheet: a Back arrow before the title
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberSheetShown()) return
@@ -162,7 +163,7 @@ fun PixelBottomSheet(
             // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
             // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
             Box(if (grow != null && !grow.full) Modifier.draggable(rememberDraggableState { grow.drag(it) }, Orientation.Vertical, onDragStopped = { if (grow.dropped()) latestClose() }) else Modifier) {
-                SheetHeader(title, close, titleAction)
+                SheetHeader(title, close, titleAction, onBack)
             }
             content()
         }
@@ -279,9 +280,10 @@ private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlid
 
 /** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X in the ink (A7: red is for destructive actions only). */
 @Composable
-private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, onBack: (() -> Unit)? = null) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) 4.dp else 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
+    if (onBack != null) PixelIconButton(PixelIcons.back, "Back", onClick = onBack, boxed = false)
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     action?.invoke()
     PixelIconButton(PixelIcons.close, "Close", onClick = onClose, boxed = false)
@@ -323,10 +325,10 @@ private fun rememberDismissOnce(onDismissRequest: () -> Unit): () -> Unit {
 
 /** The sheet's fixed top: the handle in its 16dp band, 4dp under the edge, then the title row when there is a [title]. */
 @Composable
-internal fun SheetHeader(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+internal fun SheetHeader(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, onBack: (() -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().height(16.dp).clearAndSetSemantics {}, Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         repeat(3) { Box(Modifier.size(8.dp, 2.dp).background(ink)) }
     }
-    if (title != null) SheetTitle(title, onClose, action)
+    if (title != null) SheetTitle(title, onClose, action, onBack)
 }

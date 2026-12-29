@@ -37,7 +37,7 @@ enum class JobKind(val label: String, val check: CheckKind? = null, val doublesO
     SPEED("Speed control", CheckKind.SPEED_CONTROL), FAKE_OUT("Fake Out", CheckKind.FAKE_OUT, true), PIVOT("Pivoting"),
     REDIRECTION("Redirection", CheckKind.REDIRECTION, true), INTIMIDATE("Intimidate", CheckKind.INTIMIDATE), PROTECT("Protect", CheckKind.PROTECT),
     SPREAD("Spread moves", CheckKind.SPREAD, true), PRIORITY("Priority"), FIELD("Weather and terrain"), SUPPORT("Healing and support"),
-    BALANCE("Physical and special"), ATTACKS("Every Pokémon attacks"), TRICK_ROOM_ANSWER("Answer to Trick Room", doublesOnly = true),
+    BALANCE("Physical and special"), ATTACKS("Every Pokémon attacks"), TRICK_ROOM_ANSWER("Trick Room answer", doublesOnly = true),
 }
 
 /** [NOT_YET]: nobody does it, but a choice that is still open could: never shown as missing. */

@@ -1,42 +1,52 @@
 package app.pokihelp.feature.teams.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.KoWord
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
-import app.pokihelp.core.designsystem.components.MoveTypeTile
-import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.RollBar
+import app.pokihelp.core.designsystem.components.StatusText
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.longPressAction
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.formatRange
 
@@ -48,87 +58,86 @@ internal fun barFill(minPercent: Double, maxPercent: Double): Pair<Float, Float>
     (minPercent / 100.0).coerceIn(0.0, 1.0).toFloat() to (maxPercent / 100.0).coerceIn(0.0, 1.0).toFloat()
 
 /**
- * One direction's attacks under its eyebrow ("GARCHOMP → INCINEROAR"), every attack of the set, most damage first. A tap on a row opens
- * the calc with that attack and both sets ([onOpen]).
+ * One direction's attacks under its line ("GARCHOMP → INCINEROAR"): those that do damage, the strongest first. What does nothing here is
+ * named with its reason in one small line under them. A tap on a row opens the calc with that attack and both sets ([onOpen]); a long
+ * press says what else changes it.
  */
 @Composable
-internal fun MoveSection(eyebrow: String, spoken: String, lines: List<DamageLine>, onOpen: (CalcInputs) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun MoveSection(from: Species, to: Species, lines: List<DamageLine>, onOpen: (CalcInputs) -> Unit) {
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(
-        eyebrow.uppercase(), Modifier.heightIn(min = 24.dp).clearAndSetSemantics { contentDescription = spoken; heading() },
-        style = t.eyebrow, color = dim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-    )
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), contentGap = 0.dp) {
-        if (lines.isEmpty()) Text("No attack in its set.", Modifier.padding(vertical = 12.dp), style = t.body, color = dim)
-        lines.forEachIndexed { i, l ->
-            if (i > 0) PixelDivider()
-            MoveDamageRow(l, onOpen)
-        }
+    val (hits, blanks) = remember(lines) { lines.partition { koBand(it.hit) != null } }
+    var notes by remember { mutableStateOf<DamageLine?>(null) }
+    val names = displayName(from) to displayName(to)
+    Row(
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).height(32.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).clearAndSetSemantics { contentDescription = "${names.first} attacks ${names.second}"; heading() },
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(names.first.uppercase(), Modifier.weight(1f, fill = false), style = t.eyebrow, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelGlyph(Glyphs.arrowRight, tint = dim)
+        Text(names.second.uppercase(), Modifier.weight(1f, fill = false), style = t.eyebrow, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    if (lines.isEmpty()) Text("No attack in its set.", Modifier.padding(vertical = 12.dp), style = t.body, color = dim)
+    hits.forEach { l ->
+        MoveDamageRow(l, onOpen) { notes = l }
+        PixelDivider()
+    }
+    if (blanks.isNotEmpty()) Muted(blanks.joinToString(" · ") { "${it.hit.move.name}: ${lineNotes(it).first()}" }, Modifier.padding(vertical = Spacing.sm))
+    notes?.let { MoveNotesSheet(it, onOpen) { notes = null } }
 }
 
 /**
- * Type tile, name and category mark, the range at the end; under them the bar in its KO colour ([koBand]), then the KO words and
- * what else to know, with "spread ×0.75" at the end. An attack that does nothing says why instead of a range. TalkBack: one sentence.
+ * Type, name and category with the range at the end; the bar in its KO colour ([koBand]); then the hits it takes and what matters most
+ * about the number ([rowNote]). At a lower HP because it moves second, a line says so. TalkBack: one sentence with everything.
  */
 @Composable
-internal fun MoveDamageRow(l: DamageLine, onOpen: (CalcInputs) -> Unit) {
+internal fun MoveDamageRow(l: DamageLine, onOpen: (CalcInputs) -> Unit, onNotes: () -> Unit = {}) {
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val d = l.hit.damage
     val move = l.hit.move
-    val band = koBand(l.hit)
+    val band = koBand(l.hit) ?: return
     val calc = l.calc
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val (low, high) = barFill(d.minPercent, d.maxPercent)
+    Column(
+        Modifier.fillMaxWidth()
             .then(if (calc != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open in Calc") { onOpen(calc) } else Modifier)
+            .longPressAction(MOVE_NOTES, onNotes)
             .clearAndSetSemantics {
                 contentDescription = moveRowSpoken(l)
                 if (calc != null) { role = Role.Button; onClick("Open in Calc") { onOpen(calc); true } }
+                onLongClick(MOVE_NOTES) { onNotes(); true }
             }
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
+            .padding(top = 7.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        MoveTypeTile(move.type, size = 28.dp, nameOnLongPress = false)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                // The name takes what the range leaves; it shrinks to the caption size, then ends in "…".
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        move.name, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                        overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.body.fontSize, stepSize = 0.5.sp),
-                    )
-                    MoveCategorySymbol(move.category, nameOnLongPress = false)
-                }
-                if (band != null) Text(formatRange(d.minPercent, d.maxPercent), style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            TypeIcon(move.type, nameOnLongPress = false)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(move.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MoveCategorySymbol(move.category, nameOnLongPress = false)
             }
-            if (band != null) DamageBar(d.minPercent, d.maxPercent, band)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(rowNotes(l).joinToString(" · "), Modifier.weight(1f), style = t.caption, color = dim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                if (l.spread && band != null) Text(SPREAD_NOTE, style = t.caption, color = dim, maxLines = 1, softWrap = false)
-            }
-            l.hurt?.let { h ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusMark(StatusTone.WARN)
-                    Text(
-                        "At ${l.hurtHp}% HP when it moves second: ${formatRange(h.damage.minPercent, h.damage.maxPercent)}", Modifier.weight(1f),
-                        style = t.caption, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(formatRange(d.minPercent, d.maxPercent), style = t.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
+        RollBar(low, high, MaterialTheme.scales.ko.getValue(band).band)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            KoWord(hitsWords(l), band)
+            Text(rowNote(l), Modifier.weight(1f), style = t.caption, color = dim, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        hurtText(l)?.let { StatusText(it, StatusTone.WARN) }
     }
 }
 
-/** The flat bar: the sure damage solid in the KO band's colour, the roll beyond it at half strength, on a quiet track. */
+private const val MOVE_NOTES = "What changes it"
+
+/** "At 62% HP when it moves second: 30.1–35.6%"; null when that changes nothing. */
+private fun hurtText(l: DamageLine): String? = l.hurt?.let { "At ${l.hurtHp}% HP when it moves second: ${formatRange(it.damage.minPercent, it.damage.maxPercent)}" }
+
+/** The rest about one attack: its KO chance, effectiveness, priority, accuracy and any catch, and every item, ability or field that changed the number. */
 @Composable
-internal fun DamageBar(minPercent: Double, maxPercent: Double, band: KoBand, modifier: Modifier = Modifier) {
-    val (sure, roll) = barFill(minPercent, maxPercent)
-    val colour = MaterialTheme.scales.ko.getValue(band).band
-    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    Box(modifier.fillMaxWidth().height(DAMAGE_BAR).background(track)) {
-        if (roll > 0f) Box(Modifier.fillMaxWidth(roll).height(DAMAGE_BAR).background(colour.copy(alpha = 0.5f)))
-        if (sure > 0f) Box(Modifier.fillMaxWidth(sure).height(DAMAGE_BAR).background(colour))
+private fun MoveNotesSheet(l: DamageLine, onOpen: (CalcInputs) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = l.hit.move.name) {
+    Column(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        (rowNotes(l) + listOfNotNull(SPREAD_NOTE.takeIf { l.spread }, itemNote(l), hurtText(l))).forEach { Text(it, style = MaterialTheme.pokiType.body) }
+        l.calc?.let { calc -> PixelButton("Open in Calc", { onDismiss(); onOpen(calc) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), PixelButtonStyle.Secondary, icon = PixelIcons.calc) }
     }
 }

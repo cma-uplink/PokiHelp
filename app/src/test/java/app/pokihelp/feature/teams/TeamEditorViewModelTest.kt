@@ -361,7 +361,7 @@ class TeamEditorViewModelTest {
         val vm = vm(store)
         ready(vm)
         vm.onMoveToFolder(" Sun ") { error("not saved") }
-        assertEquals(TeamFolderState("Sun", listOf("Rain", "Sun")), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
+        assertEquals(TeamFolderState("Sun", mapOf("Rain" to 1, "Sun" to 1)), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
         vm.onRename("Newer")
         var removed: RemovedTeam? = null
         vm.onDelete({ removed = it; true }) { error("not deleted") }

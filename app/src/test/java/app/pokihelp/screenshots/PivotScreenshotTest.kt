@@ -9,7 +9,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.SwitchInsOwnerTest
 import app.pokihelp.core.domain.brain.switchIns
-import app.pokihelp.feature.teams.page.SwitchInsRow
+import app.pokihelp.feature.teams.page.SwitchInsBlock
 import org.junit.Test
 
 /** The Summary's "Switch-ins" row (pivot spec §4) for the owner's team against the top 20, closed and open. */
@@ -19,7 +19,7 @@ class PivotScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Composable
     private fun Body(content: @Composable () -> Unit) = Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md)) { content() }
 
-    @Test fun switchIns() = snap("pivot_switch_ins") { Body { SwitchInsRow(report, MetaBrainFixture.brain.data) } }
+    @Test fun switchIns() = snap("pivot_switch_ins") { Body { SwitchInsBlock(report, MetaBrainFixture.brain.data) } }
 
-    @Test fun switchInsOpen() = snap("pivot_switch_ins_open") { Body { SwitchInsRow(report, MetaBrainFixture.brain.data, startOpen = true) } }
+    @Test fun switchInsOpen() = snap("pivot_switch_ins_open") { Body { SwitchInsBlock(report, MetaBrainFixture.brain.data, startOpen = true) } }
 }

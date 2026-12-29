@@ -12,9 +12,8 @@ class HistoryStillPlacedTest {
     }.joinToString("\n")
 
     @Test fun historyKeepsEveryPart() {
-        for (piece in listOf("Pick a version to compare with, or compare with now", "Compare now", "Some earlier versions couldn't be read.", "No versions yet",
-            "Teams couldn't be read", "Team not found", "starFilled", "IconMeaning.Restore", "Make this the current team.",
-            "Give this version a name so it is easy to find.", "Name this version", "Remove name", "spokenArrows(", "versionTitle(", "versionLine(", "versionDays("))
+        for (piece in listOf("Pick a version to compare with", "Compare with now", "Compare with another version", "Some earlier versions couldn't be read.", "No versions yet",
+            "Teams couldn't be read", "Team not found", "\"Restore\"", "Name this version", "emptyError = null", "spokenArrows(", "versionDays(", "undoRestore("))
             assertTrue("HistoryScreen lost $piece", piece in src)
     }
 }

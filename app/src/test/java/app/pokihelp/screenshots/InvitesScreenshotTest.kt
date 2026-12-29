@@ -9,10 +9,12 @@ import app.pokihelp.core.domain.brain.Invite
 import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.memberFacts
-import app.pokihelp.feature.teams.page.InviteRows
+import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.feature.teams.page.GamePlanBlock
+import app.pokihelp.feature.teams.page.PlanExtras
 import org.junit.Test
 
-/** The Game plan's Invites row (0.51.0): closed, then open with a foe the team draws in and does not beat. */
+/** What the open Game plan says about the foes the team draws in and keeps home, with a foe the team draws in and does not beat. */
 class InvitesScreenshotTest(look: Look) : ScreenshotTest(look) {
     private fun foe(id: String) = memberFacts(BrainFixtures.data, MetaBrainFixture.usualSets.getValue(id))!!
 
@@ -22,8 +24,7 @@ class InvitesScreenshotTest(look: Look) : ScreenshotTest(look) {
             listOf(Invite(foe("incineroar"), 3, 11, 0.55, beaten = true, top = true)), 20,
         )
         Column(Modifier.padding(16.dp)) {
-            InviteRows(v) {}
-            InviteRows(v, startOpen = true) {}
+            GamePlanBlock(GamePlan("Balance", "Close Combat", emptyList(), emptyList(), null, 20, 20), emptyList(), false, PlanExtras(invites = v), null, startOpen = true)
         }
     }
 }

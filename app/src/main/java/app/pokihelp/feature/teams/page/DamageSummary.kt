@@ -143,6 +143,22 @@ internal fun rowNotes(l: DamageLine): List<String> {
     )
 }
 
+/** How many of this attack KO, from any luck to the worst: "2 hits", "4 or 5 hits", "4+ hits" when five may not be enough. */
+internal fun hitsWords(l: DamageLine): String = when {
+    !l.sure -> "${l.fewest}+ hits"
+    l.fewest == l.most -> if (l.most == 1) "1 hit" else "${l.most} hits"
+    l.most == l.fewest + 1 -> "${l.fewest} or ${l.most} hits"
+    else -> "${l.fewest} to ${l.most} hits"
+}
+
+/** What the number at a row's end needs beside it: what keeps the target standing, a catch, then the spread and item multipliers. */
+internal fun rowNote(l: DamageLine): String = listOfNotNull(
+    l.hit.damage.takeIf { it.holdsOn }?.let { if (it.sturdy) "Sturdy holds" else "Focus Sash holds" }, l.hit.catch, SPREAD_NOTE.takeIf { l.spread }, itemNote(l),
+).joinToString(" · ")
+
+/** "item ×1.5": Knock Off while the target holds an item it can lose. */
+internal fun itemNote(l: DamageLine): String? = l.hit.damage.effects.firstOrNull { it.id == "knockoff" }?.let { "item ${it.note}" }
+
 /** The note at a spread attack's end: it does three quarters when it hits both foes. */
 internal const val SPREAD_NOTE = "spread ×0.75"
 

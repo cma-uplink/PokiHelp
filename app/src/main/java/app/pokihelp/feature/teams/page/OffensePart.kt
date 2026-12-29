@@ -1,11 +1,12 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.damage.ATE
@@ -18,6 +19,7 @@ import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcDamage
 import app.pokihelp.core.domain.damage.resolveMove
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.pro.live.charges
 
@@ -90,4 +92,26 @@ private class Attacker(private val data: GameData, private val slot: Int, val m:
             ?: return Reach(slot, m.form, null, null)
         return Reach(slot, m.form, best.move, times, note = best.note)
     }
+}
+
+/** A move [form] in [slot] can learn that hits a type super effectively. */
+data class HardMove(val slot: Int, val form: Species, val move: Move)
+
+/** Rows of "Moves that hit these hard" at most. */
+private const val HARD_MOVES = 6
+
+/**
+ * Each member's strongest learnable attack that hits [type] super effectively, by the build advisor's damage value (as the checklist's
+ * own coverage fixes), the strongest first. Never a move it has, one the player asked not to see, or one with no free place in the set.
+ */
+internal fun hardMoves(b: DefaultTeamBrain, slots: List<TeamSlot>, type: String): List<HardMove> {
+    val members = slots.mapIndexedNotNull { i, s -> b.member(s)?.let { i to it } }
+    return members.mapNotNull { (i, m) ->
+        val needs = b.builds.needs(members.map { it.second }.filter { it !== m })
+        b.builds.learnable(m.species).filter { it.category != "Status" && it.power > 0 && it.id !in m.moveIds && b.mult(it.type, listOf(type)) > 1.0 }
+            .map { it to b.builds.damageUtility(it, emptyList(), m.form, m.ability, needs, false).value }
+            .minWithOrNull(compareBy({ -it.second }, { it.first.id }))
+            ?.takeIf { (move, _) -> m.slot.moves.any { it == null } || b.builds.replaceIndices(m.slot, listOf(move.id), emptySet(), needs, locked = m.slot.keep)[move.id] != null }
+            ?.let { (move, value) -> HardMove(i, m.form, move) to value }
+    }.sortedByDescending { it.second }.take(HARD_MOVES).map { it.first }
 }

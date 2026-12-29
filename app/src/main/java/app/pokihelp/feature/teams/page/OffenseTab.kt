@@ -1,128 +1,127 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.components.GuessTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.data.TEAM_SIZE
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.GuessTag
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.weakness.timesText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * The 18 defending types and how many of the six hit each super effectively, in the grid Defense shares ([TypeCountGrid], wave 3
- * item 12): the gaps get a row each on top (up to [SUMMARY_ROWS_MAX]) with "Find moves", then every type as a tile whose red edge
- * says a gap and teal edge two or more. [fixes]: the sheet with moves that would close the gaps, while its argument is true; null
- * without the brain.
+ * Offense (T5): "Not hit hard" and its types, then the 18 defending types as tiles with how many of the six hit each super
+ * effectively: a red edge for a gap, a teal one for two or more. A tile opens each one's best move against it and, where the team
+ * learns some, the moves that would hit it hard ([hard], worked out when a tile opens); a tap there opens that Pokémon's moves
+ * ([onEdit]).
  */
 @Composable
-internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composable (open: Boolean, onClose: () -> Unit) -> Unit)? = null) {
+internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: String) -> List<HardMove> = { emptyList() }, onEdit: (slot: Int) -> Unit = {}) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    var fixing by rememberSaveable { mutableStateOf(false) }
     if (!part.attacks) {
-        Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.")
+        Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.", Modifier.padding(top = Spacing.lg))
         return
     }
     UpdatingText(updating)
     val gaps = part.gaps
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        OneLineText(if (gaps.isEmpty()) ALL_COVERED else NOTHING_SE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-        StatusBadge(offenseWord(gaps.size), if (gaps.isEmpty()) StatusTone.GOOD else if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN)
-    }
-    if (part.guessed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    TypeHeadRow(if (gaps.isEmpty()) ALL_COVERED else "Not hit hard", gaps.map { it.type }, offenseWord(gaps.size), if (gaps.isEmpty()) StatusTone.GOOD else StatusTone.BAD, OFFENSE_HELP)
+    if (part.guessed.isNotEmpty()) Row(Modifier.padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         GuessTag()
-        OneLineText("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        Muted("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f))
     }
-    fixes?.invoke(fixing) { fixing = false }
-    if (gaps.isNotEmpty() && gaps.size <= SUMMARY_ROWS_MAX) Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
-        gaps.forEach { tile -> ProblemTypeRow(tile.type, "0 hit it", gapBest(tile), offenseWords(tile)) { opened = tile.type } }
-    }
-    if (gaps.isNotEmpty() && fixes != null) PixelButton(
-        "Find moves", { fixing = true }, Modifier.fillMaxWidth(),
-        style = PixelButtonStyle.Secondary, icon = PixelIcons.search,
-        spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
-    )
-    GridHeader("All types", OFFENSE_HELP)
     TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type }
-
     part.types.firstOrNull { it.type == opened }?.let { tile ->
-        TypeSheet(tile.type, "Hitting ${tile.type}", { opened = null }) {
-            Text(offenseSentence(tile), style = MaterialTheme.pokiType.body)
-            tile.hits.forEach { r ->
-                val (value, icon, tone) = reachTag(r)
-                val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
-                MemberRow(r.form, move, value, icon, tone, "${displayName(r.form)}, $move, $value", LocalSlotShiny.current(r.slot))
+        val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
+        ReachSheet(tile, moves, { opened = null }) { opened = null; onEdit(it) }
+    }
+}
+
+/** T5a: each one's best move against the type, then the moves that hit it hard. */
+@Composable
+internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () -> Unit, onEdit: (slot: Int) -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    SectionLabel("Best move of each")
+    tile.hits.forEachIndexed { i, r ->
+        if (i > 0) PixelDivider()
+        val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
+        val value = r.multiplier?.let(::timesText) ?: "–"
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "${displayName(r.form)}, $move, $value"; role = Role.Button; onClick("Open its moves") { onEdit(r.slot); true } }
+                .pixelClickable { onEdit(r.slot) },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpriteSlot(r.form.spriteId, r.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(r.slot), contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(displayName(r.form), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    r.move?.let { TypeIcon(it.type, size = 14.dp) }
+                    Text(move, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(value, style = t.numberDense, color = if (r.hard) statusInk(StatusTone.GOOD) else soft)
+        }
+    }
+    if (moves.isNotEmpty()) {
+        SectionLabel("Moves that hit these hard", Modifier.padding(top = Spacing.md))
+        moves.forEachIndexed { i, m ->
+            if (i > 0) PixelDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = "Open its moves") { onEdit(m.slot) },
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TypeIcon(m.move.type, size = 20.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(m.move.name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(displayName(m.form), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                SpriteSlot(m.form.spriteId, m.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
             }
         }
     }
 }
 
 /** The one line when every type is hit hard (B21). */
-internal const val ALL_COVERED = "All 18 types hit super-effectively"
-
-/** The headline when some type is not. */
-internal const val NOTHING_SE = "Nothing super effective"
+internal const val ALL_COVERED = "All 18 types hit hard"
 
 /** What the grid's numbers and edges mean, behind the tab's "?" (wave 3 item 6: the intro sentence moved here). */
 internal val OFFENSE_HELP = HelpTopic(
@@ -131,7 +130,7 @@ internal val OFFENSE_HELP = HelpTopic(
         "Each tile is a defending type. The number is how many of your team hit it super effectively with a move they carry.",
         "Red edge: nobody does, a gap. Teal edge: two or more do.",
         "A Pokémon with no moves yet counts by its own types until you pick moves.",
-        "Tap a type to see each one's best move against it.",
+        "Tap a type to see each one's best move against it, and the moves that would hit it hard.",
     ),
 )
 
@@ -145,38 +144,12 @@ internal fun offenseEdge(tile: OffenseTile): TileEdge = when {
     else -> TileEdge.PLAIN
 }
 
-/** An Offense tile as the shared grid shows it: how many hit it hard ("2 hit it"), its edge, and the words for TalkBack. */
-internal fun offenseCell(tile: OffenseTile): GridCell = GridCell(tile.type, tile.hard, "hit it", offenseEdge(tile), offenseWords(tile))
-
-/** A gap row's muted end: the team's best against it ("best ×1", "all resisted", "no effect"). */
-internal fun gapBest(tile: OffenseTile): String = when {
-    tile.best >= 1.0 -> "· best ×1"
-    tile.best > 0.0 -> "· all resisted"
-    else -> "· no effect"
-}
+/** An Offense tile as the shared grid shows it: how many hit it hard ("2 hit it", "1 hits it"), its edge, and the words for TalkBack. */
+internal fun offenseCell(tile: OffenseTile): GridCell = GridCell(tile.type, tile.hard, if (tile.hard == 1) "hits it" else "hit it", offenseEdge(tile), offenseWords(tile))
 
 /** "3 of 6 hit it super effectively, 1 is a guess", for TalkBack. */
 internal fun offenseWords(t: OffenseTile): String = "${t.type}: " +
     (if (t.gap) "nobody hits it super effectively" else "${t.hard} of ${t.hits.size} hit it super effectively") + if (t.guesses > 0) ", ${t.guesses} ${if (t.guesses == 1) "is a guess" else "are guesses"}" else ""
-
-internal fun offenseSentence(t: OffenseTile): String = when {
-    !t.gap -> "${t.hard} of ${t.hits.size} hit it super effectively."
-    t.best >= 1.0 -> "Nobody hits it super effectively. Your best is normal damage."
-    t.best > 0.0 -> "It resists everything you have."
-    else -> "Nothing you have can hit it."
-}
-
-private fun reachTag(r: Reach): Triple<String, ImageVector, StatusTone> {
-    val m = r.multiplier ?: return Triple("None", PixelIcons.minus, StatusTone.NEUTRAL)
-    val times = timesText(m)
-    return when {
-        r.guess -> Triple("$times Guess", PixelIcons.info, StatusTone.NEUTRAL)
-        m > 1.0 -> Triple("$times Super", PixelIcons.check, StatusTone.GOOD)
-        m == 1.0 -> Triple("$times Normal", PixelIcons.status, StatusTone.NEUTRAL)
-        m > 0.0 -> Triple("$times Resisted", PixelIcons.shield, StatusTone.WARN)
-        else -> Triple("$times No effect", PixelIcons.immune, StatusTone.BAD)
-    }
-}
 
 @Composable
 private fun TilesPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {

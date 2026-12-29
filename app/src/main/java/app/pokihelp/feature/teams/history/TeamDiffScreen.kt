@@ -1,58 +1,75 @@
 package app.pokihelp.feature.teams.history
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.ChangeNumber
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.GradeSize
+import app.pokihelp.core.designsystem.components.GradeTile
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.brainui.ReasonList
+import app.pokihelp.feature.teams.brainui.gradeView
+import app.pokihelp.feature.teams.page.FoldRow
 import app.pokihelp.ui.LocalAppContainer
 import kotlin.math.roundToInt
 
-/** H15, route TEAM_DIFF (spec 10.5); [b] may be "now". */
+/** H15, route TEAM_DIFF (THa); [b] is a version's id or "now". Against now it can be restored. */
 @Composable
 fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     val container = LocalAppContainer.current
@@ -68,78 +85,92 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val score by vm.score.collectAsStateWithLifecycle()
-    when (val s = state) {
-        null -> SkeletonPage(Modifier.padding(screenPadding()))
-        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
-        DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
-        DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
-        is DiffUi.Ready -> TeamDiffContent(s, score, data)
+    val history = historyViewModel(data, teamId)
+    val versions by history.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    HistoryMessages(history, snackbar)
+    val label = rememberTimeLabel()
+    val version = versions?.versions?.firstOrNull { it.id == a }
+    Box(Modifier.fillMaxSize()) {
+        when (val s = state) {
+            null -> SkeletonPage(Modifier.padding(screenPadding()))
+            DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
+            DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
+            DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
+            is DiffUi.Ready -> TeamDiffContent(s, score, data, label, onRestore = if (b == "now" && version != null && !s.diff.isEmpty) ({ history.restore(version, label(version.at)) }) else null)
+        }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Before and after with grade and score, then one block for the team's own changes and one for each changed Pokémon, and "Restore this version" ([onRestore], null hides it). */
 @Composable
-fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, label: (Long) -> String = rememberTimeLabel()) {
-    val c = MaterialTheme.colorScheme
-    val body = MaterialTheme.pokiType.body
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) {
-        val header = "Version from ${label(state.fromAt)} → ${state.toAt?.let(label) ?: "Now"}"
-        Text(header, Modifier.semantics { heading(); contentDescription = spokenArrows(header) }, style = MaterialTheme.pokiType.title)
-        if (score != null) SectionCard("Team grade") {
-            fun points(x: Double) = x.roundToInt()
-            val line = "Score ${points(score.before.total)} → ${points(score.after.total)}"
-            Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.numberDense)
-            if (score.before.grade != null || score.after.grade != null) {
-                val (was, now) = score.before.grade?.label to score.after.grade?.label
-                // A grade needs six Pokémon, so one side can have none.
-                val g = when {
-                    was == null -> "Grade $now (none before: fewer than 6 Pokémon)"
-                    now == null -> "No grade now: fewer than 6 Pokémon (was $was)"
-                    else -> "Grade $was → $now"
-                }
-                Text(g, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(g) }, style = body)
-            }
-            ReasonList(score.reasons, 3)
-        }
-        if (state.diff.isEmpty) Text("No changes", style = body)
-        if (state.diff.team.isNotEmpty()) SectionCard("Team") { state.diff.team.forEach { ChangeLine(it) } }
-        state.diff.slots.forEach { slot ->
-            PixelCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, shiny = slot.shiny, contentDescription = null) }
-                    Text(breakAfterHyphen(slot.name), Modifier.weight(1f).realName(slot.name), style = MaterialTheme.pokiType.cardTitle)
-                }
-                slot.changes.forEach { ChangeLine(it) }
+fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, label: (Long) -> String = rememberTimeLabel(), onRestore: (() -> Unit)? = null) {
+    var why by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.xs, bottom = Spacing.lg)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            Side(label(state.fromAt), score?.before, Modifier.weight(1f)) { Spacer(Modifier.weight(1f)); PixelGlyph(Glyphs.arrowRight) }
+            Side(state.toAt?.let(label) ?: "Now", score?.after, Modifier.weight(1f)) {
+                val gain = score?.let { it.after.total.roundToInt() - it.before.total.roundToInt() }
+                if (gain != null) ChangeNumber(if (gain > 0) "+$gain" else if (gain < 0) "−${-gain}" else "±0", if (gain == 0) null else gain > 0, style = MaterialTheme.pokiType.label)
             }
         }
-        if (state.diff.unchanged > 0) Text(
-            "${state.diff.unchanged} Pokémon unchanged", style = body, color = c.onSurfaceVariant,
-        )
+        PixelDivider()
+        if (state.diff.isEmpty) Text("No changes", Modifier.padding(vertical = Spacing.md), style = MaterialTheme.pokiType.body)
+        else {
+            SectionLabel("Changes", Modifier.padding(top = Spacing.sm))
+            if (state.diff.team.isNotEmpty()) DiffBlock("Team", null, diffLines(state.diff.team))
+            state.diff.slots.forEach { s ->
+                DiffBlock(s.name, data?.speciesById?.get(s.speciesId)?.let { sp -> { SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, shiny = s.shiny, contentDescription = null) } }, diffLines(s.changes))
+            }
+        }
+        if (score != null && score.reasons.isNotEmpty()) {
+            FoldRow("Why the score changed", why, { why = !why }, strong = false)
+            if (why) ReasonList(score.reasons, 3)
+        }
+        if (onRestore != null) PixelButton("Restore this version", onRestore, Modifier.fillMaxWidth().padding(top = Spacing.md), PixelButtonStyle.Secondary)
     }
 }
 
-/** Tag word + "Item: Life Orb → Choice Scarf"; read as one line with "to" for the arrow. */
-@OptIn(ExperimentalLayoutApi::class)
+/** One side of the head: when, its grade and score, and what stands after the score ([end]). A team under six has its count in the tile. */
 @Composable
-private fun ChangeLine(change: Change) {
-    val icon = when (change.kind) {
-        ChangeKind.ADDED -> PixelIcons.plus
-        ChangeKind.REMOVED -> PixelIcons.minus
-        ChangeKind.CHANGED -> PixelIcons.swap
-    }
-    val text = if (change.field == "Pokémon") change.text else "${change.field.replaceFirstChar(Char::uppercase)}: ${change.text}"
-    FlowRow(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${change.kind.word}, ${spokenArrows(text)}" },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        StatusBadge(change.kind.word, icon, StatusTone.NEUTRAL)
-        Text(text, style = MaterialTheme.pokiType.body)
+private fun Side(name: String, score: TeamScore?, modifier: Modifier, end: @Composable RowScope.() -> Unit) = Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Text(name, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.heightIn(min = 40.dp).semantics { if (score != null) contentDescription = gradeView(score).spoken }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        if (score == null) SkeletonBlock(Modifier.size(40.dp), PixelShapes.c2)
+        else {
+            GradeTile(score.grade?.name ?: "${score.filled}/$TEAM_SIZE", if (score.grade == null) StatusTone.NEUTRAL else gradeView(score).tone, GradeSize.Small)
+            Text("${score.total.roundToInt()}", style = MaterialTheme.pokiType.numberMid)
+        }
+        end()
     }
 }
+
+/** One Pokémon's changes (or the team's own, without a sprite): the old value soft, the new one in ink. TalkBack: the name, then each line. */
+@Composable
+private fun DiffBlock(name: String, sprite: (@Composable () -> Unit)?, lines: List<DiffLine>) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        sprite?.invoke()
+        Column(Modifier.weight(1f).padding(top = 1.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(name, style = t.cardTitle)
+            lines.forEach { l ->
+                val alone = l.what == "Pokémon" && (l.from == null || l.to == null) // the block's name says which
+                val from = if (alone) null else l.from ?: if (l.to != null && l.what in FIELDS_ALONE) null else l.what?.let { "No $it" }
+                val to = if (alone) (if (l.from == null) "Added" else "Removed") else l.to ?: l.what?.let { "No $it" }.orEmpty()
+                Row(Modifier.clearAndSetSemantics { contentDescription = if (from == null) to else "$from to $to" }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    if (from != null) { Text(from, Modifier.weight(1f, fill = false), style = t.body, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis); PixelGlyph(Glyphs.arrowRight) }
+                    Text(if (from == null && l.what == "note") "Notes $to" else to, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    PixelDivider()
+}
+
+/** Parts whose new value stands alone: there is no "No note" before it. */
+private val FIELDS_ALONE = setOf("note")
 
 @Composable
 private fun DiffSamples() {

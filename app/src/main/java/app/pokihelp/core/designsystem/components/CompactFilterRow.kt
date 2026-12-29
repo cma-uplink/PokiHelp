@@ -45,12 +45,14 @@ private val MAX_LABEL_WIDTH = 96.dp
 /**
  * One option of a [CompactFilterRow]: its [label], whether it is [selected], what a tap does ([onClick]), an optional [leading]
  * glyph, [spoken] words for TalkBack in place of the label, and [role] (null: the row's, a radio button in a one-choice row, else a
- * checkbox; [Role.Button] for a chip that opens a list of its own, which closes the options dialog first).
+ * checkbox; [Role.Button] for a chip that opens a list of its own, which closes the options dialog first). [onHold]: what holding the
+ * chip does, named [holdLabel] for TalkBack (a folder's menu); an option behind "+N" has it once it is chosen and moves to the line.
  */
 @Immutable
 class FilterOption(
     val label: String, val selected: Boolean, val onClick: () -> Unit, val leading: (@Composable () -> Unit)? = null,
     val spoken: String? = null, val enabled: Boolean = true, val role: Role? = null,
+    val holdLabel: String = "Options", val onHold: (() -> Unit)? = null,
 )
 
 /**
@@ -93,7 +95,7 @@ internal fun moreOptionsSpoken(hidden: Int, title: String?, hiddenPicked: Int): 
 private fun FittedChips(options: List<FilterOption>, single: Boolean, title: String?, modifier: Modifier, onMore: () -> Unit) {
     val defaultRole = if (single) Role.RadioButton else Role.Checkbox
     @Composable
-    fun Chip(o: FilterOption) = PixelFilterChip(o.label, o.selected, o.onClick, enabled = o.enabled, leading = o.leading, role = o.role ?: defaultRole, spoken = o.spoken, maxLines = 1)
+    fun Chip(o: FilterOption) = PixelFilterChip(o.label, o.selected, o.onClick, o.onHold?.let { Modifier.longPressAction(o.holdLabel, it) } ?: Modifier, enabled = o.enabled, leading = o.leading, role = o.role ?: defaultRole, spoken = o.spoken, maxLines = 1)
     SubcomposeLayout(modifier.then(if (single) Modifier.selectableGroup() else Modifier)) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val gap = CHIP_GAP.roundToPx()
