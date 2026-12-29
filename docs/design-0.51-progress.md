@@ -755,7 +755,7 @@ Not checked
 |---|---|---|---|---|---|
 | M1 | M1-usage | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | Live rows show the rank and the places moved, no percent or points: the live data has none. | yes |
 | M1 | M1-usage-font-1.3 | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | As M1. The format pill is shorter and the tabs are taller (app shell). | yes |
-| M1 | M1-usage-tablet | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1. List pane 420 dp instead of 480, open row marked by an ink bar and a notch, top bar over both panes (shared shell). The page beside opens with its short header (batch 3). | yes |
+| M1 | M1-usage-tablet | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1. List pane 420 dp instead of 480, top bar over both panes (shared shell). The page beside opens with its short header (batch 3). | yes |
 | M1a | M1a-usage-search | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | As M1: no percent on live rows. | yes |
 | M1b | M1b-usage-smogon | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | restyle | At 320 dp a long name takes a second line, or its types go under it. | yes |
 | M1c | M1c-usage-ranks-only | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | "Percentages are not available" shows only while there is no 7-day history; after that the arrows show. | yes |
@@ -964,23 +964,23 @@ Not checked
 | S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | The app's real text, which is longer and has bullets. | yes |
 | S8 | S8-credits | feature/settings/CreditsScreen.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Lists the real notices, the own pixel font among them, with the full licence texts. | yes |
 | Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | Same; the board shows a paler moment of the pulse. | yes |
-| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. | part ready, not on its pages yet |
-| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. | part ready, not on its pages yet |
-| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Same. The shared line is on Home; other pages take it with their batch. | yes |
-| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
-| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. On the Teams tab: three cards. The frame waits as long as its blocks. | yes |
+| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. In the Proven cores pop-up. | yes |
+| Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Same. On every page with live data, see "After all batches". | yes |
+| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. On a tab it stands under the tabs, not in the middle of the page. | yes |
+| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | yes |
 | Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
 | Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
 | Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | The keyboard is the phone's own. | yes |
 | Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Same; the sheet is a few dp taller. | yes |
 | Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
 | Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
-| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. | part ready, not on its pages yet |
-| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | The shared part only. | part ready, not on its pages yet |
+| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. On the rows of Meta Usage. | yes |
+| Z9 | Z9-pull-to-refresh | core/designsystem/components/PullToRefresh.kt, feature/meta/MetaScreen.kt, feature/meta/MetaViewModel.kt | new | Same. On all four tabs of Meta, within the once-a-day limit. | yes |
 | Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | Same. | yes |
 | Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | The keyboard is the phone's own. | yes |
 | Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | Same. | yes |
-| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | The shared part only. | part ready, not on its pages yet |
+| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | Live rows have no percent. On all five tabs. | yes |
 | Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | Same; the mascot is 64 dp. | yes |
 | Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Same. | yes |
 
@@ -1022,14 +1022,19 @@ Not checked
 
 ## After all batches: put the shared states on their pages
 
-The parts are ready and drawn (Z boards). These pages do not use them yet.
+Done. Drawn on the real pages by `StatePageBoardsTest` in light and dark, also at 320 dp with font 1.3, and Z4, Z8 and Z12 in landscape.
 
-- `LoadProblemState`, unreadable (Z3): Meta Usage, Movers, Teams, and others whose file or server answer is broken. A part of a page uses the one-row form with "Try again" (H1d). Pages with damaged user data keep "Start fresh" and never say "Your teams are safe".
-- `LoadProblemState`, not found (Z4): DetailScreen, CompareScreen, AbilityPage, ItemPage, the move page, TeamEditorScreen, TeamSheetScreen, HistoryScreen, TeamDiffScreen, TournamentScreen, RegulationDetailScreen, the match page, OwnedBuildScreen.
-- `RefreshSpot` (Z9): Meta, keeping the once-a-day limit.
-- `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
-- `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
-- `OfflineLine` (Z2): every page with live data. Only Home has it.
-- The open row on Meta (tablet) as a filled row, like the board and the Teams list, instead of the ink bar with a notch.
-- Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
-- `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.
+- Could not be read (Z3): Meta Usage, Movers and Watchlist, Meta Teams, and the Usage tab of a Pokémon. "Try again" shows dots while it runs. With no network Meta keeps its own words from M1d2, and a Pokémon says "No connection". Home and Vs meta keep the one-row form (H1d). Pages with damaged user data keep "Start fresh" and their own words; "Your teams are safe" is not on them.
+- Not found (Z4): Pokémon, Compare, ability, item, move, team editor, team sheet, history, compare versions, tournament, regulation, match, owned build and the weakness page. The title is then Wardeko. Meta check keeps its "Team not found" message, because the page still works with another team.
+- Pull to refresh (Z9): all four Meta tabs. A pull asks for the monthly files, and for the live ranks only when their limits allow it: once a day, and after a failed try the wait. It never forces them. A message says how it ended.
+- Long-press menu (Z8): the rows of Meta Usage. Other Pokémon rows keep the peek card, which shows more. T1c, T1d, TH2 and M4c are drawn as sheets from the bottom and stay so. The menu ends at the row's right edge, also beside a second pane. A long press on a type icon in a row shows only the type's name; before, it opened the peek card too.
+- One-line top bar (Z12): all five tabs when the window is wide and lower than 480 dp. On Meta and the Dex the tabs stand in it. On Usage the search and the "?" are in it too and the source shares the row with List and Tiers. Pushed pages keep their own bar.
+- Offline line (Z2): under the top bar of Calc, stat tiers, counters, ability, item, move, regulation, weakness, match finder, battle planner, Meta check, tournament, optimizer, mass calc, rules, Board, Best 6, Step by step, drills, team sheet and My Pokémon. Under their tabs: Dex, Meta, the team page, and Usage and Matchups of a Pokémon. Tournament, Meta check and Meta Teams show the day of the tournament file. It shows only when there is no network and saved data with a day.
+- No offline line: the battle tracker, where every line of the page counts and guesses name their source; Compare, which shows no live data; settings, type chart and the user's own lists.
+- Open row on Meta (tablet): a filled row, as on the board.
+- Meta's search: the one in the row under the tabs stays, the one in the top bar is gone. The "?" also stands in that row only. Movers, Teams and Watchlist have no search button now; the general search is on Home, Calc and Teams.
+- Loading: three team cards on the Teams tab, and the Proven cores pop-up. Other pop-ups have their content at once or show progress, and the rest are sheets.
+
+Not checked
+- Nothing was run on a device or emulator: the feel of the pull, a real loss of network, TalkBack.
+- The reference pictures `slot_editor` still show the slot editor from before its batch. They were not recorded again here.
