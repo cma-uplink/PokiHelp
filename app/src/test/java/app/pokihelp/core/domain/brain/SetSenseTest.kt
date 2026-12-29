@@ -180,4 +180,33 @@ class SetSenseTest {
         assertEquals(true, rainOf(dry.take(2) + memberFacts(data, mon("pelipper", "protect").copy(ability = "drizzle"))!!))
         assertEquals(true, rainOf(dry.take(3) + memberFacts(data, mon("farigiraf", "raindance"))!!))
     }
+
+    /** A Choice Band raises no special attack, so a proposed set runs none beside two it does raise. The user's own moves stay. */
+    @Test fun aChoiceItemWithAnAttackItDoesNotRaise() {
+        val s = mon("dragapult", "dragondarts", "phantomforce", "uturn", "shadowball", item = "choiceband", nature = Nature.JOLLY, sp = maxAtk)
+        val used = mapOf("dragondarts" to 0.9, "phantomforce" to 0.5, "uturn" to 0.4, "shadowball" to 0.3, "dracometeor" to 0.2)
+        val r = repairSet(data, s, SetContext(moves = used))
+        assertEquals(s.moves.take(3), r.moves.take(3)); assertEquals("choiceband", r.item)
+        val m = data.movesById.getValue(r.moves[3]!!)
+        assertTrue("${m.id}", m.category == "Physical" && m.type !in setOf("Dragon", "Ghost", "Bug"))
+        assertSame("it is the user's move", s, repairSet(data, s, SetContext(moves = used, ownMoves = setOf("shadowball"))))
+        val specs = mon("gholdengo", "makeitrain", "shadowball", "uturn", "thunderbolt", item = "choicespecs", nature = Nature.MODEST, sp = maxSpa)
+        assertSame("switching out is no damage plan", specs, repairSet(data, specs, SetContext(moves = mapOf("makeitrain" to 0.9))))
+    }
+
+    /** An Iron Ball on a set built for Speed, on a team without Trick Room, makes way for the next item players run. */
+    @Test fun anIronBallNeedsTrickRoom() {
+        val s = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", item = "ironball", nature = Nature.JOLLY, sp = maxAtk)
+        for (plan in listOf(SpeedPlan.NONE, SpeedPlan.TAILWIND)) assertEquals("lifeorb", mended(s, "halves the Speed", SetContext(plan, usual = listOf("ironball", "lifeorb"))).item)
+        assertEquals("ironball", repairSet(data, s, SetContext(SpeedPlan.TRICK_ROOM)).item)
+        assertSame("the team is not known yet", s, repairSet(data, s))
+    }
+
+    /** Hyper Beam costs a turn: a proposed set never runs it, however many players do. */
+    @Test fun aMoveTheAppNeverSuggestsIsReplaced() {
+        val s = mon("sylveon", "hypervoice", "detect", "quickattack", "hyperbeam", nature = Nature.MODEST, sp = maxSpa)
+        val r = repairSet(data, s, SetContext(moves = mapOf("hypervoice" to 0.9, "hyperbeam" to 0.6, "moonblast" to 0.3)))
+        assertEquals(listOf("hypervoice", "detect", "quickattack", "moonblast"), r.moves)
+        assertSame("it is the user's move", s, repairSet(data, s, SetContext(moves = mapOf("hyperbeam" to 0.6), ownMoves = setOf("hyperbeam"))))
+    }
 }

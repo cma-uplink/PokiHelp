@@ -25,6 +25,8 @@
 ### Fixed
 
 - Set check no longer offers a one-tap fix that changes something you locked.
+- Suggested sets no longer carry an attack their Choice Band or Choice Specs does not raise, an Iron Ball on a fast Pokémon outside Trick Room, or Hyper Beam.
+- Megas with few games of their own get a full, strong set. Mega Pinsir now uses the Normal move that Aerilate turns into Flying.
 
 ## 0.52.0
 

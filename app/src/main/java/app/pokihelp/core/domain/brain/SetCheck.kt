@@ -80,7 +80,7 @@ private fun usageItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, ok: (St
 internal fun attackFor(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, place: Int): String? {
     val slot = team[i]
     val species = b.data.speciesById[slot.speciesId] ?: return null
-    fun attack(id: String) = b.data.movesById[id]?.let { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT } == true
+    fun attack(id: String) = b.data.movesById[id]?.let { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT && !unboostedMove(it, slot.item) } == true
     b.builds.usageOf(slot)?.moves?.map { it.first.id }?.firstOrNull { it in species.learnset && it !in slot.moves && attack(it) }?.let { return it }
     return b.buildFor(team, i).options.firstOrNull { it.place == place }?.options?.map { it.moveId }?.firstOrNull { it !in slot.moves && attack(it) }
 }

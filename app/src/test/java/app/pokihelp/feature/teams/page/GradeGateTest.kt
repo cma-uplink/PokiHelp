@@ -49,6 +49,8 @@ class GradeGateTest {
         assertEquals(Grade.S, gradeOf(86.0, 6, S_META_PROOF))
         assertEquals(Grade.S, gradeOf(86.0, 6, null as Double?))
         assertEquals(null, gradeOf(86.0, 5, 0.80))
+        assertEquals("the grade fits the number on the screen", Grade.A, gradeOf(74.6, 6, null as Double?))
+        assertEquals(Grade.B, gradeOf(74.4, 6, null as Double?))
     }
 
     @Test fun summaryFitPreviewAndGapsAllShowA() {

@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.builder
 
 import app.pokihelp.core.domain.brain.attackFor
+import app.pokihelp.core.domain.brain.unboostedMove
 import app.pokihelp.core.domain.brain.FAKE_OUT
 import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.data.Move
@@ -371,7 +372,7 @@ internal class Chooser(
             fun ok(id: String): Boolean {
                 val mv = data.movesById[id] ?: return false
                 return id in species.learnset && id !in out.moves && id != FAKE_OUT && id !in NEVER_SUGGESTED && id !in b.bans.moves && !misplacedMove(id, shares[id] ?: 0.0, null, s.item) &&
-                    !(id in PROTECT_MOVES && out.moves.any { it in PROTECT_MOVES }) && (mv.category != "Status" || !choice && s.item != "assaultvest")
+                    !(id in PROTECT_MOVES && out.moves.any { it in PROTECT_MOVES }) && (mv.category != "Status" || !choice && s.item != "assaultvest") && !unboostedMove(mv, s.item)
             }
             val next = shares.entries.sortedByDescending { it.value }.map { it.key }.firstOrNull(::ok) ?: attackFor(b, on(out), place, p)?.takeIf(::ok) ?: continue
             out = out.copy(moves = out.moves.toMutableList().also { it[p] = next })

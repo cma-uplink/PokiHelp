@@ -86,13 +86,13 @@ const val S_META_PROOF = 0.84
 
 /**
  * The one grade function (coordinator 2026-12-27: every surface shows the grade the Summary shows): null below six members, else the
- * band of [total]; an S needs [metaProof] (the Top teams part's points / max) of at least [S_META_PROOF], else it stops at A. Null
+ * band of [total] as it is shown, rounded to a whole number; an S needs [metaProof] (the Top teams part's points / max) of at least [S_META_PROOF], else it stops at A. Null
  * [metaProof]: the score has no Top teams part (Singles, no meta teams), so the bands alone decide. Screens never call this with a
  * total alone: they show [TeamScore.grade], or a grade the brain worked out for the team they show.
  */
 fun gradeOf(total: Double, filled: Int, metaProof: Double?): Grade? {
     if (filled < 6) return null
-    val g = Grade.entries.first { total >= it.min }
+    val g = Grade.entries.first { Math.round(total) >= it.min }
     return if (g == Grade.S && metaProof != null && metaProof < S_META_PROOF) Grade.A else g
 }
 

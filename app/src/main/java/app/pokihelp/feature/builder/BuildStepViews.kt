@@ -120,7 +120,7 @@ private fun Lines(lines: List<Reason>, all: Boolean = false) {
     Column(Modifier.padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         (if (more || rest <= 0) lines else lines.take(LINES_SHOWN)).forEach { MarkedLine(it.text, toneOf(it.tone)) }
     }
-    if (rest > 0) AccentToggle(if (more) "Show less" else "+$rest more", more, "$rest more lines") { more = !more }
+    if (rest > 0) AccentToggle(if (more) "Show less" else "+$rest more", more, if (rest == 1) "1 more line" else "$rest more lines") { more = !more }
 }
 
 // ---------------------------------------------------------------- 1: the set

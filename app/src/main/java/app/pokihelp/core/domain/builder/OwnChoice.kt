@@ -57,7 +57,7 @@ fun builderOwnChoice(brain: DefaultTeamBrain, r: BuilderRequest, speciesId: Stri
     }
     val sorted = catches.sortedByDescending { it.weight }
     val real = sorted.count { it.weight == Weight.REAL }
-    val good = read.good.ifEmpty { listOf(Reason("own:taste", "The numbers show no strong point here. If you know how to play it, that is your edge", 0.0, Tone.GOOD)) }
+    val good = read.good.ifEmpty { listOf(Reason("own:taste", "The numbers show no strong point here. If you know how to play it, that is your edge", 0.0, Tone.INFO)) }
     val fit = when {
         sorted.any { it.weight == Weight.HEAVY } || real >= RISKY_CATCHES -> OwnFit.RISKY
         real > 0 -> OwnFit.CATCH

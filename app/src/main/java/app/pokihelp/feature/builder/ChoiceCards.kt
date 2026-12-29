@@ -49,6 +49,7 @@ import app.pokihelp.core.designsystem.midTitle
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.builder.BuilderChoice
 import app.pokihelp.core.domain.builder.BuilderPick
 import app.pokihelp.core.domain.displayName
@@ -191,6 +192,6 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
 /** What speaks for it (✓) over what speaks against it (▲): always both, so nothing is hidden. */
 @Composable
 internal fun ColumnScope.BothSides(good: List<Reason>, catches: List<Reason>) {
-    good.forEach { MarkedLine(it.text, StatusTone.GOOD) }
+    good.forEach { MarkedLine(it.text, if (it.tone == Tone.INFO) StatusTone.NEUTRAL else StatusTone.GOOD) }
     catches.forEach { MarkedLine(it.text, StatusTone.BAD) }
 }
