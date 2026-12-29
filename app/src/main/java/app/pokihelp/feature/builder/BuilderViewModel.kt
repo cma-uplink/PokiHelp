@@ -106,10 +106,13 @@ class BuilderViewModel(
         get() = saved[PLACE]
         set(value) { saved[PLACE] = value }
 
-    /** Checks [request], then searches; with a [place], only for who fits there. What must be settled first shows as [BuilderUi.Settle]. */
+    /**
+     * Checks [request], then searches; with a [place], only for who fits there. What must be settled first shows as [BuilderUi.Settle]. A new
+     * question: who was allowed to go for an earlier one is protected again.
+     */
     fun start(request: BuilderRequest, place: Int? = null) {
         this.place = place
-        fresh(request, settled = false)
+        fresh(request.copy(release = emptySet()), settled = false)
     }
 
     /** The player chose one of the two ways out of a style that needs more ([request] is that way out): it is not asked again. */

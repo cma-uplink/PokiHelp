@@ -15,25 +15,20 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-/** Stands in for an engine that is not joined yet: the page says that the search can't run. */
-private fun notJoined(what: String): Nothing = throw IllegalStateException("The builder's $what is not joined yet")
-
 /**
  * The builder over one [brain]. Each question goes to its engine; every team in an answer is then checked once more with [fits] (the request's
- * locks, its limit, the main Pokémon and the only speed setter), and what breaks one is left out, whatever the engine said.
- *
- * JOIN: the engines' own functions are the defaults here, and nowhere else. Still to come: `::builderCheck`, `::builderImprove` (which takes
- * [chooses] for a fix), and for [fits] `LockGuard.of(brain.data, request, owned).allows(slots)`.
+ * locks, its limit, the main Pokémon and the only speed setter), and what breaks one is left out, whatever the engine said. The engines' own
+ * functions are the defaults here, and nowhere else.
  */
 class DefaultTeamBuilder(
     private val brain: DefaultTeamBrain,
-    private val checks: (DefaultTeamBrain, BuilderRequest) -> BuilderCheck = { _, _ -> BuilderCheck() },
-    private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { _, _, _, _ -> notJoined("improve") },
+    private val checks: (DefaultTeamBrain, BuilderRequest) -> BuilderCheck = ::builderCheck,
     private val chooses: (DefaultTeamBrain, BuilderRequest, place: Int?, cancel: () -> Unit) -> BuilderChoice = ::builderChoose,
+    private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { b, r, cancel, onProgress -> builderImprove(b, r, cancel, onProgress) { q, place, stop -> chooses(b, q, place, stop) } },
     private val owns: (DefaultTeamBrain, BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit) -> OwnVerdict = ::builderOwnChoice,
     private val steps: (DefaultTeamBrain, BuilderRequest, BuildStep, cancel: () -> Unit) -> StepView = { b, r, step, cancel -> builderStep(b, r, step, { q, place, stop -> chooses(b, q, place, stop) }, cancel) },
     private val finishes: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> FinishedTeams = ::builderFinish,
-    private val fits: (DefaultTeamBrain, BuilderRequest, List<TeamSlot>) -> Boolean = { _, _, _ -> true },
+    private val fits: (DefaultTeamBrain, BuilderRequest, List<TeamSlot>) -> Boolean = { b, r, slots -> LockGuard.of(b.data, r, b.ownedIds).allows(sixPlaces(slots)) },
 ) : TeamBuilder {
     override fun check(request: BuilderRequest): BuilderCheck = checks(brain, request)
 
@@ -50,10 +45,10 @@ class DefaultTeamBuilder(
 
     override fun choose(request: BuilderRequest, place: Int?, cancel: () -> Unit): BuilderChoice = checked(request, chooses(brain, request, place, cancel))
 
-    /** Picked by hand, a Pokémon is always allowed: only what is locked can stand in its way. */
+    /** Picked by hand, a Pokémon is always allowed: only what is locked can stand in its way, and the engine looks after the main Pokémon and the only speed setter when it finds the place. */
     override fun ownChoice(request: BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit): OwnVerdict {
         val v = owns(brain, request, speciesId, place, cancel)
-        val byHand = request.copy(limit = ChangeLimit.ANY, ownedOnly = false, exclude = emptySet())
+        val byHand = request.copy(limit = ChangeLimit.ANY, ownedOnly = false, exclude = emptySet(), release = request.slots.indices.toSet())
         return if (v.slots == null || fits(brain, byHand, v.slots)) v else v.copy(place = null, slots = null, gain = null, impossible = v.impossible ?: PLACE_LOCKED)
     }
 

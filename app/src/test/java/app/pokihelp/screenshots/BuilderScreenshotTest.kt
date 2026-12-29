@@ -1,5 +1,9 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.feature.teams.page.TuneWays
+import app.pokihelp.feature.teams.page.TuneSetSheet
+import app.pokihelp.feature.teams.page.BuilderButtons
+import app.pokihelp.feature.teams.page.BuilderPage
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +117,13 @@ class BuilderScreenshotTest(private val look: BuilderLook) {
     @Test fun allLocked() = snap("all_locked") { Page(BuilderUi.AllLocked(request)) }
     @Test fun working() = snap("working") { Page(BuilderUi.Working(request, BuilderProgress(0.4f, "Trying Swampert"))) }
     @Test fun teams() = snap("teams") { Page(BuilderUi.Teams(request, BuilderSamples.teams)) }
+
+    /** On the team page: the answer with its title and Back, the buttons that open it, and the ways to tune one set. */
+    @Test fun page() = snap("page") { BuilderPage(done(BuilderSamples.result), data, BuilderActions(), {}) { null } }
+    @Test fun buttons() = snap("buttons") {
+        Column(Modifier.padding(horizontal = screenPadding())) { BuilderButtons({}, null); BuilderButtons({}, {}, 1); BuilderButtons({}, {}, 3); BuilderButtons(null, null) }
+    }
+    @Test fun tune() = snap("tune") { TuneSetSheet(TuneWays({}, {}, {}, {})) {} }
 
     @Composable private fun Choice() = Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = screenPadding())) {
         ChoiceCards(BuilderSamples.choice, data, {}, { _, _ -> }, {})

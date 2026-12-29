@@ -20,7 +20,6 @@ import app.pokihelp.feature.teams.page.AnalysisRunner
 import app.pokihelp.feature.teams.page.pickerScoreKey
 import app.pokihelp.feature.teams.share.decodeTeamCode
 import app.pokihelp.feature.teams.share.encodeTeamCode
-import app.pokihelp.feature.teams.weakness.undoChange
 import app.pokihelp.releaseMain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,12 +132,5 @@ class SlotLocksTest {
         val owned = upsertBuild(emptyList(), "garchomp", OwnedBuild("b", slot = chomp), 1L)
         assertEquals(SlotLocks.NONE, owned.single().builds.single().slot.locks)
         assertTrue(hasBuild(owned, "garchomp", chomp))
-    }
-
-    @Test fun undoingAFixGivesTheLocksBack() {
-        val after = team.copy(slots = listOf(mon("incineroar", "fakeout")) + team.slots.drop(1))
-        assertEquals(chomp, undoChange(after, team, after).slots[0])
-        val unlocked = team.copy(slots = listOf(chomp.copy(item = "lifeorb", locks = SlotLocks.NONE)) + team.slots.drop(1))
-        assertEquals(chomp, undoChange(unlocked, team, unlocked).slots[0])
     }
 }

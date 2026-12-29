@@ -132,7 +132,7 @@ class BuilderViewModelTest {
     }
 
     @Test fun `a style that needs more is asked once`() = scope.runTest {
-        fake.checks = { if (it.style == BuilderStyle.TRICK_ROOM) BuilderSamples.styleNeed(it) else BuilderCheck() }
+        fake.checks = { if (it.style == BuilderStyle.TRICK_ROOM) BuilderCheck(style = BuilderSamples.styleNeed(it).style!!.let { n -> n.copy(allowed = n.allowed.copy(release = it.release + 0)) }) else BuilderCheck() }
         val vm = started(request.copy(style = BuilderStyle.TRICK_ROOM))
         val need = (vm.ui.value as BuilderUi.Settle).check.style!!
         assertFalse("improve" in fake.calls)
@@ -140,6 +140,10 @@ class BuilderViewModelTest {
         advanceUntilIdle()
         assertEquals(ChangeLimit.ANY, vm.done().request.limit)
         assertEquals(BuilderStyle.TRICK_ROOM, vm.done().request.style)
+        assertEquals("who may go travels along", setOf(0), vm.done().request.release)
+        vm.again(request.slots)
+        advanceUntilIdle()
+        assertEquals("a new question protects everybody again", emptySet<Int>(), (vm.ui.value as BuilderUi.Settle).request.release)
     }
 
     @Test fun `with everything locked nothing is searched`() = scope.runTest {
@@ -219,6 +223,7 @@ class BuilderViewModelTest {
         vm.notForMe("corviknight", NotForMe.NOT_OWNED)
         advanceUntilIdle()
         assertEquals(setOf("swampert", "corviknight"), vm.done().request.exclude)
+        assertTrue("only owned ones from now on", vm.done().request.ownedOnly)
         assertEquals("only a dislike is kept", listOf("swampert"), disliked)
     }
 
@@ -292,7 +297,7 @@ class BuilderViewModelTest {
 
     @Test fun `every kind of problem survives saving`() {
         listOf(null, BuilderProblem.Foe("tyranitar"), BuilderProblem.Type("Rock"), BuilderProblem.Style(BuilderStyle.TRICK_ROOM), BuilderProblem.LostMatch(emptyList())).forEach {
-            val r = request.copy(problem = it, foes = setOf("garchomp"), ownedOnly = true, onlySlot = 2)
+            val r = request.copy(problem = it, foes = setOf("garchomp"), ownedOnly = true, onlySlot = 2, release = setOf(1))
             assertEquals(r, requestFromJson(r.toJson()))
         }
         assertNull(requestFromJson("{\"task\":\"GONE\"}"))

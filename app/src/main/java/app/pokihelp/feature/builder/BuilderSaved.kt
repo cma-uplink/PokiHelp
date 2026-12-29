@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 private data class SavedRequest(
     val task: BuilderTask, val slots: List<TeamSlot>, val main: String?, val limit: ChangeLimit, val style: BuilderStyle,
     val foeSets: List<SavedFoe> = emptyList(), val lost: Boolean = false, val type: String? = null, val against: BuilderStyle? = null,
-    val foes: Set<String>, val ownedOnly: Boolean, val exclude: Set<String>, val onlySlot: Int?,
+    val foes: Set<String>, val ownedOnly: Boolean, val exclude: Set<String>, val onlySlot: Int?, val release: Set<Int> = emptySet(),
 )
 
 @Serializable
@@ -33,7 +33,7 @@ internal fun BuilderRequest.toJson(): String {
         SavedRequest.serializer(),
         SavedRequest(
             task, slots, main, limit, style, foeList.map { SavedFoe(it.speciesId, it.set) }, p is BuilderProblem.LostMatch, (p as? BuilderProblem.Type)?.type,
-            (p as? BuilderProblem.Style)?.style, foes, ownedOnly, exclude, onlySlot,
+            (p as? BuilderProblem.Style)?.style, foes, ownedOnly, exclude, onlySlot, release,
         ),
     )
 }
@@ -49,7 +49,7 @@ internal fun requestFromJson(text: String): BuilderRequest? = try {
             against != null -> BuilderProblem.Style(against)
             else -> null
         }
-        BuilderRequest(task, slots, main, limit, style, problem, foes, ownedOnly, exclude, onlySlot)
+        BuilderRequest(task, slots, main, limit, style, problem, foes, ownedOnly, exclude, onlySlot, release)
     }
 } catch (e: IllegalArgumentException) { // SerializationException is one
     null

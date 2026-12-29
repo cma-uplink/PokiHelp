@@ -36,6 +36,7 @@ class DefaultTeamBuilderTest {
             owns = { x, _, id, place, _ -> note(x, "own $id $place"); s.risky },
             steps = { x, r, step, _ -> note(x, "step $step"); StepView(step, r.slots) },
             finishes = { x, _, _, _ -> note(x, "finish"); s.teams },
+            fits = { _, _, _ -> true }, // the made-up answers are not about this team
         )
         assertEquals(s.conflict, b.check(request))
         assertEquals(s.result.changes, b.improve(request).changes)
@@ -81,7 +82,7 @@ class DefaultTeamBuilderTest {
         val limited = request.copy(limit = ChangeLimit.SETS, ownedOnly = true, exclude = setOf("sylveon"))
         val free = DefaultTeamBuilder(brain, owns = { _, _, _, _, _ -> s.risky }, fits = { _, r, _ -> asked += r; true })
         assertNotNull(free.ownChoice(limited, "sylveon").slots)
-        assertEquals("picked by hand: no limit counts", request.copy(limit = ChangeLimit.ANY), asked.single())
+        assertEquals("picked by hand: no limit counts", request.copy(limit = ChangeLimit.ANY, release = (0..5).toSet()), asked.single())
         val v = DefaultTeamBuilder(brain, owns = { _, _, _, _, _ -> s.risky }, fits = { _, _, _ -> false }).ownChoice(request, "sylveon")
         assertNull(v.slots)
         assertEquals(DefaultTeamBuilder.PLACE_LOCKED, v.impossible)

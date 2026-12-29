@@ -196,7 +196,7 @@ class BuilderResultTest {
 
     @Test fun `finished teams are picked one at a time`() {
         show(BuilderUi.Teams(request, BuilderSamples.teams))
-        compose.onNodeWithText("Bulky balance", useUnmergedTree = true).performClick()
+        compose.onNode(hasContentDescription("Team 2", substring = true)).performClick()
         node(USE_TEAM).performClick()
         assertEquals(listOf("team 1"), said)
         assertEquals(BuilderSamples.teams.teams[0].slots, applied.single())

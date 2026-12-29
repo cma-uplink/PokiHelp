@@ -411,7 +411,17 @@ internal class Chooser(
     }.sortedWith(compareBy({ -it.value }, { it.slot.speciesId })).distinctBy { formKey(it.m.species) }
 
     /** A swap keeps the team's jobs: the only Fake Out user, redirector or screens setter goes only for one that does the same. */
-    private fun legal(s: TeamSlot): Boolean = !replaces || !b.bans.adds(slots[place], s) && jobBreak(slots, place, s, b::member) == null
+    private fun legal(s: TeamSlot): Boolean {
+        if (!replaces) return true
+        if (b.bans.adds(slots[place], s)) return false
+        val job = jobBreak(slots, place, s, b::member) ?: return true
+        if (outName != null && job.startsWith("$outName is ")) onlyJob = job
+        return false
+    }
+
+    /** What the member in this place does that nobody else on the team does, once it kept a Pokémon out. */
+    private var onlyJob: String? = null
+    private val outName = if (replaces) b.member(slots[place])?.name else null
 
     private fun useful(c: Cand, best: Cand): Boolean =
         (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
@@ -443,6 +453,7 @@ internal class Chooser(
         val picks = listOfNotNull(top?.let { pick(it, null, said) }) + order.map { pick(it, top, said) }
         val short = when {
             picks.size >= BuilderChoice.SHOWN || timedOut -> null
+            picks.isEmpty() && onlyJob != null -> "$onlyJob, so it stays unless you pick another one yourself"
             picks.isEmpty() && r.ownedOnly -> "None of your own Pokémon helps here without costing the team more than it gives"
             picks.isEmpty() -> "No Pokémon helps here without costing the team more than it gives"
             r.ownedOnly -> "Only ${count(picks.size)} of your own Pokémon ${if (picks.size == 1) "makes" else "make"} sense here"
@@ -586,7 +597,15 @@ internal fun builderChoose(b: DefaultTeamBrain, r: BuilderRequest, place: Int?, 
         return BuilderChoice("Who could join your team?", null, emptyList(), text)
     }
     // The place that gains most: a quick look with the used Pokémon only, then the full choice there.
-    val best = open.map { i -> i to Chooser(b, slots, i, r, cancel).let { c -> c.rough(wide = false).maxOfOrNull { it.estimate + 4 * it.read.help - it.read.catches.sumOf { k -> k.cost } } ?: Double.NEGATIVE_INFINITY } }
-        .maxWithOrNull(compareBy({ it.second }, { -it.first }))!!.first
-    return Chooser(b, slots, best, r, cancel).choose(end)
+    val order = open.map { i -> i to Chooser(b, slots, i, r, cancel).let { c -> c.rough(wide = false).maxOfOrNull { it.estimate + 4 * it.read.help - it.read.catches.sumOf { k -> k.cost } } ?: Double.NEGATIVE_INFINITY } }
+        .sortedWith(compareBy({ -it.second }, { it.first })).map { it.first }
+    // The quick look can point at a place where nobody pays off in the end: then the next one is tried, while there is time.
+    var first: BuilderChoice? = null
+    for (i in order) {
+        val c = Chooser(b, slots, i, r, cancel).choose(end)
+        if (c.best != null) return c
+        first = first ?: c
+        if (System.nanoTime() > end) break
+    }
+    return first!!
 }
