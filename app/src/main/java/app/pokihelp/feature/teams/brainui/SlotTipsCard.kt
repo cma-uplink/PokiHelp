@@ -107,7 +107,7 @@ internal fun rememberSlotTips(data: GameData, state: TeamEditorUiState, index: I
     val gains by produceState<Load<Map<String, Double>>>(Load.Loading, brain, slots, index, advice) {
         value = Load.Loading
         val b = brain ?: return@produceState
-        val tips = advice?.let { slotTips(it, slots[index]) } ?: return@produceState
+        val tips = advice?.let { slotTips(it, slots[index], data) } ?: return@produceState
         value = try {
             Load.Ready(if (tips.count == 0) emptyMap() else withContext(Dispatchers.Default) { tipGains(b, slots, index, tips, data) { ensureActive() } })
         } catch (e: CancellationException) {
@@ -123,12 +123,13 @@ internal fun rememberSlotTips(data: GameData, state: TeamEditorUiState, index: I
  * "Tips for this slot" opened (T11): why players use it, the suggested changes as before and after with what each is worth to the team and
  * "Use", "Use all" (locked moves excepted), then the set beside the popular one. Every option for each place, the rebuild, the tournament
  * sets and the sources stand behind "All options and sources". [onReplace] asks which move goes when a move has no free place;
- * [onUseBuild] puts "Why not this one?"'s answer in; [onMessage] says why a tip no longer fits.
+ * [mostUsed]: the one-tap chips of what players run, first under "All options and sources". [onUseBuild] puts "Why not this one?"'s answer in; [onMessage] says why a tip no longer fits.
  */
 @Composable
 internal fun SlotTipsBody(
     tips: SlotTipsState, data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions,
     onReplace: (moveId: String) -> Unit, onMessage: (String) -> Unit, onWhyNot: (WhyNot) -> Unit, startMore: Boolean = false,
+    mostUsed: (@Composable () -> Unit)? = null,
 ) {
     val slot = state.team.slots[index]
     val species = state.slots[index].species ?: return
@@ -146,7 +147,7 @@ internal fun SlotTipsBody(
         when {
             tips.load is Load.Failed || tips.gains is Load.Failed -> Text(UNAVAILABLE, style = t.body)
             advice == null || gains == null -> BrainLoading() // a change is offered once it is known to help the team
-            else -> Suggested(gainingTips(slotTips(advice, slot), gains), gains, data, state, index, actions, onReplace, onMessage)
+            else -> Suggested(gainingTips(slotTips(advice, slot, data), gains), gains, data, state, index, actions, onReplace, onMessage)
         }
         PixelDivider()
         if (popular != null) {
@@ -158,16 +159,17 @@ internal fun SlotTipsBody(
         var more by rememberSaveable(index) { mutableStateOf(startMore) }
         LeadRow(MORE_TIPS, { more = !more }, open = more)
         if (more) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            mostUsed?.invoke()
             if (popular != null) PopularBlock(popular)
             tips.tournament?.let { TournamentBlock(it, data) }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 GuessTag()
                 Text("Tips are the app's reading of this team.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (advice != null && gains != null) TipReasons(advice, gainingTips(slotTips(advice, slot), gains), data)
+            if (advice != null && gains != null) TipReasons(advice, gainingTips(slotTips(advice, slot, data), gains), data)
             if (advice != null) {
                 // A kept place takes no option: its lock holds.
-                advice.options.filter { it.place !in slot.keep && it.options.isNotEmpty() }.forEach { p -> PlaceOptionsRow(p, data, species, state, index, actions, onMessage) }
+                advice.options.map { p -> p.copy(options = p.options.filter { itemAllows(slot.item, it.moveId, data) }) }.filter { it.place !in slot.keep && it.options.isNotEmpty() }.forEach { p -> PlaceOptionsRow(p, data, species, state, index, actions, onMessage) }
                 PixelButton(if (tips.rebuild) "Back to tips" else "Rebuild from scratch", { tips.onRebuild(!tips.rebuild) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
             }
             if (advice != null) TipsFooter(advice, popular, tips.tournament, tips.threats)
@@ -249,7 +251,7 @@ private fun Suggested(
 private fun TipRow(r: TipLine, gain: Double?, onUse: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.part, style = t.caption, color = soft)
             val after = @Composable { Text(r.after, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis) }

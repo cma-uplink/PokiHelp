@@ -70,13 +70,25 @@ internal fun pickerFilterCount(mine: Boolean, types: Int, queryFilters: Int): In
 /** A row's one reason: the first good one, else the warning, so a row that only costs says what. */
 internal fun rowReason(notes: List<Reason>): Reason? = notes.firstOrNull { !it.isWarning } ?: notes.firstOrNull()
 
+/** What a row says: its [text], and the [warning] behind it when the Pokémon also costs the team something. */
+internal data class RowReason(val text: String?, val warning: String?)
+
+/** The rows' reasons by id, from the top: each takes its first good one that no row above says already, so neighbours don't all read the same. */
+internal fun rowReasons(rows: List<Pair<String, List<Reason>>>): Map<String, RowReason> {
+    val said = HashSet<String>()
+    return rows.associate { (id, notes) ->
+        val text = (notes.firstOrNull { !it.isWarning && it.text !in said } ?: rowReason(notes))?.text
+        if (text != null) said += text
+        id to RowReason(text, notes.firstOrNull { it.isWarning }?.text)
+    }
+}
+
 private val Reason.isWarning: Boolean get() = tone == Tone.WARN || tone == Tone.BAD
 
 /** What the "Why" pop-up says under its bars: the reason for the biggest fall first, then what the row had no room for. */
-internal fun whyLines(notes: List<Reason>): List<String> {
-    val shown = rowReason(notes)
+internal fun whyLines(notes: List<Reason>, shown: String? = rowReason(notes)?.text): List<String> {
     val (warn, good) = notes.partition { it.isWarning }
-    return (warn + good.filter { it !== shown }).map { it.text }
+    return (warn + good.filter { it.text != shown }).map { it.text }
 }
 
 /** "2 more forms", "1 more form". */
@@ -159,7 +171,7 @@ internal fun <T> ChoiceListBody(options: List<T>, chosen: T, label: (T) -> Strin
  */
 @Composable
 internal fun PickWhyBody(
-    s: Species, usage: String?, notOwned: Boolean, number: PickNumber, forms: List<Pair<String, String?>>, onForm: (Int) -> Unit, onAdd: () -> Unit,
+    s: Species, shown: String?, usage: String?, notOwned: Boolean, number: PickNumber, forms: List<Pair<String, String?>>, onForm: (Int) -> Unit, onAdd: () -> Unit,
 ) = Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -189,7 +201,7 @@ internal fun PickWhyBody(
         if (parts.isEmpty()) Text("It changes no part of the score.", Modifier.padding(vertical = 4.dp), style = t.body, color = soft)
     }
     PixelDivider()
-    val lines = whyLines(number.notes)
+    val lines = whyLines(number.notes, shown ?: rowReason(number.notes)?.text)
     Column(Modifier.padding(top = if (lines.isEmpty()) 4.dp else 8.dp, bottom = if (lines.isEmpty()) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         lines.forEach { Text(it, style = t.body, color = soft) }
     }

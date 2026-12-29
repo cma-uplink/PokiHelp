@@ -179,7 +179,7 @@ internal fun ColumnScope.MovePickerBody(
                 }
             }
         }
-        item(key = "move:sort", contentType = "sort") { MoveSortRow(found.size, sorts, sort) { sortName = it.name } }
+        item(key = "move:sort", contentType = "sort") { MoveSortRow(if (open) listed.size else found.size, sorts, sort) { sortName = it.name } }
         // The filtered list starts right under its count: what is chosen and covered comes back when the filters go.
         if (!open && showsCoverage(ctx)) item(key = "move:coverage", contentType = "coverage") {
             PixelDivider()

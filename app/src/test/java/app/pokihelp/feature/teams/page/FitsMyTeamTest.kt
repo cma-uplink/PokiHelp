@@ -160,6 +160,19 @@ class FitsMyTeamTest {
         }
     }
 
+    @Test fun neighboursGiveDifferentReasonsAndEveryCostIsMarked() {
+        fun good(text: String) = Reason("k", text, 1.0, Tone.GOOD)
+        val warn = Reason("w", "Third weak to Ice", -2.0, Tone.WARN)
+        val rows = rowReasons(listOf("a" to listOf(good("Hits Fairy"), good("Fake Out")), "b" to listOf(good("Hits Fairy"), good("Slows foes"), warn), "c" to listOf(good("Hits Fairy")), "d" to listOf(warn), "e" to emptyList()))
+        assertEquals(RowReason("Hits Fairy", null), rows["a"])
+        assertEquals(RowReason("Slows foes", "Third weak to Ice"), rows["b"])
+        assertEquals(RowReason("Hits Fairy", null), rows["c"]) // nothing else to say: the same words again
+        assertEquals(RowReason("Third weak to Ice", "Third weak to Ice"), rows["d"])
+        assertEquals(RowReason(null, null), rows["e"])
+        // The pop-up then says the reason the row left out, not the one it shows.
+        assertEquals(listOf("Third weak to Ice", "Hits Fairy"), whyLines(listOf(good("Hits Fairy"), good("Slows foes"), warn), "Slows foes"))
+    }
+
     @Test fun formsThatReadTheSameFoldIntoTheBestOne() {
         fun row(id: String, gain: Double, text: String, mega: Boolean = false) =
             FitRow(data.speciesById.getValue(id), gain, gain, listOf(Reason("k", text, 1.0, Tone.GOOD)), mega = mega)

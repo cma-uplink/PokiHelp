@@ -14,6 +14,7 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.gradeCue
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.ASSAULT_VEST
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Fix
@@ -29,6 +30,7 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.label
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -263,12 +265,22 @@ data class SlotTips(val moves: List<MoveSuggestion>, val ability: String?, val n
     val count: Int get() = moves.size + listOfNotNull(ability, nature, sp).size
 }
 
-fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
-    moves = advice.changes.filter { it.moveId !in slot.moves },
+fun slotTips(advice: BuildAdvice, slot: TeamSlot, data: GameData): SlotTips = SlotTips(
+    moves = advice.changes.filter { it.moveId !in slot.moves && itemAllows(slot.item, it.moveId, data) },
     ability = advice.ability?.takeIf { it != slot.ability },
     nature = advice.nature.takeIf { it != slot.nature },
     sp = advice.sp.takeIf { it != slot.sp },
 )
+
+/** Moves that hand a Choice item over, so they belong on its holder. */
+private val ITEM_TRADES = setOf("trick", "switcheroo")
+
+/** Whether a holder of [item] can use [moveId] well: Assault Vest stops every status move, and a Choice item would lock its holder into one. */
+internal fun itemAllows(item: String?, moveId: String, data: GameData): Boolean = when {
+    data.movesById[moveId]?.category != "Status" -> true
+    item == ASSAULT_VEST -> false
+    else -> item !in CHOICE_ITEMS || moveId in ITEM_TRADES
+}
 
 /** "62%": a share of sets, whole percent. */
 fun shareText(share: Double): String = "${Math.round(share * 100)}%"

@@ -12,7 +12,7 @@ class SlotTipRowsTest {
     private val data = SlotFixtures.data
     private val slots = SlotFixtures.team(SlotFixtures.older)
     private val slot = slots[3]
-    private val tips by lazy { slotTips(TeamFixtures.brain.buildFor(slots, 3, slot.keep), slot) }
+    private val tips by lazy { slotTips(TeamFixtures.brain.buildFor(slots, 3, slot.keep), slot, data) }
 
     @Test fun eachTipIsOneRowAndUsingItChangesOnlyThatPart() {
         val rows = tipRows(tips, slot, data)

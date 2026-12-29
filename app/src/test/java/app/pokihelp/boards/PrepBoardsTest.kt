@@ -81,7 +81,7 @@ class PrepBoardsTest(look: String) : BoardTest(look) {
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(NAV, 2, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title, help, actions) {}
+                SubTopBar(title, help, { actions?.invoke() }) {}
                 Box(Modifier.weight(1f)) { content() }
                 if (bar) PixelNavigationBar(NAV, 2, {})
             }

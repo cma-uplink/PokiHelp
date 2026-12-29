@@ -101,6 +101,8 @@ internal const val APPLY_SPREAD = "Apply spread"
 internal const val OPTIMIZE_BY_ROLE = "Or optimize by role"
 internal const val PICK_A_GOAL = "Pick a goal first"
 internal const val ADD_AS_GOAL = "Add as goal"
+internal const val SPREAD_FAILED = "No spread could be worked out for these goals. Change or remove one."
+private const val ANSWER_FAILED = "This can't be worked out right now. Try another Pokémon."
 private const val REMOVE_GOAL = "Remove goal"
 private const val MORE_GOALS = "KO goals and foes"
 private const val READING_THREATS = "Reading the top foes…"
@@ -141,10 +143,12 @@ internal fun MakeSpreadPart(
     }
     var goals by rememberSaveable(index, stateSaver = listSaver<List<SpreadGoal>, String>({ l -> l.map(::goalKey) }, { l -> l.mapNotNull(::goalOf) })) { mutableStateOf(start.goals) }
     // The last answer stays until the next one is there, so the page doesn't jump while a goal is added.
-    val made by produceState<MadeSpread?>(null, b, slots, index, goals) {
-        value = if (goals.isEmpty()) null else withContext(Dispatchers.Default) { guarded { makeSpread(b, slots, index, goals) } }
+    val asked = Asked(b, slots, index, goals)
+    val counted by produceState<Pair<Asked, MadeSpread?>?>(null, asked) {
+        value = if (goals.isEmpty()) null else withContext(Dispatchers.Default) { asked to guarded { makeSpread(b, slots, index, goals) } }
     }
-    MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, made.takeIf { goals.isNotEmpty() }, onApply, start)
+    val now = counted?.first == asked
+    MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, counted?.second.takeIf { goals.isNotEmpty() }, onApply, start, counting = !now, failed = now && counted?.second == null)
     PixelDivider()
     RolePart(b, slots, index, count, onCount, onRole, container?.let { c -> { optimizeThreats(c, b.doubles, b.data, count) } } ?: { emptyList() })
     var more by rememberSaveable(index) { mutableStateOf(false) }
@@ -158,6 +162,9 @@ internal fun MakeSpreadPart(
         }
     }
 }
+
+/** What a spread was counted for: an answer to anything else is an old one and can't be applied. */
+private data class Asked(val brain: DefaultTeamBrain, val slots: List<TeamSlot>, val index: Int, val goals: List<SpreadGoal>)
 
 /** [work]'s answer, or null when it fails; a stopped job still stops. */
 private inline fun <T> guarded(work: () -> T): T? = try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
@@ -182,11 +189,14 @@ private fun GoalSelect(
     }
 }
 
-/** The goal rows, the open question and the result (T19, T19d, T19e). */
+/**
+ * The goal rows, the open question and the result (T19, T19d, T19e). [counting]: [made] is the last answer while the next one is worked out,
+ * so it can't be applied; [failed]: there is none for these goals.
+ */
 @Composable
 internal fun MakeSpreadBody(
     b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, choices: SpreadChoices?, goals: List<SpreadGoal>, onGoals: (List<SpreadGoal>) -> Unit, made: MadeSpread?,
-    onApply: (Stats) -> Unit, start: SpreadStart = SpreadStart(),
+    onApply: (Stats) -> Unit, start: SpreadStart = SpreadStart(), counting: Boolean = false, failed: Boolean = false,
 ) {
     var ask by rememberSaveable(index) { mutableStateOf(start.ask) }
     GoalSelect(GoalRow.SURVIVE, b.data, choices, goals, onGoals, start.list, onTwoHits = { ask = SpreadAsk.TWO_HITS })
@@ -197,13 +207,14 @@ internal fun MakeSpreadBody(
     }
     if (goals.isEmpty()) {
         if (ask == null) Text(PICK_A_GOAL, Modifier.heightIn(min = 40.dp).padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    } else if (made == null) Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
-    else MadeSpreadResult(b.data, made, nameOf(b.data, choices), slots[index].sp, { g -> onGoals(goals - g) }, onApply)
+    } else if (failed) Text(SPREAD_FAILED, Modifier.heightIn(min = 40.dp).padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else if (made == null) Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
+    else MadeSpreadResult(b.data, made, nameOf(b.data, choices), slots[index].sp, { g -> onGoals(goals - g) }, onApply, counting)
 }
 
 /** The counted result: how many goals hold, one line each, the closest near miss, the new spread over the one now, and Apply. */
 @Composable
-internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -> String, current: Stats, onRemove: (SpreadGoal) -> Unit, onApply: (Stats) -> Unit) {
+internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -> String, current: Stats, onRemove: (SpreadGoal) -> Unit, onApply: (Stats) -> Unit, counting: Boolean = false) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     var open by rememberSaveable { mutableStateOf(false) } // the numbers behind the goals, each with "Remove goal"
@@ -217,7 +228,7 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
                     Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) { contentDescription = "$line: " + if (r.met) "met" else "not met" },
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LineMark(if (r.met) StatusTone.GOOD else StatusTone.BAD)
+                    LineMark(if (r.met) StatusTone.GOOD else StatusTone.BAD, Modifier.width(12.dp))
                     Text(line, Modifier.weight(1f).clearAndSetSemantics {}, style = t.body)
                 }
                 if (open) Row(Modifier.fillMaxWidth().padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -234,7 +245,7 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
         val same = made.sp == current
         PixelButton(
             APPLY_SPREAD, { onApply(made.sp) }, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), style = PixelButtonStyle.Secondary,
-            enabled = !same, disabledReason = "The spread already meets these goals".takeIf { same },
+            enabled = !same && !counting, disabledReason = "The spread already meets these goals".takeIf { same && !counting },
         )
     }
 }
@@ -272,7 +283,10 @@ private fun SpreadQuestion(
     if (ask == SpreadAsk.HIT_BACK && mine.isEmpty()) { Text("It has no attack to hit back with", Modifier.heightIn(min = 40.dp), style = t.body, color = soft); return }
     val saved = goals.filterIsInstance<SpreadGoal.LiveThenKo>().lastOrNull().takeIf { ask == SpreadAsk.HIT_BACK }
     val foe = foes.firstOrNull { it.id == (foeId ?: saved?.threatId) } ?: foes[start.foe.coerceIn(foes.indices)]
-    val second = foes.firstOrNull { it.id == secondId } ?: foes[start.second.coerceIn(foes.indices)]
+    // Two hits come from two Pokémon: the first is not in the second list.
+    val others = foes.filter { it.id != foe.id }
+    if (ask == SpreadAsk.TWO_HITS && others.isEmpty()) { Text("Two hits need two top foes", Modifier.heightIn(min = 40.dp), style = t.body, color = soft); return }
+    val second = others.firstOrNull { it.id == secondId } ?: foes.getOrNull(start.second)?.takeIf { it in others } ?: others.firstOrNull() ?: foe
     val best = remember(me, foe) { threat(b, foe.id)?.let { th -> mine.maxByOrNull { m -> me?.let { tradeHit(b, it, th, m).first } ?: 0.0 } } }
     val move = mine.firstOrNull { it.id == (mineId ?: saved?.myMoveId) } ?: best
     Column(Modifier.padding(bottom = if (ask == SpreadAsk.HIT_BACK) 8.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,13 +302,16 @@ private fun SpreadQuestion(
         SmallSwitch("Intimidate", "Your partner's Intimidate", intimidate, { intimidate = it }, Modifier.weight(1f))
         SmallSwitch("Tailwind", "Your side's Tailwind", tailwind, { tailwind = it }, Modifier.weight(1f))
     } else Text(tradeQuestion(me?.name.orEmpty(), foe.name, foe.move, move?.name.orEmpty()), Modifier.padding(top = 4.dp, bottom = 8.dp).semantics { heading() }, style = t.cardTitle)
-    val answer by produceState<SpreadAnswer?>(null, b, slots, index, ask, foe, second, move, intimidate, tailwind) {
+    val key = listOf<Any?>(b, slots, index, ask, foe, second, move, intimidate, tailwind)
+    val answer by produceState<Pair<List<Any?>, SpreadAnswer?>?>(null, key) {
         value = withContext(Dispatchers.Default) {
-            guarded { if (ask == SpreadAsk.HIT_BACK) move?.let { hitBackAnswer(b, slots, index, foe, it.id) } else twoHitAnswer(b, slots, index, foe, second, intimidate, tailwind) }
+            key to guarded { if (ask == SpreadAsk.HIT_BACK) move?.let { hitBackAnswer(b, slots, index, foe, it.id) } else twoHitAnswer(b, slots, index, foe, second, intimidate, tailwind) }
         }
     }
-    val a = answer
-    if (a == null) Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
+    val a = answer?.second
+    val now = answer?.first == key // else [a] still answers the question before
+    if (a == null && now) Text(ANSWER_FAILED, Modifier.heightIn(min = 28.dp).padding(bottom = 8.dp), style = t.body, color = soft)
+    else if (a == null) Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
     else {
         BadgeLine(a.badge, a.tone, a.change, modifier = Modifier.heightIn(min = 28.dp))
         Text(a.line, Modifier.padding(top = 6.dp), style = t.body, color = soft)
@@ -303,11 +320,11 @@ private fun SpreadQuestion(
         val full = !added && goals.size >= SPREAD_GOALS_MAX
         PixelButton(
             if (added) REMOVE_GOAL else ADD_AS_GOAL, { onAdd(a.goal) }, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), style = PixelButtonStyle.Secondary,
-            enabled = !full, disabledReason = "Remove a goal first: $SPREAD_GOALS_MAX at most".takeIf { full },
+            enabled = !full && now, disabledReason = "Remove a goal first: $SPREAD_GOALS_MAX at most".takeIf { full },
         )
     }
     val close = { picking = 0 }
-    if (picking in 1..2) PickerDialog("Choose a foe", close) { FoeListBody(foes) { id -> if (picking == 1) foeId = id else secondId = id; close() } }
+    if (picking in 1..2) PickerDialog("Choose a foe", close) { FoeListBody(if (picking == 1) foes else others) { id -> if (picking == 1) foeId = id else secondId = id; close() } }
     if (picking == 3) PickerDialog("Choose a move", close) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             mine.forEach { m ->

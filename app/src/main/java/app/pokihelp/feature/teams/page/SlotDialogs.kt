@@ -65,7 +65,7 @@ internal fun ColumnScope.WhichMegaBody(data: GameData, view: SlotView, onPick: (
                     val ability = abilityIds(mega).firstOrNull()?.let { data.abilitiesById[it]?.name ?: it }
                     Text(listOfNotNull(data.itemsById[stone]?.name ?: stone, ability).joinToString(" · "), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                PixelGlyph(Glyphs.chevronRight)
+                PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

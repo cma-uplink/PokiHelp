@@ -61,7 +61,10 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LeadRow
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -94,6 +97,7 @@ import app.pokihelp.feature.teams.SetSection
 import app.pokihelp.feature.teams.StatPointsGrid
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.feature.teams.brainui.SlotTipsBody
 import app.pokihelp.feature.teams.brainui.SuggestedItems
 import app.pokihelp.feature.teams.itemsForSlot
@@ -206,8 +210,14 @@ private fun SlotEditorContent(
 
     var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
     var picker by rememberSaveable {
-        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; else -> if (start.menu) Picker.MORE else null })
+        mutableStateOf(when (field) {
+            SheetField.ITEM -> Picker.ITEM
+            SheetField.NATURE -> Picker.NATURE
+            SheetField.MOVES -> if (moveIndex in slot.keep) null else Picker.MOVE // a locked move says so instead (below)
+            else -> if (start.menu) Picker.MORE else null
+        })
     }
+    var arrived by rememberSaveable { mutableStateOf(false) } // what the page opened for is done once, not again after a rotation
     var replacement by rememberSaveable { mutableStateOf(start.replace) } // a tip's move waiting for a place
     // Item Clause by hand: an item another member holds moves here after a confirm, never a second copy (owner, 2026-12-26).
     var moving by rememberSaveable(stateSaver = itemMoveSaver) { mutableStateOf<ItemMove?>(null) }
@@ -229,8 +239,15 @@ private fun SlotEditorContent(
     val abilityPart = remember { BringIntoViewRequester() }
     val pointsPart = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) {
+        if (arrived) return@LaunchedEffect
         withFrameNanos {} // the parts need a place first
-        when (field) { SheetField.ABILITY -> abilityPart.bringIntoView(); SheetField.STAT_POINTS -> pointsPart.bringIntoView(); else -> {} }
+        arrived = true
+        when (field) {
+            SheetField.ABILITY -> abilityPart.bringIntoView()
+            SheetField.STAT_POINTS -> pointsPart.bringIntoView()
+            SheetField.MOVES -> if (moveIndex in slot.keep) openMove(moveIndex)
+            else -> {}
+        }
     }
     val dont = LocalDontSuggest.current
     val stoneName = { id: String -> data.itemsById[id]?.name ?: id }
@@ -336,7 +353,25 @@ private fun SlotEditorContent(
             if (tipsOpen && tips != null) SlotTipsBody(
                 tips, data, state, index, actions, onReplace = { replacement = it }, onMessage = tell,
                 onWhyNot = { why -> why.slots?.let { next -> actions.onReplaceTeam(state.team.copy(slots = next)); onDismiss() } },
+                mostUsed = used?.let { u -> {
+                    MostUsedPart(u.first, u.second, slot, pickItem, { actions.onNature(index, it) }) { id ->
+                        val at = slot.moves.indexOf(id)
+                        val free = slot.moves.indexOf(null)
+                        when {
+                            at >= 0 && at in slot.keep -> openMove(at) // says that it is locked
+                            at >= 0 -> actions.onMove(index, at, null)
+                            free >= 0 -> actions.onMove(index, free, id)
+                            else -> replacement = id
+                        }
+                    }
+                } },
             )
+        }
+        val noUsage: @Composable () -> Unit = {
+            if (used == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(NO_USAGE_TEXT, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HelpButton(HelpTopic("No usage data", listOf(noUsageWhy(LocalFormatName.current ?: "Doubles"))), boxed = false)
+            }
         }
         val header: @Composable (Boolean, Dp, Dp) -> Unit = { compact, side, pad ->
             SheetHeader(
@@ -370,6 +405,7 @@ private fun SlotEditorContent(
                 checkPart()
                 if (check.flags.isNotEmpty()) PixelDivider()
                 tipsPart()
+                noUsage()
             }
         } else Column(Modifier.fillMaxSize()) {
             // The header shrinks once the body has scrolled, and grows back at the top; both heights are measured as shown.
@@ -396,6 +432,7 @@ private fun SlotEditorContent(
                 tipsPart()
                 if (check.flags.isNotEmpty()) PixelDivider()
                 checkPart()
+                noUsage()
             }
         }
 
@@ -479,11 +516,19 @@ private fun SlotButtons(gold: SlotButton?, plain: SlotButton?) {
     }
 }
 
-/** Where "Moves" opens: the first move the Pokémon can't have or has twice, else the first free place, else the first. */
+/**
+ * Where "Moves" opens: the first move the Pokémon can't have or has twice (an unlocked one before a locked one), else the first free place,
+ * else the first move that isn't locked. All four locked: the first, and the page says that it must be unlocked.
+ */
 internal fun moveToFix(slot: TeamSlot, species: Species): Int {
-    val wrong = slot.moves.withIndex().firstOrNull { (i, m) -> m != null && (m !in species.learnset || slot.moves.indexOf(m) < i) }
-    return wrong?.index ?: slot.moves.indexOf(null).coerceAtLeast(0)
+    val wrong = slot.moves.indices.filter { i -> slot.moves[i].let { m -> m != null && (m !in species.learnset || slot.moves.indexOf(m) < i) } }
+    return wrong.firstOrNull { it !in slot.keep } ?: wrong.firstOrNull() ?: slot.moves.indexOf(null).takeIf { it >= 0 }
+        ?: slot.moves.indices.firstOrNull { it !in slot.keep } ?: 0
 }
+
+/** Why a Pokémon with no usage numbers still gets a list and tips. */
+internal fun noUsageWhy(format: String): String =
+    "Neither the live ladder nor Smogon lists it in $format yet. The lists sort by name and the tips use the app's own scoring."
 
 /**
  * What a set-share number means, said once over its numbers (A10): "Share of its sets · live", "· Smogon" or "· Sample".

@@ -83,12 +83,13 @@ class PanesTest {
     /** A page with two panes of its own gets the whole window under the same rule as the list tabs; every other page keeps one column. */
     @Test fun theTeamPageUsesTheWholeWidthOfATablet() {
         assertTrue(usesWholeWidth(Routes.TEAM) && usesWholeWidth(Routes.TEAMS))
-        assertFalse(usesWholeWidth(Routes.CALC) || usesWholeWidth(null))
+        assertTrue(usesWholeWidth(Routes.CALC)) // its result stands beside the inputs
+        assertFalse(usesWholeWidth(Routes.SPEED) || usesWholeWidth(null))
         val capped = Modifier.widthIn(max = MaxContentWidth)
         assertEquals(Modifier, shellWidth(Routes.TEAM, WidthClass.Expanded, 800.dp))
         assertEquals(capped, shellWidth(Routes.TEAM, WidthClass.Expanded, 412.dp)) // a phone held sideways
         assertEquals(capped, shellWidth(Routes.TEAM, WidthClass.Compact, 800.dp))
-        assertEquals(capped, shellWidth(Routes.CALC, WidthClass.Expanded, 800.dp))
+        assertEquals(capped, shellWidth(Routes.SPEED, WidthClass.Expanded, 800.dp))
     }
 
     /** The shell hands the window height down and the list tabs' Scaffold follows the same gate; the side page drops its arrow. */

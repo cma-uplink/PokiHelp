@@ -317,7 +317,7 @@ fun TeamPage(
         else ImproveSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }, close)
         // "Build around a Pokémon" from the empty team: the usual picker, then Best 6 built around the pick.
         PageSheet.AROUND -> if (data == null) LaunchedEffect(Unit) { close() }
-        else PokemonPicker(state.roster, owned, data, state.team.slots, 0, brain, picker, { id -> close(); nav.onOpenTool(Routes.bestSix(id)) }, close)
+        else PokemonPicker(state.roster, owned, data, state.team.slots, 0, brain, picker, { id -> close(); nav.onOpenTool(Routes.bestSix(id)) }, close, onOpenSettings = { close(); nav.onOpenTool(Routes.DONT_SUGGEST) })
         // Coach item 5: a core from the top tournament teams of one style, with its usual sets; one Undo takes it back.
         PageSheet.CORES -> if (data == null) LaunchedEffect(Unit) { close() }
         else ProvenCoresDialog(data, close) { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }

@@ -125,7 +125,7 @@ internal fun SetMoveRows(
         }
     }
     val empty = moves.indices.filter { it !in chosen }
-    if (chosen.isNotEmpty() && empty.isNotEmpty()) PixelDivider()
+    if (!tight && chosen.isNotEmpty() && empty.isNotEmpty()) PixelDivider()
     if (tight) {
         empty.forEach { i -> SelectRow("Move ${i + 1}", "Add a move", { onMove(i) }, Modifier.padding(vertical = 4.dp), empty = true); under(i) }
         return@Column

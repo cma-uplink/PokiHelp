@@ -56,6 +56,9 @@ class MovePickerPanelTest {
     private val ctx = MovePickContext(inc, "intimidate", 115, 80, listOf(m("fakeout"), m("flareblitz"), null, null), 0, emptyList(), usage, data.typeChart)
     private val picked = mutableListOf<String?>()
 
+    /** What the list holds while the panel is open: the chosen move is not in it. */
+    private val listed = moves.filter { it.id != "fakeout" }
+
     private fun show(open: Boolean = false, fontScale: Float = 1f) = compose.setContent {
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
@@ -97,11 +100,11 @@ class MovePickerPanelTest {
         compose.onNode(hasText("Status") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performClick()
         compose.waitForIdle()
         compose.onNode(hasContentDescription("Filters, 1 on")).assertExists()
-        val status = moves.count { it.category == "Status" }
+        val status = listed.count { it.category == "Status" }
         compose.onNodeWithText(moveCountText(status)).assertExists()
         compose.onNodeWithContentDescription(CLEAR_FILTERS).performClick()
         compose.onNode(hasContentDescription("Filters") and state("Expanded")).assertExists()
-        compose.onNodeWithText(moveCountText(moves.size)).assertExists()
+        compose.onNodeWithText(moveCountText(listed.size)).assertExists()
     }
 
     /** Owner rule (no wasted space): four labelled one-line rows, no "All" chips, no tag drop-down, Clear by the Filters button. */
@@ -123,10 +126,10 @@ class MovePickerPanelTest {
         physical.performClick()
         physical.assertIsSelected()
         compose.onNode(hasContentDescription("Filters, 1 on")).assertExists()
-        compose.onNodeWithText(moveCountText(moves.count { it.category == "Physical" })).assertExists()
+        compose.onNodeWithText(moveCountText(listed.count { it.category == "Physical" })).assertExists()
         physical.performClick()
         physical.assertIsNotSelected()
-        compose.onNodeWithText(moveCountText(moves.size)).assertExists()
+        compose.onNodeWithText(moveCountText(listed.size)).assertExists()
     }
 
     @Test fun aTagChipFiltersAndTheClearByTheButtonEmptiesEverything() {
@@ -137,9 +140,9 @@ class MovePickerPanelTest {
         compose.onNode(hasText("Contact") and hasAnyAncestor(hasTestTag(OPTIONS_DIALOG_TAG))).performClick()
         compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(moveCountText(moves.count { MoveTag.CONTACT.holds(it) })).assertExists()
+        compose.onNodeWithText(moveCountText(listed.count { MoveTag.CONTACT.holds(it) })).assertExists()
         compose.onNode(hasContentDescription(CLEAR_FILTERS) and hasClickAction()).performClick()
-        compose.onNodeWithText(moveCountText(moves.size)).assertExists()
+        compose.onNodeWithText(moveCountText(listed.size)).assertExists()
         compose.onAllNodesWithContentDescription(CLEAR_FILTERS).assertCountEquals(0)
     }
 

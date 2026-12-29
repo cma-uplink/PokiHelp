@@ -49,6 +49,7 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TeamListFile
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -58,6 +59,8 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.ChangeNumber
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LeadRow
 import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.LoadingDots
@@ -147,7 +150,7 @@ private const val QUICK_FITS = 20
 @Composable
 internal fun PokemonPicker(
     roster: List<Species>, owned: Set<String>, data: GameData, slots: List<TeamSlot>, index: Int, brain: TeamBrain?, sources: PickerSources,
-    onPick: (String) -> Unit, onDismiss: () -> Unit, onWhyNot: ((WhyNot) -> Unit)? = null, onOpenSettings: () -> Unit = {}, start: PickerStart = PickerStart(),
+    onPick: (String) -> Unit, onDismiss: () -> Unit, onWhyNot: ((WhyNot) -> Unit)? = null, onOpenSettings: () -> Unit, start: PickerStart = PickerStart(),
 ) {
     var order by rememberSaveable { mutableStateOf(PickSort.FITS) }
     var typed by rememberSaveable { mutableStateOf(start.typed) } // what stands in the search; it may hold filters too, as in the Dex ("move:fakeout")
@@ -234,6 +237,10 @@ internal fun PokemonPicker(
     val working = order == PickSort.FITS && fitsShown == null && fits !is Load.Failed
     val few = remember(brain) { brain?.let(::fewPicksLine)?.let { "$it $LIFT_BLOCKS" } }
     val blocked = remember(brain) { (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty() }
+    val isBlocked = { s: Species -> s.id in blocked || ownedKey(s) in blocked } // a Mega is blocked with the Pokémon that holds its stone
+    val reasons = remember(rows, fitsShown, fitsReady) { rowReasons(rows.map { it.id to fitNumberFor(it.id, fitsShown, fitsReady)?.notes.orEmpty() }) }
+    // Forms fold into one row as the scores come in, so the whole list counts every form: its number stays the same meanwhile.
+    val total = if (narrowed) found.size + taken.size else pool.size
     val large = isLargeText()
     fun open(s: PickerSheet) { fromFilters = sheet == PickerSheet.FILTERS; sheet = s }
     fun closeList() { sheet = if (fromFilters) PickerSheet.FILTERS else null; fromFilters = false }
@@ -249,7 +256,7 @@ internal fun PokemonPicker(
                 Text(WORKING_FITS, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    pokemonCount(found.size + taken.size), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    pokemonCount(total), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
                 PixelButton(order.label, { open(PickerSheet.ORDER) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, pad = 10.dp, opensList = true, maxLines = 1, spokenText = "Order by ${order.label}")
@@ -270,8 +277,10 @@ internal fun PokemonPicker(
                 items(rows, key = { it.id }) { s ->
                     val fit = fitNumberFor(s.id, fitsShown, fitsReady)
                     PickerRow(
-                        s, reasonFor(order, fit, numbers[s.id], sources, s.id, missing = counted != null && numbers[s.id] == null, blocked = s.id in blocked), fit,
-                        notOwned = owned.isNotEmpty() && s.id !in owned && !large, scoring = fitsScoring && fit == null && s.id !in blocked, large = large,
+                        s, reasonFor(order, fit, numbers[s.id], sources, s.id, missing = counted != null && numbers[s.id] == null, blocked = isBlocked(s), why = reasons[s.id]?.text), fit,
+                        // The orders by fit and by name show the reason, so what the Pokémon costs gets its mark there.
+                        warning = reasons[s.id]?.warning?.takeIf { (order == PickSort.FITS || order == PickSort.NAME) && !isBlocked(s) },
+                        notOwned = owned.isNotEmpty() && s.id !in owned, scoring = fitsScoring && fit == null && !isBlocked(s), large = large,
                         onWhy = { whyFor = s.id; sheet = PickerSheet.WHY },
                     ) { onPick(s.id) }
                 }
@@ -310,7 +319,7 @@ internal fun PokemonPicker(
                 order, { open(PickerSheet.ORDER) }, mine, { open(PickerSheet.MINE) }, typeNames, { open(PickerSheet.TYPE) },
                 moveOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.MOVE, filters) } ?: "Any", { open(PickerSheet.MOVE) },
                 abilityOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.ABILITY, filters) } ?: "Any", { open(PickerSheet.ABILITY) },
-                found.size, clearFilters.takeIf { filterCount > 0 },
+                if (narrowed) found.size else total, clearFilters.takeIf { filterCount > 0 },
             ) { sheet = null }
         }
         PickerSheet.WHY -> {
@@ -319,7 +328,7 @@ internal fun PokemonPicker(
             if (s != null && n != null) PickerDialog("Why ${n.value}", { sheet = null }) {
                 val forms = n.forms.mapNotNull(data.speciesById::get)
                 PickWhyBody(
-                    s, usageCaption(sources.usageFormat, s.id), owned.isNotEmpty() && s.id !in owned, n, forms.map { displayName(it) to fitNumberFor(it.id, fitsShown, fitsReady)?.value },
+                    s, reasons[s.id]?.text, usageCaption(sources.usageFormat, s.id), owned.isNotEmpty() && s.id !in owned, n, forms.map { displayName(it) to fitNumberFor(it.id, fitsShown, fitsReady)?.value },
                     { onPick(forms[it].id) },
                 ) { onPick(s.id) }
             }
@@ -350,20 +359,21 @@ internal fun fitNumberFor(id: String, shown: Map<String, PickNumber>?, latest: M
  * A row's one line: what the order counts ("Rank 4 \u00b7 31.3% \u00b7 Smogon", "12 of 40 teams"), else why it fits the team. A Pokémon on the "Don't
  * suggest" list says that: it is marked, never hidden (owner, 2026-12-28).
  */
-internal fun reasonFor(order: PickSort, fit: PickNumber?, number: PickNumber?, sources: PickerSources, id: String, missing: Boolean, blocked: Boolean): String? = when {
-    blocked -> "On your Don\u2019t suggest list"
+internal fun reasonFor(order: PickSort, fit: PickNumber?, number: PickNumber?, sources: PickerSources, id: String, missing: Boolean, blocked: Boolean, why: String? = fit?.let { rowReason(it.notes)?.text }): String? = when {
+    blocked -> "On your Don't suggest list"
     missing -> if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
     order == PickSort.USED || order == PickSort.RANK -> usageCaption(sources.usageFormat, id)
     (order == PickSort.WITH_THESE || order == PickSort.WIN_RATE) && number != null -> (listOf(number.value) + number.notes.map { it.text }).joinToString(" \u00b7 ")
     else -> null
-} ?: fit?.let { rowReason(it.notes)?.text }
+} ?: why
 
 /**
  * One Pokémon to pick, 56dp: sprite, name with its types, one [reason] (two lines at most) with "Not owned" beside it, and the
- * points it adds in a target of their own that says why. While [scoring] a grey bar keeps the points' place.
+ * points it adds in a target of their own that says why. While [scoring] a grey bar keeps the points' place. [warning]: what the Pokémon
+ * costs the team; the row marks it with "!", the points say it in full.
  */
 @Composable
-private fun PickerRow(s: Species, reason: String?, fit: PickNumber?, notOwned: Boolean, scoring: Boolean, large: Boolean, onWhy: () -> Unit, onClick: () -> Unit) {
+private fun PickerRow(s: Species, reason: String?, fit: PickNumber?, warning: String?, notOwned: Boolean, scoring: Boolean, large: Boolean, onWhy: () -> Unit, onClick: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth().heightIn(min = 55.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -375,9 +385,11 @@ private fun PickerRow(s: Species, reason: String?, fit: PickNumber?, notOwned: B
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PickName(s)
                 if (reason != null || notOwned) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (warning != null) PixelGlyph(Glyphs.watch, tint = MaterialTheme.pokiColors.warning, contentDescription = if (warning == reason) "Warning" else "Warning: $warning")
                     Text(reason.orEmpty(), Modifier.weight(1f), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (notOwned) MiniTag("Not owned", dense = true)
+                    if (notOwned && !large) MiniTag("Not owned", dense = true)
                 }
+                if (notOwned && large) MiniTag("Not owned", dense = true) // under the reason, which needs the whole line
             }
         }
         if (fit != null) Box(
@@ -427,7 +439,11 @@ private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.c
 /** What the order's numbers rest on, and where they come from. */
 @Composable
 private fun OrderSource(order: PickSort, fits: Load<*>, sources: PickerSources, tournament: Load<TournamentOrder?>?, teams: TeamListFile?, regulation: String) = when (order) {
-    PickSort.FITS -> FitsInfo(fits)
+    // What the points mean is behind a "?"; only a failure says so in the list.
+    PickSort.FITS -> if (fits is Load.Failed) InfoText("$UNAVAILABLE Sorted by number.") else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("How the points work", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HelpButton(HelpTopic("Fits my team", FITS_HELP), boxed = false)
+    }
     PickSort.NAME -> {}
     PickSort.USED, PickSort.RANK -> {
         UsedInfo(sources, regulation)
@@ -452,13 +468,11 @@ private fun SourceNote(source: String, note: String) {
     if (open) InfoText(note)
 }
 
-@Composable
-private fun FitsInfo(fits: Load<*>) = InfoText(
-    when (fits) {
-        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Tap the points to see where they come from. Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first."
-        Load.Failed -> "$UNAVAILABLE Sorted by number."
-        else -> "Working out who fits your team. Sorted by number until then."
-    },
+private val FITS_HELP = listOf(
+    "Points it adds to your team, with a typical set or your own from My Pokémon.",
+    "Tap the points to see where they come from.",
+    "Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first.",
+    "\"!\" marks a Pokémon that also costs your team something.",
 )
 
 @Composable

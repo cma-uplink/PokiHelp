@@ -56,7 +56,7 @@ internal object SlotFixtures {
     fun tips(slots: List<TeamSlot>, at: Int): SlotTipsState {
         val b = f.brain
         val advice = b.buildFor(slots, at, slots[at].keep)
-        return SlotTipsState(Load.Ready(advice), Load.Ready(b.popularFor(slots, at)), null, null, Load.Ready(tipGains(b, slots, at, slotTips(advice, slots[at]), data)), b)
+        return SlotTipsState(Load.Ready(advice), Load.Ready(b.popularFor(slots, at)), null, null, Load.Ready(tipGains(b, slots, at, slotTips(advice, slots[at], data), data)), b)
     }
 
     /** The editor's sources without the app behind them: worked out at once, on the bundled numbers. */

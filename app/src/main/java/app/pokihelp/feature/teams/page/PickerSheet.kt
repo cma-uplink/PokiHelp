@@ -91,7 +91,7 @@ internal fun FiltersButton(count: Int, open: Boolean, onClick: () -> Unit) {
         border = if (on) pick.fill else MaterialTheme.colorScheme.outline, shadow = 2.dp, onClick = onClick, role = Role.Button,
     ) {
         if (on) SelectedNotch(pick.notch)
-        Row(Modifier.align(Alignment.Center).heightIn(min = 48.dp).padding(start = 10.dp, end = 10.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(filtersLabel(count), style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false)
             PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown)
         }

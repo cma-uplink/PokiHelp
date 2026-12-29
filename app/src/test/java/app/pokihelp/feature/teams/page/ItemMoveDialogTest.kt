@@ -6,12 +6,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.PixelDialogSurface
@@ -70,6 +72,20 @@ class ItemMoveDialogTest {
         compose.onNodeWithText(ITEM_CLAUSE_LINE).assertExists()
         compose.onNodeWithContentDescription("Garchomp: Choice Scarf, then Life Orb").assertExists()
         compose.onNodeWithContentDescription("Clawitzer: Life Orb, then Choice Specs").assertExists()
+    }
+
+    @Test fun theOtherItemsSayThatTheyAreStillComing() {
+        show(null)
+        compose.onNodeWithText("Choose another item for Clawitzer").performClick()
+        compose.onNodeWithText(FINDING_REPLACEMENT).assertExists()
+    }
+
+    /** On a small screen the open list scrolls inside the pop-up, down to its buttons. */
+    @Test @Config(qualifiers = "w320dp-h400dp-mdpi") fun theOpenListScrollsOnASmallScreen() {
+        show(picks + listOf("Expert Belt", "Sitrus Berry", "Lum Berry", "Mental Herb", "Leftovers").map { ReplacementPick(it.lowercase().replace(" ", ""), it, "Free", false) })
+        compose.onNodeWithText("Choose another item for Clawitzer").performClick()
+        compose.onNodeWithText("Leaves the slot empty", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun moveItemHandsOverTheSuggestion() {

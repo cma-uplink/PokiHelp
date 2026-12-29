@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,12 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,8 +39,10 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.BeforeAfterLine
 import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.LeadRow
+import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDialog
@@ -136,7 +141,13 @@ internal fun ItemMoveBody(
                     if (i < rows.lastIndex && p != choice && rows[i + 1] != choice) PixelDivider()
                 }
                 if (source != null && picks.any { it.fromUsage }) UsageSourceLine(source.first, source.second, Modifier.padding(top = 4.dp))
-            } else PixelDivider()
+            } else {
+                if (open) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LoadingDots()
+                    Text(FINDING_REPLACEMENT, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                PixelDivider()
+            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelButton("Cancel", onCancel, Modifier.weight(1f), style = PixelButtonStyle.Secondary, pad = 8.dp, spokenText = "Cancel, keep $item on ${from.name}")
@@ -148,27 +159,33 @@ internal fun ItemMoveBody(
     }
 }
 
-/** One Pokémon of the move: "Garchomp  Choice Scarf → Life Orb". With large text the items stand under the name. */
+/** One Pokémon of the move: "Garchomp  Choice Scarf → Life Orb". The items stand under the name with large text, and when one line would cut a name. */
 @Composable
 private fun HolderRow(h: ItemHolder, after: String) {
     val t = MaterialTheme.pokiType
-    val large = isLargeText()
+    val before = h.item ?: NO_ITEM
     val change = @Composable {
-        Text(h.item ?: NO_ITEM, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(before, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PixelGlyph(Glyphs.arrowRight)
         Text(after, style = t.cardTitle)
     }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "${h.name}: ${h.item ?: "no item"}, then $after" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SpriteSlot(h.spriteId, h.type, Sprites.inline, shiny = h.shiny, contentDescription = null)
-        if (large) Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-            Text(h.name, style = t.cardTitle)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { change() }
-        } else {
-            Text(h.name, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            change()
+    val measurer = rememberTextMeasurer()
+    val words = measurer.measure(h.name, t.cardTitle).size.width + measurer.measure(before, t.body).size.width + measurer.measure(after, t.cardTitle).size.width
+    val room = with(LocalDensity.current) { words.toDp() } + Sprites.inline + Glyphs.arrowRight.width.dp + 8.dp * 4
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = isLargeText() || room > maxWidth
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "${h.name}: ${h.item ?: "no item"}, then $after" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpriteSlot(h.spriteId, h.type, Sprites.inline, shiny = h.shiny, contentDescription = null)
+            if (stacked) Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Text(h.name, style = t.cardTitle)
+                BeforeAfterLine(content = change)
+            } else {
+                Text(h.name, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                change()
+            }
         }
     }
 }

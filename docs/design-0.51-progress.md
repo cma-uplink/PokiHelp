@@ -508,13 +508,19 @@ Not checked
 - A locked move must be unlocked before it can be replaced by hand. A change of nature or Stat Points starts no new team record.
 - Undo in the slot editor puts back only what the last change touched in this slot.
 - Closing the picker when "Move item?" opens: Cancel goes back to the page, not to the picker.
-- Forms of one Pokémon fold into its Why pop-up. A second good reason and warnings stand there too.
+- Forms of one Pokémon fold into its Why pop-up, and the count over the whole list counts every form. A second good reason stands there too.
+- Neighbouring rows of Choose Pokémon give different reasons where they have one. "!" before the reason marks a Pokémon that also costs the team something; the Why pop-up says what.
+- Tips never put a status move on a Choice item or Assault Vest holder. Trick and Switcheroo stay possible with a Choice item.
+- T18b: no Tailwind and no Burned chip. The Damage tab's conditions count for both sides alike, so Tailwind would change neither the damage nor who moves first. Burn belongs to one Pokémon and is set in the Calc. Trick Room, Reflect, Light Screen and the terrains are extra.
+- T18b and T18c: the condition pictures are pixel art on a 32 grid and draw at whole steps only. So the size depends on the screen: 24 dp at 420 dpi, 21 dp at 480 dpi and 32 dp in the test pictures (320 dpi).
 - Filters is hidden while a search is typed.
 
 Features no board shows, and where they are now:
 
 - Fit team stands in the menu while the set is untouched, because the page shows Autofill there.
-- The most used chips under item, nature and moves left the page. The pickers list the most used first with the same shares.
+- The most used chips for item, nature and moves are under Tips, first in All options and sources, one line each with "+N" for the rest.
+- What the points in Choose Pokémon mean is behind the "?" at the end of its list.
+- A Pokémon without usage numbers has the "No usage data" line with its "?" at the end of the editor.
 - The help for Stat Points is behind the points count. An ability's share and team notes are in its hold text and in the list.
 - Popular set, tournament lines, all move options, Rebuild from scratch and the sources are behind All options and sources, under Tips.
 - KO goals, the number of foes and the source are behind KO goals and foes, under Make spread.
