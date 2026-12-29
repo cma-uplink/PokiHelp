@@ -662,7 +662,7 @@ Not checked
 | S1 | S1-settings-font-1.3 | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt | change | Same as S1; the space under a section label is a few dp larger. | yes |
 | S1 | S1-settings-tablet | feature/settings/SettingsScreen.kt, feature/settings/SettingsRows.kt, ui/Panes.kt | new | Same as S1. | yes |
 | S1a | S1a-settings-pictures-running | feature/settings/PictureProgress.kt, core/data/sprites/PictureNotice.kt | needs logic | Same. A quiet notification shows the progress while the app is in the background. | yes |
-| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | Same. Only the button in Settings asks first; the check every 6 hours still loads by itself. | yes |
+| S1b | S1b-settings-update-found | feature/settings/SettingsScreen.kt, feature/settings/DataCheck.kt | needs logic | Same. After Load the row says "Up to date". Only the button in Settings asks first; the check every 6 hours still loads by itself. | yes |
 | S1c | S1c-settings-check-states | feature/settings/SettingsScreen.kt | restyle | Same. | yes |
 | S1d | S1d-settings-alerts-off | feature/settings/SettingsScreen.kt | change | Same. The switches keep the choice while Android blocks. | yes |
 | S2 | S2-dont-suggest-list | feature/settings/DontSuggest.kt | change | Moves and items keep their own groups in the list. | yes |
@@ -673,33 +673,33 @@ Not checked
 | S3 | S3-data-status | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | No "Tournament results" row under Live data: the app has no such live source. Tournament teams are under the app data files. | yes |
 | S3a | S3a-data-status-open | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | needs logic | Same. | yes |
 | S3b | S3b-data-status-fetched | feature/datastatus/DataStatusScreen.kt, feature/datastatus/DataStatusLogic.kt | change | The open row also shows its facts. | yes |
-| S4 | S4-backup | feature/backup/BackupHost.kt, feature/backup/BackupFlow.kt | change | Same. | yes |
+| S4 | S4-backup | feature/backup/BackupHost.kt, feature/backup/BackupFlow.kt | change | One caption more under the rows: what the file has, and that Restore removes nothing. With a damaged file on the phone there is a third row, "Save the damaged file". | yes |
 | S4a | S4a-backup-restored | feature/backup/BackupHost.kt, feature/backup/RestoreRows.kt, feature/teams/BackupExtras.kt | needs logic | A file from an older version has no date and says "Backup restored". | yes |
 | S4b | S4b-backup-wrong-file | feature/backup/BackupHost.kt | change | Same. | yes |
-| S4c | S4c-data-damaged | feature/backup/BackupHost.kt, feature/backup/Damage.kt | needs logic | Same; behind it is the loading picture of Home. Only the damaged stores are emptied. | yes |
-| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Opens a GitHub issue, not a mail (owner answer 6). The crash log switch shows only when there is a log. | yes |
-| S6 | S6-last-crash | feature/settings/LastCrash.kt, core/crash/CrashNotice.kt | change | The "?" with the help stays. | yes |
+| S4c | S4c-data-damaged | feature/backup/BackupHost.kt, feature/backup/Damage.kt | needs logic | Same; behind it is the loading picture of Home. Under the two buttons there is the link "Save the damaged file", and the "Start fresh" question says where to save it later. | yes |
+| S5 | S5-send-feedback | feature/settings/FeedbackSheet.kt, feature/settings/ReportProblem.kt | needs logic | Opens a GitHub issue, not a mail (owner answer 6). A caption says that it opens a public issue and that Problem adds the Android version and phone model. The crash log switch shows only when there is a log. | yes |
+| S6 | S6-last-crash | feature/settings/LastCrash.kt, core/crash/CrashNotice.kt | change | No "?": a caption under the log says that it stays on the phone and that "Report bug" opens a public GitHub issue. | yes |
 | S7 | S7-terms | feature/settings/LegalScreen.kt, assets/legal/terms.md | restyle | The app's real text, which is longer and has bullets. | yes |
 | S7a | S7a-privacy | feature/settings/LegalScreen.kt, assets/legal/privacy.md | restyle | The app's real text, which is longer and has bullets. | yes |
 | S8 | S8-credits | feature/settings/CreditsScreen.kt, feature/settings/Notices.kt, assets/licenses/notices.json | change | Lists the real notices, the own pixel font among them, with the full licence texts. | yes |
 | Z1a | Z1a-loading-list | core/designsystem/components/SkeletonShapes.kt, core/designsystem/components/SkeletonBlock.kt | change | Same; the board shows a paler moment of the pulse. | yes |
-| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. | yes |
-| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. | yes |
+| Z1b | Z1b-loading-card | core/designsystem/components/SkeletonShapes.kt | change | Same; the board shows a paler moment of the pulse. | part ready, not on its pages yet |
+| Z1c | Z1c-loading-pop-up | core/designsystem/components/PixelBottomSheet.kt, core/designsystem/components/PickerDialog.kt | change | Same. | part ready, not on its pages yet |
 | Z2 | Z2-offline | core/designsystem/Online.kt, feature/meta/MetaScreen.kt | change | Same. The shared line is on Home; other pages take it with their batch. | yes |
-| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | yes |
-| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | yes |
+| Z3 | Z3-could-not-read | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
+| Z4 | Z4-not-found | core/designsystem/components/EmptyState.kt | change | Same; the mascot is 64 dp. | part ready, not on its pages yet |
 | Z5a | Z5a-message | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
 | Z5b | Z5b-message-action | core/designsystem/components/PixelSnackbar.kt | change | Same. | yes |
 | Z5c | Z5c-message-keyboard | core/designsystem/components/PixelSnackbar.kt, ui/PokiHelpAppUi.kt | change | The keyboard is the phone's own. | yes |
 | Z6 | Z6-help-sheet | core/designsystem/components/HelpButton.kt | change | Same; the sheet is a few dp taller. | yes |
 | Z7a | Z7a-dialog-confirm | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
 | Z7b | Z7b-dialog-delete | core/designsystem/components/PixelDialog.kt, core/designsystem/components/ActionSheet.kt | change | Same; other page behind it. | yes |
-| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. | yes |
-| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | The shared part only; the pages take it with their batch. | yes |
+| Z8 | Z8-long-press-menu | feature/dex/PokemonPeek.kt, core/designsystem/components/ActionSheet.kt | new | The icons are the app's own. | part ready, not on its pages yet |
+| Z9 | Z9-pull-to-refresh | feature/meta/MetaScreen.kt, feature/datastatus/DataStatusViewModel.kt | new | The shared part only. | part ready, not on its pages yet |
 | Z10a | Z10a-field-error | feature/teams/TeamDataUi.kt | change | Same. | yes |
 | Z10b | Z10b-field-number | core/designsystem/components/SpSlider.kt, core/designsystem/components/PixelNumber.kt | change | The keyboard is the phone's own. | yes |
 | Z11 | Z11-disabled-reason | core/designsystem/components/PixelButton.kt | restyle | Same. | yes |
-| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | The shared part only; Meta takes the one-line bar with its batch. | yes |
+| Z12 | Z12-landscape-phone | ui/PokiHelpAppUi.kt, ui/Panes.kt | change | The shared part only. | part ready, not on its pages yet |
 | Z13 | Z13-nothing-selected-tablet | ui/Panes.kt, ui/PokiHelpAppUi.kt | restyle | Same; the mascot is 64 dp. | yes |
 | Z14 | Z14-type-tip | core/designsystem/components/TypeNameTip.kt, core/designsystem/art/TypeIcons.kt | restyle | Same. | yes |
 
@@ -713,7 +713,7 @@ General
 - The gap between the back arrow and the title is 4 dp wider than on the boards. It is the shared top bar.
 
 Kept, on no board
-- The help behind the "?" on Settings, Data status and Last crash.
+- The help behind the "?" on Settings (five short lines) and Data status. What a report opens and sends stands on S5 and S6, and what a backup holds on S4.
 - Blocked moves and items in the "Don't suggest" list.
 - Alerts that Android blocks keep the user's choice and start again when Android allows them.
 - Credits: "Open the site", the disclaimer and the link for questions and removal requests at the end.
@@ -725,10 +725,29 @@ Gone
 Backup
 - The file keeps version 1 and has one new field, `savedAt`. Older files restore as before and older apps can read new files.
 - Teams and Settings use the same backup and restore.
-- Damaged data (S4c): Back or a tap outside asks again at the next start. "Start fresh" keeps a copy of the damaged file.
+- Damaged data (S4c) is asked about once per app start, before the first-run questions. Back or a tap outside asks again at the next start.
+- "Start fresh" empties the damaged parts and keeps a copy of each damaged file. The "Start fresh" buttons on Teams, My Pokémon, Seasons, Matches, Settings and Don't suggest ask with the same dialog.
+- "Restore a backup" empties only the damaged parts that the file has. The other parts stay as they are and the question comes back. A restore from Teams or Settings does the same.
+- A part that could not be emptied is named in the message.
+- "Save the damaged file" writes one zip with all damaged files to a place the user picks. Nothing is sent: the files hold personal data.
+- A damaged file of team versions or drill scores starts over by itself, as before, but now keeps a copy first.
+- After a damaged settings file is emptied, the first-run questions come once more; after a restore they do not.
 
 For other batches
-- `OfflineLine`, `LoadProblemState`, `RefreshSpot`, `LongPressMenu`, `OneLineTopBar`, `NumberBox` and `PixelTextField` are shared parts, ready for the pages of the other batches.
+- `NumberBox` and `PixelTextField` are shared parts, ready for the pages of the other batches. For the shared states see "After all batches".
 
 Not checked
 - Nothing was run on a device or emulator: the file picker, a real download notification, real Android alert settings, TalkBack.
+
+## After all batches: put the shared states on their pages
+
+The parts are ready and drawn (Z boards). These pages do not use them yet.
+
+- `LoadProblemState`, unreadable (Z3): Meta Usage, Movers, Teams, and others whose file or server answer is broken. A part of a page uses the one-row form with "Try again" (H1d). Pages with damaged user data keep "Start fresh" and never say "Your teams are safe".
+- `LoadProblemState`, not found (Z4): DetailScreen, CompareScreen, AbilityPage, ItemPage, the move page, TeamEditorScreen, TeamSheetScreen, HistoryScreen, TeamDiffScreen, TournamentScreen, RegulationDetailScreen, the match page, OwnedBuildScreen.
+- `RefreshSpot` (Z9): Meta, keeping the once-a-day limit.
+- `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
+- `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
+- `OfflineLine` (Z2): every page with live data. Only Home has it.
+- Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
+- `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.

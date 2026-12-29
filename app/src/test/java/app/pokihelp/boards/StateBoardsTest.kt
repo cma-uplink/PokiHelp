@@ -44,16 +44,19 @@ class StateBoardsTest(look: String) : BoardTest(look) {
     )
 
     @Composable private fun Usage(m: Mon) = RankedPokemonRow(
-        m.rank, m.name, m.types, m.id, m.name, {}, caption = m.item, rankMove = if (m.move == 0) null else ({ ChangeNumber("${kotlin.math.abs(m.move)}", m.move > 0) }),
+        m.rank, m.name, m.types, m.id, m.name, {}, caption = m.item, rankMove = if (m.move == 0) null else ({ RankMove(m.move) }),
     ) { Text(m.use, style = MaterialTheme.pokiType.numberDense); if (m.change != null) ChangeNumber(m.change, m.change.startsWith("+")) }
 
     @Composable private fun UsageList(from: Int = 0, to: Int, modifier: Modifier = Modifier) = Column(modifier) {
         mons.subList(from, to).forEachIndexed { i, m -> if (i > 0) PixelDivider(); Usage(m) }
     }
-    @Composable private fun ListRow(modifier: Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    /** [search]: false where the top bar has it. */
+    @Composable private fun ListRow(modifier: Modifier, search: Boolean = true) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         SegmentedControl(listOf("List", "Tiers"), 0, {}, Modifier.weight(1f))
-        PixelIconButton(PixelIcons.search, "Search", {}, boxed = false); PixelIconButton(HelpGlyph.question, "Help", {}, boxed = false)
+        if (search) PixelIconButton(PixelIcons.search, "Search", {}, boxed = false)
+        PixelIconButton(HelpGlyph.question, "Help", {}, boxed = false)
     }
+    @Composable private fun Source(modifier: Modifier) = DataSourceLine("Battle data · updated 26 Dec 2026", null, null, modifier, url = app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
     private val tabs = listOf("Usage", "Movers", "Teams", "Watchlist")
     @Composable private fun Meta(refresh: Boolean = false, menu: Boolean = false, list: Boolean = true) = TabPage(BarTab.Meta, bars = false) {
         Column {
@@ -96,8 +99,9 @@ class StateBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("Z5c-message-keyboard") fun messageKeyboard() = board {
         Column {
             SubTopBar("Notes", null) {}
-            PixelTextField("Lead Pelipper into sun", {}, "", modifier = side.padding(top = 4.dp, bottom = 16.dp), singleLine = false)
-            PixelSnackbar("Pasted", actionLabel = "Undo")
+            // The page title names the field, so the board has no label line: its 18dp go.
+            Column(Modifier.offset(y = (-18).dp)) { PixelTextField("Lead Pelipper into sun", {}, "", modifier = side.padding(top = 4.dp, bottom = 16.dp), singleLine = false)
+                PixelSnackbar("Pasted", actionLabel = "Undo") }
         }
     }
     @Test @Board("Z6-help-sheet") fun help() = board {
@@ -107,7 +111,7 @@ class StateBoardsTest(look: String) : BoardTest(look) {
                 "How to read usage", emptyList(),
                 marks = listOf(
                     HelpMark("Share of teams that have it") { Text("41.4%") }, HelpMark("Points more than last month") { ChangeNumber("+5.8", true, style = MaterialTheme.pokiType.cardTitle) },
-                    HelpMark("One place up in the list") { ChangeNumber("1", true, style = MaterialTheme.pokiType.cardTitle) }, HelpMark("Share of its sets with the item") { Text("43%") },
+                    HelpMark("One place up in the list") { RankMove(1) }, HelpMark("Share of its sets with the item") { Text("43%") },
                 ),
                 exampleRow = { Usage(mons[2]) },
             ),
@@ -146,7 +150,7 @@ class StateBoardsTest(look: String) : BoardTest(look) {
                     PixelIconButton(PixelIcons.search, "Search", {}, boxed = false); PixelIconButton(HelpGlyph.question, "Help", {}, boxed = false)
                 }
                 Column(Modifier.padding(start = 16.dp, end = 24.dp, top = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { DataSourceLine("Battle data · updated 26 Dec 2026", null, null, Modifier.weight(1f)); SegmentedControl(listOf("List", "Tiers"), 0, {}, Modifier.width(200.dp)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Source(Modifier.weight(1f)); SegmentedControl(listOf("List", "Tiers"), 0, {}, Modifier.width(200.dp)) }
                     UsageList(to = 5)
                 }
             }
@@ -155,7 +159,7 @@ class StateBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("Z13-nothing-selected-tablet") fun nothing() = still {
         WithRail(BarTab.Meta) {
             Row {
-                Column(Modifier.width(480.dp)) { TabPage(BarTab.Meta, bars = false) { Column { PixelTabRow(tabs, 0, {}); ListRow(side.padding(top = 4.dp)); DataSourceLine("Battle data · updated 26 Dec 2026", null, null, side); UsageList(to = 8, modifier = side) } } }
+                Column(Modifier.width(480.dp)) { TabPage(BarTab.Meta, bars = false) { Column { PixelTabRow(tabs, 0, {}); ListRow(side.padding(top = 4.dp), search = false); Source(side); UsageList(to = 8, modifier = side) } } }
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NothingSelected("Pick a Pokémon. Its page opens here.")
             }

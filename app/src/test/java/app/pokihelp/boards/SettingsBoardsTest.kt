@@ -137,7 +137,8 @@ class SettingsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("S3a-data-status-open", height = 400) fun statusOpen() = board { Status("Live sets · Doubles") }
     @Test @Board("S3b-data-status-fetched", height = 300) fun statusFetched() = board { Status("Live rankings · Doubles") }
 
-    @Test @Board("S4-backup") fun backup() = board { Settings(false); BackupChoiceSheet({}, {}, {}) }
+    @Test @Board("S4-backup") fun backup() = board { Settings(false); BackupChoiceSheet({}, {}, null, {}) }
+    @Test @Board("S4-backup", extra = "damaged-file") fun backupDamaged() = board { Settings(false); BackupChoiceSheet({}, {}, {}, {}) }
     @Test @Board("S4a-backup-restored") fun restored() = board {
         Settings(false)
         RestoredSheet(
@@ -151,11 +152,12 @@ class SettingsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("S4c-data-damaged") fun damaged() = board {
         CompositionLocalProvider(LocalInspectionMode provides true) {
             TabPage(BarTab.Home, bars = false) { app.pokihelp.feature.home.HomeSkeleton(Modifier.padding(16.dp)) }
-            DamagedDialog(listOf(DamagedPart.Teams, DamagedPart.Matches), {}, {}, {})
+            DamagedDialog(listOf(DamagedPart.Teams, DamagedPart.Matches), {}, {}, {}, {})
         }
     }
 
     @Test @Board("S5-send-feedback") fun feedback() = board { Settings(false); FeedbackSheet("0.51.0", {}, null) {} }
+    @Test @Board("S5-send-feedback", extra = "log") fun feedbackLog() = board { Settings(false); FeedbackSheet("0.51.0", {}, "Crash log") {} }
     @Test @Board("S6-last-crash") fun crash() = board {
         val log = """Wardeko 0.51.0 (510)
             |Android 15, Pixel 8
