@@ -4,8 +4,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
-import app.pokihelp.core.designsystem.isLargeText
-import app.pokihelp.core.designsystem.components.drawnHeight
+import app.pokihelp.core.designsystem.components.dividerInside
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,7 +227,7 @@ private fun StatLine(title: String, r: StatRow, data: GameData? = null, onClick:
     val note = listOfNotNull("Small sample".takeIf { r.smallSample }, tiesText(r.wl)).joinToString(" · ").ifEmpty { null }
     val spoken = listOfNotNull(title, rateText(r.wl), note).joinToString(", ")
     Row(
-        (if (onClick != null && r.ids.size == 1 && note == null && !isLargeText()) Modifier.drawnHeight(43.dp) else Modifier).fillMaxWidth().heightIn(min = if (onClick != null) 48.dp else 43.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+        Modifier.fillMaxWidth().heightIn(min = if (onClick != null) 48.dp else 44.dp).dividerInside().then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
             .clearAndSetSemantics { contentDescription = spoken; if (onClick != null) { role = Role.Button; onClick { onClick(); true } } }.padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -243,7 +242,6 @@ private fun StatLine(title: String, r: StatRow, data: GameData? = null, onClick:
         PixelProgressBar(r.wl.rate?.toFloat() ?: 0f, Modifier.width(64.dp))
         Text(r.wl.rate?.let(::percent0) ?: "–", Modifier.widthIn(min = 36.dp), style = t.numberDense, color = value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
-    PixelDivider()
 }
 
 /** How often one of their Pokémon was in the six: "17 of 40" and its share. */
@@ -254,8 +252,7 @@ private fun SeenLine(data: GameData, r: StatRow, of: Int, onClick: () -> Unit) =
     val share = percent0(r.wl.games.toDouble() / maxOf(of, 1))
     val name = displayName(data, r.key)
     Row(
-        // 40dp as drawn, with its line; the tap reaches 48.
-        (if (isLargeText()) Modifier else Modifier.drawnHeight(39.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = "$name, in ${r.wl.games} of $of battles, $share"; role = Role.Button; onClick { onClick(); true } },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).dividerInside().pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = "$name, in ${r.wl.games} of $of battles, $share"; role = Role.Button; onClick { onClick(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 28.dp, contentDescription = null, peekable = false, tapRetries = false)
@@ -263,7 +260,6 @@ private fun SeenLine(data: GameData, r: StatRow, of: Int, onClick: () -> Unit) =
         Text("${r.wl.games} of $of", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
         Text(share, Modifier.widthIn(min = 36.dp), style = t.numberDense, color = MaterialTheme.pokiColors.value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
     }
-    PixelDivider()
 }
 
 private fun previewStats(): List<MatchRecord> = buildList {

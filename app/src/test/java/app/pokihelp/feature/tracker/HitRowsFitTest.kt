@@ -1,5 +1,9 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.boards.TrackerSample
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -60,5 +64,15 @@ class HitRowsFitTest {
         }
         assertTrue(seen.getValue("calc at 320, 1.3").fit.stacked)
         assertFalse(seen.getValue("pair at 411, 1.0").fit.stacked)
+    }
+
+    /** Rows are 48dp for the finger, higher than drawn. On a phone of 360 by 740 the gaps give way, so the battle still needs no scroll. */
+    @Test @Config(qualifiers = "w360dp-h740dp-xhdpi") fun theBattleFitsWithoutAScroll() {
+        compose.setContent { PokiHelpTheme { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) } }
+        compose.waitForIdle()
+        val scroll = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().map { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() }
+        assertTrue("$scroll", scroll.isNotEmpty() && scroll.all { it == 0f })
+        val low = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }.filter { it.height < 96f }
+        assertTrue("lower than 48dp: $low", low.isEmpty())
     }
 }

@@ -662,7 +662,7 @@ Not checked
 - Limits stay: 3,000 matches; a win rate goal counts from 20 matches; weather and terrain 5 turns, Tailwind 4, screens 5.
 - Defense, Sp. Atk and Sp. Def stages are logged and shown; the live numbers do not count them (no change to the calculations).
 - The tracker has no mascot on the boards, so its lines and moments are no longer used by the app. The shared mascot code and its tests stay.
-- The live calc rows are 40dp apart as on K3. Each row asks for a 48dp target, but the next row covers 8dp of it, so the reachable height is 40dp. The accessibility test names these rows, the part heads (40dp), the move rows of K4l (36dp) and the rows of R4 (40 and 44dp); every other row must reach 48dp.
+- Every row that reacts to a tap is a real 48dp, line included. The boards draw less: K3 live calc rows and part heads 40dp, K4l move rows 36dp (a tap shows hit and KO chance), R4 rows 40 and 44dp. So these pages are longer than drawn. On a window lower than 776dp the battle page takes the height back from its gaps (top line, tiles, log bar), so tiles, live calcs, both part heads and the log bar fit 360 by 740 without a scroll. The accessibility test has no exception for low rows.
 - The bottom bar under the R pages and its absence in the tracker are the shell's (batch 1).
 - The board tests are `boards/TrackerBoardsTest.kt` and `boards/RankedBoardsTest.kt`; their sample is a real battle, so numbers and orders differ from the boards.
 

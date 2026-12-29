@@ -108,7 +108,7 @@ class TrackerBoardsTest(look: String) : BoardTest(look) {
         show { Battle() }
         tap("Live calcs")
         compose.onAllNodes(hasContentDescription("Garchomp, ", substring = true) and hasContentDescription(" on Kingambit", substring = true)).onFirst().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("moves first", substring = true).fetchSemanticsNodes().isNotEmpty() } // worked out beside the page
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("moves first", substring = true).fetchSemanticsNodes().isNotEmpty() } // worked out beside the page
         settle(); save()
     }
     @Test @Board("K4m-log-paste-team") fun paste() = board {

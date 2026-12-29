@@ -71,7 +71,7 @@ fun PixelFilterChip(
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = pad, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.

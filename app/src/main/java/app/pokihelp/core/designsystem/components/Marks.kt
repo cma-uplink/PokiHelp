@@ -70,7 +70,7 @@ fun PageDots(count: Int, current: Int, onNext: () -> Unit, modifier: Modifier = 
 /** A small quiet tag: "Not owned", "Ally", "+1 Spe". 18dp, 16 in [dense] rows, 22 with large text. [tone] gives it a state's fill, "Poison". */
 @Composable
 fun MiniTag(text: String, modifier: Modifier = Modifier, dense: Boolean = false, tone: StatusTone = StatusTone.NEUTRAL) {
-    val k = toneColors(tone).let { if (tone == StatusTone.NEUTRAL) it.copy(fill = MaterialTheme.colorScheme.surfaceContainer) else it }
+    val k = toneColors(tone).let { if (tone == StatusTone.NEUTRAL) it.copy(fill = MaterialTheme.colorScheme.run { if (dense) surfaceContainer else surfaceContainerHigh }) else it }
     Box(
         modifier.heightIn(min = if (isLargeText()) 22.dp else if (dense) 16.dp else 18.dp).background(k.fill, PixelShapes.c2).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,

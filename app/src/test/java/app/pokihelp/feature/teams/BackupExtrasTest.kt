@@ -114,7 +114,7 @@ class BackupExtrasTest {
 
     /** A restore ends with the clean-up of versions without a team. A match of an older app version that needs one of them learns it first. */
     @Test fun aRestoreNeverTakesAVersionAnOldMatchNeeds() = runBlocking<Unit> {
-        fun six(item: String) = listOf(app.pokihelp.core.data.TeamSlot("garchomp", item = item))
+        fun six(item: String) = listOf(app.pokihelp.core.data.TeamSlot("garchomp", item = item)) + List(5) { app.pokihelp.core.data.TeamSlot() }
         fun old(id: String, item: String) = match(id, 1).copy(teamHash = app.pokihelp.core.data.pro.teamHash(six(item)))
         fun of(team: String, item: String) = mapOf(team to listOf(TeamVersion("v-$item", 1, Team(team, "Rain", six(item)))))
         val from = Phone().apply { teams.update { listOf(Team("a", "Rain")) }; matches.update { listOf(old("m2", "choicescarf")) }; history.merge(of("a", "choicescarf")) }

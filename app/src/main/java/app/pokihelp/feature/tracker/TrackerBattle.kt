@@ -78,7 +78,7 @@ import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.bottomBarRoom
-import app.pokihelp.core.designsystem.components.drawnHeight
+import app.pokihelp.core.designsystem.components.dividerInside
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -140,16 +140,17 @@ internal fun BattlePage(
     fun switchTo(p: FieldPlace?) { out = p; sheet = BattleSheet.SWITCH }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val low = maxHeight < LOW_WINDOW && maxWidth > maxHeight
+        val tight = maxHeight < FULL_GAPS
         val panes = maxWidth >= TWO_PANES_FROM && !low
         val side = if (panes) 24.dp else screenPadding()
         val tiles: @Composable (Boolean) -> Unit = { labels ->
-            FieldTiles(data, st, labels, { openMon = it }, { switchTo(it) })
+            FieldTiles(data, st, labels, tight, { openMon = it }, { switchTo(it) })
         }
         val bar: @Composable () -> Unit = {
-            if (savedBar != null) savedBar() else LogBar(s.canUndo, side, calls, { switchTo(null) }, { sheet = it })
+            if (savedBar != null) savedBar() else LogBar(s.canUndo, side, tight, calls, { switchTo(null) }, { sheet = it })
         }
         Column {
-            TopLine(st, side, { sheet = BattleSheet.FIELD }, onEnd)
+            TopLine(st, side, tight, { sheet = BattleSheet.FIELD }, onEnd)
             if (panes) Row(Modifier.weight(1f)) {
                 Column(Modifier.width(FIELD_PANE)) {
                     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = side)) {
@@ -173,7 +174,7 @@ internal fun BattlePage(
                 var open by rememberSaveable(s.id) { mutableStateOf<OpenPart?>(null) }
                 fun toggle(p: OpenPart) { open = p.takeIf { it != open || ideasOpen }; calls.ideas(false) }
                 val middle: @Composable (Modifier) -> Unit = { m ->
-                    Column(m.verticalScroll(key(s.gameNumber) { rememberScrollState() }).padding(horizontal = side).padding(bottom = 8.dp)) {
+                    Column(m.verticalScroll(key(s.gameNumber) { rememberScrollState() }).padding(horizontal = side).padding(bottom = if (tight) 0.dp else 8.dp)) {
                         tiles(false)
                         Notes(data, st)
                         // One part at a time: open ideas close the others.
@@ -217,10 +218,13 @@ internal fun BattlePage(
     if (discarding) ConfirmDialog("End without saving?", "End", { discarding = false; calls.discard() }, { discarding = false }, "This game does not go to the match log.", delete = true, bin = false)
 }
 
-/** 56dp: the game and turn, what is on the field with its turns left, and "End". */
+/** A lower window gets narrower gaps, never lower rows: the tiles, the live calcs, both part heads and the log bar then fit 360 by 740 without a scroll. */
+private val FULL_GAPS = 776.dp
+
+/** 56dp, 48 when [tight]: the game and turn, what is on the field with its turns left, and "End". */
 @Composable
-private fun TopLine(st: TrackerState, side: Dp, onField: () -> Unit, onEnd: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = side, end = side - 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+private fun TopLine(st: TrackerState, side: Dp, tight: Boolean, onField: () -> Unit, onEnd: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = if (tight) 48.dp else 56.dp).padding(start = side, end = side - 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val read = st.read
     Text(turnTitle(st.session), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 1, softWrap = false)
@@ -248,9 +252,9 @@ private const val FIELD_ICONS = 2
 
 /** Everyone out, foes above mine; an empty place asks for a switch. [labels]: "Foes" and "Yours" over them (tablets). */
 @Composable
-private fun FieldTiles(data: GameData, st: TrackerState, labels: Boolean, onMon: (Ref) -> Unit, onPlace: (FieldPlace) -> Unit) = Column {
+private fun FieldTiles(data: GameData, st: TrackerState, labels: Boolean, tight: Boolean, onMon: (Ref) -> Unit, onPlace: (FieldPlace) -> Unit) = Column {
     listOf(false to "Foes", true to "Yours").forEachIndexed { i, (mine, label) ->
-        if (labels) SectionLabel(label, Modifier.padding(top = if (i == 0) 0.dp else 12.dp)) else if (i > 0) Spacer(Modifier.height(8.dp))
+        if (labels) SectionLabel(label, Modifier.padding(top = if (i == 0) 0.dp else 12.dp)) else if (i > 0) Spacer(Modifier.height(if (tight) 4.dp else 8.dp))
         TileGrid(fieldPlaces(st).filter { it.mine == mine }) { place, m ->
             val at = (if (mine) st.read.mine else st.read.theirs).indexOfFirst { it.position == place.position }
             if (at < 0) ChoiceTile("Empty place", { onPlace(place) }, m, caption = "Log a Switch", height = 108.dp) { EmptySlot(40.dp) }
@@ -277,10 +281,10 @@ private fun Notes(data: GameData, st: TrackerState) {
     st.opp?.forEach { (j, o) -> if (o.misfit) HonestyNote("${name(data, st.session.oppPreview[j])}: $MISFIT_TEXT") }
 }
 
-/** A part of the middle that opens and closes: 40dp, its title and a chevron. */
+/** A part of the middle that opens and closes: 48dp, its title and a chevron. */
 @Composable
 private fun PartHead(title: String, open: Boolean, onToggle: () -> Unit, badge: (@Composable () -> Unit)? = null) = Row(
-    Modifier.drawnHeight(40.dp).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle)
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle)
         .semantics(mergeDescendants = true) { heading(); stateDescription = if (open) "Open" else "Closed" },
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -357,7 +361,7 @@ private fun RowScope.HitNumbers(h: LiveHit, fit: HitFit) {
     KoWord(word, band, Modifier.width(fit.word), dense = true)
 }
 
-/** 40dp: who, the move, on whom, the percent and what it comes to against the HP that is left. */
+/** 48dp with its line: who, the move, on whom, the percent and what it comes to against the HP that is left. */
 @Composable
 private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Boolean, fit: HitFit, onClick: () -> Unit) {
     val (me, foe) = pairForms(data, live, line.matchup)
@@ -366,25 +370,22 @@ private fun CalcRow(data: GameData, live: LiveState, line: CalcLine, stale: Bool
     val (word, _) = hitWord(h)
     val t = MaterialTheme.pokiType
     @Composable fun Name(m: Modifier) = Text(moveName(data, h.moveId), m, style = t.body, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Column {
-        Column(
-            (if (fit.stacked) Modifier else Modifier.drawnHeight(39.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open the numbers", onClick = onClick).clearAndSetSemantics {
-                contentDescription = (if (stale) "$UPDATING. " else "") + "${from?.name ?: "?"}, ${moveName(data, h.moveId)} on ${to?.name ?: "?"}: ${rangeText(h)}, $word" + if (h.charges) ", charges first" else ""
-                role = Role.Button; onClick("Open the numbers") { onClick(); true }
-            },
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (fit.stacked) Name(Modifier.padding(top = 4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(from?.spriteId, from?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
-                if (!fit.stacked) Name(Modifier.weight(1f))
-                PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                SpriteSlot(to?.spriteId, to?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
-                if (fit.stacked) Spacer(Modifier.weight(1f))
-                HitNumbers(h, fit)
-            }
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).dividerInside().pixelClickable(role = Role.Button, onClickLabel = "Open the numbers", onClick = onClick).clearAndSetSemantics {
+            contentDescription = (if (stale) "$UPDATING. " else "") + "${from?.name ?: "?"}, ${moveName(data, h.moveId)} on ${to?.name ?: "?"}: ${rangeText(h)}, $word" + if (h.charges) ", charges first" else ""
+            role = Role.Button; onClick("Open the numbers") { onClick(); true }
+        },
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (fit.stacked) Name(Modifier.padding(top = 4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            SpriteSlot(from?.spriteId, from?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
+            if (!fit.stacked) Name(Modifier.weight(1f))
+            PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            SpriteSlot(to?.spriteId, to?.types?.first() ?: "normal", 24.dp, contentDescription = null, peekable = false, tapRetries = false)
+            if (fit.stacked) Spacer(Modifier.weight(1f))
+            HitNumbers(h, fit)
         }
-        PixelDivider()
     }
 }
 
@@ -480,11 +481,11 @@ internal fun SeenRows(data: GameData, st: TrackerState) = st.read.history.flatMa
 
 /** Fixed under the battle: what to log, then Undo and the gold Next turn. It never scrolls. */
 @Composable
-private fun LogBar(canUndo: Boolean, side: Dp, calls: TrackerCalls, onSwitch: () -> Unit, onOpen: (BattleSheet) -> Unit) = Column(
+private fun LogBar(canUndo: Boolean, side: Dp, tight: Boolean, calls: TrackerCalls, onSwitch: () -> Unit, onOpen: (BattleSheet) -> Unit) = Column(
     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).bottomBarRoom(),
 ) {
     PixelDivider(color = MaterialTheme.colorScheme.outline)
-    Column(Modifier.padding(start = side, end = side, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(start = side, end = side, top = if (tight) 4.dp else 8.dp, bottom = if (tight) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LogButton("Move", { onOpen(BattleSheet.MOVE) }, Modifier.weight(1f)) { LogMark { PixelGlyph(Glyphs.sword) } }
             LogButton("Switch", onSwitch, Modifier.weight(1f)) { LogMark { PixelImage(TrackerIcons.switch, 16.dp, null) } }
@@ -563,7 +564,7 @@ private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, 
     hits.forEach { h ->
         var open by rememberSaveable(who, h.moveId) { mutableStateOf(false) }
         Column(
-            (if (fit.stacked) Modifier else Modifier.drawnHeight(35.dp)).fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details") { open = !open },
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (open) Modifier else Modifier.dividerInside()).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details") { open = !open },
             verticalArrangement = Arrangement.Center,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -577,9 +578,8 @@ private fun PairSide(data: GameData, from: Species?, to: Species?, who: String, 
             listOfNotNull(
                 "Hits ${pct(h.accuracy)}", "KO chance ${koWords(h)}", "over their likely sets ${h.min.roundToInt()}–${h.max.roundToInt()}%", "charges first".takeIf { h.charges },
             ).joinToString(" · "),
-            Modifier.padding(bottom = 6.dp), style = t.caption, color = soft,
+            Modifier.fillMaxWidth().dividerInside().padding(bottom = 7.dp), style = t.caption, color = soft,
         )
-        PixelDivider()
     }
 }
 
