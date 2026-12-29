@@ -166,7 +166,7 @@ fun CompareContent(
         Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = bottom), verticalArrangement = Arrangement.spacedBy(CompareSizes.section)) { content() }
     if (LocalWidthClass.current != WidthClass.Compact) {
         // The gap between the panes is as wide as the screen's own edge.
-        Row(modifier.fillMaxSize().padding(horizontal = screenPadding()).padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(screenPadding())) {
+        Row(modifier.fillMaxSize().padding(horizontal = Spacing.xl).padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
             Pane(Modifier.weight(1f).fillMaxHeight(), Spacing.xl, numbers)
             Box(Modifier.padding(bottom = Spacing.xl).width(PixelLines.outline).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             Pane(Modifier.weight(1f).fillMaxHeight(), Spacing.xl, damage)

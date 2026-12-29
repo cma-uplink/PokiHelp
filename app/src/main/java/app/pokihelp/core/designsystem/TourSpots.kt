@@ -13,7 +13,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
 /** What a first-run tour card points at (wave 3 item 15): the button or tab it is about. */
-enum class TourSpot { BestSix, Teams, Calc }
+enum class TourSpot { BestSix, AllTools, CheckGaps, Teams, Calc }
 
 /**
  * Where each [TourSpot] is on screen right now, in root coordinates, so the tour can cut it out of its scrim and put its card
@@ -25,6 +25,9 @@ object TourSpots {
 
     /** True while the tour shows, so the shell can hide the app underneath from TalkBack. */
     var showing by mutableStateOf(false)
+
+    /** The spot the tour points at now, so a nav key can show its lit picture; null without a tour. */
+    var lit by mutableStateOf<TourSpot?>(null)
 
     /** The visible bounds of [spot] in root coordinates, or null when no target of it is on screen. */
     fun boundsOf(spot: TourSpot): Rect? = spots.values.firstOrNull { (s, r) -> s == spot && r.width > 0f && r.height > 0f }?.second

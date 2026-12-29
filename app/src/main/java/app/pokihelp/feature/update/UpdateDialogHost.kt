@@ -22,6 +22,7 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.update.ApkUpdater
 import app.pokihelp.core.data.update.AppRelease
+import app.pokihelp.core.data.update.DownloadNotice
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateRun
 import app.pokihelp.core.data.update.UpdateState
@@ -82,6 +83,7 @@ fun rememberUpdateDialogRequests(): UpdateDialogRequests = rememberSaveable(save
 fun UpdateDialogHost(
     controller: UpdateController,
     updater: ApkUpdater,
+    notice: DownloadNotice,
     prefs: Preferences,
     requests: UpdateDialogRequests,
     dataReady: Boolean,
@@ -142,6 +144,7 @@ fun UpdateDialogHost(
 
     val r = requests.release ?: latest ?: return
     if (!requests.open) return
+    LaunchedEffect(notice) { notice.stop() } // the pop-up shows the progress itself
     // The last fallback, and only ever this repo's own release page.
     fun openPage() {
         if (!isTrustedReleaseUrl(r.pageUrl)) return
@@ -171,7 +174,10 @@ fun UpdateDialogHost(
                 scope.launch { prefs.setUpdateSkipped(r.versionCode) }
                 close(later = false)
             },
-            onHide = { close(later = false) },
+            onHide = {
+                if (updater.state.value is UpdateRun.Downloading) notice.follow(r)
+                close(later = false)
+            },
         ),
     )
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FF5A4C62" />
-    <size android:width="16dp" android:height="16dp" />
-</shape>
+<!-- The same quiet shape the app draws while a picture is missing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#735A4C62" android:pathData="M9,2h6v1h-6zM8,3h8v1h-8zM7,4h10v1h-10zM6,5h12v1h-12zM5,6h14v1h-14zM5,7h14v1h-14zM4,8h16v1h-16zM4,9h16v1h-16zM4,10h16v1h-16zM4,11h16v1h-16zM4,12h16v1h-16zM4,13h16v1h-16zM4,14h16v1h-16zM4,15h16v1h-16zM4,16h16v1h-16zM4,17h16v1h-16zM5,18h14v1h-14zM5,19h14v1h-14zM6,20h12v1h-12zM7,21h10v1h-10zM8,22h8v1h-8zM9,23h6v1h-6z" />
+</vector>

@@ -1,6 +1,7 @@
 package app.pokihelp
 
 import android.util.Log
+import app.pokihelp.core.data.update.DownloadNotice
 import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
 import app.pokihelp.core.data.BlocksStore
@@ -11,7 +12,6 @@ import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
-import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
 import app.pokihelp.core.data.meta.BattleDataSource
 import app.pokihelp.core.data.meta.RankSnapshots
@@ -238,4 +238,7 @@ class AppContainer(context: Context) {
             platform = AndroidApkPlatform(context), scope = appScope,
         )
     }
+
+    /** The download's notification while the update pop-up is hidden. */
+    val downloadNotice by lazy { DownloadNotice(context, apkUpdater, appScope) }
 }

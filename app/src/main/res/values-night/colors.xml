@@ -3,4 +3,8 @@
     <!-- Equals PokiDarkColors.background (WindowColorsTest). -->
     <color name="window_background">#0C0D26</color>
     <color name="widget_text">#F6EEDA</color>
+    <!-- The widget's card, its edge and its loading blocks: cardFill, outlineVariant and track (WidgetManifestTest). -->
+    <color name="widget_card">#1A1D40</color>
+    <color name="widget_edge">#4A5190</color>
+    <color name="widget_track">#3B4178</color>
 </resources>

@@ -1,5 +1,6 @@
 package app.pokihelp
 
+import app.pokihelp.core.notify.Notifier
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory, Configuration.P
         // Game data starts loading now, off the main thread, so it is usually ready by the first frame. The view model's
         // load() then returns this copy (or waits for it) instead of parsing again.
         container.appScope.launch(Dispatchers.IO) { runCatching { container.repository.load() } }
+        container.appScope.launch(Dispatchers.IO) { Notifier.dropDeadDownload(this@PokiHelpApp) }
         // The after-update notice compares against this, so a downgrade or reinstall never posts one.
         versionBefore = container.appScope.async { container.preferences.swapLastSeenVersion(BuildConfig.VERSION_CODE) }
         // What's new: a first install counts this version's notes as seen; an update from before the bell keeps its dot.

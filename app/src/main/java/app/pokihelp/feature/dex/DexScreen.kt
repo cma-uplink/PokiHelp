@@ -431,11 +431,6 @@ internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T
         }
     }
 
-/** A move in the search page's sheet, which has no title of its own. */
-@Composable
-internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit, shiny: Set<String> = emptySet()) =
-    MoveSheetContent(m, learners.map { ShareRow(it, null) }, onOpen, notes = listOfNotNull(spreadNote(m)), shinyIds = shiny, showName = true)
-
 /** Route MOVE: what a move does and who learns it. A learner opens on its Moves tab. */
 @Composable
 fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
@@ -479,6 +474,3 @@ private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme =
 @Preview(showBackground = true, widthDp = 411) @Composable private fun DexTwoFilters() = PreviewDex(false, DexFilters(pokemonTypes = listOf("Fire", "Water"), ownedOnly = true, query = "spe>100"))
 @Preview(showBackground = true) @Composable private fun DexAbilitiesLight() = PreviewDex(false, DexFilters(tab = DexTab.ABILITIES))
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexItemsDark() = PreviewDex(true, DexFilters(tab = DexTab.ITEMS, query = "zzz"))
-@Preview(showBackground = true) @Composable private fun MoveSheetLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { MoveSheet(previewDetailData.movesById.getValue("earthquake"), legalLearners(previewDetailData, "earthquake"), onOpen = {}) }
-}

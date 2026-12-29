@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
@@ -16,3 +17,7 @@ import androidx.compose.ui.unit.dp
 fun PixelDivider(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.outlineVariant) {
     HorizontalDivider(modifier.fillMaxWidth(), thickness = 1.dp, color = color)
 }
+
+/** The same line standing up, between two panes. */
+@Composable
+fun PixelVerticalDivider(modifier: Modifier = Modifier) = VerticalDivider(modifier, thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
