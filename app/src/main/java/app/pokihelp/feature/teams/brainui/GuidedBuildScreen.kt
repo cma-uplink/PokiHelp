@@ -87,7 +87,6 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BuildSource
 import app.pokihelp.core.domain.brain.Candidate
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GuidedLane
 import app.pokihelp.core.domain.brain.GuidedPick
 import app.pokihelp.core.domain.brain.GuidedStep
@@ -98,7 +97,6 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.ExpandRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTypesByItem
-import app.pokihelp.feature.teams.page.ImproveSheet
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.gradeLines
 import app.pokihelp.feature.teams.previewTeamData
@@ -182,14 +180,13 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
     TitleInTopBar(STEP_BY_STEP)
     HelpInTopBar(GuidedHelp)
     BackHandler(enabled = ui.step != GuidedStep.ANCHOR || ui.progress != null) { vm.back() }
-    var improving by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf<String?>(null) } // what would lose the picks: START_OVER or CHANGE
     var editing by rememberSaveable { mutableStateOf(false) }
     val blocked by vm.blocked.collectAsStateWithLifecycle()
     val change: () -> Unit = { if (ui.filled > 1) leaving = CHANGE else vm.startOver() }
     val act = GuidedActions(
         onAnchor = vm::setAnchor, onChange = change, onEditSet = { editing = true }, onRole = vm::setRole, onStep = vm::goTo, onAdd = vm::add, onTake = vm::remove, onRemove = vm::remove,
-        onAuto = vm::autoRest, onNext = vm::next, onStop = vm::cancel, onAgain = { leaving = START_OVER }, onSave = { vm.save(onOpenTeam) }, onImprove = { improving = true }, onRetry = vm::retry,
+        onAuto = vm::autoRest, onNext = vm::next, onStop = vm::cancel, onAgain = { leaving = START_OVER }, onSave = { vm.save(onOpenTeam) }, onRetry = vm::retry,
     )
     GuidedContent(ui, data, usage = { appUsage(data) }, act = act, blocked = blocked) { FewPicksNote(data) }
     leaving?.let { what ->
@@ -202,10 +199,6 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
     if (editing && ui.team[0].speciesId != null) {
         val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
         AnchorSetEditor(data, name, ui.team, brain, nav, vm::setsEdited, onChangePokemon = { editing = false; change() }, onDismiss = { editing = false })
-    }
-    if (improving && ui.complete) {
-        val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
-        (brain as? DefaultTeamBrain)?.let { b -> ImproveSheet(b, data, ui.team, name, { slots -> vm.improved(slots); improving = false; true }, { improving = false }) }
     }
 }
 
@@ -459,8 +452,6 @@ private fun Finished(ui: GuidedUi, act: GuidedActions) {
         if (shown) Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) { open.forEach { NeedLine(it) } }
         PixelDivider()
     }
-    EngineLinkRow("Improve team", null, act.onImprove)
-    PixelDivider()
     if (ui.saveFailed) MarkedLine("Couldn't save the team. Try again.", StatusTone.BAD, Modifier.padding(top = Spacing.sm))
 }
 

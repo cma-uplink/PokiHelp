@@ -11,10 +11,6 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.data.meta.MoverRow
-import app.pokihelp.core.domain.brain.Fix
-import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.speed.SpeedMods
@@ -28,7 +24,6 @@ import app.pokihelp.feature.teams.matchupOf
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 import app.pokihelp.feature.teams.turnsAgainst
-import app.pokihelp.feature.teams.weakness.mostExposed
 
 /** Spec 6.11: the top 12 by usage are always candidates. */
 const val WATCH_TOP = 12
@@ -125,60 +120,8 @@ fun answerText(answers: List<WatchAnswer>): Pair<String, StatusTone> {
     }
 }
 
-/** Step 4: the STAB types of the threat's top two damaging moves (by usage share), each once, in that order. */
-fun stabTypes(data: GameData, threat: ThreatSet): List<String> {
-    val species = battleSpecies(data, threat.slot) ?: return emptyList()
-    val known = threat.slot.moves.filterNotNull().toSet()
-    val damaging = threat.mon.moves.sortedByDescending { it.p }.mapNotNull { s -> data.movesById[s.id]?.takeIf { s.id in known } }
-        .filter { it.category != "Status" && it.power > 0 }
-    return damaging.take(2).map { it.type }.filter { t -> species.types.any { it.equals(t, ignoreCase = true) } }.distinct()
-}
-
-/** One fix the sheet offers: a [title] row with its [button]; [fix] goes through [applyFix][app.pokihelp.feature.teams.weakness.applyFix]. */
-data class WatchFix(val title: String, val button: String, val spoken: String, val fix: Fix, val reasons: List<Reason>)
-data class FixGroup(val type: String, val fixes: List<WatchFix>)
-
-private const val FIXES_PER_KIND = 3
-
 /**
- * Step 4: for each STAB type the team is weak to (net > 0), the brain's resisters, berries and swaps. The first call's
- * [WeaknessDetail.teamWeakTypes] says which types are weak, so [TeamBrain.weakness] runs only for weak STAB types after it. The slots in
- * [stay] are never the ones swapped out.
- */
-fun watchFixes(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, threat: ThreatSet, checkCancel: () -> Unit = {}, stay: Set<Int> = emptySet()): List<FixGroup> {
-    val types = stabTypes(data, threat)
-    var weak: List<String>? = null
-    return types.mapNotNull { type ->
-        if (weak != null && type !in weak!!) return@mapNotNull null
-        val detail = brain.weakness(slots, type, checkCancel)
-        weak = detail.teamWeakTypes
-        if (type !in detail.teamWeakTypes) null else FixGroup(type, fixesOf(data, slots, detail, stay))
-    }
-}
-
-private fun fixesOf(data: GameData, slots: List<TeamSlot>, d: WeaknessDetail, stay: Set<Int>): List<WatchFix> {
-    fun name(id: String?) = id?.let { displayName(data, it) }.orEmpty()
-    fun member(i: Int) = name(slots.getOrNull(i)?.speciesId)
-    val why = Reason("weakness:${d.type}", "Takes ${d.type} hits well")
-    val swapOut = if (slots.any { it.speciesId == null }) null else mostExposed(d.members.filter { it.slot !in stay })
-    val resisters = d.fixes.resisters.take(FIXES_PER_KIND).map { s ->
-        val n = name(s.candidate.speciesId)
-        val out = swapOut?.let(::member)
-        WatchFix(n, if (out == null) "Add" else "Swap in", if (out == null) "Add $n" else "Swap $n in for $out", Fix.AddPokemon(s, swapOut, why), s.reasons)
-    }
-    val berries = d.fixes.berries.take(FIXES_PER_KIND).map { (slot, item) ->
-        val n = data.itemsById[item.itemId]?.name ?: item.itemId
-        WatchFix("$n on ${member(slot)}", "Give", "Give $n to ${member(slot)}", Fix.SetItem(slot, item.itemId, item.reasons.firstOrNull() ?: why), item.reasons)
-    }
-    val swaps = d.fixes.swaps.take(FIXES_PER_KIND).map { s ->
-        val n = name(s.incoming.candidate.speciesId)
-        WatchFix("Swap ${member(s.outSlot)} for $n", "Swap", "Swap ${member(s.outSlot)} for $n", Fix.AddPokemon(s.incoming, s.outSlot, s.incoming.reasons.firstOrNull() ?: why), s.incoming.reasons)
-    }
-    return (resisters + berries + swaps).distinctBy { it.spoken }
-}
-
-/**
- * Step 5: the rows to mark new. [seenVersion]/[seenIds]: what was stored the last time this team's list was shown (null:
+ * Step 4: the rows to mark new. [seenVersion]/[seenIds]: what was stored the last time this team's list was shown (null:
  * never shown, so nothing is new). Rows count as new only when the usage file is newer than that look.
  */
 fun newRowIds(rows: List<WatchRow>, version: Long, seenVersion: Long?, seenIds: Set<String>): Set<String> =

@@ -373,7 +373,7 @@ private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAc
 
 /** No team yet: what one gives you, and the three ways to get it. */
 @Composable
-fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) = KeyCard(modifier, gap = 12.dp) {
+fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBuild: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) = KeyCard(modifier, gap = 12.dp) {
     val t = MaterialTheme.pokiType
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         if (!LocalProMode.current) BittoImage(BittoPose.NoTeams, Dense.emptyArt)
@@ -385,7 +385,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
     PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = appIconVector(IconMeaning.Add), enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Best 6", onBestSix, Modifier.weight(1f).tourSpot(TourSpot.BestSix), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+        PixelButton("Build a team", onBuild, Modifier.weight(1f).tourSpot(TourSpot.BestSix), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
     }
 }
 

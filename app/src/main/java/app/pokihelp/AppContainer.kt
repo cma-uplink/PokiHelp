@@ -21,6 +21,7 @@ import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
+import app.pokihelp.core.domain.builder.BuilderHub
 import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.brainui.BestSixSearch
@@ -269,6 +270,8 @@ class AppContainer(context: Context) {
             library = { meta.tournaments.value },
         )
     }
+    /** The one builder, for every screen that asks it. */
+    val builderHub by lazy { BuilderHub({ data, teamId -> brainHub.brains(data, teamId) }) }
     /** The Best 6 searches: they go on when their page is left, so they live here. */
     val bestSixSearch by lazy {
         val data = repository.data

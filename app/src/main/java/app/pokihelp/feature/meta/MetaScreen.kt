@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -94,7 +95,7 @@ const val TRY_AGAIN = "Try again"
 @Composable
 fun MetaScreen(
     data: GameData, onOpenPokemon: (String) -> Unit, onOpenTournament: (tournament: String, team: Int?) -> Unit, onOpenTeam: (String) -> Unit,
-    onOpenCounters: (threat: String, team: String) -> Unit,
+    onFix: (teamId: String, problem: BuilderProblem) -> Unit, // "Fix" at a threat: the builder of that team, with the question filled in
     onPlanAgainst: (foe: String) -> Unit = {}, // Teams: "Plan against this team", a [foeKey] for the battle planner
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Meta tab tapped again
     moversAsked: MutableState<Boolean>? = null, // the widget and the watchlist alerts open Movers; read once
@@ -108,8 +109,8 @@ fun MetaScreen(
                 val store = WatchlistStore(context.applicationContext.watchlistDataStore)
                 MetaViewModel(
                     data, container.meta.usage, container.meta.tournaments, container.preferences.format, container.teams.teams,
-                    container.teamSaver.pending, { teamId -> container.brainHub.brains(data, teamId) }, container.meta::checkForUpdate, container.teams::update,
-                    container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
+                    container.teamSaver.pending, container.meta::checkForUpdate, container.teams::update,
+                    store::seen, store::markSeen, { UUID.randomUUID().toString() },
                     shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
                     refreshLive = { d -> container.meta.refreshLive(d, force = true) }, // Check now skips the back-off
                     liveMovers = container.meta::liveMovers,
@@ -130,8 +131,8 @@ fun MetaScreen(
     LaunchedEffect(vm) {
         // A newer message takes the place of the one on screen, so it never waits behind it. The bar itself gives one with an action 8 seconds.
         vm.messages.collectLatest { m ->
-            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.undo != null) "Undo" else if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
-            if (r == SnackbarResult.ActionPerformed) m.undo?.let(vm::onUndo) ?: m.openTeamId?.let(onOpenTeam)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }
     // Opens the Pokémon page on its Usage tab. Same RESUMED guard as the shell's open(), so a dropped tap leaves no request.
@@ -182,7 +183,7 @@ fun MetaScreen(
                     MetaBody.WATCHLIST -> WatchlistTab(
                         vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam,
                         // The team page opens on the tab it last had, so the row sets that first.
-                        onOpenThreats = { id -> scope.launch { container.preferences.setTeamTab(id, TeamTab.THREATS.name); onOpenTeam(id) } }, onOpenCounters = onOpenCounters,
+                        onOpenThreats = { id -> scope.launch { container.preferences.setTeamTab(id, TeamTab.THREATS.name); onOpenTeam(id) } }, onFix = onFix,
                     )
                 }
             } }

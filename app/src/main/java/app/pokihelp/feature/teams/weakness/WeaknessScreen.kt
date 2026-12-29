@@ -15,13 +15,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,29 +44,21 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.BoxedRow
-import app.pokihelp.core.designsystem.components.ChangeNumber
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.FoldRow
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
-import app.pokihelp.core.designsystem.components.MiniTag
 import app.pokihelp.core.designsystem.components.NotFoundPage
-import app.pokihelp.core.designsystem.components.OldToNew
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonSize
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusMark
@@ -84,7 +72,7 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.domain.brain.ThreatUse
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.displayName
@@ -92,11 +80,10 @@ import app.pokihelp.feature.dex.realUsage
 import app.pokihelp.feature.dex.rememberUsageAtHand
 import app.pokihelp.feature.dex.shareText
 import app.pokihelp.feature.meta.BestSourceLine
-import app.pokihelp.feature.meta.gainText
 import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
+import app.pokihelp.feature.teams.page.FIX_WEAKNESS
 
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.ui.LocalAppContainer
@@ -109,23 +96,20 @@ const val WEAKNESS_READY = true
 
 /** Rows of a list before "Show more". */
 private const val THREAT_ROWS = 5
-private const val FIX_ROWS = 3
 
 val WeaknessHelp = HelpTopic(
     "Weak to a type",
     listOf(
         "The top shows who on your team is weak to the type, who takes it as it is and who resists it. Abilities count.",
         "Threats that carry it are the Pokémon you meet most that have a move of this type. Tap one to see what the move does to your team.",
-        "The fixes go from the smallest change to the biggest: a berry, a move or an ability, another Pokémon. The number is what the change adds to your team's score; one that adds nothing isn't shown. Tap a fix to see why.",
-        "Your Mega, your only speed or weather setter and the moves a set is built on always stay.",
-        "Use and Swap in change the team at once. Undo in the message takes only that change back.",
+        "Fix this weakness opens your team with that question filled in: you get the best changes, what each adds to the score and why, and you choose.",
     ),
 )
 
 /** H11, route WEAKNESS; opened from a type on the Defense tab and from "Weak to" on Home. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
-fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFinder: (types: List<String>, teamId: String) -> Unit, onOpenPokemon: (String) -> Unit) {
+fun WeaknessScreen(data: GameData, teamId: String, type: String, onFix: (BuilderProblem) -> Unit, onOpenMatchFinder: (types: List<String>, teamId: String) -> Unit, onOpenPokemon: (String) -> Unit) {
     val container = LocalAppContainer.current
     val vm: WeaknessViewModel = viewModel(
         key = "weakness-$teamId-$type",
@@ -133,37 +117,33 @@ fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFind
             initializer {
                 // Not keyed by the data version: new game data comes in with its brain and the page is worked out again.
                 val brains = container.repository.data.filterNotNull().flatMapLatest { container.brainHub.brains(it, teamId) }
-                WeaknessViewModel(data, container.teams.teams, container.teamSaver.pending, brains, teamId, type, container.teamEdits::apply)
+                WeaknessViewModel(container.teams.teams, container.teamSaver.pending, brains, teamId, type)
             }
         },
     )
     SuggestionsForTeam(teamId)
     val state by vm.state.collectAsStateWithLifecycle()
-    val fixes by vm.fixes.collectAsStateWithLifecycle()
     val usage = rememberUsageAtHand(data)
-    val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(vm) { vm.messages.collect { m -> if (snackbar.showSnackbar(m.text, "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) m.undo() } }
     Box(Modifier.fillMaxSize()) {
         when (val s = state) {
             WeaknessUi.Loading -> SkeletonPage(Modifier.padding(screenPadding()))
             WeaknessUi.NotFound -> NotFoundPage()
             is WeaknessUi.Problem -> EmptyState(BittoPose.Error, s.title, s.body, Modifier.fillMaxWidth().padding(screenPadding()))
             is WeaknessUi.Ready -> WeaknessContent(
-                data, s, fixes, usage, vm::onType, vm::apply,
+                data, s, usage, vm::onType, onFix = { onFix(BuilderProblem.Type(s.detail.type)) },
                 // The open type first; the finder pre-selects only that one (resisting every weak type at once rarely fits anyone).
                 onBrowse = { onOpenMatchFinder((listOf(s.detail.type) + s.detail.teamWeakTypes).distinct(), teamId) },
                 onOpenPokemon = onOpenPokemon,
             )
         }
-        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/** [found]: the fixes that raise the team's score, as far as they are checked. */
+/** [onFix]: the builder, asked about this type. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WeaknessContent(
-    data: GameData, s: WeaknessUi.Ready, found: FoundFixes, usage: BestUsage?, onType: (String) -> Unit, onFix: (Fix) -> Unit, onBrowse: () -> Unit, onOpenPokemon: (String) -> Unit,
+    data: GameData, s: WeaknessUi.Ready, usage: BestUsage?, onType: (String) -> Unit, onFix: () -> Unit, onBrowse: () -> Unit, onOpenPokemon: (String) -> Unit,
 ) {
     val type = s.detail.type
     TitleInTopBar("Weak to $type")
@@ -187,11 +167,19 @@ internal fun WeaknessContent(
                 if (threats.size > THREAT_ROWS) FoldRow(if (allThreats) "Show less" else "Show more", allThreats) { allThreats = !allThreats }
             }
         }
-        FixGroup("Berries", found.lines.berries, data, found.gains, onFix)
-        FixGroup("Moves and abilities", found.lines.moves, data, found.gains, onFix)
-        FixGroup("Swaps", found.lines.swaps, data, found.gains, onFix)
-        if (!found.done) SkeletonRows(Modifier.padding(top = Spacing.sm), count = 2)
-        else if (found.gains.isEmpty()) Body("No change for $type makes your team better.", Modifier.padding(top = Spacing.md))
+        terrainLine(data, s.team, s.detail)?.let { n ->
+            SectionLabel("You have already", Modifier.padding(top = Spacing.md))
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val sp = n.speciesId?.let(data.speciesById::get)
+                SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "Normal", 32.dp, contentDescription = null)
+                Column(Modifier.weight(1f)) {
+                    Text(n.name, style = MaterialTheme.pokiType.cardTitle)
+                    Text(n.note, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                StatusMark(StatusTone.GOOD)
+            }
+        }
+        if (s.detail.members.any { it.multiplier > 1.0 }) PixelButton(FIX_WEAKNESS, onFix, Modifier.fillMaxWidth().padding(top = Spacing.md), spokenText = "$FIX_WEAKNESS: $type")
         BoxedRow("All Pokémon that resist $type", onBrowse, Modifier.padding(top = Spacing.md))
         val others = s.chips.filter { it != type }
         if (others.isNotEmpty()) {
@@ -287,49 +275,6 @@ private fun ThreatRow(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, share
         if (threat != null) TextLink("Open $name", { onOpenPokemon(threat.id) }, atEnd = false)
     }
     PixelDivider()
-}
-
-@Composable
-private fun FixGroup(title: String, lines: List<FixLine>, data: GameData, changes: Map<Fix, Double>, onFix: (Fix) -> Unit) {
-    if (lines.isEmpty()) return
-    var all by rememberSaveable(title) { mutableStateOf(false) }
-    SectionLabel(title, Modifier.padding(top = Spacing.md))
-    val shown = if (all) lines else lines.take(FIX_ROWS)
-    shown.forEachIndexed { i, l -> FixRow(l, data, l.fix?.let(changes::get), onFix, divider = i < shown.lastIndex) }
-    if (lines.size > FIX_ROWS) FoldRow(if (all) "Show less" else "Show more", all) { all = !all }
-}
-
-/** One fix: whose, "old → new", what it does to the score, and the button that does it. A tap on the row shows why. */
-@Composable
-private fun FixRow(l: FixLine, data: GameData, change: Double?, onFix: (Fix) -> Unit, divider: Boolean) {
-    val t = MaterialTheme.pokiType
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val sp = l.speciesId?.let(data.speciesById::get)
-    var open by rememberSaveable(l.spoken) { mutableStateOf(false) }
-    val why = l.reasons.isNotEmpty()
-    Row(Modifier.fillMaxWidth().heightIn(min = 55.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).then(if (why) Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide why" else "Show why") { open = !open } else Modifier).clearAndSetSemantics {
-                contentDescription = listOfNotNull(l.name, l.note ?: "${l.old} becomes ${l.new}", if (l.notOwned) "not owned" else null, change?.let { "${gainText(it).first} team score" }).joinToString(", ")
-            },
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "Normal", 32.dp, contentDescription = null)
-            Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(l.name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (l.notOwned) MiniTag("Not owned", dense = true)
-                }
-                if (l.note != null) Text(l.note, style = t.caption, color = soft)
-                else OldToNew(l.old.orEmpty(), l.new.orEmpty())
-            }
-            if (change != null) gainText(change).let { (text, up) -> ChangeNumber(text, up, style = t.label) }
-        }
-        if (l.fix == null) StatusMark(StatusTone.GOOD)
-        else PixelButton(l.button, { onFix(l.fix) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = l.spoken, feedback = Feedback.Success)
-    }
-    if (open) Column(Modifier.padding(start = 42.dp, bottom = Spacing.sm)) { ReasonList(l.reasons, max = 2) }
-    if (divider) PixelDivider()
 }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun WeaknessEmptyPreview() =

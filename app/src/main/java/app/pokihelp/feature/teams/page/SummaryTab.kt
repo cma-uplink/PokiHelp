@@ -1,7 +1,6 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -14,19 +13,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
@@ -44,10 +37,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.domain.brain.Combo
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.builder.BuilderProblem
+import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.core.domain.brain.GamePlan
 import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.PLAN_COMBO_LINES
-import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.combosOf
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.invites
@@ -57,14 +51,9 @@ import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
-import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
-import app.pokihelp.feature.teams.brainui.EngineProgress
 import app.pokihelp.feature.teams.brainui.Fixes
-import app.pokihelp.feature.teams.brainui.OutcomeLine
-import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.megaInfo
 import app.pokihelp.feature.teams.teamLabel
-import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +61,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * The Summary (T3): the grade, learning from your games, the three actions, what Defense, Offense and Threats found, the meta shift, the
+ * The Summary (T3): the grade, learning from your games, the builder's button, what Defense, Offense and Threats found, the meta shift, the
  * set check, the game plan, the switch-ins, what the team brings, how it wins and what is left to do. Plain rows with a divider between
  * the blocks. A status row opens its tab ([onTab]); a thing left opens its slot ([onEdit]) at that field, or the picker for an empty
  * slot. [wide]: two panes, each with its own scroll; the plan starts open there. [against]: the "vs Top 20" button, short with large
@@ -82,7 +71,7 @@ import kotlinx.coroutines.withContext
 internal fun SummaryTab(
     analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, choices: FoeChoices = FoeChoices(), wide: Boolean = false,
-    onImprove: () -> Unit = {}, onSlot: SlotChange = { _, _, _ -> }, onSlots: SlotsApply = { _, _, _ -> false }, optimize: TeamOptimizeRun = rememberTeamOptimizeRun(), onDetails: () -> Unit = {},
+    build: TeamBuilderHost? = null, onSlot: SlotChange = { _, _, _ -> }, onDetails: () -> Unit = {},
     learn: (@Composable () -> Unit)? = { LearnRow(help = false) }, startOpen: Boolean = false,
     against: @Composable (short: Boolean) -> Unit = {},
 ) {
@@ -92,18 +81,9 @@ internal fun SummaryTab(
     val coach = brain as? DefaultTeamBrain
     val filled = slots.count { it.speciesId != null }
     val full = filled == TEAM_SIZE
-    var suggested by rememberSaveable { mutableStateOf<String?>(null) }
-    var gaps by rememberSaveable { mutableStateOf(false) }
     var plays by rememberSaveable { mutableStateOf(false) }
     var job by rememberSaveable { mutableStateOf<JobKind?>(null) }
-    var fixing by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Check gaps starts here, ahead of the tap, so its sheet opens on what is ready; leaving the tab stops it.
-    val runner = rememberGapsRunner()
-    val anchor = remember(data, state.team.name, slots) { data?.let { anchorFromName(it, state.team.name, slots) } }
-    val request = if (brain != null && data != null) GapRequest(brain, slots, anchor) else null
-    LaunchedEffect(request) { runner.update(request, now = gaps) }
-    val found by runner.state.collectAsStateWithLifecycle()
     val shift = rememberMetaShift(coach, state.team.id, slots)
     // What the brain works out besides the score. Each keeps its last answer for this team only, and runs apart, so none waits.
     val checks by rememberFound(emptyList<TeamCheck>(), coach, slots) { b -> teamChecks(b, slots) { ensureActive() } }
@@ -115,26 +95,13 @@ internal fun SummaryTab(
     val pending = part.score == null && part.brainPending
     val statusRows: @Composable (List<Headline>) -> Unit = { list -> list.forEachIndexed { i, h -> if (i > 0) PixelDivider(); StatusRow(h) { onTab(h.tab) } } }
     val buttons: @Composable () -> Unit = {
-        Column {
-            ActionButtons(
-                onGaps = ({ gaps = true }).takeIf { brain != null && data != null && checkGapsShown(slots) },
-                onImprove = onImprove.takeIf { brain != null && data != null },
-                onOptimize = ({ optimize.setup = true }).takeIf { data != null },
-                // One gold button: Improve team, and only while something found raises the score.
-                gold = full && scoreCanRise(found, checks), gaps = Modifier.tourSpot(TourSpot.CheckGaps),
-            )
-            Runs(optimize)
-        }
+        val empty = slots.indexOfFirst { it.speciesId == null }
+        BuilderButtons(build?.let { b -> { b.open() } }, build?.takeIf { empty >= 0 }?.let { b -> { b.fill(empty) } }, empties = TEAM_SIZE - filled, Modifier.tourSpot(TourSpot.Improve))
     }
     val plays2 = part.pilot
     val blocks = buildList<Block> {
         add(Block(0) {
-            Column {
-                GradeRow(part.score, pending, onDetails) { against(isLargeText()) }
-                OutcomeLine(suggested) { suggested = null } // it stays when the button below goes
-                val empty = slots.indexOfFirst { it.speciesId == null }
-                if (EDITOR_BRAIN_READY && data != null && empty >= 0 && !pending) Box(Modifier.padding(vertical = Spacing.sm)) { SuggestPokemonButton(data, state, empty, actions, { onEdit(empty, null) }) { suggested = it } }
-            }
+            GradeRow(part.score, pending, onDetails) { against(isLargeText()) }
         })
         val score = part.score != null || pending
         if (full && score) {
@@ -160,7 +127,7 @@ internal fun SummaryTab(
         if (part.pilot != null && coach != null) add(Block(1) {
             GamePlanBlock(
                 plan, part.plans, working = plan == null && filled >= 4, extras = PlanExtras(combos, invited, analysis.speed?.orders.orEmpty()), source = plan?.let { gamePlanSource(it, part.threats) },
-                startOpen = wide || startOpen, onFix = { fixing = it.foe.form.id }, onOrder = { f -> onSlot(f.slot, "Applied: ${f.line}") { s -> if (s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s } },
+                startOpen = wide || startOpen, onFix = build?.let { b -> { i -> b.open(BuilderTask.FIX, BuilderProblem.Foe(i.foe.form.id)) } }, onOrder = { f -> onSlot(f.slot, "Applied: ${f.line}") { s -> if (s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s } },
             )
         })
         if (part.switchIns != null && data != null) add(Block(1) { Column { SwitchInsBlock(part.switchIns, data, startOpen) } })
@@ -193,14 +160,6 @@ internal fun SummaryTab(
             Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { jobLines(j).forEach { Text(it, style = MaterialTheme.pokiType.body) } }
         }
     }
-    val foe = fixing
-    if (foe != null && coach != null && data != null) MatchupFixSheet(coach, slots, anchor, foe, displayName(data, foe), { c -> onSlot(c.slot, fixTitle(c), c.apply); fixing = null }, { fixing = null; onImprove() }) { fixing = null }
-    OptimizeSetup(optimize, analysis, data, slots, choices)
-    val step by runner.steps.collectAsStateWithLifecycle()
-    if (gaps && brain != null && data != null) GapsSheet(
-        found, step, brain, data, slots, runner::again, onApply = { fix -> onSlots("Applied: ${fix.line}", slots, applyChanges(slots, listOf(fix.change))) },
-        onImprove = { gaps = false; onImprove() }, onDismiss = { gaps = false },
-    )
 }
 
 /** Changes slot [Int] as it is now by the function, and says so in a message that offers Undo. */
@@ -229,28 +188,6 @@ internal fun TwoPanes(left: @Composable () -> Unit, right: @Composable () -> Uni
     pane(left)
     PixelVerticalDivider()
     pane(right)
-}
-
-/** What Optimize is doing, with Stop, and what it said last. */
-@Composable
-private fun Runs(optimize: TeamOptimizeRun) {
-    optimize.progress?.let { (who, f) -> EngineProgress("Optimizing $who", null, f, optimize::stop, Modifier.padding(bottom = Spacing.sm), stopSpoken = "Stop optimizing") }
-    optimize.message?.let {
-        Text(it, Modifier.padding(bottom = Spacing.sm).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Optimize's choices; its preview is a page of its own ([OptimizePage]). */
-@Composable
-private fun OptimizeSetup(optimize: TeamOptimizeRun, analysis: TeamAnalysis, data: GameData?, slots: List<TeamSlot>, choices: FoeChoices) {
-    if (data == null || !optimize.setup) return
-    val container = app.pokihelp.ui.LocalAppContainer.current
-    val doubles = analysis.input.doubles
-    OptimizeSetupDialog(data, slots, choices.count, choices.onCount, { optimize.setup = false }) { chosen, keep ->
-        val threats = optimizeThreats(container, doubles, data, choices.count)
-        if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
-        else optimize.start(data, slots, chosen, threats, doubles, keep, analysis.input.brain)
-    }
 }
 
 /** The teams the grade was judged by, each with its Pokémon in words. */

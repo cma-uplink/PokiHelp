@@ -102,7 +102,7 @@ internal class PlanExtras(val combos: List<Combo> = emptyList(), val invites: In
 @Composable
 internal fun GamePlanBlock(
     plan: GamePlan?, plans: List<WinPlan>, working: Boolean, extras: PlanExtras, source: String?, startOpen: Boolean = false,
-    onFix: (Invite) -> Unit = {}, onOrder: (OrderFix) -> Unit = {},
+    onFix: ((Invite) -> Unit)? = null, onOrder: (OrderFix) -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val style = plan?.style ?: plans.firstOrNull()?.text ?: NO_PLAN_YET
@@ -135,7 +135,7 @@ internal fun GamePlanBlock(
             v.drawsIn.forEach { i ->
                 PixelDivider()
                 PlanFact(i.foe.sprite, inviteWords(i, true), if (i.beaten) StatusTone.GOOD else StatusTone.WARN.takeIf { i.top }) {
-                    if (!i.beaten && i.top) FixAction("Fix ${i.foe.name}", { onFix(i) })
+                    if (onFix != null && !i.beaten && i.top) FixAction("Fix ${i.foe.name}", { onFix(i) })
                 }
             }
             v.keepsHome.forEach { i -> PixelDivider(); PlanFact(i.foe.sprite, inviteWords(i, false)) }

@@ -144,7 +144,7 @@ fun teamListItems(
 @Composable
 fun TeamsScreen(
     data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier,
-    onOpenCollection: () -> Unit = {}, onOpenBestSix: () -> Unit = {},
+    onOpenCollection: () -> Unit = {}, onBuild: () -> Unit = {},
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Teams tab tapped again
     onOpenRoute: ((String) -> Unit)? = null, // wave 2: the long press's battle tools (Battle plan, Meta check, Compare teams)
 ) {
@@ -228,7 +228,7 @@ fun TeamsScreen(
         onBackup = container.backup::backUp,
         onRestore = container.backup::chooseFile,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
-        onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
+        onBuild = onBuild.takeIf { EDITOR_BRAIN_READY },
         listState = listState,
         battleActions = { id ->
             onOpenRoute?.let { open -> app.pokihelp.feature.teams.page.battleActions(id, { open(Routes.planner(id)) }, { open(Routes.metaCheck(id)) }, open) }.orEmpty()
@@ -302,7 +302,7 @@ fun TeamsContent(
     onRestore: (() -> Unit)? = null,
     onScan: () -> Unit = {},
     onOpenCollection: (() -> Unit)? = null,
-    onOpenBestSix: (() -> Unit)? = null,
+    onBuild: (() -> Unit)? = null,
     listState: LazyListState = rememberLazyListState(),
     onShare: (String) -> Unit = {},
     onSharePicture: (String) -> Unit = {},
@@ -329,7 +329,7 @@ fun TeamsContent(
     folderOptions?.let { f ->
         ActionSheet(f, folderActions("Rename", f, folders[f] ?: 0, onRenameFolder, onDeleteFolder)) { folderOptions = null }
     }
-    val actions: @Composable () -> Unit = { TeamsActions(onNew, onImport, onOpenBestSix) { more = true } }
+    val actions: @Composable () -> Unit = { TeamsActions(onNew, onImport, onBuild) { more = true } }
     val unreadableNote: @Composable () -> Unit = {
         if (unreadable > 0) Row(
             Modifier.fillMaxWidth().padding(top = Spacing.xs).heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
@@ -371,17 +371,17 @@ fun TeamsContent(
 }
 
 /**
- * New team, Paste, Best 6 and the menu on one line. Large text gives New team its own line over the other three. New team is plain
+ * New team, Paste, Build and the menu on one line. Large text gives New team its own line over the other three. New team is plain
  * while a team is open beside the list: that page has the screen's one gold button.
  */
 @Composable
-private fun TeamsActions(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: (() -> Unit)?, onMore: () -> Unit) {
+private fun TeamsActions(onNew: () -> Unit, onPaste: () -> Unit, onBuild: (() -> Unit)?, onMore: () -> Unit) {
     val style = if (LocalOpenBeside.current != null) PixelButtonStyle.Secondary else PixelButtonStyle.Primary
     val tall = isLargeText()
     @Composable
     fun Others(m: Modifier) {
         PixelButton("Paste", onPaste, m, PixelButtonStyle.Secondary, spokenText = "Paste team", pad = 10.dp)
-        if (onBestSix != null) PixelButton("Best 6", onBestSix, m, PixelButtonStyle.Secondary, spokenText = "Build the best 6", pad = 10.dp)
+        if (onBuild != null) PixelButton("Build", onBuild, m, PixelButtonStyle.Secondary, spokenText = "Build a team", pad = 10.dp)
         PixelButton("More", onMore, m, PixelButtonStyle.Secondary, spokenText = "More ways to add a team", pad = 10.dp, opensList = true)
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

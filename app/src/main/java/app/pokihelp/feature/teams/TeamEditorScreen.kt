@@ -51,7 +51,15 @@ import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.PickerSources
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.data.BlockKind
+import app.pokihelp.core.data.pro.versionKey
+import app.pokihelp.core.data.withBlock
+import app.pokihelp.core.domain.builder.BuilderStyle
+import app.pokihelp.feature.builder.BuilderViewModel
+import androidx.lifecycle.createSavedStateHandle
 import app.pokihelp.feature.teams.page.TeamBar
+import app.pokihelp.feature.teams.page.TeamBuilderSource
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.page.TeamPageNav
@@ -101,6 +109,16 @@ fun TeamEditorScreen(
             }
         },
     )
+    val builder: BuilderViewModel = viewModel(
+        key = "builder-$teamId",
+        factory = viewModelFactory {
+            initializer {
+                BuilderViewModel(container.builderHub.builders(vm.data, teamId), createSavedStateHandle()) { id ->
+                    container.appScope.launch { container.blocks.update { withBlock(it, Block(BlockKind.POKEMON, id, teamId)) } }
+                }
+            }
+        },
+    )
     var openedOn by rememberSaveable { mutableStateOf(false) } // once: a rotation or coming back keeps the tab picked since
     LaunchedEffect(vm) { if (openOn != null && !openedOn) { openedOn = true; vm.onTab(openOn) } }
     SuggestionsForTeam(teamId)
@@ -131,6 +149,12 @@ fun TeamEditorScreen(
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val mainId = (screen as? TeamEditorScreenState.Ready)?.ui?.team?.main
+    val styles by remember(container, data, mainId) { container.builderHub.styles(data, teamId, mainId) }.collectAsStateWithLifecycle(BuilderStyle.entries)
+    // A change made for a lost match: the match keeps the key of the version it led to.
+    val onFixedMatch: (String, List<TeamSlot>) -> Unit = { match, slots ->
+        container.appScope.launch { container.matches.update { l -> l.map { if (it.id == match) it.copy(fixedVersion = versionKey(slots)) else it } } }
+    }
     val undoBar = remember { SnackbarHostState() } // the shell's onMessage has no action, and Remove needs an Undo
     Box(modifier.fillMaxSize()) {
         when (val s = screen) {
@@ -180,6 +204,7 @@ fun TeamEditorScreen(
                         },
                         onDelete = { vm.onDelete(onDeleted) { onMessage(SAVE_FAILED_MESSAGE) } },
                     ),
+                    builder = TeamBuilderSource(builder, styles, foeCount, onApplied = onFixedMatch),
                     pair = pair, damage = remember(vm) { DamageActions(vm::onMine, vm::onFoe, vm::onConditions, vm::onFoeSet) },
                     choices = FoeChoices(
                         saved = saved.filter { it.id != teamId && it.slots.any { s -> s.speciesId != null } }, onFoes = vm::onFoes,

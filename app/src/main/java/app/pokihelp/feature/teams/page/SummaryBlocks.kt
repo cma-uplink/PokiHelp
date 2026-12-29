@@ -205,7 +205,7 @@ internal fun SummarySkeleton(still: Boolean = LocalInspectionMode.current) {
     Column(Modifier.semantics(mergeDescendants = true) { contentDescription = SKELETON_SPOKEN }) {
         GradeRowSkeleton()
         PixelDivider()
-        ActionButtons(null, null, null, false)
+        BuilderButtons(null, null)
         listOf(TeamTab.DEFENSE, TeamTab.OFFENSE, TeamTab.THREATS).forEach { PixelDivider(); StatusRow(Headline(it, CHECKING, StatusTone.NEUTRAL, "")) {} }
         PixelDivider()
     }
@@ -213,28 +213,21 @@ internal fun SummarySkeleton(still: Boolean = LocalInspectionMode.current) {
 
 private const val SKELETON_AFTER_MS = 200L
 
-/** T3 3: Check gaps, Improve team and Optimize as three equal small buttons, one under the other with large text. A null action is not ready yet. [gold]: Improve team is the screen's one gold button, only while the score can rise. */
+/**
+ * T3 3: the one way to change the team, gold: [IMPROVE_TEAM]. While [empties] places are free, "Fill the empty place" stands beside it
+ * ([onFill]); with large text or on a narrow page one under the other. A null [onImprove] is not ready yet.
+ */
 @Composable
-internal fun ActionButtons(onGaps: (() -> Unit)?, onImprove: (() -> Unit)?, onOptimize: (() -> Unit)?, gold: Boolean, gaps: Modifier = Modifier) {
-    val button: @Composable (String, String, (() -> Unit)?, Boolean, Modifier) -> Unit = { label, spoken, act, primary, m ->
-        PixelButton(
-            label, { act?.invoke() }, m, if (primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = act != null, maxLines = 1,
-            spokenText = spoken, size = PixelButtonSize.Compact, pad = 0.dp,
-        )
+internal fun BuilderButtons(onImprove: (() -> Unit)?, onFill: (() -> Unit)?, empties: Int = 0, modifier: Modifier = Modifier) {
+    val improve: @Composable (Modifier) -> Unit = { m ->
+        PixelButton(IMPROVE_TEAM, { onImprove?.invoke() }, m.then(modifier), enabled = onImprove != null, maxLines = 1, size = PixelButtonSize.Compact, pad = 0.dp)
     }
-    val all: @Composable (Modifier) -> Unit = { m ->
-        button(GAPS_BUTTON, "Check gaps and fixes", onGaps, false, m.then(gaps))
-        button(IMPROVE_TITLE, IMPROVE_TITLE, onImprove, gold && onImprove != null, m)
-        button("Optimize", "Optimize spreads against the top foes", onOptimize, false, m)
-    }
-    if (isLargeText()) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
-         all(Modifier.fillMaxWidth()) }
-    else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.weight(1f)) }
+    val fill: (@Composable (Modifier) -> Unit)? = onFill?.let { act -> { m -> PixelButton(if (empties > 1) FILL_A_PLACE else FILL_PLACE, act, m, PixelButtonStyle.Secondary, maxLines = 1, size = PixelButtonSize.Compact, pad = 0.dp) } }
+    if (fill == null) improve(Modifier.fillMaxWidth().padding(vertical = Spacing.xs))
+    else if (isLargeText() || LocalNarrowWindow.current) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
+        improve(Modifier.fillMaxWidth()); fill(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { improve(Modifier.weight(1f)); fill(Modifier.weight(1f)) }
 }
-
-/** Something found that raises the score: a Check gaps fix or a set check fix. Until one is found Improve team stays plain. */
-internal fun scoreCanRise(gaps: GapsUi, checks: List<TeamCheck>): Boolean =
-    (gaps as? GapsUi.Done)?.report?.gaps.orEmpty().any { g -> g.fixes.any { it.gain > 0 } } || checks.any { (it.gain ?: 0.0) >= MIN_SHOWN_GAIN }
 
 /** T3 4: a check's name and one line, its badge and the arrow to its tab. Still on its way: the same row with empty boxes. */
 @Composable
@@ -285,6 +278,10 @@ internal fun EndButton(label: String, spoken: String, onClick: () -> Unit, modif
 @Composable
 internal fun SmallAction(label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, feedback: Feedback = Feedback.Success) =
     PixelButton(label, onClick, modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), PixelButtonStyle.Secondary, maxLines = 1, spokenText = spoken, size = PixelButtonSize.Compact, feedback = feedback)
+
+internal const val FIX_BUTTON = "Fix"
+internal const val FIX_WEAKNESS = "Fix this weakness"
+private const val FIX_WORKING = "Looking for a fix…"
 
 /** "Fix": narrower than its 48dp target, so the target reaches over the page's edge and the button ends on it. */
 @Composable
@@ -387,7 +384,7 @@ internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = 
                     SmallAction(SET_FIX, "Apply fix: ${changeLine(fix)}", { onApply(fix) })
                 }
             }
-            s.note.delta < 0 -> Text("Improve team found no single change that wins the points back.", style = t.body, color = soft)
+            s.note.delta < 0 -> Text("No single change wins the points back.", style = t.body, color = soft)
         }
         if (source.isNotBlank()) Text(source, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
     }

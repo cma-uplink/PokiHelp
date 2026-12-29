@@ -40,6 +40,9 @@ import kotlinx.coroutines.withContext
 sealed interface BuilderUi {
     val request: BuilderRequest?
 
+    /** The empty place the question is only about; null for the whole team. */
+    val place: Int? get() = null
+
     /** Nothing asked yet, or the search was cancelled: the pop-up, with the cancelled [request] filled in. */
     data class Ask(override val request: BuilderRequest? = null) : BuilderUi
 
@@ -50,15 +53,16 @@ sealed interface BuilderUi {
     data class AllLocked(override val request: BuilderRequest) : BuilderUi
 
     /** [before]: the answer "Keep looking" started from; Cancel goes back to it. */
-    data class Working(override val request: BuilderRequest, val progress: BuilderProgress = BuilderProgress(0f), val before: BuilderUi? = null) : BuilderUi
+    data class Working(override val request: BuilderRequest, val progress: BuilderProgress = BuilderProgress(0f), val before: BuilderUi? = null, override val place: Int? = null) : BuilderUi
 
     /**
      * The answer. [ticked]: places in [rows], the changes first and then what else could be done. [score]: the real score of exactly what is
      * ticked, null while it is worked out (or [scoreFailed]). [choosing]: the choice is being worked out again. [own]: the player's own Pokémon.
+     * [place]: the question was "who fits here?" for this empty place, so the choice is the whole answer.
      */
     data class Done(
         override val request: BuilderRequest, val result: BuilderResult, val ticked: Set<Int>, val score: TeamScore?, val scoreFailed: Boolean = false,
-        val choice: BuilderChoice? = result.choice, val choosing: Boolean = false, val own: OwnUi? = null, val teamChanged: Boolean = false,
+        val choice: BuilderChoice? = result.choice, val choosing: Boolean = false, val own: OwnUi? = null, val teamChanged: Boolean = false, override val place: Int? = null,
     ) : BuilderUi {
         val rows: List<Change> get() = result.changes + result.more
         val chosen: List<Change> get() = rows.filterIndexed { i, _ -> i in ticked }
@@ -69,7 +73,7 @@ sealed interface BuilderUi {
     /** Whole teams, for an empty team: one is [picked]. */
     data class Teams(override val request: BuilderRequest, val result: FinishedTeams, val picked: Int = 0, val teamChanged: Boolean = false) : BuilderUi
 
-    data class Failed(override val request: BuilderRequest) : BuilderUi
+    data class Failed(override val request: BuilderRequest, override val place: Int? = null) : BuilderUi
 }
 
 /** The player's own Pokémon: [verdict] null while it is worked out, or when that [failed]. */
@@ -97,14 +101,22 @@ class BuilderViewModel(
         saved.get<String>(REQUEST)?.let(::requestFromJson)?.let { run(it, settled = saved.get<Boolean>(SETTLED) == true) }
     }
 
-    /** Checks [request], then searches. What must be settled first shows as [BuilderUi.Settle]. */
-    fun start(request: BuilderRequest) = fresh(request, settled = false)
+    /** The empty place the question is about, null for the whole team. */
+    private var place: Int?
+        get() = saved[PLACE]
+        set(value) { saved[PLACE] = value }
+
+    /** Checks [request], then searches; with a [place], only for who fits there. What must be settled first shows as [BuilderUi.Settle]. */
+    fun start(request: BuilderRequest, place: Int? = null) {
+        this.place = place
+        fresh(request, settled = false)
+    }
 
     /** The player chose one of the two ways out of a style that needs more ([request] is that way out): it is not asked again. */
     fun settle(request: BuilderRequest) = fresh(request, settled = true)
 
     /** The same question for the team as it is now. */
-    fun again(slots: List<TeamSlot>) { _ui.value.request?.let { start(it.copy(slots = slots)) } }
+    fun again(slots: List<TeamSlot>) { _ui.value.request?.let { start(it.copy(slots = slots), place?.takeIf { p -> slots.getOrNull(p)?.speciesId == null }) } }
 
     private fun fresh(request: BuilderRequest, settled: Boolean) {
         saved[OFF] = null
@@ -118,8 +130,9 @@ class BuilderViewModel(
         stopAll()
         saved[REQUEST] = request.toJson()
         saved[SETTLED] = settled
-        if (allLocked(request)) { _ui.value = BuilderUi.AllLocked(request); return }
-        _ui.value = BuilderUi.Working(request, before = before)
+        val at = place
+        if (at == null && allLocked(request)) { _ui.value = BuilderUi.AllLocked(request); return }
+        _ui.value = BuilderUi.Working(request, before = before, place = at)
         job = viewModelScope.launch {
             val me = coroutineContext[Job]
             val next = attempt { b ->
@@ -127,9 +140,10 @@ class BuilderViewModel(
                 if (check.conflicts.isNotEmpty() || check.style != null && !settled) return@attempt BuilderUi.Settle(request, check)
                 val cancel = { ensureActive() }
                 val progress = { p: BuilderProgress -> _ui.update { u -> if (u is BuilderUi.Working && me?.isActive == true) u.copy(progress = p) else u } }
-                if (request.task == BuilderTask.AROUND || request.slots.none { it.speciesId != null }) BuilderUi.Teams(request, betterTeams((before as? BuilderUi.Teams)?.result, b.finish(request, cancel, progress)))
+                if (at != null) forPlace(b, request, at, cancel)
+                else if (request.task == BuilderTask.AROUND || request.slots.none { it.speciesId != null }) BuilderUi.Teams(request, betterTeams((before as? BuilderUi.Teams)?.result, b.finish(request, cancel, progress)))
                 else done(request, betterOf((before as? BuilderUi.Done)?.result, b.improve(request, cancel, progress)))
-            } ?: before ?: BuilderUi.Failed(request)
+            } ?: before ?: BuilderUi.Failed(request, at)
             _ui.value = next
             if (next is BuilderUi.Done && next.score == null) rescore()
         }
@@ -143,6 +157,14 @@ class BuilderViewModel(
         throw e
     } catch (e: Exception) {
         null
+    }
+
+    /** Who fits in the empty place [at]: the three-part choice, over the team as it is. */
+    private fun forPlace(b: TeamBuilder, request: BuilderRequest, at: Int, cancel: () -> Unit): BuilderUi.Done {
+        val choice = b.choose(request, at, cancel)
+        val score = b.scoreOf(request.slots, emptyList(), cancel)
+        val r = BuilderResult(request, score, score, emptyList(), emptyList(), emptyList(), choice = choice, timedOut = choice.timedOut)
+        return BuilderUi.Done(request, r, emptySet(), score, place = at)
     }
 
     /** The answer with the ticks as they were left: found again by their words. */
@@ -221,7 +243,7 @@ class BuilderViewModel(
         side?.cancel()
         onDone { it.copy(own = OwnUi(speciesId), choosing = false) }
         side = viewModelScope.launch {
-            val verdict = attempt { it.ownChoice(d.request, speciesId, d.choice?.best?.place) { ensureActive() } }
+            val verdict = attempt { it.ownChoice(d.request, speciesId, d.place ?: d.choice?.best?.place) { ensureActive() } }
             onDone { if (it.own?.speciesId == speciesId) it.copy(own = OwnUi(speciesId, verdict, failed = verdict == null)) else it }
         }
     }
@@ -246,19 +268,22 @@ class BuilderViewModel(
         run(request, settled = true, before = now.takeIf { it is BuilderUi.Done || it is BuilderUi.Teams })
     }
 
-    /** Stops the search: back to the answer "Keep looking" started from, else to the question. */
+    /** Stops the search: back to the answer "Keep looking" started from, else to the question. One about a single place or Pokémon had no pop-up. */
     fun cancel() {
         val now = _ui.value
         val before = (now as? BuilderUi.Working)?.before
         stopAll()
-        if (before == null) forget(now.request) else {
+        if (before == null) forget(now.request?.takeIf { place == null && it.onlySlot == null }) else {
             _ui.value = before
             if (before is BuilderUi.Done && before.score == null) rescore()
         }
     }
 
+    /** Leaves the builder: nothing is kept and nothing is asked. */
+    fun close() { stopAll(); forget() }
+
     private fun forget(asked: BuilderRequest? = null) {
-        listOf(REQUEST, OFF, ON, SETTLED).forEach { saved.remove<Any>(it) }
+        listOf(REQUEST, OFF, ON, SETTLED, PLACE).forEach { saved.remove<Any>(it) }
         _ui.value = BuilderUi.Ask(asked)
     }
 
@@ -292,6 +317,7 @@ class BuilderViewModel(
         const val SETTLED = "builderSettled"
         const val OFF = "builderOff"
         const val ON = "builderOn"
+        const val PLACE = "builderPlace"
     }
 }
 

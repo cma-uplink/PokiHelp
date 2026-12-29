@@ -261,7 +261,9 @@ import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
-import app.pokihelp.feature.teams.page.checkGapsShown
+import app.pokihelp.core.domain.builder.BuilderProblem
+import app.pokihelp.core.domain.builder.BuilderTask
+import app.pokihelp.feature.teams.page.BuilderAsked
 import app.pokihelp.feature.teams.restoredTo
 import app.pokihelp.feature.teams.weakness.MatchFinderScreen
 import app.pokihelp.feature.teams.weakness.WeaknessScreen
@@ -364,6 +366,8 @@ object Routes {
     const val BEST_SIX = "bestsix?around={around}"
     /** [around]: a species id (base or Mega form) to build the team around; null is plain Best 6. */
     fun bestSix(around: String? = null) = query("bestsix", "around" to around)
+    /** "Build a team" everywhere: around [around] with its steps, else from the start. */
+    fun build(task: BuilderTask = BuilderTask.BETTER, around: String? = null) = if (task == BuilderTask.AROUND || around != null) guided(around) else bestSix()
     /** The guided build ("Step by step", guided spec G1) around [around], or from its own picker. */
     const val GUIDED = "guided?around={around}"
     fun guided(around: String? = null) = query("guided", "around" to around)
@@ -646,9 +650,16 @@ fun PokiHelpAppUi(
             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
             onOpenAbility = { aid -> open(entry, Routes.ability(aid)) },
-            onBuildAround = { sid -> open(entry, Routes.guided(sid)) },
+            onBuildAround = { sid -> open(entry, Routes.build(around = sid)) },
             onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
         )
+    }
+    /** The builder of team [id] with [problem] filled in: back to its page when that is where the user came from, else that page. */
+    fun openBuilder(entry: NavBackStackEntry, id: String, problem: BuilderProblem, matchId: String? = null) {
+        if (!entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        BuilderAsked.fix(id, problem, matchId)
+        val before = nav.previousBackStackEntry
+        if (before?.destination?.route == Routes.TEAM && before.arguments?.getString("id") == id) nav.popBackStack() else open(entry, Routes.team(id))
     }
     fun slotToCalc(entry: NavBackStackEntry, d: GameData, slot: TeamSlot) {
         val side = calcAttackerFromSlot(d, slot)
@@ -910,7 +921,7 @@ fun PokiHelpAppUi(
                                         empty = { NothingSelected("Pick a team. Its page opens here.") },
                                         page = { id, close -> teamPage(entry, it, id, null, close) { removed -> scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }; close(); true } },
                                     ) { openTeam ->
-                                        TeamsScreen(it, snackbar, onOpenTeam = openTeam, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
+                                        TeamsScreen(it, snackbar, onOpenTeam = openTeam, onOpenCollection = { open(entry, Routes.COLLECTION) }, onBuild = { open(entry, Routes.build()) },
                                             scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) }, onOpenRoute = { r -> open(entry, r) })
                                     }
                                 } ?: LoadingSkeleton()
@@ -933,7 +944,8 @@ fun PokiHelpAppUi(
                                 if (META_READY && d != null) PokemonBeside("meta", entry, d) { openPokemon ->
                                     MetaScreen(
                                         d, onOpenPokemon = openPokemon, onOpenTournament = { id, team -> open(entry, Routes.tournament(id, team)) },
-                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
+                                        onOpenTeam = { id -> open(entry, Routes.team(id)) },
+                                        onFix = { team, problem -> openBuilder(entry, team, problem) },
                                         onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
                                         scrollToTop = remember(reselects) { reselects.of(Routes.META) }, moversAsked = moversAsked,
                                     )
@@ -1034,6 +1046,7 @@ fun PokiHelpAppUi(
                                 data?.let {
                                     WeaknessScreen(
                                         it, entry.arg("id").orEmpty(), entry.arg("type").orEmpty(),
+                                        onFix = { problem -> openBuilder(entry, entry.arg("id").orEmpty(), problem) },
                                         onOpenMatchFinder = { types, team -> open(entry, Routes.matchFinder(types, "resist", team)) },
                                         onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
                                     )
@@ -1117,7 +1130,8 @@ fun PokiHelpAppUi(
                                     MatchLogScreen(
                                         it, team, onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenStats = { t -> open(entry, Routes.matchStats(t)) },
                                         onOpenSeasons = { open(entry, Routes.SEASONS) }, onTrack = { open(entry, Routes.tracker(team)) },
-                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onDeleted = ::matchDeleted,
+                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onFix = { match, team, problem -> openBuilder(entry, team, problem, match.id) },
+                                        onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onDeleted = ::matchDeleted,
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -1187,9 +1201,9 @@ fun PokiHelpAppUi(
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
             // Not while the settings can't be read: the tour looks unseen then, and closing it could not be saved.
             FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE && !settingsUnreadable, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
-                // Check gaps is shown on a real team when there is one with enough members; everything else from Home.
+                // The team's own button is shown on a real team when there is one with a Pokémon; everything else from Home.
                 scope.launch {
-                    val team = if (spot == TourSpot.CheckGaps) container.teams.teams.first().teams.firstOrNull { checkGapsShown(it.slots) }?.id else null
+                    val team = if (spot == TourSpot.Improve) container.teams.teams.first().teams.firstOrNull { t -> t.slots.any { it.speciesId != null } }?.id else null
                     if (team != null) nav.navigate(Routes.team(team, TeamTab.SUMMARY)) { launchSingleTop = true } else if (nav.currentBackStackEntry?.destination?.route != Routes.HOME) goTop(Routes.HOME)
                 }
             }

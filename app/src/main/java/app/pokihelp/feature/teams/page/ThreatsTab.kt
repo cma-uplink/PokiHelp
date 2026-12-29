@@ -57,6 +57,7 @@ import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.usageValueText
 import app.pokihelp.feature.teams.Hit
+import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.feature.teams.ThreatLevel
 
 private const val ANSWER_RULE = "An answer beats it one on one. Tap a row to see your whole team against it."
@@ -78,7 +79,7 @@ internal fun threatsHelp(clock: Boolean, sets: Boolean = false, fix: Boolean = f
 internal const val SETS_RULE = "A foe's common items count too: an answer beats at least three quarters of its sets. The hits shown are against its most used one."
 
 /** What a row's "Fix" does. */
-internal const val FIX_RULE = "Fix looks for one change that beats the foe without costing the team score. You see it before you apply it, and Undo takes it back."
+internal const val FIX_RULE = "Fix opens the builder with this foe filled in. You see every change before you apply it, and Undo takes it back."
 
 /** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
 internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
@@ -93,18 +94,22 @@ internal fun foeUsage(foes: Foes, row: ThreatRow): String? {
     return usage.pokemon.firstOrNull { it.id == row.foe }?.let { usageValueText(it, usage.rankOnly) }
 }
 
+/** What Fix asks about [row]: the foe with the set it is judged by, when that is not its most used one. */
+internal fun foeProblem(foes: Foes, row: ThreatRow): BuilderProblem.Foe =
+    BuilderProblem.Foe(row.species.id, foes.edits[row.foe] ?: (foes as? Foes.Team)?.let { t -> row.foe.toIntOrNull()?.let(t.slots::getOrNull) })
+
 /** Under an open row: "Beats 3 of 4 common sets". */
 internal fun setCountText(c: SetCount): String = "Beats ${c.beaten} of ${c.of} common sets"
 
 /**
  * Threats (T6): how many foes are answered, then a row for each that is not handled, no answer first, and the handled ones behind one
  * row. A row opens in place (T6a), one at a time; on a [wide] page it opens at the right. [updating]: newer rows are on their way.
- * [onFix]: one change that beats a row's foe ([MatchupFixSheet]), offered on the rows [fixable] allows and the team does not handle;
- * null for none. [onOpen]: Damage for that pair.
+ * [onFix]: the builder with a row's foe filled in, offered on the rows the team does not handle; null for none. [onOpen]: Damage for
+ * that pair.
  */
 @Composable
 internal fun ThreatsTab(
-    part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, fixable: (ThreatRow) -> Boolean = { true }, onFix: ((ThreatRow) -> Unit)? = null,
+    part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, onFix: ((ThreatRow) -> Unit)? = null,
     wide: Boolean = false, startOpen: String? = null, onOpen: (ThreatRow) -> Unit,
 ) {
     if (!part.hasTeam || part.rows.isEmpty()) {
@@ -120,7 +125,7 @@ internal fun ThreatsTab(
     val handled = groups.firstOrNull { it.first == ThreatLevel.HANDLED }?.second.orEmpty()
     var open by rememberSaveable { mutableStateOf(startOpen) }
     var more by rememberSaveable { mutableStateOf(shown.isEmpty()) }
-    val fix: (ThreatRow) -> (() -> Unit)? = { r -> onFix?.takeIf { r.level != ThreatLevel.HANDLED && fixable(r) }?.let { f -> { f(r) } } }
+    val fix: (ThreatRow) -> (() -> Unit)? = { r -> onFix?.takeIf { r.level != ThreatLevel.HANDLED }?.let { f -> { f(r) } } }
     val chosen = if (wide) part.rows.firstOrNull { it.foe == open } ?: shown.firstOrNull() ?: handled.first() else null
     val row: @Composable (ThreatRow) -> Unit = { r ->
         val isOpen = if (wide) r.foe == chosen?.foe else r.foe == open

@@ -135,8 +135,8 @@ private fun DonePage(ui: BuilderUi.Done, data: GameData, act: BuilderActions, us
     var picking by rememberSaveable { mutableStateOf(false) }
     Page(bar = if (ui.ticked.isEmpty()) null else ({ BottomActionBar { EngineApply({ act.onApply(next) }, Modifier.weight(1f), label = APPLY_CHANGES, blocked = clash) } })) {
         if (ui.teamChanged) TeamChanged(act.onAgain)
-        if (r.changes.isEmpty()) r.verdict.let { MarkedLine(it ?: NOTHING_BETTER, StatusTone.GOOD, Modifier.padding(bottom = Spacing.xs)) }
-        GradeChange(r.before, ui.score, ui.scoreFailed)
+        if (ui.place == null && r.changes.isEmpty()) r.verdict.let { MarkedLine(it ?: NOTHING_BETTER, StatusTone.GOOD, Modifier.padding(bottom = Spacing.xs)) }
+        if (ui.place == null) GradeChange(r.before, ui.score, ui.scoreFailed)
         r.beaten?.let { (won, of) -> MarkedLine("Beats $won of your $of", if (won == of) StatusTone.GOOD else StatusTone.WARN) }
         r.lockCost?.let { MarkedLine(it, StatusTone.WARN) }
         // These lines are about all the changes together, so they step back when some are off.
@@ -147,7 +147,7 @@ private fun DonePage(ui: BuilderUi.Done, data: GameData, act: BuilderActions, us
         if (r.changes.isNotEmpty()) r.verdict?.let { MarkedLine(it, StatusTone.NEUTRAL, Modifier.padding(top = Spacing.sm)) }
         if (r.timedOut) EngineTimeout(KEEP_LOOKING, act.onKeepLooking, spoken = "Keep looking for more")
         ui.choice?.let { c ->
-            Column(Modifier.padding(top = Spacing.lg)) {
+            Column(Modifier.padding(top = if (ui.place == null) Spacing.lg else 0.dp)) {
                 ChoiceCards(c, data, { act.onApply(it.slots) }, { p, why -> act.onNotForMe(p.speciesId, why) }, { picking = true })
             }
         }

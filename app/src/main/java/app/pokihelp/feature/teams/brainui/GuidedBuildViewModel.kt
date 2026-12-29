@@ -235,9 +235,6 @@ class GuidedBuildViewModel(
     /** A second tap on "Added": the picked species leaves again. */
     fun remove(pick: GuidedPick) = remove(_ui.value.team.indexOfFirst { it.speciesId == pick.candidate.speciesId })
 
-    /** The finished team with the changes ticked in Improve team; it stays finished. */
-    fun improved(slots: List<TeamSlot>) = change(slots, stay = true)
-
     /** "Edit its set": the anchor's set as the player wants it; the same six Pokémon, and a partner may have given up its item. A Mega Stone put on or taken off makes it that form. */
     fun setsEdited(slots: List<TeamSlot>) {
         val s = _ui.value
