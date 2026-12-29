@@ -28,6 +28,7 @@ class BulkAddLogicTest {
         assertEquals(3, tickChanges(owned, ticked))
         assertEquals("Save 3 changes", changesLabel(3))
         assertEquals("No changes", changesLabel(0))
+        assertEquals("1 change is not saved.", unsavedText(1)); assertEquals("14 changes are not saved.", unsavedText(14))
         val r = removal(entries, ticked)
         assertEquals(Removal(2, 1), r)
         assertEquals("Remove 2 Pokémon and their 1 build?", removalQuestion(r))

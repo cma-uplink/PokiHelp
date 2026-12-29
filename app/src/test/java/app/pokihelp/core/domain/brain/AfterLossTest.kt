@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.feature.ranked.worstLossTitle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.pro.MatchRecord
@@ -34,7 +35,10 @@ class AfterLossTest {
         var fixes = 0
         for (m in battles) {
             val t0 = System.nanoTime()
-            val r = LossSearch(brain, owner, m).run()!!
+            val search = LossSearch(brain, owner, m)
+            val first = search.worst()!! // shown while the search still runs
+            val r = search.run()!!
+            assertEquals(listOf(r.worst?.id, r.losing, r.of), listOf(first.worst?.id, first.losing, first.of))
             println("LOSS ${m.oppPreview}: worst ${r.worst?.name} ${r.losing}/${r.of} | ${r.fix?.line} | ${r.fix?.fixes} | ${r.fix?.costs?.replace('\n', ';')} | ${r.fix?.before} -> ${r.fix?.after} | late=${r.timedOut} ${(System.nanoTime() - t0) / 1_000_000} ms")
             r.worst?.let { w -> assertTrue(w.name, w.id in m.oppPreview && (m.oppBrought.isEmpty() || w.id in m.oppBrought)) }
             val fix = r.fix ?: continue
@@ -68,9 +72,10 @@ class AfterLossTest {
 
     @Test fun theLineSaysWhatTheDuelsSay() {
         val foe = brain.threats.first { it.id == "sneasler" }
-        assertEquals("Sneasler is your worst matchup here: it beats 3 of your 4.", worstLossLine(LossReport(foe, 3, 4, null)))
-        assertEquals("Sneasler is your worst matchup here: none of your 4 beats it.", worstLossLine(LossReport(foe, 0, 4, null)))
-        assertNull(worstLossLine(LossReport(null, 0, 4, null)))
+        assertEquals("It beats 3 of your 4", worstLossLine(LossReport(foe, 3, 4, null)))
+        assertEquals("None of your 4 beats it", worstLossLine(LossReport(foe, 0, 4, null)))
+        assertEquals("Sneasler did the most against you", worstLossTitle(LossReport(foe, 3, 4, null)))
+        assertNull(worstLossTitle(LossReport(null, 0, 4, null)))
     }
 
     @Test fun theVersionsRecord() {
@@ -78,9 +83,9 @@ class AfterLossTest {
         val old = List(9) { game(it.toLong(), "old", MatchResult.WIN) } + List(7) { game(20L + it, "old", MatchResult.LOSS) }
         val now = List(6) { game(50L + it, "new", MatchResult.WIN) } + List(2) { game(60L + it, "new", MatchResult.LOSS) }
         val noise = listOf(game(5, "old", MatchResult.WIN, team = "other"), game(6, "old", MatchResult.WIN, f = BattleFormat.SINGLES), game(99, "later", MatchResult.WIN))
-        assertEquals("This version: 6-2. Before: 9-7.", versionRecord(old + now + noise, now.last()))
-        assertEquals("This version: 9-7.", versionRecord(old + now + noise, old.last()))
-        assertEquals("This version: 6-2 (1 tied).", versionRecord(now + game(70, "new", MatchResult.TIE), now[0]))
+        assertEquals("This version: 6-2. Before: 9-7", versionRecord(old + now + noise, now.last()))
+        assertEquals("This version: 9-7", versionRecord(old + now + noise, old.last()))
+        assertEquals("This version: 6-2 (1 tied)", versionRecord(now + game(70, "new", MatchResult.TIE), now[0]))
         assertNull(versionRecord(old, game(1, "", MatchResult.LOSS)))
         assertNull(versionRecord(old, game(1, "old", MatchResult.LOSS, team = null)))
     }

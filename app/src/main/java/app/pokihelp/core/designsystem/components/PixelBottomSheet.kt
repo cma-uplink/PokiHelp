@@ -126,8 +126,8 @@ fun PixelBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     titleAction: (@Composable () -> Unit)? = null, // a small action before the close X, such as SheetClearAction
+    onTitleBack: (() -> Unit)? = null, // the sheet is a step after another: a back arrow before the title
     half: Boolean = false,
-    onBack: (() -> Unit)? = null, // a list opened from another in the same sheet: a Back arrow before the title
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberSheetShown()) return
@@ -175,7 +175,7 @@ fun PixelBottomSheet(
             // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
             // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
             Box(if (grow != null && !grow.full) Modifier.draggable(rememberDraggableState { grow.drag(it) }, Orientation.Vertical, onDragStopped = { if (grow.dropped()) latestClose() }) else Modifier) {
-                SheetHeader(title, close, titleAction, onBack)
+                SheetHeader(title, close, titleAction, onTitleBack)
             }
             content()
         }
@@ -299,7 +299,7 @@ private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlid
 /** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X in the ink (A7: red is for destructive actions only). */
 @Composable
 private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null, onBack: (() -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) 4.dp else 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     if (onBack != null) PixelIconButton(PixelIcons.back, "Back", onClick = onBack, boxed = false)
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)

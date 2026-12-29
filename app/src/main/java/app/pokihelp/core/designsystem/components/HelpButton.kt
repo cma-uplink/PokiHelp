@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,6 +112,26 @@ fun TitleInTopBar(title: String) {
     DisposableEffect(bar, title) {
         bar?.current = title
         onDispose { if (bar?.current == title) bar.current = null }
+    }
+}
+
+/** A control at the end of a sub-screen's top bar (My Pokémon's gold "Add"): set by that screen, drawn by the shell. */
+class TopBarEnd {
+    var current: (@Composable () -> Unit)? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarEnd = staticCompositionLocalOf<TopBarEnd?> { null }
+
+/** Puts [content] at the end of the top bar while this is shown. */
+@Composable
+fun EndOfTopBar(content: @Composable () -> Unit) {
+    val bar = LocalTopBarEnd.current
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(bar) {
+        val mine: @Composable () -> Unit = { latest() }
+        bar?.current = mine
+        onDispose { if (bar?.current === mine) bar.current = null }
     }
 }
 

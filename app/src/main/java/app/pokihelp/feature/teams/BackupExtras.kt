@@ -1,5 +1,10 @@
 package app.pokihelp.feature.teams
 
+import kotlinx.coroutines.flow.flowOf
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.feature.ranked.linkVersions
+import app.pokihelp.feature.ranked.withVersionKeys
+import app.pokihelp.feature.ranked.knownVersions
 import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.BlocksStore
 import app.pokihelp.core.data.HISTORY_NAMED_MAX
@@ -114,7 +119,7 @@ private fun normalizeMatch(m: MatchRecord) = m.copy(
 
 private fun normalizeSeason(s: Season) = s.copy(
     name = s.name.take(SEASON_NAME_MAX), goals = s.goals.take(SEASON_LIST_MAX).map { it.copy(label = it.label.take(RANK_TEXT_MAX)) },
-    ratings = s.ratings.takeLast(SEASON_RATINGS_MAX),
+    ratings = s.ratings.takeLast(SEASON_RATINGS_MAX), ranks = s.ranks.takeLast(SEASON_RATINGS_MAX),
 )
 
 private fun normalizeVersion(v: TeamVersion) = v.copy(team = normalizeTeam(v.team), label = v.label?.take(VERSION_LABEL_MAX)?.ifBlank { null })
@@ -139,7 +144,7 @@ internal fun hasTooMuch(root: JsonObject): Boolean {
     return PART_LIMITS.any { (key, max) -> size(root[key]) > max } ||
         (root["history"] as? JsonObject)?.values.orEmpty().any { size(it) > VERSIONS_MAX } ||
         (root["owned"] as? JsonArray).orEmpty().any { size((it as? JsonObject)?.get("builds")) > OWNED_BUILDS_MAX } ||
-        (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX } }
+        (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX || size(it?.get("ranks")) > SEASON_RATINGS_MAX } }
 }
 
 /** One part a restore added to: "matches" and how many; no [count] for a part that has none (settings). */
@@ -179,8 +184,11 @@ class BackupStores(
         ) to missing
     }
 
-    /** Removes the versions of teams not in [teamIds] (every team there is). */
-    suspend fun dropLostVersions(teamIds: Set<String>) = history.dropLost(teamIds)
+    /**
+     * Removes the versions of teams not in [teams] (every team there is). First the matches that need one of them, or one the restore
+     * just brought, get their version key; when that can't be done the versions stay until a later app start.
+     */
+    suspend fun dropLostVersions(teams: TeamsState) { if (linkVersions(matches, flowOf(teams), history)) history.dropLost(teams.teams.mapTo(HashSet()) { it.id }) }
 
     /**
      * Adds what [backup] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
@@ -189,7 +197,9 @@ class BackupStores(
      */
     suspend fun restore(backup: BackupExtras, teamIds: Set<String>?, moved: Map<String, String> = emptyMap()): ExtrasRestored {
         val e = backup.copy(
-            matches = backup.matches.map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
+            // An older backup's matches find their team version in the history beside them, even when that history has no room here.
+            matches = withVersionKeys(backup.matches, knownVersions(backup.history.values.flatten().map { it.team.slots }, backup.matches))
+                .map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
             history = backup.history.entries.groupBy({ moved[it.key] ?: it.key }, { it.value }).mapValues { it.value.flatten() },
             blocks = backup.blocks.map { b -> b.teamId?.let(moved::get)?.let { b.copy(teamId = it) } ?: b },
         )

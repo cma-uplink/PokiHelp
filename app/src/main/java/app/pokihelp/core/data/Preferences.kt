@@ -85,6 +85,7 @@ class Preferences(
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
+    private val recentThreatsKey = stringPreferencesKey("recent_threats")
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val detailTabKey = stringPreferencesKey("detail_tab")
@@ -151,6 +152,10 @@ class Preferences(
         }
     }
 
+    /** The Pokémon last tested in Counters by species id, newest first, at most [MAX_RECENT_THREATS]. Per phone, not backed up. */
+    val recentThreats: Flow<List<String>> = data.map { splitLines(it[recentThreatsKey]) }.distinctUntilChanged()
+    suspend fun addRecentThreat(id: String) = edit { p -> p[recentThreatsKey] = (listOf(id) + splitLines(p[recentThreatsKey]).filter { it != id }).take(MAX_RECENT_THREATS).joinToString("\n") }
+
     /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
@@ -167,6 +172,8 @@ class Preferences(
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
+    /** The teams by when their page was last opened, newest first, as far as the kept tabs reach back. */
+    val recentTeamIds: Flow<List<String>> = data.map { p -> splitLines(p[teamTabsKey]).map { it.substringBeforeLast('=') } }.distinctUntilChanged()
     suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
         val others = splitLines(p[teamTabsKey]).filter { it.substringBeforeLast('=') != teamId }
         p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
@@ -351,6 +358,9 @@ fun pushRecent(list: List<String>, id: String, cap: Int = 10): List<String> =
 // Showdown ids are lower-case letters and digits, so a comma can't occur inside one.
 /** Deleted teams' lines drop off the end. */
 private const val MAX_TEAM_TABS = 200
+
+/** The threat picker lists the last three. */
+private const val MAX_RECENT_THREATS = 3
 
 private fun splitLines(raw: String?): List<String> = raw?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
 

@@ -13,10 +13,10 @@ class ShellTest {
         assertEquals(listOf("Doubles", "Singles"), FORMAT_NAMES)
     }
 
-    /** Pushed pages keep the bar; the guided build and the tracker have their own bar at the bottom. */
-    @Test fun onlyTheGuidedBuildAndTheTrackerHideTheTabs() {
-        listOf(Routes.HOME, Routes.TEAM, Routes.POKEMON, Routes.SEARCH, null).forEach { assertTrue(showsTabs(it)) }
-        listOf(Routes.GUIDED, Routes.TRACKER).forEach { assertFalse(showsTabs(it)) }
+    /** Pushed pages keep the bar; the guided build, the tracker and the two My Pokémon editors have their own at the bottom, so no tab tap drops a draft. */
+    @Test fun onlyPagesWithTheirOwnBarHideTheTabs() {
+        listOf(Routes.HOME, Routes.TEAM, Routes.POKEMON, Routes.SEARCH, Routes.COLLECTION, null).forEach { assertTrue(showsTabs(it)) }
+        listOf(Routes.GUIDED, Routes.TRACKER, Routes.OWNED_BUILD, Routes.COLLECTION_ADD).forEach { assertFalse(showsTabs(it)) }
     }
 
     /** A pushed page lights the tab it was opened from. */

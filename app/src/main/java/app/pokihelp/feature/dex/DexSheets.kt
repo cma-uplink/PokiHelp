@@ -109,14 +109,17 @@ internal fun DexFilterSheet(
     FilterSwitchRow("Favourites only", f.favouritesOnly, { onFavouritesOnly() })
 }
 
-/** The Moves tab's filter sheet: Type, Category and Kind, each opening in place, one at a time. [start]: the part whose chip was tapped. */
+/**
+ * The Moves tab's filter sheet: Type, Category and Kind, each opening in place, one at a time. [start]: the part whose chip was tapped.
+ * [common] adds the switch for the moves most of its sets carry (the Pokémon page; null: no such numbers).
+ */
 @Composable
 internal fun MoveFilterSheet(
     f: DexFilters, start: MovePart?, kinds: List<Pair<MoveKind, Int>>, results: Int?, onTypes: (Set<String>) -> Unit, onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit,
-    onClear: () -> Unit, onDismiss: () -> Unit,
+    onClear: () -> Unit, common: Boolean? = null, onCommon: () -> Unit = {}, onDismiss: () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(start) }
-    FilterSheetFrame("Filter moves", MovePart.entries.any { movePartPicks(it, f).isNotEmpty() }, onClear, showResultsText(results, "move", "moves"), results == 0, onDismiss) {
+    FilterSheetFrame("Filter moves", common == true || MovePart.entries.any { movePartPicks(it, f).isNotEmpty() }, onClear, showResultsText(results, "move", "moves"), results == 0, onDismiss) {
         listOf(MovePart.TYPE, MovePart.CATEGORY, MovePart.KIND).forEachIndexed { i, part ->
             if (i > 0) PixelDivider()
             val picks = movePartPicks(part, f)
@@ -125,6 +128,10 @@ internal fun MoveFilterSheet(
             val value = if (on && part == MovePart.TYPE && picks.isNotEmpty()) "${picks.size} picked" else picks.joinToString().ifEmpty { null }
             FilterValueRow(part.label, value, { open = if (on) null else part }, types = if (part == MovePart.TYPE && !on) picks else emptyList(), open = on)
             if (on) MovePartChoices(part, f, kinds, onTypes, onCategory, onKind)
+        }
+        if (common != null) {
+            PixelDivider()
+            FilterSwitchRow("Common moves only", common, { onCommon() })
         }
     }
 }

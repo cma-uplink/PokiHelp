@@ -360,7 +360,10 @@ class TeamEditorViewModel(
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 
     init {
-        viewModelScope.launch { tabs.load(teamId)?.let { if (!tabPicked) _tab.value = it } }
+        viewModelScope.launch {
+            tabs.load(teamId)?.let { if (!tabPicked) _tab.value = it }
+            tabs.save(teamId, _tab.value) // opened now: the kept tabs are also the order "Add to team" lists the teams in
+        }
         viewModelScope.launch {
             val s = store.teams.first()
             // An unsaved copy from an earlier editor wins over the stored one, unless the team was deleted.

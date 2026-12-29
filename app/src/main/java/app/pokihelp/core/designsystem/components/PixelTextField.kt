@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,11 +35,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,15 +58,17 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * The one text field (A9-08, Z10a): [label] as a caption above a 48dp box without a step; [placeholder] shows while it is empty.
  * [error] turns the edge to the problem colour and says what to do under the box; set it after the field is left or Save is
- * pressed, never while typing. More than one line ([singleLine] false) makes the box 96dp or taller. [startSelected]: the field takes
+ * pressed, never while typing. More than one line ([singleLine] false) makes the box [minHeight] or taller. [startSelected]: the field takes
  * the focus (and the keyboard) when it first shows, with all of its text selected, so typing replaces a name at once.
  * [labelShown] false: something above names it already. [boxHeight]: the least and the most a box of several lines takes; past that it scrolls.
+ * [code]: a team as text, in even letters, in a box that stays [minHeight] high and scrolls; its label is only spoken.
  */
 @Composable
 fun PixelTextField(
     value: String, onValueChange: (String) -> Unit, label: String, placeholder: String = "", modifier: Modifier = Modifier, error: String? = null,
     singleLine: Boolean = true, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
     startSelected: Boolean = false, labelShown: Boolean = true, boxHeight: ClosedRange<Dp>? = null,
+    minHeight: Dp = 96.dp, code: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -69,24 +77,25 @@ fun PixelTextField(
     if (startSelected) LaunchedEffect(Unit) { focus.requestFocus() }
     Column(modifier.fillMaxWidth()) {
         // The field itself speaks its label.
-        if (labelShown) Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
-        val box = Modifier.fillMaxWidth().heightIn(boxHeight?.start ?: if (singleLine) Dense.searchHeight else 96.dp, boxHeight?.endInclusive ?: Dp.Unspecified)
+        if (labelShown && !code) Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
+        val box = Modifier.fillMaxWidth().then(if (code) Modifier.height(minHeight) else Modifier.heightIn(boxHeight?.start ?: if (singleLine) Dense.searchHeight else minHeight, boxHeight?.endInclusive ?: Dp.Unspecified))
             .semantics { contentDescription = label; if (error != null) error(error) }
             .pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, if (error != null) c.error else c.outline)
         val decoration: @Composable (@Composable () -> Unit) -> Unit = { inner ->
-            Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine || minHeight <= Dense.searchHeight) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = t.body, color = c.onSurfaceVariant)
                 inner()
             }
         }
+        val text = (if (code) t.caption.copy(fontFamily = FontFamily.Monospace) else t.body).copy(color = c.onSurface)
         if (startSelected) BasicTextField(
             if (own.text == value) own else own.copy(value), { own = it; if (it.text != value) onValueChange(it.text) }, box.focusRequester(focus),
-            textStyle = t.body.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+            textStyle = text, singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, decorationBox = decoration,
         )
         else BasicTextField(
             value, onValueChange, box,
-            textStyle = t.body.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+            textStyle = text, singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, decorationBox = decoration,
         )
         if (error != null) Row(Modifier.padding(top = 4.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -104,7 +113,7 @@ fun PixelTextField(
 @Composable
 fun DigitsBox(
     text: String, onText: (String) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null,
-    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null, suffix: String = "",
 ) {
     val c = MaterialTheme.colorScheme
     val requester = remember { FocusRequester() }
@@ -139,6 +148,7 @@ fun DigitsBox(
                         .semantics { contentDescription = spoken },
                     textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
                     singleLine = true, cursorBrush = SolidColor(c.onSurface),
+                    visualTransformation = if (suffix.isEmpty()) VisualTransformation.None else SuffixText(suffix),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focusManager.clearFocus() }),
                 )
@@ -152,7 +162,7 @@ internal fun spTyped(text: String, max: Int): Int? = text.filter(Char::isDigit).
 
 /** [DigitsBox] for a whole number 0..[max]: past the most it takes, the box says the most at once (32, not 99); left empty it shows the value again. */
 @Composable
-fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, onLeave: () -> Unit = {}) {
+fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, onLeave: () -> Unit = {}, suffix: String = "") {
     var text by remember { mutableStateOf(value.toString()) }
     var focused by remember { mutableStateOf(false) }
     // The value shows here when it changes from outside; an emptied box stays empty while it is being typed in.
@@ -164,6 +174,17 @@ fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String
             text = n?.toString() ?: digits
             if (n != null && n != value) onValueChange(n)
         },
-        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() },
+        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() }, suffix = suffix,
+    )
+}
+
+/** The digits with [suffix] ("%") after them; only drawn, never part of the number. */
+private class SuffixText(private val suffix: String) : VisualTransformation {
+    override fun filter(text: AnnotatedString) = TransformedText(
+        AnnotatedString(if (text.isEmpty()) "" else text.text + suffix),
+        object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset
+            override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(text.length)
+        },
     )
 }

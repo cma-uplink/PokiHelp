@@ -19,6 +19,13 @@ class UsageNotesTest {
         assertEquals(emptyList<String>(), usageNotes(view(notInLive = true))) // no shares follow, so no note about them
     }
 
+    /** The empty tab names the real reason: "too few teams" only for a usage file. */
+    @Test fun anEmptyTabSaysWhy() {
+        assertEquals("Too few teams use it", noUsageReason(view()))
+        assertEquals(NOT_IN_LIVE_LIST, noUsageReason(view(notInLive = true)))
+        assertEquals("It isn't in Champions yet", noUsageReason(view(notInLive = true).copy(upcoming = true)))
+    }
+
     @Test fun onlyAFileSourceLineCarriesTheNotes() {
         assertTrue(notesInSourceLine(view()))
         assertFalse(notesInSourceLine(view(source = "$BATTLE_DATA_CREDIT · updated 24 Dec 2026", rankOnly = true))) // the live credit block has no details

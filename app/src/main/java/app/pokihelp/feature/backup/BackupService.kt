@@ -112,7 +112,7 @@ class BackupService(
         val here = merged?.takeIf { ok }
         val more = extras?.restore(r.extras, here?.teams?.mapTo(HashSet()) { it.id }, here?.ids.orEmpty()) ?: ExtrasRestored()
         // Versions kept for teams lost to a Start fresh go once a restore brings no team back for them.
-        if (here != null) teams.teams.first().takeIf { !it.error && it.unreadable == 0 }?.let { now -> extras?.dropLostVersions(now.teams.mapTo(HashSet()) { it.id }) }
+        if (here != null) teams.teams.first().takeIf { !it.error && it.unreadable == 0 }?.let { now -> extras?.dropLostVersions(now) }
         // A backup without teams has none to fail.
         return RestoreReport(here ?: MergeResult(emptyList(), 0, 0, 0).takeIf { r.teams.isEmpty() }, r.skipped, owned, ownedFailed, more, r.savedAt)
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -76,7 +77,7 @@ internal fun abilityLineSpoken(a: Ability, share: Double?): String = buildString
  */
 @Composable
 internal fun AbilityChooser(
-    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: ((String) -> Unit)?, modifier: Modifier = Modifier,
+    abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: ((String) -> Unit)?, modifier: Modifier = Modifier, twoLines: Boolean = false,
 ) {
     val t = MaterialTheme.pokiType
     var peek by rememberSaveable(abilities.map { it.id }) { mutableStateOf<String?>(null) }
@@ -102,7 +103,7 @@ internal fun AbilityChooser(
             select = { AbilitySelectRow(chosen, a = recommended == selected) { sheet = true } },
         )
         val shown = abilities.firstOrNull { it.id == peek } ?: chosen
-        shown?.let { a -> AbilityLine(a, share[a.id], open = a.id == peek) }
+        shown?.let { a -> AbilityLine(a, share[a.id], open = a.id == peek, twoLines) }
     }
     if (sheet && onPick != null) AbilityPickSheet(abilities, selected, share, recommended, { onPick(it); sheet = false }) { sheet = false }
 }
@@ -139,13 +140,14 @@ private fun AbilitySelectRow(chosen: Ability?, a: Boolean, onClick: () -> Unit) 
  * share at the end. "Not in Champions yet" for one the game lacks.
  */
 @Composable
-private fun AbilityLine(a: Ability, share: Double?, open: Boolean) {
+private fun AbilityLine(a: Ability, share: Double?, open: Boolean, twoLines: Boolean = false) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = abilityLineSpoken(a, share) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val text = if (a.desc.isEmpty()) a.name else a.desc
             if (open) Text("${a.name}: ${a.desc.ifEmpty { "no description" }}", Modifier.weight(1f), style = t.body, color = muted)
+            else if (twoLines) Text(text, Modifier.weight(1f), style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             else FitText(text, t.body, Modifier.weight(1f), color = muted)
             share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection = false), maxLines = 1, softWrap = false) }
         }

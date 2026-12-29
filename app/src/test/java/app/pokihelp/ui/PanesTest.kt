@@ -1,14 +1,11 @@
 package app.pokihelp.ui
 
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.widthClassFor
 import org.junit.Assert.assertEquals
@@ -78,26 +75,27 @@ class PanesTest {
         assertTrue(paneLayoutFor(WidthClass.Medium, 720.dp).two)
     }
 
-    /** A page with two panes of its own gets the whole window under the same rule as the list tabs; every other page keeps one column. */
-    @Test fun theTeamPageUsesTheWholeWidthOfATablet() {
-        assertTrue(usesWholeWidth(Routes.TEAM) && usesWholeWidth(Routes.TEAMS))
-        assertFalse(usesWholeWidth(Routes.CALC) || usesWholeWidth(null))
-        val capped = Modifier.widthIn(max = MaxContentWidth)
-        assertEquals(Modifier, shellWidth(Routes.TEAM, WidthClass.Expanded, 800.dp))
-        assertEquals(capped, shellWidth(Routes.TEAM, WidthClass.Expanded, 412.dp)) // a phone held sideways
-        assertEquals(capped, shellWidth(Routes.TEAM, WidthClass.Compact, 800.dp))
-        assertEquals(capped, shellWidth(Routes.CALC, WidthClass.Expanded, 800.dp))
+    /** Two panes need the window's width; My Pokémon has its two on a wide window only, and an ordinary page keeps the reading width. */
+    @Test fun onlyPagesWithTwoPanesFillTheWindow() {
+        assertTrue(fillsWindow(Routes.COLLECTION, WidthClass.Expanded, 800.dp))
+        assertFalse(fillsWindow(Routes.COLLECTION, WidthClass.Medium, 800.dp))
+        assertTrue(fillsWindow(Routes.DEX, WidthClass.Medium, 800.dp)); assertTrue(fillsWindow(Routes.HOME, WidthClass.Expanded, 800.dp))
+        assertFalse(fillsWindow(Routes.DEX, WidthClass.Expanded, 360.dp)); assertFalse(fillsWindow(Routes.COUNTERS, WidthClass.Expanded, 800.dp))
+        assertFalse(fillsWindow(Routes.TEAM, WidthClass.Expanded, 412.dp)) // a phone held sideways
+        assertTrue(fillsWindow(Routes.POKEMON, WidthClass.Compact, 800.dp))
+        assertTrue(fillsWindow(Routes.COMPARE, WidthClass.Medium, 800.dp)); assertFalse(fillsWindow(Routes.COMPARE, WidthClass.Compact, 800.dp))
+        (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES, Routes.TEAM)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
     }
 
     /** The shell hands the window height down and the list tabs' Scaffold follows the same gate; the side page drops its arrow. */
     @Test fun theShellAndPagesAreWired() {
         val shell = java.io.File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
         assertTrue("LocalWindowHeight provides maxHeight" in shell)
-        assertTrue("shellWidth(route, widthClass, LocalWindowHeight.current)" in shell)
+        assertTrue("fillsWindow(route, widthClass, LocalWindowHeight.current)" in shell)
         val header = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
         assertEquals(1, Regex("PixelIcons.back").findAll(header).count()) // only in PageBackArrow
         assertTrue("LocalPageBeside.current" in header)
-        assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
+        assertTrue("LocalWideDetail provides (beside" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
         // The Dex row draws the open Pokémon itself, in the selection ink.
         assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())

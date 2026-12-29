@@ -6,6 +6,8 @@ import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.UsageMon
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,7 +33,7 @@ class MetaTargetsTest {
         assertEquals("Top meta Pokémon", META_SECTION_TITLE)
         val target = MetaTarget("rillaboom", "Rillaboom", "rillaboom", "Grass", 1, listOf(MetaHit("Fire", "Heat Wave"), MetaHit("Flying")))
         assertEquals("Rillaboom, usage rank 1, Charizard is super effective with Heat Wave (Fire) and Flying", metaTargetSpoken(target, "Charizard"))
-        val attacker = MetaAttacker("primarina", "Primarina", "primarina", "Water", 5, listOf("Water"))
+        val attacker = MetaAttacker("primarina", "Primarina", "primarina", "Water", 5, listOf(MetaHit("Water")))
         assertEquals("Primarina, usage rank 5, super effective on Charizard with Water", metaAttackerSpoken(attacker, "Charizard"))
         // Neither view's words are the old "It hits" / "Hits it".
         val src = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailTabs.kt").readText()
@@ -85,6 +87,22 @@ class MetaTargetsTest {
         // No usual ability known: only an ability every form of it has counts (Rotom-Wash: Levitate).
         assertEquals(0.0, hitFactor(chart, sp("rotomwash"), "Ground", null), 0.0)
         assertEquals(2.0, hitFactor(chart, sp("kingambit"), "Ground", null), 0.0)
+    }
+
+    /** A row names one hit: the hardest, a known move before a bare type; the first of equals. */
+    @Test fun theRowNamesTheBestHit() {
+        val slide = MetaHit("Rock", "Rock Slide"); val quake = MetaHit("Ground", "Earthquake")
+        assertEquals(BestHit(slide, 4.0), bestHit(listOf(quake to 2.0, slide to 4.0)))
+        assertEquals(BestHit(quake, 2.0), bestHit(listOf(MetaHit("Dragon") to 2.0, quake to 2.0, slide to 2.0)))
+        assertNull(bestHit(emptyList()))
+    }
+
+    /** Attackers count their usual moves too, not only their own types. */
+    @Test fun attackersBringTheirSetMoves() {
+        val m = meta(mon("incineroar", 1, 0.5, moves = listOf(Share("icepunch", 0.6))), mon("kingambit", 2, 0.4), mon("garchomp", 3, 0.3))
+        val a = metaAttackers(m, sp("garchomp"), data)!!.list
+        assertEquals(listOf("incineroar"), a.map { it.id })
+        assertEquals(BestHit(MetaHit("Ice", "Ice Punch"), 4.0), a.single().best)
     }
 
     @Test fun noTargetsAndNoList() {

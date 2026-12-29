@@ -1,16 +1,26 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.domain.parseQuery
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import app.pokihelp.RealData
 import app.pokihelp.TestData
 import app.pokihelp.core.data.Move
-import org.junit.Test
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.domain.parseQuery
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class DexListLogicTest {
     private val data = TestData.data()
+
+    /** The ability sheet and the ability page list the same Pokémon: only those that are legal now. */
+    @Test fun abilityHoldersAreLegalOnes() {
+        val real = app.pokihelp.RealData.data
+        real.abilities.forEach { a -> assertTrue(a.id, legalHolders(real, a.id).all { it.first.status == "legal" }) }
+        assertTrue("legalHolders(" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailMoves.kt").readText())
+    }
 
     @Test fun `species hides upcoming and sorts by number`() {
         assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe"), legalSpecies(data, DexFilters()).map { it.id })

@@ -180,6 +180,20 @@ class StoreSafetyTest {
         assertEquals(0, TeamHistoryStore(ds, emptyFlow(), this).versions("a").first().versions.size)
     }
 
+    /** The clean-up can wait for the match log. A team made meanwhile, or brought back by a restore, keeps its versions. */
+    @Test fun aTeamMadeWhileTheCleanUpWaitsKeepsItsVersions() = runBlocking {
+        val ds = MemoryPrefsStore()
+        val teams = MutableStateFlow(TeamsState(emptyList()))
+        coroutineScope {
+            TeamHistoryStore(ds, teams, this, keepOrphans = {
+                TeamHistoryStore(ds, emptyFlow(), this).merge(mapOf("a" to listOf(TeamVersion("v", 1, Team("a", "A")))))
+                teams.value = TeamsState(listOf(Team("a", "A")))
+                false
+            })
+        }
+        assertEquals(1, TeamHistoryStore(ds, emptyFlow(), this).versions("a").first().versions.size)
+    }
+
     @Test fun leavingTheScreenMidSaveStillSaves() = runBlocking {
         for (i in 0..3) {
             val slow = SlowStore()

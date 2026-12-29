@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.RealData
 import app.pokihelp.core.data.Move
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,27 +67,17 @@ class MoveKindsTest {
         mv("d", listOf("noparentalbond")), mv("e", target = "allAdjacent"), mv("f", target = "allAdjacentFoes"),
     )
 
-    @Test fun `chips count per kind and omit zero`() {
-        val chips = kindChips(moves, emptySet(), doubles = true)
-        assertEquals(listOf(MoveKind.SPREAD to 2, MoveKind.SOUND to 2, MoveKind.PULSE to 2, MoveKind.HITS_BOTH_FOES to 1, MoveKind.HITS_EVERYONE to 1), chips)
+    @Test fun `options count per kind`() {
+        val n = kindOptions(moves, emptySet(), doubles = true).toMap()
+        assertEquals(listOf(2, 2, 2, 1, 1), listOf(MoveKind.SPREAD, MoveKind.SOUND, MoveKind.PULSE, MoveKind.HITS_BOTH_FOES, MoveKind.HITS_EVERYONE).map(n::get))
     }
 
-    @Test fun `singles omits both spread kinds`() {
-        assertEquals(listOf(MoveKind.SOUND, MoveKind.PULSE), kindChips(moves, emptySet(), doubles = false).map { it.first })
-    }
-
-    @Test fun `selectedKindWithZeroCountStillShown`() {
-        val chips = kindChips(moves, setOf(MoveKind.PUNCH), doubles = true)
-        assertTrue(MoveKind.PUNCH to 0 in chips)
-    }
-
-    @Test fun `noparentalbond never produces a chip`() {
-        val chips = kindChips(listOf(mv("d", listOf("noparentalbond"))), emptySet(), doubles = true)
-        assertTrue(chips.isEmpty())
+    @Test fun `noparentalbond counts for no kind`() {
+        assertTrue(kindOptions(listOf(mv("d", listOf("noparentalbond"))), emptySet(), doubles = true).all { it.second == 0 })
     }
 
     @Test fun `filterMoves keeps moves with any selected kind`() {
-        assertEquals(listOf("a", "b", "c"), filterMoves(moves, null, emptySet(), setOf(MoveKind.SOUND, MoveKind.PULSE)).map { it.id })
-        assertEquals(moves.size, filterMoves(moves, null, emptySet()).size)
+        assertEquals(listOf("a", "b", "c"), filterMoves(moves, emptySet(), emptySet(), setOf(MoveKind.SOUND, MoveKind.PULSE)).map { it.id })
+        assertEquals(moves.size, filterMoves(moves, emptySet(), emptySet()).size)
     }
 }

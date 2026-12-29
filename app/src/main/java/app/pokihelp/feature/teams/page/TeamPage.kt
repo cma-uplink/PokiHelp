@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -213,6 +214,8 @@ fun TeamPage(
     var incoming by rememberSaveable { mutableStateOf<String?>(null) } // a move the Offense tab suggests, on its way into the slot
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; incoming = null; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
     val putMove: (Int, String) -> Unit = { i, id -> edit(i, null); incoming = id }
+    val slotAsked by TeamSlotRequest.asked.collectAsStateWithLifecycle()
+    LaunchedEffect(state.team.id, slotAsked) { TeamSlotRequest.take(state.team.id)?.takeIf { it in state.slots.indices }?.let { edit(it, null) } } // "Open" on "Added … to …"
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 

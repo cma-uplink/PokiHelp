@@ -70,7 +70,7 @@ internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Un
 @Composable
 internal fun TeamMenuSheet(title: String, menu: (onTools: () -> Unit) -> List<SheetAction>, tools: List<SheetAction>, onDismiss: () -> Unit) {
     var inTools by rememberSaveable { mutableStateOf(false) }
-    PixelBottomSheet(onDismiss, title = if (inTools) "Tools" else title, onBack = if (inTools) ({ inTools = false }) else null) {
+    PixelBottomSheet(onDismiss, title = if (inTools) "Tools" else title, onTitleBack = if (inTools) ({ inTools = false }) else null) {
         BackHandler(enabled = inTools) { inTools = false }
         // The rows close the sheet themselves, all but Tools.
         ActionRows(if (inTools) tools else menu { inTools = true }, {}, Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg))

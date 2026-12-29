@@ -38,6 +38,13 @@ internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = fa
     if (rail) Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); body(Modifier.weight(1f)) } else body(Modifier.fillMaxSize())
 }
 
+/** A page pushed over Home as the shell draws it: [content] brings its own top bar; the bottom bar shows with [nav]. */
+@Composable
+internal fun PushedPage(nav: Boolean = true, tab: BarTab = BarTab.Home, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    if (nav) BottomBar(tab)
+}
+
 /** A page of its own beside the rail with [tab] lit, on a wide window. */
 @Composable
 internal fun WithRail(tab: BarTab, content: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); Box(Modifier.weight(1f)) { content() } }

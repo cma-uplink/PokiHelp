@@ -34,12 +34,14 @@ interface DetailActions {
     fun onForm(id: String) {}
     fun onShiny(on: Boolean) {}
     fun onTab(tab: DetailTab) {}
-    fun onSpStat(stat: Stat) {}
-    fun onSp(value: Int) {}
+    fun onSp(stat: Stat, value: Int) {}
     fun onNature(n: Nature) {}
-    fun onMoveType(type: String?) {}
+    fun onMoveTypes(types: Set<String>) {}
     fun onMoveCategory(category: String) {}
     fun onMoveKind(kind: MoveKind) {}
+    fun onCommonOnly() {}
+    /** Every move filter off; the search text stays. */
+    fun onClearMoveFilters() {}
     fun onMoveQuery(query: String) {}
     fun onMoveSort(sort: MoveSort) {}
     fun onFavorite() {}
@@ -182,18 +184,18 @@ class DetailViewModel(
         edit { it.copy(tab = tab) }
         viewModelScope.launch { try { saveLastTab(tab) } catch (e: IOException) { } } // only the next page's opening tab is lost
     }
-    override fun onSpStat(stat: Stat) = edit { it.copy(spStat = stat) }
-    override fun onSp(value: Int) =
-        edit { it.copy(sp = withSp(it.sp, it.spStat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
+    override fun onSp(stat: Stat, value: Int) = edit { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onNature(n: Nature) = edit { it.copy(plus = n.plus, minus = n.minus, picked = n) }
 
-    override fun onMoveType(type: String?) = edit { it.copy(moveType = type) }
+    override fun onMoveTypes(types: Set<String>) = edit { it.copy(moveTypes = types) }
     override fun onMoveCategory(category: String) = edit {
         it.copy(categories = if (category in it.categories) it.categories - category else it.categories + category)
     }
 
     override fun onMoveKind(kind: MoveKind) = edit { it.copy(kinds = it.kinds.toggled(kind)) }
+    override fun onCommonOnly() = edit { it.copy(commonOnly = !it.commonOnly) }
+    override fun onClearMoveFilters() = edit { it.copy(moveTypes = emptySet(), categories = emptySet(), kinds = emptySet(), commonOnly = false) }
     override fun onMoveQuery(query: String) = edit { it.copy(moveQuery = query) }
     override fun onMoveSort(sort: MoveSort) = edit { it.copy(moveSort = sort) }
 

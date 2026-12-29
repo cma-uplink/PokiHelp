@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SampleMetaSource
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
@@ -50,8 +52,8 @@ import app.pokihelp.ui.LocalOpenBeside
 import app.pokihelp.ui.LocalPageBeside
 import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.fillsWindow
 import app.pokihelp.ui.paneLayoutFor
-import app.pokihelp.ui.shellWidth
 import org.junit.Test
 
 /** The team page as the app shell shows it: its own bar over the bottom bar. */
@@ -75,7 +77,7 @@ internal fun TeamPageBoard(
 internal fun WithRail(route: String = Routes.TEAM, content: @Composable () -> Unit) = CompositionLocalProvider(LocalWidthClass provides WidthClass.Expanded, LocalWindowHeight provides 800.dp) {
     Row(Modifier.fillMaxSize()) {
         PixelNavigationRail(NAV, BarTab.Teams.ordinal, {})
-        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box(shellWidth(route, WidthClass.Expanded, 800.dp).fillMaxSize()) { content() } }
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box((if (fillsWindow(route, WidthClass.Expanded, 800.dp)) Modifier else Modifier.widthIn(max = MaxContentWidth)).fillMaxSize()) { content() } }
     }
 }
 

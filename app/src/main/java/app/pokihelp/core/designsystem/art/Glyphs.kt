@@ -499,11 +499,41 @@ object Glyphs {
     }
 
     /** Every glyph, for the debug gallery and the tests. */
+    /** A move, on the tracker's log bar. */
+    val sword by lazy {
+        g(
+            "sword",
+            ".........###", ".........###", "........####", "...#...####.", "...######...", "...######...", "....####....", "...#####....",
+            ".####..##...", ".####..##...", "####........", ".##.........",
+        )
+    }
+
+    /** An item, on the log bar: a cut stone. */
+    val gem by lazy {
+        g(
+            "gem",
+            "....###########...", "..##...##..#####..", "..##...##..#####..", "#######....#######", "#######....#######", "#######..#########", "#######..#########",
+            "..#####..#######..", "..#####..#######..", "....###########...", "......#######.....", "......#######.....", ".......####.......", ".......####.......",
+        )
+    }
+
+    /** Fainted, on the log bar. */
+    val cross by lazy {
+        g(
+            "cross",
+            "##.........##", "###.......###", ".###....####.", ".###....####.", "..###..####..", "...#######...", "....####.....",
+            "....####.....", "...#######...", "..###..####..", ".###....####.", "###.......###", "##.........##",
+        )
+    }
+
+    /** What else there is, on the log bar. */
+    val dots by lazy { g("dots", "###...###...###", "###...###...###", "###...###...###") }
+
     val all: List<Glyph> by lazy {
         listOf(
             check, watch, problem, clear, plus, minus, equal, arrowRight, raise, lower, moveUp, moveDown, chevronDown, chevronRight, chevronUp, external,
             grip, lock, unlock, note, person, folder, gear, pencil, picture, printer, qr, trash, undo, ban, copy, star, retry,
-            back, search, close, help, sliders,
+            back, search, close, help, sword, gem, cross, dots, sliders,
         )
     }
 }

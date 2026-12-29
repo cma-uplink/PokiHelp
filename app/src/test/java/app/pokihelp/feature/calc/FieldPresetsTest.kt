@@ -53,7 +53,7 @@ class FieldPresetsTest {
         abilities.forEach { (id, name) -> assertNotNull(name, FieldIcons.ability(id)) }
         assertEquals(abilities.size, abilities.mapNotNull { FieldIcons.ability(it.first) }.distinct().size)
         assertNotNull(FieldIcons.ability("friendguard"))
-        FieldKey.entries.filter { it != FieldKey.WEATHER && it != FieldKey.TERRAIN }.forEach { assertNotNull("$it", fieldIcon(it)) }
+        FieldKey.entries.filter { it != FieldKey.WEATHER && it != FieldKey.TERRAIN }.forEach { assertNotNull("$it", fieldIcon(it, "on")) }
     }
 
     @Test fun closedFieldShowsWeatherTailwindTrickRoomAndScreens() {

@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,7 +66,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -77,14 +75,11 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.ItemTile
-import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.MoveRow
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -408,28 +403,10 @@ internal fun tabFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = wh
     DexTab.ABILITIES, DexTab.ITEMS -> 0
 }
 
-/** "Category", the one picked, or how many. */
-internal fun categoryLabel(picked: List<String>): String = when (picked.size) { 0 -> "Category"; 1 -> picked[0]; else -> "Category: ${picked.size}" }
-
 /** Two equal buttons across the row. */
 @Composable
 internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modifier) -> Unit) =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) { buttons(Modifier.weight(1f)) }
-
-/**
- * A short list of choices as one line of small chips under the sheet's title (owner rule, no wasted space: it was a full-width chip
- * per choice), the chosen ones in the selection ink. The caller decides when it closes.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) =
-    PixelBottomSheet(onDismiss, title = title) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            LabelGroup(options.map { it.second }) {
-                CompactFilterRow(null, options.map { (value, text) -> FilterOption(text, on(value), { onPick(value) }) }, single = single, title = title)
-            }
-        }
-    }
 
 /** Route MOVE: what a move does and who learns it. A learner opens on its Moves tab. */
 @Composable
