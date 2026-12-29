@@ -3,7 +3,6 @@ package app.pokihelp.feature.search
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
-import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.releaseMain
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.Dispatchers
@@ -83,20 +82,20 @@ class SearchViewModelTest {
     @Test fun teamsAreFoundFromTheStoreWithoutHome() = runTest(dispatcher) {
         val vm = vm(teams = flowOf(TeamsState(listOf(Team("a", "Rain Balance"), Team("b", "Sun")))))
         vm.onQuery("rain"); settle(vm)
-        assertEquals(listOf("Rain Balance"), vm.state.value.foundTeams.map { it.name })
+        assertEquals(listOf("Rain Balance"), vm.state.value.foundTeams.map { it.team.name })
     }
 
     @Test fun anUnsavedRenameIsFoundByItsNewName() = runTest(dispatcher) {
         val vm = vm(teams = flowOf(TeamsState(listOf(Team("a", "Old")))), pending = flowOf(mapOf("a" to Team("a", "Rain Balance"))))
         vm.onQuery("rain"); settle(vm)
-        assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.id })
+        assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.team.id })
     }
 
     @Test fun aBrokenTeamsStoreStillSearchesTheRest() = runTest(dispatcher) {
         for (teams in listOf(flowOf(TeamsState(emptyList(), error = true)), flow<TeamsState> { throw IllegalStateException("boom") })) {
             val vm = vm(teams = teams); vm.onQuery("calc"); settle(vm)
             assertEquals(Routes.CALC, vm.state.value.foundTools.first().route)
-            assertEquals(emptyList<TeamListItem>(), vm.state.value.foundTeams)
+            assertEquals(emptyList<FoundTeam>(), vm.state.value.foundTeams)
         }
     }
 
@@ -106,7 +105,7 @@ class SearchViewModelTest {
         val vm = vm(teams = teams)
         advanceTimeBy(TEAMS_RETRY_MS + 100); dispatcher.scheduler.runCurrent()
         vm.onQuery("rain"); settle(vm)
-        assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.id })
+        assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.team.id })
     }
 
     @Test fun aTeamsStoreThatAlwaysFailsStopsAfterFourRetries() = runTest(dispatcher) {
@@ -119,6 +118,6 @@ class SearchViewModelTest {
         assertEquals(5, reads) // and never again: no endless loop
         vm.onQuery("calc"); settle(vm)
         assertEquals(Routes.CALC, vm.state.value.foundTools.first().route)
-        assertEquals(emptyList<TeamListItem>(), vm.state.value.foundTeams)
+        assertEquals(emptyList<FoundTeam>(), vm.state.value.foundTeams)
     }
 }
