@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,10 +97,20 @@ import app.pokihelp.core.data.BlocksState
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Release
 import app.pokihelp.core.data.ThemeMode
+import app.pokihelp.core.data.changelogText
 import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.parseReleaseNotes
 import app.pokihelp.core.data.whatsNewDot
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.DialogTitle
+import app.pokihelp.core.designsystem.components.PixelDialog
+import app.pokihelp.core.designsystem.components.PixelDialogSurface
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.intoPadding
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.LocalProMode
@@ -113,14 +124,10 @@ import app.pokihelp.core.designsystem.ProvidePokiFeedback
 import app.pokihelp.core.designsystem.ProvideReducedMotion
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.StandardDense
-import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.BottomBarRoom
-import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
 import app.pokihelp.core.designsystem.components.LocalFormatName
@@ -129,9 +136,6 @@ import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.NothingSelected
-import app.pokihelp.core.designsystem.components.PixelDialog
-import app.pokihelp.core.designsystem.components.PixelDialogSurface
-import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
@@ -145,8 +149,6 @@ import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
-import app.pokihelp.core.designsystem.components.intoPadding
-import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
@@ -475,7 +477,7 @@ fun PokiHelpAppUi(
     // What's new: the bell's dot until this version's notes are opened (seeded at app start, see PokiHelpApp).
     val whatsNewSeen by prefs.whatsNewSeen.collectAsStateWithLifecycle(null)
     var whatsNewOpen by rememberSaveable { mutableStateOf(false) }
-    var newerNotes by remember { mutableStateOf<Release?>(null) } // the update card's "What's new": the notes of the version not installed yet
+    var newerNotes by rememberSaveable(stateSaver = ReleaseSaver) { mutableStateOf<Release?>(null) } // the update card's "What's new": the notes of the version not installed yet
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
     val scope = rememberCoroutineScope()
     // Detail's "Open in calc" hands the species to the Calc tab, which may not be composed yet.
@@ -1077,13 +1079,18 @@ fun PokiHelpAppUi(
                 // Check gaps is shown on a real team when there is one with enough members; everything else from Home.
                 scope.launch {
                     val team = if (spot == TourSpot.CheckGaps) container.teams.teams.first().teams.firstOrNull { checkGapsShown(it.slots) }?.id else null
-                    if (team != null) nav.navigate(Routes.team(team)) { launchSingleTop = true } else if (nav.currentBackStackEntry?.destination?.route != Routes.HOME) goTop(Routes.HOME)
+                    if (team != null) nav.navigate(Routes.team(team, TeamTab.SUMMARY)) { launchSingleTop = true } else if (nav.currentBackStackEntry?.destination?.route != Routes.HOME) goTop(Routes.HOME)
                 }
             }
           } } } }
         }
     }
 }
+
+/** Keeps the notes of a newer version over a rotation, as the changelog text they came from. */
+private val ReleaseSaver = Saver<Release?, List<String>>(
+    save = { r -> r?.let { listOf(it.version, changelogText(it)) } }, restore = { (version, text) -> parseReleaseNotes(version, text) },
+)
 
 /** Spec §4: tab switches and the listed pushes and pops dissolve; anything to or from Pokémon detail keeps detail's own flight. */
 internal fun dissolveBetween(from: String?, to: String?): Boolean = from != Routes.POKEMON && to != Routes.POKEMON

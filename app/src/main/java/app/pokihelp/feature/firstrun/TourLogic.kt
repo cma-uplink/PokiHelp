@@ -24,7 +24,7 @@ data class TourCard(val title: String, val body: String, val icon: IconMeaning, 
 val TOUR_CARDS = listOf(
     TourCard(
         "Best 6", "Builds the strongest team from the Pokémon you have, or from all Pokémon, and says why.",
-        IconMeaning.BestSix, TourSpot.BestSix,
+        IconMeaning.BestSix, TourSpot.BestSix, instead = TourSpot.AllTools, // only the first-team card has the button
     ),
     TourCard(
         "Check gaps", "Lists the weak spots of your team, with the best fix for each.",

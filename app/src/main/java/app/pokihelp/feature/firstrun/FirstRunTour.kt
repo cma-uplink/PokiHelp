@@ -3,33 +3,14 @@ package app.pokihelp.feature.firstrun
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -44,18 +25,37 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Constraints
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.TourSpots
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.designsystem.AppIconSize
-import app.pokihelp.core.designsystem.TourSpot
-import app.pokihelp.core.designsystem.TourSpots
 import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -82,15 +82,20 @@ fun FirstRunTourHost(prefs: Preferences, firstRunDone: Boolean, upgrade: Boolean
     var closed by remember { mutableStateOf(false) }
     LaunchedEffect(flag) { if (flag?.seen == false) { closed = false; index = 0 } }
     val show = !closed && flag?.let { shouldShowTour(firstRunDone, it.seen, upgrade) } == true
-    DisposableEffect(show) { TourSpots.showing = show; onDispose { TourSpots.showing = false } }
+    DisposableEffect(show) { TourSpots.showing = show; onDispose { TourSpots.showing = false; TourSpots.lit = null } }
     if (!show) return
     val card = TOUR_CARDS[index.coerceIn(0, TOUR_CARDS.lastIndex)]
     val open by rememberUpdatedState(onSpot)
     LaunchedEffect(card) { open(card.spot) }
     val close = { closed = true; open(null); scope.launch { prefs.setTourSeen(true) }; Unit }
     val next = { if (index >= TOUR_CARDS.lastIndex) close() else index += 1 }
-    TourOverlay(TourSpots.boundsOf(card.spot) ?: card.instead?.let(TourSpots::boundsOf), close, next) { TourCardContent(index, next, close) }
+    val at = card.shownSpot()
+    LaunchedEffect(at) { TourSpots.lit = at }
+    TourOverlay(at?.let(TourSpots::boundsOf), close, next) { TourCardContent(index, next, close) }
 }
+
+/** Where the card points: its own spot when that is on screen, else its second choice, else nowhere. */
+internal fun TourCard.shownSpot(): TourSpot? = listOfNotNull(spot, instead).firstOrNull { TourSpots.boundsOf(it) != null }
 
 /** Page colour around the lit control, the card's margin and padding (and the room between that edge and the card), and the pointer. */
 private val LIT_EDGE = 4.dp

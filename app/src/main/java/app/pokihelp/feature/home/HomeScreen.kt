@@ -1,22 +1,35 @@
 package app.pokihelp.feature.home
 
-import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.components.OfflineLine
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelVerticalDivider
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.rememberOnline
+import app.pokihelp.ui.LocalWindowHeight
+import app.pokihelp.ui.paneLayoutFor
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,50 +55,37 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TourTeam
-import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.LocalNarrowWindow
-import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.OfflineLine
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelVerticalDivider
-import app.pokihelp.core.designsystem.components.ScrollToTopOn
-import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.TeamMember
-import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
-import app.pokihelp.core.designsystem.rememberOnline
+import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.previewDetailData
-import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.tracker.TrackerStore
 import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.paneLayoutFor
 import java.time.LocalTime
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -261,10 +261,7 @@ private fun LazyListScope.whatChanged(page: HomePage?, data: GameData, credits: 
     }
     page?.season?.let { s ->
         item(key = "season") {
-            Column(h.then(section)) {
-                LinkHeader("My season", "Open Season goals", { onOpen(Routes.SEASONS) })
-                SeasonBlock(s)
-            }
+            SeasonSection(s, { onOpen(Routes.SEASONS) }, h.then(section))
         }
     }
     // The credit stays on the page whenever live data shows; Home is short, so the footer is a short scroll.
