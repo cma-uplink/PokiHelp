@@ -94,6 +94,7 @@ import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.FoeMatchup
 import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.worstMatchups
 import app.pokihelp.core.domain.displayName
@@ -285,8 +286,10 @@ private fun beatenWords(m: FoeMatchup, size: Int): String = when (val n = m.beat
 @Composable
 private fun Members(s: BestSixResultState, data: GameData, act: BestSixResultActions, tops: MutableMap<Int, Int>) {
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
-    s.team.members.sortedBy { it.slotIndex }.forEach { pick ->
-        MemberRow(s, pick, data, megaTypes, act, Modifier.onGloballyPositioned { tops[pick.slotIndex] = it.positionInParent().y.roundToInt() })
+    val members = remember(s.team) { s.team.members.sortedBy { it.slotIndex } }
+    val reasons = remember(s.team, data) { ownReasonFirst(members.map { memberReasons(it, memberFitNote(data, s.team.slots, it.slotIndex)) }) }
+    members.forEachIndexed { i, pick ->
+        MemberRow(s, pick, reasons[i], data, megaTypes, act, Modifier.onGloballyPositioned { tops[pick.slotIndex] = it.positionInParent().y.roundToInt() })
     }
 }
 
@@ -296,14 +299,13 @@ private fun Members(s: BestSixResultState, data: GameData, act: BestSixResultAct
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MemberRow(s: BestSixResultState, pick: MemberPick, data: GameData, megaTypes: Map<String, List<String>>, act: BestSixResultActions, modifier: Modifier) {
+private fun MemberRow(s: BestSixResultState, pick: MemberPick, reasons: List<Reason>, data: GameData, megaTypes: Map<String, List<String>>, act: BestSixResultActions, modifier: Modifier) {
     val slot = s.team.slots.getOrNull(pick.slotIndex) ?: pick.candidate.slot
     val species = battleSpecies(data, slot) ?: return
     val name = displayName(species)
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val anchor = s.anchored && pick.slotIndex == 0 // the engine keeps it in slot 0
-    val reasons = remember(pick, s.team.slots) { memberReasons(pick, memberFitNote(data, s.team.slots, pick.slotIndex)) }
     // Keyed by the member: a swap brings a new one, and its row starts closed.
     var set by rememberSaveable(name) { mutableStateOf(false) }
     var others by rememberSaveable(name) { mutableStateOf(false) }

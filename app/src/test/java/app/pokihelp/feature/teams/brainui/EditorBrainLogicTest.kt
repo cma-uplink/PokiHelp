@@ -221,6 +221,21 @@ class EditorBrainLogicTest {
         assertEquals(emptyList<String>(), rows("garchomp", "meowsticite"))
     }
 
+    @Test fun aPartTheTeamDoesNotNeedIsNotItsStrength() {
+        val speed = PartScore(Part.SPEED_CONTROL, 7.0, 8.0, emptyList())
+        fun best(key: String) = partEnds(TeamScore(90.0, listOf(PartScore(Part.INTIMIDATE, 5.0, 5.0, listOf(Reason(key, "x"))), speed), null, 6))!!.first.part
+        assertEquals(Part.SPEED_CONTROL, best("intimidate:fine"))
+        assertEquals(Part.INTIMIDATE, best("intimidate:ok"))
+    }
+
+    @Test fun aMegaIsNotTalkedOutOfItsStone() {
+        val advice = ItemAdvice(listOf(ItemSuggestion("expertbelt", 9.0, listOf(why)), ItemSuggestion("charizarditex", 8.0, listOf(why))), null)
+        fun rows(species: String, item: String?) = suggestedItemRows(advice, teamOf(TeamSlot(species, item = item)).slots, 0, data).map { it.id }
+        assertEquals(emptyList<String>(), rows("charizard", "charizarditey"))
+        assertEquals(listOf("expertbelt", "charizarditex"), rows("charizard", "lifeorb"))
+        assertEquals(listOf("expertbelt"), rows("garchomp", "charizarditey")) // a stone it cannot use is not protected
+    }
+
     @Test fun stubItemAdviceNeverSuggestsAnItemAnotherSlotHolds() {
         val slots = teamOf(mon("garchomp", "earthquake", item = "sitrusberry"), mon("charizard", "heatwave")).slots
         val advice = StubTeamBrain(BrainContext(data, true, emptyList(), emptyList())).itemsFor(slots, 1)

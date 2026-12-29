@@ -448,6 +448,9 @@ internal fun matchSpoken(data: GameData, m: MatchRecord, change: Int?): String {
     ).joinToString(". ")
 }
 
+/** Before the leads: whose they are, when only theirs were noted. */
+internal fun leadsLabel(m: MatchRecord) = if (m.myLeads.isEmpty()) "They led" else "Leads"
+
 @Composable
 private fun MatchRow(data: GameData, m: MatchRecord, change: Int?, onClick: () -> Unit, onDelete: () -> Unit, onFix: (() -> Unit)?) = Column {
     val t = MaterialTheme.pokiType
@@ -471,9 +474,9 @@ private fun MatchRow(data: GameData, m: MatchRecord, change: Int?, onClick: () -
         }
         if (m.oppPreview.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { m.oppPreview.forEach { Mon(it, 28.dp) } }
         if (m.myLeads.isNotEmpty() || m.oppLeads.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Leads", Modifier.padding(end = 4.dp), style = t.caption, color = c.onSurfaceVariant)
+            Text(leadsLabel(m), Modifier.padding(end = 4.dp), style = t.caption, color = c.onSurfaceVariant)
             m.myLeads.forEach { Mon(it, 20.dp) }
-            if (m.oppLeads.isNotEmpty()) Text("against", Modifier.padding(horizontal = 4.dp), style = t.caption, color = c.onSurfaceVariant)
+            if (m.myLeads.isNotEmpty() && m.oppLeads.isNotEmpty()) Text("against", Modifier.padding(horizontal = 4.dp), style = t.caption, color = c.onSurfaceVariant)
             m.oppLeads.forEach { Mon(it, 20.dp) }
         }
     }

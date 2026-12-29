@@ -142,7 +142,7 @@ internal fun guidedBar(ui: GuidedUi): List<GuidedButton> {
         ui.progress != null -> listOf(GuidedButton(GUIDED_STOP))
         ui.complete -> listOf(GuidedButton(GUIDED_AGAIN), GuidedButton(if (ui.savedId == null) GUIDED_SAVE else GUIDED_OPEN))
         else -> listOf(
-            GuidedButton(GUIDED_AUTO, anchor ?: "All six are chosen".takeIf { ui.full }),
+            GuidedButton(GUIDED_AUTO, anchor ?: ALL_CHOSEN.takeIf { ui.full }),
             GuidedButton(GUIDED_NEXT, anchor ?: "Choose all six first".takeIf { ui.step == GuidedStep.FILL && !ui.full }),
         )
     }
@@ -306,7 +306,11 @@ private fun StepBody(ui: GuidedUi, data: GameData, act: GuidedActions, picksNote
     picksNote()
     val under = c.headline != null || c.foes.isNotEmpty() || c.lines.isNotEmpty() || ui.step == GuidedStep.WEAK
     c.lanes.forEachIndexed { i, lane -> LaneSection(lane, ui, data, act, Modifier.padding(top = if (i > 0 || under) 12.dp else 0.dp)) }
+    if (ui.full && !under && c.lanes.isEmpty()) Text(ALL_CHOSEN, Modifier.padding(vertical = Spacing.sm), style = t.body, color = soft)
 }
+
+/** Six are in: no step has a pick left to offer. */
+private const val ALL_CHOSEN = "All six are chosen"
 
 /** Foes under "Beats N" before "Show all". */
 private const val FOES_SHOWN = 10

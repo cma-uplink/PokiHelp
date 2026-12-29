@@ -9,6 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpecialMovesTest {
+    @Test fun steelRollerNeedsATerrain() {
+        val roller = RealData.data.movesById.getValue("steelroller")
+        fun on(terrain: Terrain) = calcDamage(attacker, defender.copy(types = listOf("Fairy")), roller, Field(doubles = false, terrain = terrain), chart)
+        assertEquals(0, on(Terrain.NONE).max)
+        assertEquals("fails", on(Terrain.NONE).blockedBy)
+        (Terrain.entries - Terrain.NONE).forEach { assertTrue("$it", on(it).max > 0) }
+    }
+
     /** Draco Meteor, Overheat, Leaf Storm, Make It Rain: -2 Sp. Atk after the first use, so the second does half. */
     @Test fun aMoveThatLowersItsUserHitsSofterTheNextTime() {
         val data = RealData.data

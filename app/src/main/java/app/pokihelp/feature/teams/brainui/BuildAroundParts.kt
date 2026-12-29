@@ -128,6 +128,20 @@ internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3)
     return if (note == null) all.take(max) else all.take(max - 1) + note
 }
 
+/**
+ * Six rows that all say "makes the most of Tailwind" say nothing: each member leads with a good reason no row above it shows, when it
+ * has one. Its other reasons follow in their order.
+ */
+internal fun ownReasonFirst(members: List<List<Reason>>): List<List<Reason>> {
+    val shown = HashSet<String>()
+    return members.map { reasons ->
+        val first = reasons.firstOrNull()?.takeIf { it.text !in shown }
+            ?: reasons.firstOrNull { it.text !in shown && it.tone != Tone.BAD && it.tone != Tone.WARN } ?: reasons.firstOrNull()
+        first?.let { shown += it.text }
+        if (first == null) reasons else listOf(first) + (reasons - first)
+    }
+}
+
 /** The Pokémon the team is built around: sprite with its item, name, types and Change, then its set in one line. */
 @Composable
 internal fun AnchorHeader(data: GameData, anchorId: String, slot: TeamSlot?, onChange: (() -> Unit)?) = Column {

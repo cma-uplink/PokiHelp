@@ -502,7 +502,8 @@ fun PokiHelpAppUi(
     // The tab a pushed page belongs to stays lit in the bar.
     var lastTab by rememberSaveable { mutableStateOf<String?>(null) }
     val lit = remember(currentEntry, lastTab) { litTab(route, lastTab, tabRoutes.filter { t -> runCatching { nav.getBackStackEntry(t) }.isSuccess }) }
-    if (route in tabRoutes) SideEffect { lastTab = route }
+    // Only a page that is really there: right after the phone is turned there is none yet, and Home would take the light.
+    if (currentEntry != null && route in tabRoutes) SideEffect { lastTab = route }
     val aroundArg = if (route == Routes.BEST_SIX) currentEntry?.arguments?.getString("around") else null
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
     SideEffect { if (step != null) onFirstRunKnown() }

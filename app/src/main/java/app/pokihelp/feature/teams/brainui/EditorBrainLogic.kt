@@ -123,7 +123,8 @@ fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): Li
 internal fun partEnds(score: TeamScore): Pair<PartScore, PartScore>? {
     val parts = score.parts.filter { it.max > 0 }
     if (score.filled == 0 || parts.isEmpty()) return null
-    val big = parts.filter { it.max >= BIG_PART }.ifEmpty { parts }
+    // Full points because the team needs none are no strength: "Strongest: Intimidate" on a team without one reads wrong.
+    val big = parts.filter { p -> p.max >= BIG_PART && p.reasons.none { it.key == "intimidate:fine" } }.ifEmpty { parts }
     return big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max })) to parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
 }
 
@@ -356,11 +357,16 @@ fun megaStoneUsers(data: GameData): Map<String, Set<String>> =
 fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, data: GameData, stones: Map<String, Set<String>> = megaStoneUsers(data)): List<ItemRow> {
     val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
     val species = slots.getOrNull(index)?.speciesId
+    if (holdsOwnStone(slots, index, stones)) return emptyList() // the Mega keeps its stone: nothing fits it better
     return advice.suggested.asSequence()
         .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
         .filter { s -> stones[s.itemId]?.let { species in it } ?: true }
         .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons, it.usage) }.toList()
 }
+
+/** The Pokémon in [index] holds the Mega Stone made for it. */
+fun holdsOwnStone(slots: List<TeamSlot>, index: Int, stones: Map<String, Set<String>>): Boolean =
+    slots.getOrNull(index)?.let { s -> s.item?.let(stones::get)?.contains(s.speciesId) } == true
 
 /** "Choice Scarf would fit better, but Garchomp holds it (Item Clause)." */
 fun betterButTakenText(advice: ItemAdvice, slots: List<TeamSlot>, data: GameData): String? {

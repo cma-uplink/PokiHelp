@@ -18,6 +18,12 @@ class MatchRowTextTest {
         assertEquals("Old rain", matchTeamName(m(null, "Old rain"))) // the name it had stays
     }
 
+    @Test fun onlyTheirLeadsSayWhoseTheyAre() {
+        assertEquals("They led", leadsLabel(m("t", "Rain").copy(oppLeads = listOf("garchomp"))))
+        assertEquals("Leads", leadsLabel(m("t", "Rain").copy(myLeads = listOf("pelipper"), oppLeads = listOf("garchomp"))))
+        assertEquals("Leads", leadsLabel(m("t", "Rain").copy(myLeads = listOf("pelipper"))))
+    }
+
     @Test fun theRowIsOneSentence() {
         val full = m("t", "Rain").copy(rating = 1612, oppPreview = listOf("garchomp", "kingambit"), myLeads = listOf("pelipper"), oppLeads = listOf("garchomp"))
         assertEquals("Win. Rain. rating 1612, +14. against Garchomp, Kingambit. you led Pelipper. they led Garchomp", matchSpoken(RealData.data, full, 14))
