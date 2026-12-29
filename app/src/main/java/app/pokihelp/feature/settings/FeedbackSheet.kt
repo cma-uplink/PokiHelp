@@ -31,9 +31,14 @@ import app.pokihelp.core.designsystem.components.SheetLinkRow
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Text
+import app.pokihelp.core.designsystem.pokiType
 
 /** The feedback sheet's title, and the Settings and what's-new rows that open it. */
 const val SEND_FEEDBACK = "Send feedback"
+
+/** Where it goes, and what goes with it. */
+internal const val FEEDBACK_CAPTION = "Opens a public GitHub issue. You send it there, with a GitHub account. Problem adds your Android version and phone model."
 
 /** Each choice's icon and short line under its label. */
 private fun FeedbackKind.detail() = when (this) {
@@ -65,6 +70,7 @@ fun FeedbackSheet(versionName: String, openIssue: (String) -> Unit, crashLog: St
             }) { FeedbackIcon(kind) }
             if (kind == FeedbackKind.PROBLEM && crashLog != null) SwitchSettingRow("Add the last crash log", "Only to a problem", withLog) { withLog = it }
         }
+        Text(FEEDBACK_CAPTION, Modifier.padding(top = 12.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -12,13 +12,12 @@ class SettingsEverythingPlacedTest {
     private val src = screen + File(dir + "SettingsRows.kt").readText()
     @Test fun everyRowAndTextStaysOnTheScreen() {
         for (s in listOf(
-            "Appearance", "Theme", "Default format", "Doubles", "Singles", "Reduce motion", "Off: animations on. On: no bobbing, count-up or slides",
-            "Haptics", "Short taps when you press, switch or pick", "Sounds", "8-bit blips. Follows silent mode", "Mascot", "MASCOT_ROW_SUBTITLE",
-            "Offline pictures", "\"Download\"", "status.text", "Pro mode", "Denser screens with more numbers. Text and buttons keep their size.",
+            "Appearance", "Theme", "Default format", "Doubles", "Singles", "Reduce motion", "No bobbing, count-up or slides",
+            "Haptics", "Short taps when you press, switch or pick", "Sounds", "8-bit blips. Follows silent mode", "Mascot",
+            "Offline pictures", "\"Download\"", "status.text", "Pro mode", "Denser screens, more numbers", "text and buttons keep their size",
             "Data version", "Check data", "Checking…", "Check for data update", "\"Load\"",
             "About", " by 14bit", "aboutLine(", "Updates are only available in release builds", "Check app", "Check for app update",
             "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "Try again", "Send feedback or a bug", "SHOW_TOUR_AGAIN",
-            "Opens a GitHub issue in your browser. A problem report adds the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
             "FeedbackSheet(", "LAST_CRASH_TITLE", "dataVersionText(", "Terms", "Plain-language terms of use", "Privacy", "What the app sends, and to whom", "CREDITS_TITLE",
             "Alerts", "Backup", "Save or restore your teams", "DATA_STATUS_TITLE", "DONT_SUGGEST",
             "Your saved calcs can't be read, so calcs can't be saved.", "Your settings can't be read, so changes can't be saved.", "StartFreshButton(",
@@ -31,6 +30,13 @@ class SettingsEverythingPlacedTest {
     @Test fun theDataVersionReadsAsADate() {
         assertEquals("Reg M-D · built 13 Dec", dataVersionText(202612132, "Reg M-D"))
         assertEquals("7 · Reg M-D", dataVersionText(7, "Reg M-D"))
+    }
+
+    /** Z6: at most five short lines. What a report opens and sends stands beside its button instead. */
+    @Test fun theHelpIsShortAndTheReportSaysWhereItGoes() {
+        assertTrue(SETTINGS_HELP.lines.size <= 5 && SETTINGS_HELP.lines.all { it.length <= 100 })
+        for (s in listOf("public GitHub issue", "You send it there", "GitHub account", "Android version and phone model")) assertTrue(s, s in FEEDBACK_CAPTION)
+        for (s in listOf("Kept on this phone", "public GitHub issue", "You send it there")) assertTrue(s, s in LAST_CRASH_CAPTION)
     }
 
     @Test fun oldPiecesAreGone() {

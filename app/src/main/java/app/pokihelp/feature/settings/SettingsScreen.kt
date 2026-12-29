@@ -43,7 +43,6 @@ import app.pokihelp.core.notify.Notifier
 import app.pokihelp.core.notify.NotifyKind
 import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
 import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.ui.LocalAppContainer
@@ -396,8 +395,7 @@ private const val COULD_NOT_CHECK = "Could not check"
 
 /** The caption while nothing is wrong: the version, with how the last check ended before it. */
 internal fun dataCheckText(state: DataCheckState, dataText: String): String = when (state) {
-    DataCheckState.UpToDate -> "Up to date · $dataText"
-    DataCheckState.Updated -> "Updated · $dataText"
+    DataCheckState.UpToDate, DataCheckState.Updated -> "Up to date · $dataText"
     else -> dataText
 }
 
@@ -430,16 +428,9 @@ private fun LegalLine() = Column(Modifier.fillMaxWidth().padding(top = 12.dp, bo
 
 internal const val SETTINGS_TITLE = "Settings"
 
-/** In the Settings help: the job is best effort (the system may delay it); it never fetches sets. */
-internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data."
-
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
-internal const val MASCOT_ROW_SUBTITLE = "Quiet: still, tips on tap"
-
-/** Which wins, this or the top bar's pill: the help says so. */
-internal const val DEFAULT_FORMAT_SUBTITLE = "The format the app opens in"
 internal const val PRO_MODE_SUBTITLE = "Denser screens, more numbers"
 internal const val REDUCE_MOTION_SUBTITLE = "No bobbing, count-up or slides"
 /** The one GitHub row; the sheet's title is [SEND_FEEDBACK]. */
@@ -456,22 +447,15 @@ private fun versionDay(version: Long): String? {
 internal fun dataVersionText(version: Long, regulation: String): String =
     versionDay(version)?.let { "$regulation · built $it" } ?: "$version · $regulation"
 
-/** What the rows' one-line captions leave out, behind the top bar's "?". */
+/** What the rows leave out, in five short lines (Z6). The alert job is best effort: the system may delay it. */
 internal val SETTINGS_HELP = HelpTopic(
     SETTINGS_TITLE,
     listOf(
-        "Pro mode: Denser screens with more numbers. Text and buttons keep their size.",
-        "Default format: $DEFAULT_FORMAT_SUBTITLE. Change any time from the pill at the top.",
-        "Mascot: $MASCOT_ROW_SUBTITLE.",
-        "Reduce motion: Off: animations on. On: no bobbing, count-up or slides",
-        "$FEEDBACK_ROW_TITLE: Opens a GitHub issue in your browser. A problem report adds the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
-        "Alerts: When a new ${AppIdentity.APP_NAME} is out. Tap to update. Watchlist: Big rank moves of your favourites and team Pokémon, plus a Monday summary. " +
-            "Team alerts: When a saved team gets a new top threat it has no answer to.",
-        ALERTS_NOTE,
-        "$DONT_SUGGEST: The Pokémon, moves and items the app leaves out of its suggestions, for one team or every team. Scores don't change.",
-        "Backup: One file with your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites, Don't suggest list and settings. " +
-            "Restore only adds: what you saved on this phone stays.",
-        "$SHOW_TOUR_AGAIN: $SHOW_TOUR_AGAIN_SUBTITLE",
+        "Pro mode: text and buttons keep their size.",
+        "Default format: the one the app opens in. The pill at the top changes it any time.",
+        "Mascot, Quiet: stands still, tips on tap.",
+        "$DONT_SUGGEST: scores don't change.",
+        "Alerts: checked about every 12 hours, with little data. Watchlist: your favorites and team Pokémon.",
     ),
 )
 

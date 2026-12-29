@@ -40,7 +40,7 @@ class OfflineStatusTest {
     @Test fun dataCheckEndsInWords() {
         assertEquals("Reg M-D · built 13 Dec", dataCheckText(DataCheckState.Idle, "Reg M-D · built 13 Dec"))
         assertEquals("Up to date · Reg M-D", dataCheckText(DataCheckState.UpToDate, "Reg M-D"))
-        assertEquals("Updated · Reg M-D", dataCheckText(DataCheckState.Updated, "Reg M-D"))
+        assertEquals("Up to date · Reg M-D", dataCheckText(DataCheckState.Updated, "Reg M-D"))
     }
 
     @Test fun newDataIsNamedByItsDay() {

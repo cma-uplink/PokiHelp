@@ -15,8 +15,7 @@ class SettingsAlertsPlacedTest {
         for (s in listOf(
             "Alerts(\"Alerts\"", "\"New version\"", "When a new \${AppIdentity.APP_NAME} is out", "\"New regulation\"", "When a new regulation starts",
             "\"Watchlist\"", "Big rank moves, plus a Monday summary", "\"Team alerts\"", "A new top threat a team can't answer",
-            // The whole sentences are in the help.
-            "Big rank moves of your favourites and team Pokémon, plus a Monday summary", "When a saved team gets a new top threat it has no answer to", "ALERTS_NOTE",
+            "Watchlist: your favorites and team Pokémon.",
         )) assertTrue(s, s in screen)
     }
 
@@ -41,7 +40,7 @@ class SettingsAlertsPlacedTest {
     }
 
     @Test fun theNoteIsAccurateAndAlertSwitchesLiveInTheirOwnBackupExcludedFile() {
-        assertTrue("Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data." in screen)
+        assertTrue("Alerts: checked about every 12 hours, with little data." in screen)
         assertFalse("fetch only" in screen)
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue("@xml/data_extraction_rules" in manifest && "@xml/backup_rules" in manifest)

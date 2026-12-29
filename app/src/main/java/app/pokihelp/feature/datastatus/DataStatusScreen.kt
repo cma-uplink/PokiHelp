@@ -203,8 +203,7 @@ private fun FileCheckRow(state: DataCheckState, checked: String, onCheck: () -> 
     when (state) {
         DataCheckState.Idle -> ActionSettingRow(title, checked, button)
         DataCheckState.Checking -> ActionSettingRow(title, "Checking…", button.copy(spokenText = "Checking…", busy = true))
-        DataCheckState.UpToDate -> ActionSettingRow(title, "Up to date", button, RowMark.Good)
-        DataCheckState.Updated -> ActionSettingRow(title, "Updated", button, RowMark.Good)
+        DataCheckState.UpToDate, DataCheckState.Updated -> ActionSettingRow(title, "Up to date", button, RowMark.Good)
         DataCheckState.Failed -> ActionSettingRow(title, "Could not check", SettingButton("Try again", onCheck, "Check for new data files again"), RowMark.Look)
     }
 }
