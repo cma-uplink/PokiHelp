@@ -1,6 +1,7 @@
 package app.pokihelp.core.crash
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,8 +57,8 @@ fun updateDialogMayOpen(crash: CrashNoticeState): Boolean = crash == CrashNotice
 fun crashReportUrl(log: String): String = crashIssueUrl(ISSUES_URL, log)
 
 /**
- * After a crash, once on the next launch: "<app> closed unexpectedly" with Report bug (the GitHub issue flow, the log filled
- * in) and Not now. Shows once per crash log: it counts as seen as soon as it opens, so a second crash at start can't loop it.
+ * After a crash, once on the next launch: "<app> closed unexpectedly" with Report bug (first what the log holds,
+ * then the GitHub issue flow, the log filled in) and Not now. Shows once per crash log: it counts as seen as soon as it opens, so a second crash at start can't loop it.
  * Reads one small file off the main thread; nothing in previews and screenshot tests. [onState] follows the pop-up, so the
  * caller can hold the update dialog back while it is checked or open ([updateDialogMayOpen]).
  */
@@ -69,6 +70,7 @@ fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> 
     // The file name, so a rotation keeps the pop-up open (the log was already marked seen) and reads it again.
     var shown by rememberSaveable { mutableStateOf<String?>(null) }
     var log by remember { mutableStateOf<CrashLog?>(null) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(store) {
         log = withContext(Dispatchers.IO) {
             val keep = shown
@@ -81,9 +83,38 @@ fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> 
     LaunchedEffect(l.name) { onState(CrashNoticeState.SHOWING) }
     fun close() { log = null; shown = null; onState(CrashNoticeState.DONE) }
     PixelDialog(onDismissRequest = ::close) {
-        CrashNoticeBody(onReport = { openIssue(crashReportUrl(l.text)); close() }, onLater = ::close)
+        if (reporting) CrashReportStep(onOpen = { openIssue(crashReportUrl(l.text)); close() }, onLater = ::close)
+        else CrashNoticeBody(onReport = { reporting = true }, onLater = ::close)
     }
 }
+
+/** What the crash log holds and what happens to it. */
+internal const val CRASH_REPORT_WHAT = "A crash log was saved on this phone: the time, app and Android versions, phone model and where the app stopped. Nothing was sent."
+internal const val CRASH_REPORT_HOW = "Report bug opens a GitHub issue with the log filled in. You read it and send it yourself. Needs a GitHub account."
+
+/**
+ * Before anything leaves the app: what the log holds and who sends it. It stands in for page S6: once that page exists,
+ * [CrashNoticeBody]'s onReport opens it instead and this step goes.
+ */
+@Composable
+fun CrashReportStep(onOpen: () -> Unit, onLater: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    // One block, so the buttons get the same room above them as in the first step; the pop-up itself scrolls when it is too tall.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Report bug", Modifier.semantics { heading() }, style = t.title)
+        Text(CRASH_REPORT_WHAT, style = t.body)
+        Text(CRASH_REPORT_HOW, style = t.body)
+    }
+    TwoButtons("Not now", onLater, "Report bug", onOpen)
+}
+
+@Composable
+private fun TwoButtons(later: String, onLater: () -> Unit, gold: String, onGold: () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val m = Modifier.weight(1f).fillMaxHeight()
+        PixelButton(later, onLater, m, style = PixelButtonStyle.Secondary)
+        PixelButton(gold, onGold, m, spokenText = "Report bug on GitHub")
+    }
 
 /** The pop-up's content, without the window (previews and screenshot tests draw it inline). */
 @Composable
@@ -93,9 +124,5 @@ fun CrashNoticeBody(onReport: () -> Unit, onLater: () -> Unit) {
         // A sentence: it wraps at word breaks at 360 dp and 1.3×.
         Text(CRASH_NOTICE_TITLE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val m = Modifier.weight(1f).fillMaxHeight()
-        PixelButton("Not now", onLater, m, style = PixelButtonStyle.Secondary)
-        PixelButton("Report bug", onReport, m, spokenText = "Report bug on GitHub")
-    }
+    TwoButtons("Not now", onLater, "Report bug", onReport)
 }

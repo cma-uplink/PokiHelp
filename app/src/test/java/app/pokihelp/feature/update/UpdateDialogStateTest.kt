@@ -18,17 +18,17 @@ class UpdateDialogStateTest {
     }
 
     @Test fun downloadingShowsPercentAndProgressLine() {
-        val s = updateDialogState(UpdateRun.Downloading(12_400_000, 18_500_000, 768_000), canInstall = true)
-        assertEquals(UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB · 8s left"), s)
+        val s = updateDialogState(UpdateRun.Downloading(12_400_000, 18_500_000), canInstall = true)
+        assertEquals(UpdateDialogState.Downloading(67, "67%", "12.4 of 18.5 MB"), s)
     }
 
     @Test fun downloadingWithUnknownSizeHasNoPercent() {
-        val s = updateDialogState(UpdateRun.Downloading(3_200_000, -1, 0), canInstall = false)
+        val s = updateDialogState(UpdateRun.Downloading(3_200_000, -1), canInstall = false)
         assertEquals(UpdateDialogState.Downloading(null, "Downloading…", "3.2 MB"), s)
     }
 
     @Test fun downloadingStartsAtZero() {
-        val s = updateDialogState(UpdateRun.Downloading(0, 18_500_000, 0), canInstall = true)
+        val s = updateDialogState(UpdateRun.Downloading(0, 18_500_000), canInstall = true)
         assertEquals(UpdateDialogState.Downloading(0, "0%", "0.0 of 18.5 MB"), s)
     }
 
