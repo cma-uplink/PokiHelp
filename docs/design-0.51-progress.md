@@ -538,31 +538,61 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| M1 | M1-usage | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | needs logic | Live "Battle data" has ranks only: no percent, no point change. Rank moves compare 7 days, not last month. Build as M1c. | no |
-| M1 | M1-usage-font-1.3 | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | needs logic | As M1. | no |
-| M1 | M1-usage-tablet | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1; opening a Pokémon beside the list exists. | no |
-| M1a | M1a-usage-search | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | change | Search is an always open field today; design opens it from an icon. App also keeps typo matches. | no |
-| M1b | M1b-usage-smogon | feature/meta/MetaScreen.kt | restyle | Same line and Retry exist; this is the only list with percentages. Result note after Retry not drawn. | no |
-| M1c | M1c-usage-ranks-only | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | change | This is the normal live state in the app, not an exception; reason is in the "?" sheet. | no |
-| M1d | M1d-usage-offline | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | new | Saved list shows without any offline line today; saved date and connection state exist. | no |
-| M1d2 | M1d2-usage-offline-empty | feature/meta/MetaScreen.kt | change | Exists with mascot and longer text; tabs row stays, header row hidden. | no |
-| M1e | M1e-usage-loading | feature/meta/MetaScreen.kt | change | Skeleton of 6 rows exists for the whole page; design keeps the header usable, 10 rows. | no |
-| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Same bands. D fold after three rows new; gold "Share tiers" becomes an icon; live moves compare 7 days. | no |
-| M2a | M2a-tiers-names | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Names switch exists; app five per row on one shrinking line, design three with two lines. | no |
-| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | Live movers have places, not percent or points (7 days); percent only from Smogon. App's New section and trend lines not drawn. | no |
-| M3a | M3a-movers-too-early | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | change | App shows Smogon's monthly movers instead, or "No monthly numbers"; live movers need 7 days, not two updates. | no |
-| M3b | M3b-movers-none | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | restyle | Same sentence exists; app's limit is 0.5 points (Smogon) or 2 places (live), not one point. | no |
-| M4 | M4-teams | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | Same grouping without player names; row tap opens the menu today, design opens M5 on that team (route needs a team). | no |
-| M4a | M4a-teams-filters | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | Has and Excludes exist as chips; sprite rows, count line and Clear in the header new. | no |
-| M4b | M4b-teams-none | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | restyle | State and "Clear filters" exist; second line new. | no |
-| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | Same three actions; copy goes to folder "Tournament teams", message with Open exists. | no |
-| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | Cards with show or hide sets become one open team; app shows a guessed nature and Stat Points note, design neither. | no |
-| M5a | M5a-tournament-text | feature/meta/TournamentScreen.kt | restyle | Sheet exists; button wording "Copy text". | no |
-| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | App lists top 12 plus risers, sorts by rise first, row opens fixes; "New on list" badge not drawn. Live change is places. | no |
-| M6a | M6a-watchlist-none | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Exists with mascot; design one line, "Also watch" stays. | no |
-| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | Gain, cost and "Add a move" fixes missing, Undo missing; app groups fixes by attack type. "Find counters" not drawn. | no |
-| M6c | M6c-watchlist-no-team | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | restyle | Exists with mascot; app also has an empty-team state, not drawn. | no |
-| M7 | M7-about-data | feature/meta/MetaSourceHeader.kt | change | Sheet, source link and check exist; Usage and Change wording is wrong for live ranks (no shares, 7 days). | no |
+| M1 | M1-usage | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | Live rows show the rank and the places moved, no percent or points: the live data has none. | yes |
+| M1 | M1-usage-font-1.3 | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | As M1. The format pill is shorter and the tabs are taller (app shell). | yes |
+| M1 | M1-usage-tablet | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1. List pane 420 dp instead of 480, open row marked by an ink bar and a notch, top bar over both panes (shared shell). The page beside opens with its short header (batch 3). | yes |
+| M1a | M1a-usage-search | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | As M1: no percent on live rows. | yes |
+| M1b | M1b-usage-smogon | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | restyle | At 320 dp a long name takes a second line, or its types go under it. | yes |
+| M1c | M1c-usage-ranks-only | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | "Percentages are not available" shows only while there is no 7-day history; after that the arrows show. | yes |
+| M1d | M1d-usage-offline | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | new | As M1: no percent on live rows. | yes |
+| M1d2 | M1d2-usage-offline-empty | feature/meta/MetaScreen.kt | change | Mascot a little smaller (shared empty state). | yes |
+| M1e | M1e-usage-loading | feature/meta/MetaScreen.kt | change | | yes |
+| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Arrows compare 7 days for live ranks. Sprites stand 8 dp apart, 7 on the board, so each is a 48 dp touch target. | yes |
+| M2a | M2a-tiers-names | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | | yes |
+| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | New and Trend lines stay, folded, above the source line. The source line names the real source (Smogon); live ranks say "Compared with the ladder on <date>" and show places. | yes |
+| M3a | M3a-movers-too-early | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | change | Shows only when live ranks have no 7-day history and there are no two monthly files. | yes |
+| M3b | M3b-movers-none | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | restyle | The source line names the real source (Smogon). | yes |
+| M4 | M4-teams | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
+| M4a | M4a-teams-filters | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
+| M4b | M4b-teams-none | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | restyle | Mascot a little smaller (shared empty state). | yes |
+| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | | yes |
+| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | The top bar is 4 dp taller (shared). No bottom bar on this page (app shell). | yes |
+| M5a | M5a-tournament-text | feature/meta/TournamentScreen.kt | restyle | Text uses the phone's own monospace font. Guessed Stat Points and natures are left out. | yes |
+| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Contents follow the app: top 12 and risers. "New on list" badge stays. Live change is in places. | yes |
+| M6a | M6a-watchlist-none | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Mascot a little smaller (shared empty state). | yes |
+| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | "Find counters" stays under the options. One line below it says whether the longer search still runs; a change it finds joins the list, by gain, when "Show" is tapped. | yes |
+| M6c | M6c-watchlist-no-team | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | restyle | Mascot a little smaller (shared empty state). | yes |
+| M7 | M7-about-data | feature/meta/MetaSourceHeader.kt | change | Usage says "Percentages are not available" and Change says "Places since <date>" for live ranks. "More about these numbers" keeps the longer notes behind an arrow. | yes |
+
+### Batch 9: differences and notes
+
+Differences on several boards
+- Live "Battle data" shows ranks and places only, never a percentage. Percentages show only where the list is labelled Smogon.
+- Movers compares 7 days for live ranks (from 2 places) and last month for Smogon (from 0.5 points). The line at the top of the tab says which.
+- The amber notice about an older regulation stays above Smogon's months.
+- The search icon in the top bar belongs to the app shell; the Meta boards draw none.
+
+Controls and pictures left out or changed
+- The watchlist row opens the team's Threats tab; it cannot scroll to that Pokémon there.
+
+Features no board shows, and where they are
+- New Pokémon and trend lines: folded at the end of Movers. The Smogon usage list also shows each trend line where the row has room: phones from about 411 dp wide at the normal text size, and one-pane tablets. Not at 360 dp and not beside an open page, where the boards draw none.
+- "New on list" badge: on the watchlist row. "Also watch": under the list.
+- "Find counters": last row of the Fix sheet.
+- Empty team: its own state on the Watchlist tab.
+- Long notes, credits and the Data status link: in the "?" sheet behind "More about these numbers".
+
+New logic
+- Fix options show what goes, what comes, the score gained and what the team gives up (WatchFixes.kt). Only changes that raise the score and pass the rules of Improve team are offered.
+- Undo puts back only the slot the fix changed, on the newest copy of the team. When that slot changed since, it says so and changes nothing.
+- Back closes the Usage search first.
+- A tournament page opens on the team that was tapped (tournament/{id}?team=n).
+
+Movers and "Also watch" rows are 48 dp high instead of 36 and 40: rows right under each other cannot reach a 48 dp touch height otherwise, and the rule for 48 dp targets wins.
+
+Not checked
+- On a phone or emulator, and with a real lost connection.
+- The Showdown text sheet (M5a) in landscape. The other screens were looked at in light at 320 dp with font 1.3 and at 800 x 360.
 
 ## 10. Tools (29)
 

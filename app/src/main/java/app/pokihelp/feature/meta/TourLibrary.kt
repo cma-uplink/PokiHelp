@@ -10,16 +10,16 @@ import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.megaTeamForm
 
-/** Wisp idea 12: the Teams tab lists every tournament team as one row; a tap offers these two. */
+/** What a tournament team's menu offers. */
 const val COPY_TO_MY_TEAMS = "Copy to my teams"
 const val PLAN_AGAINST = "Plan against this team"
 /** UI wave B34: short words that never cut ("With…" read "With…" at large text); the chip's ▾ says it opens a list. */
 const val WITH_CHIP = "Has"
 const val WITHOUT_CHIP = "Excludes"
-const val NO_TEAMS_MATCH = "No teams match these filters."
+const val NO_TEAMS_MATCH = "No teams match"
 const val CLEAR_FILTERS = "Clear filters"
 /** The Teams tab's line in "About this data" (help behind the "?"). */
-const val LIBRARY_HELP = "Tap a team to copy it to My teams or to plan your 4 against it. Has and Excludes filter by Pokémon; a Mega counts as its base Pokémon."
+const val LIBRARY_HELP = "Tap a team to see its sets. Its menu copies it to My teams or plans your 4 against it. Has and Excludes filter by Pokémon; a Mega counts as its base Pokémon."
 
 /** One team of the library and its place in [Tournament.teams] (placings can tie, so the planner finds it by place, not placing). */
 data class LibraryTeam(val tournament: Tournament, val team: TourTeam, val index: Int)
@@ -32,13 +32,14 @@ fun libraryTeams(events: List<Tournament>, data: GameData): List<LibraryTeam> = 
 /** How many teams of [events] the library leaves out, for [hiddenTeamsNote]. */
 fun hiddenLibraryTeams(events: List<Tournament>, library: List<LibraryTeam>): Int = events.sumOf { it.teams.size } - library.size
 
+/** "Winter Cup 12, 1st": the title of a team's actions. */
+fun libraryMenuTitle(t: LibraryTeam): String = "${t.tournament.name}, ${ordinal(t.team.placing)}"
+
 /** "1st · <Event>". */
 fun libraryTitle(t: LibraryTeam): String = "${ordinal(t.team.placing)} · ${t.tournament.name}"
 
-/** UI wave A8: a row under its event's header, "1st · 5–1" ("6–0–1" with ties); the header names the event and its date. */
-fun libraryRowTitle(t: LibraryTeam): String = "${ordinal(t.team.placing)} · ${recordLine(t.team)}"
-
-private fun recordLine(team: TourTeam): String = "${team.wins}–${team.losses}" + if (team.ties > 0) "–${team.ties}" else ""
+/** "11–1", or "6–0–1" with ties: a team's result, under its place. */
+fun recordLine(team: TourTeam): String = "${team.wins}–${team.losses}" + if (team.ties > 0) "–${team.ties}" else ""
 
 /** One event of the library and its shown teams, in the list's order. */
 data class LibraryGroup(val tournament: Tournament, val teams: List<LibraryTeam>)
@@ -49,12 +50,6 @@ fun libraryGroups(teams: List<LibraryTeam>): List<LibraryGroup> =
 
 /** An event header's second line: "14 Dec · 101 players". */
 fun eventLine(t: Tournament): String = "${shortDate(t.date)} · ${t.players} players"
-
-/** "5–1 · 14 Dec" ("6–0–1" with ties). */
-fun libraryLine(t: LibraryTeam): String {
-    val team = t.team
-    return "${recordLine(team)} · ${shortDate(t.tournament.date)}"
-}
 
 /** "2026-12-14" -> "14 Dec": the year is in the header's update line. Anything [dateText] can't read stays as it is. */
 fun shortDate(date: String): String {
@@ -89,13 +84,16 @@ fun filterLibrary(teams: List<LibraryTeam>, filter: TourFilter, data: GameData):
     return teams.filter { t -> teamKeys(t.team, data).let { k -> filter.with.all { it in k } && filter.without.none { it in k } } }
 }
 
-/** One chip of a set filter: "Has Sneasler" or "Excludes Garchomp" (with its mini sprite); a tap takes [id] off. */
-data class LibraryChip(val id: String, val label: String, val with: Boolean)
+/** "Has 2" for a filter that holds Pokémon, else its word alone. */
+fun filterLabel(word: String, chosen: Int): String = if (chosen == 0) word else "$word $chosen"
 
-fun filterChips(filter: TourFilter, data: GameData): List<LibraryChip> {
-    fun name(id: String) = data.speciesById[id]?.let(::displayName) ?: id
-    return filter.with.map { LibraryChip(it, "$WITH_CHIP ${name(it)}", true) } + filter.without.map { LibraryChip(it, "$WITHOUT_CHIP ${name(it)}", false) }
-}
+/** "Four Pokémon are chosen": why nothing matches; past nine in figures. */
+fun chosenText(n: Int): String = "${COUNT_WORDS.getOrNull(n) ?: "$n"} Pokémon ${if (n == 1) "is" else "are"} chosen"
+
+private val COUNT_WORDS = listOf("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
+
+/** "4 teams". */
+fun teamsText(n: Int): String = "$n ${if (n == 1) "team" else "teams"}"
 
 /** The picker's list: the library's Pokémon (as [filterKey]s), on the most teams first, then by name. */
 fun libraryChoices(teams: List<LibraryTeam>, data: GameData): List<Species> {

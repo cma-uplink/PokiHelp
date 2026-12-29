@@ -35,7 +35,7 @@ class WatchlistScreenshotTest(look: Look) : ScreenshotTest(look) {
         format = flowOf(BattleFormat.DOUBLES),
         teams = MutableStateFlow(TeamsState(listOf(Team("a", "Rain Balance", BrainFixtures.meta[1].slots)))),
         pending = flowOf(emptyMap()),
-        brains = flowOf(BrainFixtures.usageBrain()),
+        brains = { flowOf(BrainFixtures.usageBrain()) },
         check = { UpdateResult.UP_TO_DATE },
         save = { false },
         applyEdit = {},
@@ -51,7 +51,7 @@ class WatchlistScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun watchlist() {
         show {
             val s by vm.state.collectAsStateWithLifecycle()
-            s?.let { WatchlistTab(vm, it, RealData.data, rememberLazyListState(), checking = false, writing = false, {}, {}, { _, _ -> }) }
+            s?.let { WatchlistTab(vm, it, RealData.data, rememberLazyListState(), checking = false, writing = false, {}, {}, {}, { _, _ -> }) }
         }
         compose.waitUntil(WAIT_MS) { vm.watch.value is WatchUi.Ready }
         snapNow("meta_watchlist")

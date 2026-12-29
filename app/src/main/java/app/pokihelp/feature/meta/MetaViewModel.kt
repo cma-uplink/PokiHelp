@@ -18,13 +18,12 @@ import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
-import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
 import app.pokihelp.feature.teams.newTeamName
-import app.pokihelp.feature.teams.weakness.applyFix
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,14 +95,21 @@ data class FallbackRetry(val doubles: Boolean = true, val running: Boolean = fal
     val note: String? get() = result ?: gate?.let(::liveRetryNote)
 }
 
-/** The open Fixes sheet: [groups] null while the brain works. */
-data class FixesUi(val row: WatchRow, val teamId: String, val groups: List<FixGroup>?)
+/**
+ * The open Fix sheet: [options] null while the first ones are worked out; [searching] while the best single change is still looked for.
+ * [ended]: that longer search is over. [late] is that change when it came while options were on screen: it waits for a tap, so no row moves under a finger.
+ */
+data class FixesUi(val row: WatchRow, val teamId: String, val options: List<FixOption>?, val searching: Boolean = false, val late: FixOption? = null, val ended: Boolean = false)
 
-/** A snackbar line; [openTeamId] adds an "Open" action. */
-/** [kind] carries the outcome for the result blip; null leaves it to the wording (PixelSnackbarHost). */
-data class MetaMessage(val text: String, val openTeamId: String? = null, val kind: ResultKind? = null)
+/**
+ * A snackbar line. [openTeamId] adds an "Open" action, [undo] an "Undo" that puts the changed slot back. [kind] carries the outcome for the
+ * result blip; null leaves it to the wording (PixelSnackbarHost).
+ */
+data class MetaMessage(val text: String, val openTeamId: String? = null, val kind: ResultKind? = null, val undo: FixUndo? = null)
 
-const val COPIED_MESSAGE = "Copied to My teams"
+const val FIX_STALE = "That fix no longer fits the team."
+const val UNDO_STALE = "The team changed since, so this can no longer be undone."
+const val COPIED_MESSAGE = "Copied"
 const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't have yet, so it can't be copied."
 
 /** How long a cold start may show the skeleton before "no data" counts as a real failure (the bundled files load in well under it). */
@@ -210,7 +216,8 @@ class MetaViewModel(
     format: Flow<BattleFormat>,
     teams: Flow<TeamsState>,
     pending: Flow<Map<String, Team>>,
-    private val brains: Flow<TeamBrain>,
+    /** BrainHub.brains for a team id: the team's own "Don't suggest" entries hold in its fixes. */
+    private val brains: (teamId: String) -> Flow<TeamBrain>,
     private val check: suspend (force: Boolean) -> UpdateResult,
     private val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
     private val applyEdit: (Team) -> Unit,
@@ -343,42 +350,62 @@ class MetaViewModel(
     /** True while a copy or a new team is being saved: the buttons are disabled meanwhile. */
     val writing: StateFlow<Boolean> = writer.writing
 
-    /** One-tap copy of a tournament team into My teams ("Copied to My teams", Open). */
+    /** One-tap copy of a tournament team into My teams ("Copied", Open). */
     fun onCopy(t: Tournament, team: TourTeam) = writer.copy(t, team)
 
     private val _fixes = MutableStateFlow<FixesUi?>(null)
     val fixes: StateFlow<FixesUi?> = _fixes.asStateFlow()
 
+    /**
+     * Opens the Fix sheet for [row]: the options against the types that hurt first, then the one change that beats the foe outright,
+     * whose search takes longer ([bestFix]). With options already on screen it waits as [FixesUi.late] until [onShowLate].
+     */
     fun onFixes(row: WatchRow, team: Team) {
-        _fixes.value = FixesUi(row, team.id, null)
-        viewModelScope.launch {
-            val groups = try {
-                val brain = brains.first()
-                withContext(work) { watchFixes(brain, data, team.slots, row.candidate.threat) { ensureActive() } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList() // a brain failure shows the counter finder only
-            }
-            _fixes.value = _fixes.value?.takeIf { it.row == row && it.teamId == team.id }?.copy(groups = groups) ?: return@launch
+        fixJob?.cancel()
+        _fixes.value = FixesUi(row, team.id, null, searching = true)
+        fixJob = viewModelScope.launch {
+            fun show(options: List<FixOption>, searching: Boolean, late: FixOption? = null) =
+                _fixes.update { f -> f?.takeIf { it.row == row && it.teamId == team.id }?.copy(options = options, searching = searching, late = late, ended = !searching) ?: f }
+            val brain = tryOrNull { brains(team.id).first() }
+            val first = brain?.let { b -> tryOrNull { withContext(work) { fixOptions(b, data, team, row.candidate.threat) { ensureActive() } } } }.orEmpty()
+            show(first, searching = brain != null)
+            val best = brain?.let { b -> tryOrNull { withContext(work) { bestFix(b, data, team, row.candidate.id) { ensureActive() } } } }
+            if (first.isEmpty()) show(listOfNotNull(best), searching = false)
+            else show(first, searching = false, late = best.takeIf { withBest(first, it) != first })
         }
     }
 
-    fun onCloseFixes() { _fixes.value = null }
+    /** Puts the change found late in its place, most gained first. */
+    fun onShowLate() = _fixes.update { f -> f?.copy(options = withBest(f.options.orEmpty(), f.late), late = null) }
+
+    private var fixJob: Job? = null
+
+    /** A failure of the brain leaves its part of the sheet out; the counter finder stays. */
+    private suspend fun <T> tryOrNull(block: suspend () -> T): T? = try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
+    fun onCloseFixes() { fixJob?.cancel(); _fixes.value = null }
 
     /** "Make a team" when there is none: an empty team at the top of My teams, then [onCreated] opens it. */
     fun onNewTeam(onCreated: (String) -> Unit) = writer.newTeam(onCreated)
 
-    /** Applies [fix] to the newest copy of the team through the edit bus; a fix that no longer fits does nothing. */
-    fun onApply(fix: Fix) {
+    /** Applies [option] to the newest copy of the team through the edit bus, with Undo; one that no longer fits does nothing. */
+    fun onApply(option: FixOption) {
         val open = _fixes.value ?: return
         viewModelScope.launch {
             val team = allTeams.first().teams.firstOrNull { it.id == open.teamId } ?: return@launch
-            val done = applyFix(data, team, fix)
-            if (done == null) { _messages.tryEmit(MetaMessage("That fix no longer fits the team.", kind = ResultKind.Failure)); return@launch }
+            val done = option.apply(team)
+            if (done == null) { _messages.tryEmit(MetaMessage(FIX_STALE, kind = ResultKind.Failure)); return@launch }
             applyEdit(done.team)
-            _fixes.value = null
-            _messages.tryEmit(MetaMessage(done.message, kind = ResultKind.Success))
+            onCloseFixes()
+            _messages.tryEmit(MetaMessage(done.message, kind = ResultKind.Success, undo = undoOf(team, done.team)))
+        }
+    }
+
+    /** Undo on the message after [onApply]: puts back the one slot on the newest copy of the team, or says that it changed since ([undoFix]). */
+    fun onUndo(undo: FixUndo) {
+        viewModelScope.launch {
+            val back = allTeams.first().teams.firstOrNull { it.id == undo.teamId }?.let { undoFix(data, it, undo) }
+            if (back != null) applyEdit(back) else _messages.tryEmit(MetaMessage(UNDO_STALE, kind = ResultKind.Failure))
         }
     }
 }
