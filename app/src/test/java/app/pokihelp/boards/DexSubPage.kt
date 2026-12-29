@@ -1,5 +1,8 @@
 package app.pokihelp.boards
 
+import app.pokihelp.core.designsystem.components.LocalTopBarEnd
+import app.pokihelp.core.designsystem.components.TopBarEnd
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.LocalWidthClass
 import androidx.compose.foundation.layout.Box
@@ -23,17 +26,18 @@ private val TABS = listOf(
     PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
 )
 
-/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own), and the tabs below or, with [rail], beside it. */
+/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own; [bar] false: the page draws its header itself), and the tabs below or, with [rail], beside it. */
 @Composable
-internal fun DexSubPage(title: String? = null, rail: Boolean = false, content: @Composable () -> Unit) {
+internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boolean = true, help: HelpTopic? = null, tabs: Boolean = true, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
-    CompositionLocalProvider(LocalTopBarTitle provides own, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
+    val end = remember { TopBarEnd() }
+    CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarEnd provides end, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(TABS, 1, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title ?: own.current.orEmpty(), null, null) {}
+                if (bar) SubTopBar(title ?: own.current.orEmpty(), null, help, end.current) {}
                 Box(Modifier.weight(1f)) { content() }
-                if (!rail) PixelNavigationBar(TABS, 1, {})
+                if (tabs && !rail) PixelNavigationBar(TABS, 1, {})
             }
         }
     }

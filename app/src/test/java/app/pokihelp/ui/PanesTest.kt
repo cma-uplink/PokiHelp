@@ -83,7 +83,7 @@ class PanesTest {
         val header = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
         assertEquals(1, Regex("PixelIcons.back").findAll(header).count()) // only in PageBackArrow
         assertTrue("LocalPageBeside.current" in header)
-        assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
+        assertTrue("LocalWideDetail provides (beside" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
         // The Dex row draws the open Pokémon itself, in the selection ink.
         assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())

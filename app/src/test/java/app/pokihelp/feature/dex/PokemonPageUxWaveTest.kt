@@ -37,14 +37,6 @@ class PokemonPageUxWaveTest {
         assertNull(showAllText(3))
     }
 
-    @Test fun statTiers() {
-        assertEquals(StatTier.LOW, statTier(59))
-        assertEquals(StatTier.MID, statTier(60))
-        assertEquals(StatTier.MID, statTier(99))
-        assertEquals(StatTier.HIGH, statTier(100))
-        assertEquals(listOf("Under 60", "60\u201399", "100+"), StatTier.entries.map { it.label })
-    }
-
     @Test fun theSpreadRowSaysWhatIsSet() {
         assertEquals("SP and nature", spreadSummary(0, 66, null))
         assertEquals("32 of 66 SP · Adamant", spreadSummary(32, 66, Nature.ADAMANT))

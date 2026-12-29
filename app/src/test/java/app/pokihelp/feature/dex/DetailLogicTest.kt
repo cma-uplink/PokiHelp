@@ -100,14 +100,10 @@ class DetailLogicTest {
             abilityRows(data, sp("garchomp")).map { it.name },
         )
         val group = formGroup(data, sp("garchomp"))
-        // Each Mega form's name and its fixed ability (the editor's line is drawn from these), none on a Mega's own page.
+        // Each Mega's tag and its fixed ability, none on a Mega's own page.
         val notes = megaNotes(data, group, sp("garchomp"))
-        assertEquals(listOf("Mega Garchomp" to "Sand Force", "Mega Garchomp Z" to "Levitate"), notes.map { it.form to it.ability.name })
+        assertEquals(listOf("Mega" to "Sand Force", "Mega Z" to "Levitate"), notes.map { it.tag to it.ability.name })
         assertTrue(megaNotes(data, group, sp("garchompmega")).isEmpty())
-        // One Mega: the editor's own line. Several: each names its form, so the two never read alike. The lead is the plain part.
-        assertEquals(listOf("After Mega Evolving: Sand Force" to "After Mega Evolving: ".length), megaAbilityLines(notes.take(1)))
-        assertEquals(listOf("Mega Garchomp: Sand Force" to "Mega Garchomp: ".length, "Mega Garchomp Z: Levitate" to "Mega Garchomp Z: ".length), megaAbilityLines(notes))
-        assertTrue(megaAbilityLines(emptyList()).isEmpty())
         assertEquals(AbilitySlot.HIDDEN, abilitySlot(sp("garchomp"), "roughskin"))
         assertNull(abilitySlot(sp("garchomp"), "levitate"))
         assertEquals(

@@ -77,14 +77,13 @@ class DetailViewModelTest {
         assertEquals(listOf(183, 150, 115, 100, 105, 122), s.stats.map { it.value })
         assertEquals(600, s.bst)
         assertEquals(DetailTab.STATS, s.inputs.tab)
-        assertEquals(Stat.ATK, s.inputs.spStat)
         assertEquals(66, s.spLeft)
         assertFalse(s.inputs.shiny)
     }
 
     @Test fun spAndNatureMatchTheStatsMock() {
         val vm = vm()
-        vm.onSp(32)
+        vm.onSp(Stat.ATK, 32)
         vm.onNature(Nature.ADAMANT)
         assertEquals(StatRow(Stat.ATK, 200, 150, 130, 182), atk(vm))
         assertEquals(34, vm.state.value.spLeft)
@@ -96,8 +95,8 @@ class DetailViewModelTest {
     }
 
     @Test fun neutralNaturePickShowsThatNature() {
-        val hardy = vm(); hardy.onSp(32); hardy.onNature(Nature.HARDY)
-        val vm = vm(); vm.onSp(32); vm.onNature(Nature.DOCILE)
+        val hardy = vm(); hardy.onSp(Stat.ATK, 32); hardy.onNature(Nature.HARDY)
+        val vm = vm(); vm.onSp(Stat.ATK, 32); vm.onNature(Nature.DOCILE)
         assertEquals(Nature.DOCILE, vm.state.value.inputs.picked)
         assertEquals("Nature: Docile · neutral", natureButtonLabel(vm.state.value.inputs.picked))
         assertEquals(hardy.state.value.stats, vm.state.value.stats)
@@ -106,8 +105,8 @@ class DetailViewModelTest {
 
     @Test fun pickingNatureKeepsSp() {
         val vm = vm()
-        vm.onSpStat(Stat.ATK); vm.onSp(32)
-        vm.onSpStat(Stat.SPE); vm.onSp(2)
+        vm.onSp(Stat.ATK, 32)
+        vm.onSp(Stat.SPE, 2)
         val sp = vm.state.value.inputs.sp
         val left = vm.state.value.spLeft
         vm.onNature(Nature.JOLLY)
@@ -119,7 +118,7 @@ class DetailViewModelTest {
 
     @Test fun megaKeepsTheSpPreview() {
         val vm = vm()
-        vm.onSp(32)
+        vm.onSp(Stat.ATK, 32)
         vm.onNature(Nature.ADAMANT)
         vm.onForm("garchompmega")
         assertEquals("Mega Garchomp", vm.state.value.name)
@@ -131,12 +130,12 @@ class DetailViewModelTest {
 
     @Test fun spRespectsTheBudget() {
         val vm = vm()
-        vm.onSpStat(Stat.HP); vm.onSp(32)
-        vm.onSpStat(Stat.ATK); vm.onSp(32)
-        vm.onSpStat(Stat.DEF); vm.onSp(10)
+        vm.onSp(Stat.HP, 32)
+        vm.onSp(Stat.ATK, 32)
+        vm.onSp(Stat.DEF, 10)
         assertEquals(2, vm.state.value.inputs.sp.def)
         assertEquals(0, vm.state.value.spLeft)
-        vm.onSp(40)
+        vm.onSp(Stat.DEF, 40)
         assertEquals(2, vm.state.value.inputs.sp.def)
     }
 
