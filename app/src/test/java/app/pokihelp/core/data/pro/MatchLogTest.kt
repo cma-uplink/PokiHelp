@@ -42,6 +42,23 @@ class MatchLogTest {
         assertEquals(loaded, MatchLogStore(ds).state.first().matches.last())
     }
 
+    /** A match exactly as 0.51 wrote it, every default in place: it loads whole, gets no made-up version, and is written back unchanged. */
+    @Test fun aMatchSavedBeforeTheVersionKeySurvives() = runBlocking {
+        val old = """{"id":"a","at":100,"format":"DOUBLES","result":"LOSS","teamId":"t1","teamName":"Rain","teamHash":"dde498fe7bfa","myBrought":["pelipper"],"myLeads":["pelipper"],""" +
+            """"oppPreview":["garchomp"],"oppBrought":["garchomp"],"oppLeads":[],"reveals":[{"speciesId":"garchomp","item":"choicescarf"}],"rating":1500,"opponentName":"","note":"close","source":"TRACKER","setId":"s1","game":2,"replayId":null}"""
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = "[$old]" }
+        val store = MatchLogStore(ds)
+        assertEquals(0, store.state.first().unreadable)
+        val loaded = store.state.first().matches.single()
+        assertEquals("" to "dde498fe7bfa", loaded.versionKey to loaded.teamHash)
+        assertEquals(listOf(1500, "close", "s1", 2), listOf(loaded.rating, loaded.note, loaded.setId, loaded.game))
+        assertTrue(store.update { it + match("b", 200).copy(versionKey = "0123456789ab") })
+        val both = MatchLogStore(ds).state.first().matches
+        assertEquals(loaded, both.last())
+        assertEquals("0123456789ab", both.first().versionKey)
+    }
+
     @Test fun anUnreadableEntryIsKeptAndWrittenBack() = runBlocking {
         val ds = MemoryPrefsStore()
         ds.edit { it[key] = """[{"id":"a","at":1,"format":"DOUBLES","result":"WIN"},{"id":"x","at":2,"format":"TRIPLES","result":"WIN"}]""" }

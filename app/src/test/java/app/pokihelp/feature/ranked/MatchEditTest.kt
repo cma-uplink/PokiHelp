@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.data.pro.versionKey
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -48,6 +49,19 @@ class MatchEditTest {
         assertEquals(listOf("a"), singles.myLeads) // "d" left brought, so it left the leads
     }
 
+    @Test fun theBringLineCounts() {
+        assertEquals("Bring 4 of 4 · Lead 2 of 2", bringLine(4, 2, BattleFormat.DOUBLES))
+        assertEquals("Bring 1 of 3 · Lead 0 of 1", bringLine(1, 0, BattleFormat.SINGLES))
+    }
+
+    @Test fun aPastedSixKeepsTheMarksThatStillFit() {
+        val old = MatchRecord("m", 1, BattleFormat.DOUBLES, MatchResult.WIN, oppPreview = listOf("a", "b", "c"), oppBrought = listOf("a", "b"), oppLeads = listOf("a"))
+        val now = withPastedSix(old, listOf("b", "b", "d", "e", "f", "g", "h", "i"))
+        assertEquals(listOf("b", "d", "e", "f", "g", "h"), now.oppPreview)
+        assertEquals(listOf("b"), now.oppBrought)
+        assertEquals(emptyList<String>(), now.oppLeads)
+    }
+
     @Test fun aZeroRatingIsNoRating() {
         assertNull(parseRating("00000"))
         assertNull(parseRating(""))
@@ -58,14 +72,14 @@ class MatchEditTest {
     @Test fun teamNameAndHashAreKeptFromTheTimeOfTheMatch() {
         val now = Team("t", "Rain v2", listOf(TeamSlot("kingdra")))
         val other = Team("u", "Sun", listOf(TeamSlot("charizard")))
-        val old = MatchRecord("m", 1, BattleFormat.DOUBLES, MatchResult.WIN, teamId = "t", teamName = "Rain", teamHash = "aaaaaaaaaaaa")
+        val old = MatchRecord("m", 1, BattleFormat.DOUBLES, MatchResult.WIN, teamId = "t", teamName = "Rain", teamHash = "aaaaaaaaaaaa", versionKey = "bbbbbbbbbbbb")
 
         assertEquals(old, withTeam(old.copy(note = "x"), old, now).copy(note = "")) // same team: name and hash at the time
         val moved = withTeam(old.copy(teamId = "u"), old, other)
         assertEquals("Sun", moved.teamName)
-        assertEquals(teamHash(other.slots), moved.teamHash)
+        assertEquals(teamHash(other.slots) to versionKey(other.slots), moved.teamHash to moved.versionKey)
         val none = withTeam(old.copy(teamId = null), old, null)
-        assertEquals("" to "", none.teamName to none.teamHash)
+        assertEquals(listOf("", "", ""), listOf(none.teamName, none.teamHash, none.versionKey))
         val fresh = withTeam(MatchRecord("n", 2, BattleFormat.DOUBLES, MatchResult.LOSS, teamId = "t"), null, now)
         assertEquals("Rain v2" to teamHash(now.slots), fresh.teamName to fresh.teamHash)
         assertEquals(old, withTeam(old, old, null)) // a deleted team keeps what was stored

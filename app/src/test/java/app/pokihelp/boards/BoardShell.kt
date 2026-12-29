@@ -16,7 +16,7 @@ import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.MainTopBar
 
-private val NAV = listOf(
+internal val NAV = listOf(
     PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
     PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
 )
@@ -35,6 +35,13 @@ internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = fa
         }
     }
     if (rail) Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); body(Modifier.weight(1f)) } else body(Modifier.fillMaxSize())
+}
+
+/** A page pushed over Home as the shell draws it: [content] brings its own top bar; the bottom bar shows with [nav]. */
+@Composable
+internal fun PushedPage(nav: Boolean = true, tab: BarTab = BarTab.Home, content: @Composable () -> Unit) = Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    if (nav) BottomBar(tab)
 }
 
 /** A page of its own beside the rail with [tab] lit, on a wide window. */

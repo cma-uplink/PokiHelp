@@ -326,12 +326,13 @@ object FieldIcons {
 
 /**
  * A 32-grid HD glyph ([FieldIcons], [ItemIcons]) at the nearest whole-number scale for [size], as [StatusIcon] draws status
- * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it.
+ * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it. [snug]: exactly
+ * [size], so it never stands over the number or the word beside it.
  */
 @Composable
-fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null) {
+fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null, snug: Boolean = false) {
     val density = LocalDensity.current
-    val side = with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
+    val side = if (snug) size else with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
     Box(
         modifier.size(size).then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image } else Modifier,

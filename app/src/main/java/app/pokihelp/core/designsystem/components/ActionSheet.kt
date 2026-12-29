@@ -63,11 +63,15 @@ class SheetAction private constructor(
     val onClick: () -> Unit, val meaning: IconMeaning?, val below: (@Composable () -> Unit)? = null,
     /** A line stands above this row: it does something else than the rows before it. */
     val apart: Boolean = destructive,
+    /** Drawn in place of [icon], in its own colours. */
+    val picture: (@Composable () -> Unit)? = null,
 ) {
+    /** This row with [content], 24dp at most, for its icon. */
+    fun withPicture(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart, content)
     /** This row with [content] under it, lined up with the label. Tapping [content] does not close the sheet; it closes it itself if it should. */
-    fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart)
+    fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content, apart, picture)
     /** This row under a line of its own. */
-    fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true)
+    fun apart() = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, below, apart = true, picture)
 
     constructor(label: String, icon: ImageVector, detail: String?, selected: Boolean?, opensList: Boolean = false, destructive: Boolean = false, onClick: () -> Unit) :
         this(label, icon, detail, selected, opensList, destructive, onClick, null)
@@ -119,7 +123,7 @@ internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: (
         horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(ACTION_ICON_COLUMN), contentAlignment = Alignment.Center) {
-            if (a.meaning != null) AppIcon(a.meaning, null, size = Dense.glyph) else PixelIcon(a.icon, null, tint = ink)
+            if (a.picture != null) a.picture.invoke() else if (a.meaning != null) AppIcon(a.meaning, null, size = Dense.glyph) else PixelIcon(a.icon, null, tint = ink)
         }
         Column(Modifier.weight(1f)) {
             Text(a.label, style = MaterialTheme.pokiType.cardTitle, color = ink)

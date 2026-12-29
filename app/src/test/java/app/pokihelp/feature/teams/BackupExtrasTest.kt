@@ -112,6 +112,20 @@ class BackupExtrasTest {
         history.merge(mapOf("a" to listOf(version)))
     }
 
+    /** A restore ends with the clean-up of versions without a team. A match of an older app version that needs one of them learns it first. */
+    @Test fun aRestoreNeverTakesAVersionAnOldMatchNeeds() = runBlocking<Unit> {
+        fun six(item: String) = listOf(app.pokihelp.core.data.TeamSlot("garchomp", item = item)) + List(5) { app.pokihelp.core.data.TeamSlot() }
+        fun old(id: String, item: String) = match(id, 1).copy(teamHash = app.pokihelp.core.data.pro.teamHash(six(item)))
+        fun of(team: String, item: String) = mapOf(team to listOf(TeamVersion("v-$item", 1, Team(team, "Rain", six(item)))))
+        val from = Phone().apply { teams.update { listOf(Team("a", "Rain")) }; matches.update { listOf(old("m2", "choicescarf")) }; history.merge(of("a", "choicescarf")) }
+        val to = Phone().apply { matches.update { listOf(old("m1", "lifeorb"), old("m3", "choicescarf")) }; history.merge(of("gone", "lifeorb")) }
+        to.restore(from.backup.backupJson().json)
+        val keys = to.matches.state.first().matches.associate { it.id to it.versionKey }
+        fun key(item: String) = app.pokihelp.core.data.pro.versionKey(six(item))
+        assertEquals("m3 finds its version in the history the file brought", mapOf("m1" to key("lifeorb"), "m2" to key("choicescarf"), "m3" to key("choicescarf")), keys)
+        assertEquals(setOf("a"), to.history.all(null).versions.keys)
+    }
+
     @Test fun shinySpeciesRoundTrip() {
         val e = BackupExtras(shinySpecies = setOf("garchomp", "golurk"))
         assertEquals(e.shinySpecies, decodeExtras(kotlinx.serialization.json.JsonObject(encodeExtras(e))).extras.shinySpecies)

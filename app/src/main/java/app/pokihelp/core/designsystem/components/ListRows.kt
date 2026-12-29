@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,13 +169,25 @@ private fun NameAndTypes(name: String, types: List<String>) {
     }
 }
 
-/** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */
+/** One of several possibilities and how much of the whole it is: its name, a 96dp bar and the percent, 32dp. */
 @Composable
-fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier) {
+fun ShareRow(name: String, share: Float, percent: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+    val value = MaterialTheme.pokiColors.value
+    val track = MaterialTheme.pokiColors.track
+    Canvas(Modifier.size(96.dp, BarHeight)) { drawValueBar(share, value, track) }
+    Text(percent, Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+}
+
+/** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". [dense]: smaller, in a row of 40dp. */
+@Composable
+fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier, dense: Boolean = false) {
     val colour = MaterialTheme.scales.ko.getValue(band).band
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(colour))
-        Text(word, style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false)
+        Text(word, style = MaterialTheme.pokiType.let { if (dense) it.caption.copy(fontWeight = FontWeight.SemiBold) else it.label }, maxLines = 1, softWrap = false)
     }
 }
 

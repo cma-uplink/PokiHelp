@@ -80,11 +80,11 @@ abstract class BoardTest(private val look: String) {
         }
     }
 
-    /** Saves everything on the screen, pop-ups and sheets too. After [show] and any taps. */
+    /** Saves everything on the screen, pop-ups and sheets too. After [show] and any taps. [name]: for a picture beside the board's own. */
     @OptIn(ExperimentalRoborazziApi::class)
-    fun save() {
+    fun save(name: String = board) {
         compose.waitForIdle()
-        captureScreenRoboImage("build/boards/$board-$look.png")
+        captureScreenRoboImage("build/boards/$name-$look.png")
     }
 
     /** [show] and [save]. */
