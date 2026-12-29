@@ -37,6 +37,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -99,12 +103,12 @@ fun PixelTextField(
 /**
  * The 56x40 number box in its 48dp target (A9-08): digits only, up to three, with the number keyboard. A tap selects what is in it, so
  * typing replaces it. [text] is what it shows; [onText] gets the digits typed (empty while the box is empty). [spoken] is its
- * TalkBack label. [hint] ("0 to 32") stands beside the box while it is being typed in (Z10b).
+ * TalkBack label. [hint] ("0 to 32") stands beside the box while it is being typed in (Z10b). [unit] ("%") follows the number while it is not.
  */
 @Composable
 fun DigitsBox(
     text: String, onText: (String) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null,
-    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null,
+    onFocus: (Boolean) -> Unit = {}, onDone: (() -> Unit)? = null, unit: String? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val requester = remember { FocusRequester() }
@@ -141,10 +145,22 @@ fun DigitsBox(
                     singleLine = true, cursorBrush = SolidColor(c.onSurface),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onDone?.invoke() ?: focusManager.clearFocus() }),
+                    visualTransformation = if (unit == null || focused) VisualTransformation.None else remember(unit) { withUnit(unit) },
                 )
             }
         }
     }
+}
+
+/** Shows [unit] after the digits without making it part of the text. */
+private fun withUnit(unit: String) = VisualTransformation { t ->
+    TransformedText(
+        if (t.text.isEmpty()) t else AnnotatedString(t.text + unit),
+        object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset
+            override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(t.text.length)
+        },
+    )
 }
 
 /** A typed number, Stat Points or any other: digits only, clamped to 0..[max]; null while the box is empty (nothing to apply yet). */
@@ -152,7 +168,7 @@ internal fun spTyped(text: String, max: Int): Int? = text.filter(Char::isDigit).
 
 /** [DigitsBox] for a whole number 0..[max]: past the most it takes, the box says the most at once (32, not 99); left empty it shows the value again. */
 @Composable
-fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, onLeave: () -> Unit = {}) {
+fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String, modifier: Modifier = Modifier, width: Dp = 56.dp, hint: String? = null, unit: String? = null, onLeave: () -> Unit = {}) {
     var text by remember { mutableStateOf(value.toString()) }
     var focused by remember { mutableStateOf(false) }
     // The value shows here when it changes from outside; an emptied box stays empty while it is being typed in.
@@ -164,6 +180,6 @@ fun NumberBox(value: Int, max: Int, onValueChange: (Int) -> Unit, spoken: String
             text = n?.toString() ?: digits
             if (n != null && n != value) onValueChange(n)
         },
-        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() },
+        spoken, modifier, width, hint, onFocus = { focused = it; if (!it) onLeave() }, unit = unit,
     )
 }

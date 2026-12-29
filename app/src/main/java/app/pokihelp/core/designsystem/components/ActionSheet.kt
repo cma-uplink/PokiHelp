@@ -91,16 +91,20 @@ internal fun menuOrder(actions: List<SheetAction>): List<SheetAction> = actions.
 
 /** A titled list of full-width actions; choosing one closes the sheet first, so the action may open a sheet of its own. */
 @Composable
-fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
-    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = ActionSheet(title, actions, lines = false, onDismiss)
+
+/** The same; [lines] draws a divider between all rows. */
+@Composable
+fun ActionSheet(title: String, actions: List<SheetAction>, lines: Boolean, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
+    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), lines)
 }
 
-/** [actions] in [menuOrder], one [ActionRow] each; a divider only before what deletes. */
+/** [actions] in [menuOrder], one [ActionRow] each; a divider only before what deletes, or between all of them with [lines]. */
 @Composable
-internal fun ActionRows(actions: List<SheetAction>, onDismiss: () -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+internal fun ActionRows(actions: List<SheetAction>, onDismiss: () -> Unit, modifier: Modifier = Modifier, lines: Boolean = false) = Column(modifier) {
     val rows = menuOrder(actions)
     rows.forEachIndexed { i, a ->
-        if (i > 0 && a.apart && !rows[i - 1].apart) PixelDivider()
+        if (i > 0 && (lines || a.apart && !rows[i - 1].apart)) PixelDivider()
         ActionRow(a) { onDismiss(); a.onClick() }
         // Lined up with the label: the icon's column and the gap after it.
         a.below?.let { below -> Box(Modifier.fillMaxWidth().padding(start = ACTION_ICON_COLUMN + ACTION_GAP, bottom = 8.dp)) { below() } }
