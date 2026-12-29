@@ -45,10 +45,13 @@ class WatchRowsTest {
         assertEquals(listOf(null, "Pelipper", "Add", null), listOf(o.before, o.after, o.button, o.cost))
     }
 
-    @Test fun theBestChangeComesFirstAndOnlyOnce() {
-        val sash = option(pelipper.copy(item = "focussash"))!!
-        val swap = option(TeamSlot("garchomp"))!!
-        assertEquals(listOf(sash, swap), withBest(listOf(swap, option(pelipper.copy(item = "focussash"))!!), sash))
+    @Test fun aLateChangeTakesItsPlaceByGainAndIsNotListedTwice() {
+        val sash = option(pelipper.copy(item = "focussash"), gain = 0.5)!!
+        val swap = option(TeamSlot("garchomp"), gain = 0.9)!!
+        val berry = option(pelipper.copy(item = "sitrusberry"), gain = 0.2)!!
+        assertEquals(listOf(swap, sash, berry), withBest(listOf(swap, berry), sash))
+        assertEquals(listOf(swap, sash), withBest(listOf(sash), swap))
+        assertEquals(listOf(swap, sash), withBest(listOf(swap, sash), option(pelipper.copy(item = "focussash"), gain = 0.5)))
         assertEquals(listOf(swap), withBest(listOf(swap), null))
     }
 

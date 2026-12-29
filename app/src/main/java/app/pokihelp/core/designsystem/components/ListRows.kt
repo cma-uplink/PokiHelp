@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -91,15 +92,51 @@ fun RankedPokemonRow(
         }
         SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis) // large text: a long name takes a second line
-                types.forEach { TypeIcon(it) }
-            }
+            NameAndTypes(name, types)
             if (caption != null) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         middle?.invoke()
         if (value != null) Column(horizontalAlignment = Alignment.End, content = value)
         PixelGlyph(Glyphs.chevronRight, tint = soft)
+    }
+}
+
+/**
+ * A name with its types after it, never cut on a phone: one that is too long takes a second line beside the types, and where two lines
+ * there are too narrow for its words, the types go under it.
+ */
+@Composable
+private fun NameAndTypes(name: String, types: List<String>) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.pokiType.cardTitle
+    // Words are kept whole: a line that breaks inside "Rotom-Wash" is no line.
+    fun lines(room: Int): Int {
+        fun width(s: String) = measurer.measure(s, style, softWrap = false, maxLines = 1).size.width
+        var line = ""
+        var n = 1
+        for (word in name.split(' ')) {
+            if (width(word) > room) return Int.MAX_VALUE
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (width(longer) <= room) line = longer else { n++; line = word }
+        }
+        return n
+    }
+    Layout({
+        Text(name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeIcon(it) } }
+    }) { (text, icons), k ->
+        val marks = icons.measure(Constraints())
+        val gap = if (types.isEmpty()) 0 else 6.dp.roundToPx()
+        val room = (k.maxWidth - marks.width - gap).coerceAtLeast(0)
+        val under = types.isNotEmpty() && text.maxIntrinsicWidth(Constraints.Infinity) > room && lines(room) > 2
+        val word = text.measure(Constraints(maxWidth = if (under) k.maxWidth else room))
+        if (under) {
+            val y = word.height + 2.dp.roundToPx()
+            layout(maxOf(word.width, marks.width), y + marks.height) { word.placeRelative(0, 0); marks.placeRelative(0, y) }
+        } else {
+            val h = maxOf(word.height, marks.height)
+            layout(word.width + gap + marks.width, h) { word.placeRelative(0, (h - word.height) / 2); marks.placeRelative(word.width + gap, (h - marks.height) / 2) }
+        }
     }
 }
 

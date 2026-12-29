@@ -5,6 +5,8 @@ import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.Share
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.ShownUsage
@@ -15,7 +17,7 @@ import org.junit.Test
 class UsageRowsTest {
     private val data = RealData.data
 
-    // The move shows only without an item (one line, no cut); the sheet says what the share is of.
+    // The move shows only without an item (one line, no cut).
     @Test fun setLineNamesTheTopItemAndItsShareOfSets() =
         assertEquals("Sitrus Berry 50%", usageSetLine(mon("incineroar", 1, 0.4, items = listOf(Share("sitrusberry", 0.5)), moves = listOf(Share("fakeout", 0.9))), data))
 
@@ -38,5 +40,21 @@ class UsageRowsTest {
         assertEquals(UsageLine.OFFLINE, usageLine(week, online = false)) // offline is said first
     }
 
+    @Test fun theSheetSaysWhatTheShareIsOf() {
+        assertTrue("share of that Pokémon's own sets" in SET_SHARE_NOTE)
+        assertTrue("listOfNotNull(SET_SHARE_NOTE," in java.io.File("src/main/java/app/pokihelp/feature/meta/UsageTab.kt").readText())
+    }
+
     @Test fun offlineNamesTheDayOfTheSavedList() = assertEquals("Offline · saved 26 Dec 2026", offlineText(live()))
+
+    @Test fun offlineWithoutLiveRanksNamesSmogon() {
+        val s = buildMetaState(data, file, null, doubles = true)
+        assertTrue(offlineText(s), offlineText(s).startsWith("Offline · ${s.file!!.label} · saved ") && "Smogon" in offlineText(s))
+    }
+
+    @Test fun trendLinesNeedAWidePhone() {
+        assertTrue(trendFits(379f, 1f)) // 411dp
+        assertFalse(trendFits(328f, 1f)) // 360dp
+        assertFalse(trendFits(379f, 1.3f))
+    }
 }

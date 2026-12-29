@@ -35,6 +35,7 @@ import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -64,22 +65,28 @@ fun RollTable(rolls: List<Int>, modifier: Modifier = Modifier) {
     }
 }
 
-/** One 36dp line of a dense table: a 28dp sprite, the name, then the screen's own number cells (52 for usage, 56 for its change). */
+/**
+ * One 36dp line of a dense table: a 28dp sprite, the name (two lines with large text), then the screen's own number cells (52 for usage, 56
+ * for its change). [height] is another drawn height: 35 leaves room for a divider under it. A long press peeks the Pokémon.
+ */
 @Composable
-fun DenseTableRow(name: String, type: String, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, cells: @Composable RowScope.() -> Unit) = Row(
-    modifier.fillMaxWidth().heightIn(min = 36.dp).pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = spoken },
+fun DenseTableRow(
+    name: String, type: String, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 36.dp, onClickLabel: String? = null,
+    cells: @Composable RowScope.() -> Unit,
+) = Row(
+    modifier.fillMaxWidth().heightIn(min = height).pixelClickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick).peekOnRow(spriteId).clearAndSetSemantics { contentDescription = spoken },
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     SpriteSlot(spriteId, type, 28.dp, contentDescription = null)
-    Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
     cells()
 }
 
 /** The event over its teams: 48dp, its name over one caption, on a 1dp outline line. */
 @Composable
-fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
+fun EventLine(name: String, caption: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onClickLabel: String? = null, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier).semantics(mergeDescendants = true) { heading() },
+        Modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else Modifier).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

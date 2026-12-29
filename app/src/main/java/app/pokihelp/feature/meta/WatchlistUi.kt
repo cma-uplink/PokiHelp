@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +49,7 @@ import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChangeNumber
+import app.pokihelp.core.designsystem.components.DenseTableRow
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -56,6 +60,7 @@ import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.statusInk
@@ -79,6 +84,9 @@ const val NO_TEAM_BODY = "Build one to see its threats"
 const val WATCH_EMPTY_TEAM = "Add Pokémon to see their threats"
 const val FIX_NOTHING = "No single change fixes this."
 const val FIX_SEARCHING = "Looking for more…"
+/** The longer search found a change while the first ones were on screen. */
+const val FIX_LATE = "One more change found"
+const val FIX_ENDED = "No other change found"
 const val FIND_COUNTERS = "Find counters"
 
 /** The list as it is shown: what nothing answers first, then by usage. */
@@ -102,7 +110,7 @@ internal fun WatchlistTab(
     WatchlistContent(
         watch, s, data, teams, list, checking, writing, vm::onCheck, vm::onTeam, { r, w -> vm.onFixes(r, w.team) }, { vm.onNewTeam(onOpenTeam) }, onOpenPokemon, onOpenTeam, onOpenThreats,
     )
-    fixes?.let { f -> FixesSheet(f, data, vm::onApply, { onOpenCounters(f.row.candidate.id, f.teamId); vm.onCloseFixes() }, vm::onCloseFixes) }
+    fixes?.let { f -> FixesSheet(f, data, vm::onApply, { onOpenCounters(f.row.candidate.id, f.teamId); vm.onCloseFixes() }, vm::onCloseFixes, vm::onShowLate) }
 }
 
 @Composable
@@ -200,7 +208,10 @@ private fun WatchRowItem(row: WatchRow, data: GameData, trend: MoverRow?, isNew:
                 StatusBadge(answer, tone)
             }
         }
-        PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Fix ${c.threat.label}")
+        // Narrower than 48dp: without the layout's own minimum its drawn edge stands on the content's edge, and the touch area still reaches 48dp.
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Fix ${c.threat.label}")
+        }
     }
 }
 
@@ -216,13 +227,7 @@ internal fun alsoWatch(risers: List<UsageRow>, shown: Set<String>, n: Int = 3): 
 private fun AlsoWatch(rows: List<UsageRow>, onOpen: (String) -> Unit, modifier: Modifier) = Column(modifier) {
     SectionLabel(ALSO_WATCH, Modifier.padding(bottom = 1.dp))
     rows.forEach { r ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
-                .peekOnRow(r.species.spriteId).clearAndSetSemantics { contentDescription = r.spoken },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SpriteSlot(r.species.spriteId, r.species.types.first(), 28.dp, contentDescription = null)
-            Text(r.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
+        DenseTableRow(r.name, r.species.types.first(), r.species.spriteId, r.spoken, { onOpen(r.id) }, height = 39.dp, onClickLabel = "Open ${r.name}") {
             Text("#${r.mon.rank}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             Box(Modifier.widthIn(min = with(LocalDensity.current) { 48.sp.toDp() }), contentAlignment = Alignment.CenterEnd) { r.mover?.let { MoverChange(it) } }
         }
@@ -241,7 +246,7 @@ internal fun setLine(data: GameData, threat: app.pokihelp.core.data.meta.ThreatS
 
 /** The Fix sheet (M6b): the threat's usual set, the ways to answer it with what each gains and costs, and the counter finder. No gold: no way is the main one. */
 @Composable
-internal fun FixesSheet(f: FixesUi, data: GameData, onApply: (FixOption) -> Unit, onCounters: () -> Unit, onDismiss: () -> Unit) {
+internal fun FixesSheet(f: FixesUi, data: GameData, onApply: (FixOption) -> Unit, onCounters: () -> Unit, onDismiss: () -> Unit, onShowLate: () -> Unit = {}) {
     val threat = f.row.candidate.threat
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     PixelBottomSheet(onDismiss, title = "Fix ${threat.label}") {
@@ -262,11 +267,15 @@ internal fun FixesSheet(f: FixesUi, data: GameData, onApply: (FixOption) -> Unit
             else {
                 if (options.isEmpty()) Body(FIX_NOTHING, Modifier.padding(vertical = 14.dp))
                 options.forEach { o -> FixRow(o, data) { onApply(o) }; PixelDivider() }
-                if (f.searching) Body(FIX_SEARCHING, Modifier.padding(vertical = 14.dp))
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onCounters), verticalAlignment = Alignment.CenterVertically) {
                 Text(FIND_COUNTERS, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 PixelGlyph(Glyphs.chevronRight, tint = soft)
+            }
+            // Last and always there once the search began, so nothing under a finger moves when it ends; the late change joins the list only when asked.
+            if (!options.isNullOrEmpty() && (f.searching || f.ended)) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Body(if (f.late != null) FIX_LATE else if (f.searching) FIX_SEARCHING else FIX_ENDED, Modifier.weight(1f))
+                if (f.late != null) TextLink("Show", onShowLate, spoken = "Show the other change")
             }
         }
     }
