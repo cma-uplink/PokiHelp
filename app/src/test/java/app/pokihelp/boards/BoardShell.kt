@@ -37,6 +37,10 @@ internal fun TabPage(tab: BarTab, help: HelpTopic? = null, newsDot: Boolean = fa
     if (rail) Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); body(Modifier.weight(1f)) } else body(Modifier.fillMaxSize())
 }
 
+/** A page of its own beside the rail with [tab] lit, on a wide window. */
+@Composable
+internal fun WithRail(tab: BarTab, content: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, tab.ordinal, {}); Box(Modifier.weight(1f)) { content() } }
+
 /** The bottom bar with [tab] lit, for a pushed page that draws its own top bar. */
 @Composable
 internal fun BottomBar(tab: BarTab) = PixelNavigationBar(NAV, tab.ordinal, {})
