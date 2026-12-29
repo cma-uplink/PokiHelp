@@ -1,0 +1,299 @@
+package app.pokihelp.feature.builder
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.Change
+import app.pokihelp.core.domain.brain.MetaBrainFixture
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.builder.BuildStep
+import app.pokihelp.core.domain.builder.BuilderCheck
+import app.pokihelp.core.domain.builder.BuilderChoice
+import app.pokihelp.core.domain.builder.BuilderPick
+import app.pokihelp.core.domain.builder.BuilderProgress
+import app.pokihelp.core.domain.builder.BuilderRequest
+import app.pokihelp.core.domain.builder.BuilderResult
+import app.pokihelp.core.domain.builder.BuilderStyle
+import app.pokihelp.core.domain.builder.FinishedTeam
+import app.pokihelp.core.domain.builder.FinishedTeams
+import app.pokihelp.core.domain.builder.HelpKind
+import app.pokihelp.core.domain.builder.OwnFit
+import app.pokihelp.core.domain.builder.OwnVerdict
+import app.pokihelp.core.domain.builder.StepView
+import app.pokihelp.core.domain.builder.TeamBuilder
+import app.pokihelp.releaseMain
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Building around a Pokémon as the page drives it, over a quick made-up builder: the steps, the draft, and answers that come too late. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BuildViewModelTest {
+    private val data get() = MetaBrainFixture.brain.data
+    private val score by lazy { MetaBrainFixture.brain.score(MetaBrainFixture.usualTeam("incineroar")) }
+
+    /** Answers at once; [hold] keeps a step or a finish waiting until it is released or stopped. */
+    private inner class Fake : TeamBuilder {
+        val asked = ArrayList<Pair<BuildStep, BuilderRequest>>()
+        @Volatile var hold: CountDownLatch? = null
+        @Volatile var fail = false
+        private fun wait(cancel: () -> Unit) { while (hold?.await(5, TimeUnit.MILLISECONDS) == false) cancel(); if (fail) error("made up") }
+        private fun choice(r: BuilderRequest): BuilderChoice {
+            val at = r.slots.indexOfFirst { it.speciesId == null }
+            val picks = PARTNERS.filter { id -> id !in r.exclude && r.slots.none { it.speciesId == id } }.map { id ->
+                val s = MetaBrainFixture.usualTeam(id).single()
+                BuilderPick(id, at, s, HelpKind.SAFE, listOf(Reason("x", "Good")), emptyList(), 1.0, r.slots.toMutableList().also { it[at] = s })
+            }
+            return BuilderChoice("Who?", picks.firstOrNull(), picks.drop(1))
+        }
+        override fun step(request: BuilderRequest, step: BuildStep, cancel: () -> Unit): StepView {
+            synchronized(asked) { asked += step to request }
+            wait(cancel)
+            val full = request.slots.none { it.speciesId == null }
+            return StepView(step, request.slots, listOf(Reason("n", "${request.slots.count { it.speciesId != null }} chosen")), choices = if (step == BuildStep.HELP && !full) listOf(choice(request)) else emptyList())
+        }
+        override fun finish(request: BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit): FinishedTeams {
+            onProgress(BuilderProgress(0.5f, "Trying")); wait(cancel)
+            val ids = PARTNERS.filter { id -> request.slots.none { it.speciesId == id } }.iterator()
+            val six = request.slots.map { if (it.speciesId != null) it else MetaBrainFixture.usualTeam(ids.next()).single() }
+            return FinishedTeams(listOf(FinishedTeam(six, score, "Fast"), FinishedTeam(six.reversed(), score, "Slow", "Slower")), "Only two")
+        }
+        override fun scoreOf(slots: List<TeamSlot>, changes: List<Change>, cancel: () -> Unit): TeamScore = score
+        override fun ownChoice(request: BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit): OwnVerdict {
+            val at = request.slots.indexOfFirst { it.speciesId == null }
+            return OwnVerdict(speciesId, OwnFit.RISKY, emptyList(), listOf(Reason("c", "Slow")), at, request.slots.toMutableList().also { it[at] = MetaBrainFixture.usualTeam(speciesId).single() }, -1.0)
+        }
+        override fun choose(request: BuilderRequest, place: Int?, cancel: () -> Unit) = choice(request)
+        override fun check(request: BuilderRequest) = BuilderCheck()
+        override fun improve(request: BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit): BuilderResult = error("not here")
+    }
+
+    private val fake = Fake()
+    private val engines by lazy { MutableStateFlow(BuildEngine(data, fake)) }
+    private var kept: String? = null
+    private val drafts by lazy { BuildDrafts({ decodeBuildDraft(kept, null, data) }) { d -> kept = d?.let(::encodeBuildDraft) } }
+    private val store = TeamsStore(MemoryPrefsStore())
+    private val made = mutableListOf<BuildViewModel>()
+
+    @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
+    @After fun tearDown() { fake.hold?.countDown(); made.forEach { it.viewModelScope.cancel() }; Thread.sleep(50); releaseMain() }
+
+    private fun vm(around: String? = null, saved: SavedStateHandle? = null) = BuildViewModel(engines, store, around, newId = { "new" }, drafts = drafts, saved = saved).also { made += it }
+    private suspend fun BuildViewModel.ready() = withTimeout(20_000) { ui.first { !it.loading && it.progress == null && it.main != null && (it.view != null || it.trouble != null) } }
+    private suspend fun BuildViewModel.at(step: BuildStep): BuildUi { ready(); while (ui.value.step != step) { next(); ready() }; return ui.value }
+
+    @Test fun theMainPokemonComesWithItsStoneAndStays() = runBlocking {
+        val vm = vm("pinsirmega")
+        val s = vm.ready().slots[0]
+        assertEquals("pinsir" to "pinsirite", s.speciesId to s.item)
+        assertTrue(s.locks.pokemon)
+        assertEquals("pinsir", fake.asked.last().second.main)
+        vm.remove(0)
+        assertEquals("pinsir", vm.ready().slots[0].speciesId)
+    }
+
+    @Test fun everyStepCanBeSkippedLeftAndFinished() = runBlocking {
+        for (step in BuildStep.entries) {
+            val vm = vm("pinsirmega").also { it.startOver(); it.setMain("pinsirmega") }
+            assertEquals(step, vm.at(step).step)
+            assertTrue("Finish it for me on $step", buildBar(vm.ui.value).any { it.label == BUILD_FINISH && it.blocked == null })
+            vm.finish()
+            val done = withTimeout(20_000) { vm.ui.first { it.finished != null } }
+            assertEquals(2, done.finished!!.teams.size)
+            assertEquals("pinsir", done.result!![0].speciesId)
+            assertTrue(vm.back())
+            assertEquals("back on the same step", step, vm.ready().step)
+            assertEquals("what was chosen is all there is", 1, vm.ui.value.filled)
+        }
+    }
+
+    @Test fun backGoesStepByStepAndLeavesFromTheFirst() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.STOPS)
+        assertTrue(vm.back()); assertEquals(BuildStep.SPEED, vm.ready().step)
+        assertTrue(vm.back()); assertFalse(vm.back())
+        vm.goTo(BuildStep.STOPS); assertEquals(BuildStep.STOPS, vm.ready().step)
+        vm.goTo(BuildStep.GAPS); assertEquals("not reached yet", BuildStep.STOPS, vm.ready().step)
+    }
+
+    @Test fun aPickChangesWhatTheStepSays() = runBlocking {
+        val vm = vm("pinsirmega")
+        val before = vm.at(BuildStep.HELP)
+        assertEquals("1 chosen", before.view!!.lines[0].text)
+        assertEquals(BUILD_SKIP, buildBar(before).last().label)
+        val pick = before.view.choices[0].best!!
+        vm.add(pick)
+        val after = vm.ready()
+        assertEquals("2 chosen", after.view!!.lines[0].text)
+        assertEquals(pick.set, after.slots[1])
+        assertEquals(BUILD_NEXT, buildBar(after).last().label)
+        assertFalse(after.view.choices[0].best!!.speciesId == pick.speciesId)
+        vm.add(pick)
+        assertEquals("nobody twice", 2, vm.ready().filled)
+        vm.remove(1)
+        assertEquals("1 chosen", vm.ready().view!!.lines[0].text)
+        // Not for me: the next one takes its place, and it stays away for the finishing too.
+        vm.notForMe(pick)
+        assertFalse(vm.ready().view!!.choices[0].best!!.speciesId == pick.speciesId)
+        assertEquals(setOf(pick.speciesId), fake.asked.last().second.exclude)
+    }
+
+    @Test fun theSpeedPlanGoesIntoEveryLaterRequest() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.SPEED)
+        vm.setStyle(BuilderStyle.TAILWIND)
+        vm.at(BuildStep.SUPPORT)
+        assertEquals(BuilderStyle.TAILWIND, fake.asked.last().second.style)
+    }
+
+    @Test fun ownChoiceIsJudgedAndCanBeAddedAnyway() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.HELP)
+        vm.own("garchomp")
+        assertEquals(OwnFit.RISKY, withTimeout(5_000) { vm.ui.first { it.own != null } }.own!!.fit)
+        vm.addOwn()
+        val s = vm.ready().slots[1]
+        assertEquals("garchomp", s.speciesId)
+        assertTrue("the player's own choice is kept", s.locks.pokemon)
+        assertNull(vm.ui.value.own)
+    }
+
+    @Test fun leavingAndTheEndOfTheProcessTakeNothingAway() = runBlocking {
+        val saved = SavedStateHandle()
+        val vm = vm("pinsirmega", saved)
+        val pick = vm.at(BuildStep.HELP).view!!.choices[0].best!!
+        vm.add(pick); vm.setStyle(BuilderStyle.TAILWIND)
+        val before = vm.ready()
+        for (again in listOf(vm(), vm("pinsirmega"), vm("pinsirmega", SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })))) {
+            val now = again.ready()
+            assertEquals(before.slots, now.slots)
+            assertEquals(BuildStep.HELP to BuilderStyle.TAILWIND, now.step to now.style)
+        }
+        // Another Pokémon starts its own; the draft goes only when something is chosen there.
+        assertEquals(BuildStep.SET, vm("cameruptmega").ready().step)
+        assertEquals("pinsirmega", decodeBuildDraft(kept, null, data)?.main)
+    }
+
+    @Test fun anAnswerForAnOlderTeamIsNotShown() = runBlocking {
+        val vm = vm("pinsirmega")
+        val choices = vm.at(BuildStep.HELP).view!!.choices[0]
+        val gate = CountDownLatch(1)
+        fake.hold = gate
+        vm.add(choices.best!!)
+        vm.add(choices.alsoGood.first()) // before the first answer is there
+        gate.countDown(); fake.hold = null
+        val now = vm.ready()
+        assertEquals(3, now.filled)
+        assertEquals("3 chosen", now.view!!.lines[0].text)
+    }
+
+    @Test fun newGameDataStopsTheFinishingAndKeepsTheTeam() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.add(vm.at(BuildStep.HELP).view!!.choices[0].best!!)
+        val before = vm.ready().slots
+        val gate = CountDownLatch(1)
+        fake.hold = gate
+        vm.finish()
+        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        engines.value = BuildEngine(data, fake)
+        gate.countDown(); fake.hold = null
+        val now = vm.ready()
+        assertNull("the teams of the old data are not shown", now.finished)
+        assertEquals(before, now.slots)
+    }
+
+    @Test fun stopKeepsWhatWasChosen() = runBlocking {
+        val vm = vm("pinsirmega")
+        val before = vm.at(BuildStep.HELP)
+        fake.hold = CountDownLatch(1)
+        vm.finish()
+        assertEquals(listOf(BUILD_STOP), buildBar(vm.ui.value).map { it.label })
+        assertTrue("Back stops it", vm.back())
+        fake.hold!!.countDown(); fake.hold = null
+        val now = vm.ready()
+        assertNull(now.finished)
+        assertEquals(before.slots to before.step, now.slots to now.step)
+    }
+
+    @Test fun anErrorSaysSoAndTryAgainGoesOn() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.HELP)
+        fake.fail = true
+        vm.finish()
+        assertEquals(BuildTrouble.FINISH, withTimeout(5_000) { vm.ui.first { it.trouble != null } }.trouble)
+        fake.fail = false
+        vm.retry()
+        assertNotNull(withTimeout(5_000) { vm.ui.first { it.finished != null } })
+    }
+
+    @Test fun whatIsEditedByHandIsLocked() = runBlocking {
+        val vm = vm("pinsirmega")
+        val s = vm.ready().slots
+        vm.setsEdited(listOf(s[0].copy(nature = Nature.JOLLY, moves = listOf("thrash", "quickattack", null, null))) + s.drop(1))
+        val now = vm.ready().slots[0]
+        assertEquals(setOf(0, 1), now.keep)
+        assertTrue(now.locks.nature && now.locks.pokemon)
+        assertFalse(now.locks.ability || now.locks.points || now.locks.item)
+        vm.keepMove(1); vm.keepPart(LockPart.NATURE)
+        assertEquals(setOf(0), vm.ready().slots[0].keep)
+        assertFalse(vm.ui.value.slots[0].locks.nature)
+    }
+
+    @Test fun savingMarksTheMainPokemonAndForgetsTheDraft() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.HELP)
+        vm.finish()
+        withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        vm.show(1)
+        val shown = vm.ui.value.result
+        var opened: String? = null
+        vm.save { opened = it }
+        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
+        assertEquals("new", opened)
+        val team = store.teams.first().teams.single()
+        assertEquals("pinsir", team.main)
+        assertEquals(shown, team.slots)
+        assertNull(kept)
+        vm.show(0)
+        assertNull("the other team is not saved yet", vm.ui.value.savedId)
+    }
+
+    @Test fun theLastStepScoresAFullTeam() = runBlocking {
+        val vm = vm("pinsirmega")
+        repeat(TEAM_SIZE - 1) { vm.at(BuildStep.HELP); vm.add(vm.ready().view!!.choices[0].best!!) }
+        val end = vm.at(BuildStep.FINISH)
+        assertNotNull(end.score)
+        assertEquals(listOf(BUILD_AGAIN, BUILD_SAVE), buildBar(end).map { it.label })
+    }
+
+    @Test fun startOverForgetsEverything() = runBlocking {
+        val vm = vm("pinsirmega")
+        vm.at(BuildStep.SPEED)
+        vm.startOver()
+        assertNull(vm.ui.value.main)
+        assertNull(kept)
+        assertTrue("nothing to do before a Pokémon is chosen", buildBar(vm.ui.value).all { it.blocked != null })
+    }
+
+    private companion object { val PARTNERS = listOf("incineroar", "farigiraf", "garchomp", "sinistcha", "kingambit", "rillaboom", "whimsicott") }
+}
