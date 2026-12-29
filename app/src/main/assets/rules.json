@@ -3,55 +3,94 @@
   "checked": "2026-12-25",
   "rules": [
     {
-      "id": "spread-moves",
-      "title": "Spread moves",
-      "body": "A spread move hits more than one Pokémon: both foes, or everyone next to the user (Earthquake also hits your partner). When it hits more than one target, each target takes 75% of the damage it would take alone. If only one target is left, it hits at full power. Wide Guard blocks spread moves for your whole side that turn.",
-      "numbers": ["75%"],
-      "moves": ["earthquake", "heatwave", "rockslide", "dazzlinggleam", "hypervoice", "makeitrain", "muddywater", "blizzard", "eruption", "waterspout", "snarl", "icywind", "electroweb", "discharge", "sludgewave", "surf"],
-      "sources": ["https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/scripts.ts"]
+      "id": "species-clause",
+      "title": "Species Clause",
+      "category": "Clauses",
+      "body": "A team cannot have two of the same Pokémon. A Mega counts as its base Pokémon.",
+      "sources": ["https://victoryroad.pro/champions-regulations/"]
     },
     {
-      "id": "protect",
-      "title": "Protect and Detect",
-      "body": "Protect and Detect stop almost every move aimed at the user for one turn, and they act before nearly everything else (priority +4). Using them turn after turn is a gamble: each use in a row has a third of the chance of the one before, so 100%, then 33%, then 11%. Protecting buys time while the foes' Tailwind or Trick Room runs down, or while your partner acts safely.",
-      "numbers": ["+4", "33%", "11%"],
-      "moves": ["protect", "detect", "spikyshield", "kingsshield", "banefulbunker"],
-      "sources": ["https://www.serebii.net/attackdex-champions/protect.shtml"]
+      "id": "item-clause",
+      "title": "Item Clause",
+      "category": "Clauses",
+      "brief": "Two Pokémon on a team cannot hold the same item.",
+      "body": "No two Pokémon on your team may hold the same item. Plan items as a set: only one Pokémon gets the Choice Scarf, one the Focus Sash, and so on.",
+      "sources": ["https://victoryroad.pro/champions-regulations/"]
     },
     {
       "id": "fake-out",
       "title": "Fake Out",
+      "category": "Speed",
+      "brief": "Hits first and makes the target flinch. It works only on the first turn after the user comes in.",
       "body": "Fake Out moves before almost everything (priority +3) and always makes its target flinch, so the target loses its turn. It only works as the user's first move after it comes in: switch out and back in to use it again. Ghost types are immune to it, and Inner Focus stops the flinch. It is a common way to stop a Tailwind or Trick Room setter for a turn.",
       "numbers": ["+3"],
       "moves": ["fakeout"],
       "sources": ["https://www.serebii.net/attackdex-champions/fakeout.shtml"]
     },
     {
-      "id": "intimidate",
-      "title": "Intimidate",
-      "body": "When a Pokémon with Intimidate comes in, both foes' Attack drops by one stage. It only weakens physical moves. Switching the Intimidate Pokémon out and back in triggers it again. Clear Body, Inner Focus, Own Tempo, Oblivious and Scrappy ignore it, and Defiant or Competitive answer it by raising Attack or Sp. Atk by two stages.",
-      "abilities": ["intimidate"],
-      "sources": ["https://www.serebii.net/abilitydex/intimidate.shtml"]
-    },
-    {
-      "id": "tailwind",
-      "title": "Tailwind",
-      "body": "Tailwind doubles the Speed of every Pokémon on your side for 4 turns, counting the turn it is used. It is the main tool fast teams use to move first. Under Trick Room the doubled Speed works against you, because slower Pokémon move first there.",
-      "numbers": ["4 turns"],
-      "moves": ["tailwind"],
-      "sources": ["https://www.serebii.net/attackdex-champions/tailwind.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/moves.ts"]
-    },
-    {
       "id": "trick-room",
       "title": "Trick Room",
+      "category": "Speed",
+      "brief": "For five turns, slower Pokémon move first. Moves with priority still go before all others.",
       "body": "Trick Room makes slower Pokémon move before faster ones for 5 turns, counting the turn it is used. Trick Room itself always goes last in its turn (priority -7), and priority moves still go first. Using it again while it is up ends it early. Slow, strong attackers love it, so set it up behind Fake Out or a redirector.",
       "numbers": ["5 turns", "-7"],
       "moves": ["trickroom"],
       "sources": ["https://www.serebii.net/attackdex-champions/trickroom.shtml"]
     },
     {
+      "id": "tailwind",
+      "title": "Tailwind",
+      "category": "Speed",
+      "brief": "Doubles the Speed of your side for four turns.",
+      "body": "Tailwind doubles the Speed of every Pokémon on your side for 4 turns, counting the turn it is used. It is the main tool fast teams use to move first. Under Trick Room the doubled Speed works against you, because slower Pokémon move first there.",
+      "numbers": ["4 turns"],
+      "moves": ["tailwind"],
+      "sources": ["https://www.serebii.net/attackdex-champions/tailwind.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/moves.ts"]
+    },
+    {
+      "id": "spread-moves",
+      "title": "Spread moves",
+      "category": "Damage",
+      "brief": "A move that hits more than one target does ×0.75 damage to each.",
+      "body": "A spread move hits more than one Pokémon: both foes, or everyone next to the user (Earthquake also hits your partner). When it hits more than one target, each target takes 75% of the damage it would take alone. If only one target is left, it hits at full power. Wide Guard blocks spread moves for your whole side that turn.",
+      "numbers": ["75%"],
+      "moves": ["earthquake", "heatwave", "rockslide", "dazzlinggleam", "hypervoice", "makeitrain", "muddywater", "blizzard", "eruption", "waterspout", "snarl", "icywind", "electroweb", "discharge", "sludgewave", "surf"],
+      "sources": ["https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/scripts.ts"]
+    },
+    {
+      "id": "grassy-terrain",
+      "title": "Grassy Terrain",
+      "category": "Weather",
+      "body": "Halves Earthquake and heals grounded Pokémon by 1/16 each turn.",
+      "numbers": ["1/16"],
+      "moves": ["grassyterrain"],
+      "abilities": ["grassysurge"],
+      "sources": ["https://www.serebii.net/attackdex-champions/grassyterrain.shtml"]
+    },
+    {
+      "id": "protect",
+      "title": "Protect and Detect",
+      "category": "Speed",
+      "brief": "Stops almost every move aimed at the user for one turn. Each use in a row works a third as often.",
+      "body": "Protect and Detect stop almost every move aimed at the user for one turn, and they act before nearly everything else (priority +4). Using them turn after turn is a gamble: each use in a row has a third of the chance of the one before, so 100%, then 33%, then 11%. Protecting buys time while the foes' Tailwind or Trick Room runs down, or while your partner acts safely.",
+      "numbers": ["+4", "33%", "11%"],
+      "moves": ["protect", "detect", "spikyshield", "kingsshield", "banefulbunker"],
+      "sources": ["https://www.serebii.net/attackdex-champions/protect.shtml"]
+    },
+    {
+      "id": "intimidate",
+      "title": "Intimidate",
+      "category": "Damage",
+      "brief": "Lowers the Attack of both foes by one stage when the user comes in.",
+      "body": "When a Pokémon with Intimidate comes in, both foes' Attack drops by one stage. It only weakens physical moves. Switching the Intimidate Pokémon out and back in triggers it again. Clear Body, Inner Focus, Own Tempo, Oblivious and Scrappy ignore it, and Defiant or Competitive answer it by raising Attack or Sp. Atk by two stages.",
+      "abilities": ["intimidate"],
+      "sources": ["https://www.serebii.net/abilitydex/intimidate.shtml"]
+    },
+    {
       "id": "weather",
       "title": "Weather",
+      "category": "Weather",
+      "brief": "Sun, rain, sand and snow last five turns, or eight with the right rock. A new weather replaces the old one.",
       "body": "Sun, rain, sand and snow last 5 turns, whether a move or an ability starts them. A Heat Rock, Damp Rock, Smooth Rock or Icy Rock on the Pokémon that starts it adds 3 turns, for 8 in all. A new weather replaces the old one, so weather teams fight over it. Sun powers up Fire moves and weakens Water moves, and rain does the opposite. Sand raises the Sp. Def of Rock types and hurts everyone except Rock, Ground and Steel types each turn. Snow raises the Defense of Ice types.",
       "numbers": ["5 turns", "3 turns", "8 in all"],
       "moves": ["sunnyday", "raindance", "sandstorm", "snowscape"],
@@ -61,6 +100,8 @@
     {
       "id": "terrain",
       "title": "Terrain",
+      "category": "Weather",
+      "brief": "Lasts five turns, only for Pokémon on the ground. Moves of its type get 30% stronger.",
       "body": "Electric, Grassy and Psychic Terrain last 5 turns and only affect Pokémon on the ground, so not Flying types or Pokémon with Levitate. Each one makes moves of its type 30% stronger when a grounded Pokémon uses them. Electric Terrain also keeps grounded Pokémon from falling asleep. Grassy Terrain heals grounded Pokémon by 1/16 of their max HP each turn. Psychic Terrain blocks the foes' priority moves aimed at grounded Pokémon. A new terrain replaces the old one.",
       "numbers": ["5 turns", "30%", "1/16"],
       "moves": ["electricterrain", "grassyterrain", "psychicterrain"],
@@ -70,6 +111,8 @@
     {
       "id": "screens",
       "title": "Reflect and Light Screen",
+      "category": "Damage",
+      "brief": "Reflect weakens physical moves and Light Screen special moves by about a third in doubles, for five turns.",
       "body": "Reflect weakens physical moves and Light Screen weakens special moves that hit your side, for 5 turns. Aurora Veil does both at once but can only be used in snow. In doubles a screen cuts the damage by about a third (in singles, by half). A Light Clay on the user makes them last 8 turns. Critical hits ignore screens.",
       "numbers": ["5 turns", "8 turns"],
       "moves": ["reflect", "lightscreen", "auroraveil"],
@@ -78,6 +121,8 @@
     {
       "id": "priority",
       "title": "Priority",
+      "category": "Speed",
+      "brief": "A move with higher priority always goes first. Speed only sorts moves with the same priority.",
       "body": "Every move has a priority. A move with higher priority always goes first; Speed only sorts moves with the same priority (and Trick Room flips that). Some examples: Helping Hand +5, Protect +4, Fake Out +3, Follow Me and Extreme Speed +2, Sucker Punch and Aqua Jet +1, Trick Room -7. Psychic Terrain blocks the foes' priority moves aimed at grounded Pokémon. Prankster gives status moves +1 priority, but those moves fail against Dark-type foes.",
       "numbers": ["+5", "+4", "+3", "+2", "+1", "-7"],
       "moves": ["extremespeed", "suckerpunch", "aquajet", "bulletpunch", "iceshard", "machpunch", "shadowsneak", "vacuumwave", "quickattack", "firstimpression"],
@@ -87,6 +132,8 @@
     {
       "id": "critical-hits",
       "title": "Critical hits",
+      "category": "Damage",
+      "brief": "Does ×1.5 damage. It ignores screens and the drops and boosts that would weaken it.",
       "body": "A critical hit does 1.5 times the damage. It also ignores the target's raised Defense or Sp. Def, the attacker's lowered Attack or Sp. Atk, and the target's Reflect, Light Screen or Aurora Veil. A burned attacker's physical moves are still halved.",
       "numbers": ["1.5"],
       "sources": ["https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/scripts.ts"]
@@ -94,6 +141,8 @@
     {
       "id": "burn",
       "title": "Burn",
+      "category": "Status",
+      "brief": "Costs 1/16 of the HP each turn, and physical moves do half damage.",
       "body": "A burned Pokémon loses 1/16 of its max HP at the end of every turn, and its physical moves do half damage. Special moves are not weakened. Fire types cannot be burned, and Guts ignores the damage cut. Pokémon Champions changed sleep, paralysis and freeze, but burn works as in the main games.",
       "numbers": ["1/16"],
       "moves": ["willowisp"],
@@ -102,6 +151,8 @@
     {
       "id": "paralysis",
       "title": "Paralysis",
+      "category": "Status",
+      "brief": "Halves the Speed. The Pokémon loses its turn 12.5% of the time.",
       "body": "In Pokémon Champions a paralyzed Pokémon is fully paralyzed only 12.5% of the time (1 in 8), down from 25% in the main games. Its Speed is still cut in half. Electric types cannot be paralyzed, and Ground types are immune to Thunder Wave.",
       "numbers": ["12.5%", "1 in 8", "25%"],
       "moves": ["thunderwave", "nuzzle", "glare", "stunspore"],
@@ -110,6 +161,8 @@
     {
       "id": "sleep",
       "title": "Sleep",
+      "category": "Status",
+      "brief": "Costs one or two turns. The Pokémon always wakes up on its third turn.",
       "body": "Sleep is shorter in Pokémon Champions. A sleeping Pokémon always misses its first turn. On its second turn it has a 1 in 3 chance to wake up and move, and on its third turn it always wakes up and moves, so it loses one or two turns. Grass types ignore powder moves such as Spore and Sleep Powder, and Electric Terrain stops grounded Pokémon from falling asleep.",
       "numbers": ["1 in 3"],
       "moves": ["spore", "sleeppowder", "hypnosis", "yawn"],
@@ -118,6 +171,8 @@
     {
       "id": "freeze",
       "title": "Freeze",
+      "category": "Status",
+      "brief": "Costs at most two turns. The Pokémon always thaws on its third try.",
       "body": "Freeze has a limit in Pokémon Champions. Each time a frozen Pokémon tries to move it has a 25% chance to thaw out (20% in the main games), and it always thaws on its third try, so it loses at most two turns. Ice types cannot be frozen.",
       "numbers": ["25%", "20%"],
       "sources": ["https://www.serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
@@ -125,6 +180,8 @@
     {
       "id": "helping-hand",
       "title": "Helping Hand",
+      "category": "Damage",
+      "brief": "Makes the move of your partner 50% stronger this turn.",
       "body": "Helping Hand makes your partner's move 50% stronger that turn. It acts before almost anything (priority +5), so the boost is ready before your partner moves. It is wasted if your partner switches out or uses a status move.",
       "numbers": ["50%", "+5"],
       "moves": ["helpinghand"],
@@ -133,6 +190,8 @@
     {
       "id": "redirection",
       "title": "Follow Me, Rage Powder",
+      "category": "Speed",
+      "brief": "Pull the moves of the foes onto the user for one turn. Spread moves are not pulled.",
       "body": "Follow Me and Rage Powder pull the foes' single-target moves onto the user for that turn (priority +2). Spread moves are not pulled. Rage Powder is a powder move, so Grass types and Pokémon with Overcoat ignore it. Use them to keep a setter or your main attacker safe.",
       "numbers": ["+2"],
       "moves": ["followme", "ragepowder"],
@@ -141,19 +200,17 @@
     {
       "id": "mega-evolution",
       "title": "Mega Evolution",
+      "category": "Clauses",
+      "brief": "One Pokémon of your team can Mega Evolve in a battle. It must hold its own Mega Stone.",
       "body": "Only one of your Pokémon can Mega Evolve in a battle, even if your team has more than one Mega Stone. The Pokémon must hold its own Mega Stone, so it gives up its item slot. Once it Mega Evolves it stays Mega for the rest of the battle, even after switching out. Many teams bring two Mega options and choose one each game.",
       "megas": true,
       "sources": ["https://www.pikalytics.com/guides/mega-evolutions", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/scripts.ts"]
     },
     {
-      "id": "item-clause",
-      "title": "Item Clause",
-      "body": "No two Pokémon on your team may hold the same item, and your team cannot have two Pokémon of the same species. Plan items as a set: only one Pokémon gets the Choice Scarf, one the Focus Sash, and so on.",
-      "sources": ["https://victoryroad.pro/champions-regulations/"]
-    },
-    {
       "id": "stat-stages",
       "title": "Stat stages",
+      "category": "Damage",
+      "brief": "Stats rise and fall in stages, from -6 to +6. They reset when the Pokémon switches out.",
       "body": "Moves and abilities raise or lower stats in stages, from -6 to +6. Each stage up adds half the stat: +1 is 1.5 times, +2 is 2 times, and +6 is 4 times. Stages down work the other way: -1 is two thirds, -2 is half. All stages reset when the Pokémon switches out.",
       "numbers": ["-6", "+6", "1.5"],
       "sources": ["https://github.com/smogon/pokemon-showdown/blob/master/sim/pokemon.ts"]
@@ -161,6 +218,8 @@
     {
       "id": "choice-items",
       "title": "Choice items",
+      "category": "Items",
+      "brief": "Raise Attack, Sp. Atk or Speed by 50%, but the holder can use only the first move it picks.",
       "body": "Choice Band, Choice Specs and Choice Scarf raise Attack, Sp. Atk or Speed by 50%. The catch: the holder can only use the first move it picks until it switches out, so it cannot switch between Protect and its attacks.",
       "numbers": ["50%"],
       "items": ["choiceband", "choicespecs", "choicescarf"],
@@ -169,6 +228,8 @@
     {
       "id": "assault-vest",
       "title": "Assault Vest",
+      "category": "Items",
+      "brief": "Raises Sp. Def by 50%, but the holder cannot use status moves.",
       "body": "Assault Vest raises Sp. Def by 50%, but the holder cannot use status moves, Protect included. It suits bulky attackers that want to hit every turn.",
       "numbers": ["50%"],
       "items": ["assaultvest"],
@@ -177,6 +238,8 @@
     {
       "id": "focus-sash",
       "title": "Focus Sash",
+      "category": "Items",
+      "brief": "At full HP the holder survives a knock-out hit with 1 HP. It works once.",
       "body": "At full HP, a Focus Sash lets the holder survive a hit that would knock it out, left with 1 HP. It works once. It only works from full HP, so any damage first (sand, a Fake Out, the first hit of a multi-hit move) gets around it.",
       "numbers": ["1 HP"],
       "items": ["focussash"],
@@ -185,6 +248,8 @@
     {
       "id": "stat-points",
       "title": "Stat Points",
+      "category": "Clauses",
+      "brief": "Each Pokémon has {maxSpTotal} Stat Points, at most {maxSpPerStat} in one stat. Everyone battles at level {level}.",
       "body": "Each Pokémon has {maxSpTotal} Stat Points (SP) to spread over its six stats, with at most {maxSpPerStat} in any one stat. Every Pokémon battles at level {level}, where each SP adds one point to that stat before the nature applies.",
       "sources": ["https://www.pikalytics.com/guides/stat-points", "https://victoryroad.pro/champions-regulations/"]
     }

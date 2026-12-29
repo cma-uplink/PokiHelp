@@ -25,7 +25,8 @@ data class RuleFile(val schema: Int, val checked: String, val rules: List<Rule>)
  * One rule card, written in our own words. [body] may hold `{maxSpTotal}`, `{maxSpPerStat}` and `{level}`, filled from data.rules
  * ([fillRuleText]), so SP numbers are never written into the file. [numbers] lists the figures in [body] where Pokémon Champions may
  * differ from the main games; each rule with a number cites [sources] (https links). [moves], [abilities] and [items] are ids whose use
- * puts a Pokémon in "Used by"; [megas] puts the Mega entries there instead.
+ * puts a Pokémon in "Used by"; [megas] puts the Mega entries there instead. [brief] is the guide's own two or three lines ([body], all of
+ * it, opens under them); without one the body is short enough to stand alone. [category] is the chip it is found under ([RuleCategory]).
  */
 @Serializable
 data class Rule(
@@ -38,6 +39,8 @@ data class Rule(
     val items: List<String> = emptyList(),
     val megas: Boolean = false,
     val sources: List<String> = emptyList(),
+    val category: String = "",
+    val brief: String? = null,
 ) {
     /** True when "Used by" can list anyone for this rule. */
     val hasUsers: Boolean get() = moves.isNotEmpty() || abilities.isNotEmpty() || items.isNotEmpty() || megas
@@ -52,7 +55,7 @@ fun fillRuleText(text: String, rules: Rules): String = text
     .replace("{level}", rules.level.toString())
 
 /** This rule with its title and body filled ([fillRuleText]). */
-fun Rule.filled(rules: Rules): Rule = copy(title = fillRuleText(title, rules), body = fillRuleText(body, rules))
+fun Rule.filled(rules: Rules): Rule = copy(title = fillRuleText(title, rules), body = fillRuleText(body, rules), brief = brief?.let { fillRuleText(it, rules) })
 
 /** A Pokémon in a rule's "Used by": [species] is the one that battles (a Mega for a Mega entry), [pageId] the Pokémon page to open. */
 data class RuleUser(val pageId: String, val species: Species)
@@ -84,7 +87,7 @@ fun usersByRule(rules: List<Rule>, data: GameData, usage: UsageFormat?, max: Int
 
 /** The text a search reads for [rule]: its title, body and, with [data], the names of its moves, abilities and items. */
 private fun searchText(rule: Rule, data: GameData?): String = buildString {
-    append(rule.title).append(' ').append(rule.body)
+    append(rule.title).append(' ').append(rule.brief.orEmpty()).append(' ').append(rule.body)
     if (data != null) {
         rule.moves.forEach { data.movesById[it]?.let { m -> append(' ').append(m.name) } }
         rule.abilities.forEach { data.abilitiesById[it]?.let { a -> append(' ').append(a.name) } }
@@ -102,3 +105,21 @@ fun searchRules(rules: List<Rule>, query: String, data: GameData? = null): List<
 /** A source link's site for its one-line label: "serebii.net" from "https://www.serebii.net/...". The link itself when it has no host. */
 fun sourceName(url: String): String =
     runCatching { java.net.URI(url).host }.getOrNull()?.removePrefix("www.") ?: url
+
+/** The guide's chips, in their order. */
+enum class RuleCategory(val label: String) { CLAUSES("Clauses"), SPEED("Speed"), DAMAGE("Damage"), WEATHER("Weather"), ITEMS("Items"), STATUS("Status") }
+
+/** The rules under [category]; all of them for null. */
+fun rulesIn(rules: List<Rule>, category: RuleCategory?): List<Rule> = if (category == null) rules else rules.filter { it.category == category.label }
+
+/** What a source link holds, in two words: what the site's page is about, else the site's name. */
+fun sourceLabel(url: String): String = when {
+    "/attackdex" in url -> "Move data"
+    "/abilitydex" in url -> "Ability data"
+    "/items." in url -> "Item data"
+    "/statusconditions." in url -> "Status data"
+    url.endsWith("/scripts.ts") -> "Damage formula"
+    "regulations" in url -> "Regulation rules"
+    "pokemon-showdown" in url -> "Battle code"
+    else -> sourceName(url)
+}
