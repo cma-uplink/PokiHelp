@@ -2,7 +2,6 @@ package app.pokihelp.core.designsystem.art
 
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.hypot
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,19 +16,15 @@ class BrandArtTest {
         }
     }
 
-    /**
-     * Every corner of the foreground and themed layers lies inside the 72dp circle a launcher shows of the 108dp icon (design 0.51:
-     * the ball fills it). What must be read, the digits, lies inside the 66dp safe zone: [IconXmlTest].
-     */
-    @Test fun launcherArtStaysInTheVisibleCircle() {
+    /** Every corner of the foreground and themed layers lies inside the 66dp safe zone (21..87 of the 108 viewport). */
+    @Test fun launcherArtStaysInTheSafeZone() {
         for (name in listOf("ic_launcher_foreground", "ic_launcher_monochrome", "ic_launcher_background")) {
             val xml = File(res, "$name.xml").readText()
             val points = Regex("android:pathData=\"([^\"]+)\"").findAll(xml).flatMap { pathPoints(it.groupValues[1]) }.toList()
             assertTrue("$name has no paths", points.isNotEmpty())
             if (name.endsWith("background")) continue
-            val size = Regex("viewportWidth=\"(\\d+)\"").find(xml)!!.groupValues[1].toFloat()
-            val out = points.filter { (x, y) -> hypot(x - size / 2, y - size / 2) > size * 36 / 108 }
-            assertTrue("$name leaves the visible circle at ${out.take(5)}", out.isEmpty())
+            val out = points.filter { (x, y) -> x !in 21f..87f || y !in 21f..87f }
+            assertTrue("$name leaves the safe zone at ${out.take(5)}", out.isEmpty())
         }
     }
 

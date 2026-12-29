@@ -9,11 +9,11 @@ import org.junit.Assert.assertTrue
  * orb ([STAT]), so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
-    /** The 108dp adaptive-icon canvas at 1.5dp a unit, one unit a cell. */
-    const val ICON_VIEWPORT = 72
+    /** The 108dp adaptive-icon canvas at 1dp a unit, one unit a cell. */
+    const val ICON_VIEWPORT = 108
     const val ICON_DP = 108
 
-    /** Where the [DataOrbIcon.SIZE] cells of the ball start: centred, so they fill the 72dp a launcher shows. */
+    /** Where the [DataOrbIcon.SIZE] cells of the ball start: centred, 48dp of the 72dp a launcher shows. */
     const val FG_ORIGIN = (ICON_VIEWPORT - DataOrbIcon.SIZE) / 2
 
     /** The Android 12 splash canvas, 288dp; the ball's 48 cells take 128dp in its middle, inside the 192dp circle. */

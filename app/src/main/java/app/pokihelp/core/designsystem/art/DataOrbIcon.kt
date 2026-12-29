@@ -3,12 +3,12 @@ package app.pokihelp.core.designsystem.art
 /**
  * The app icon, the "Data orb" of design 0.51: a flat gold ball in four golds with an ink edge, a green seam at the upper left and at the
  * lower right corner, and the digits 1, 0, 4 running down between them. No line runs round the middle and nothing on it is a disc or
- * a button: it must never read as a Poke Ball. [FG] and [MONO] are [SIZE] cells square and fill the 72dp of the adaptive icon a launcher
- * shows, on the plain [BACKGROUND]. The launcher layers and the splash are generated from these grids (IconXmlTest); the share
+ * a button: it must never read as a Poke Ball. [FG] and [MONO] are [SIZE] cells square and stand in the middle of the adaptive icon, 48dp of
+ * the 72dp a launcher shows, on the plain [BACKGROUND]. The launcher layers and the splash are generated from these grids (IconXmlTest); the share
  * cards draw [pixels].
  */
 internal object DataOrbIcon {
-    /** Cells across the ball's layer, with one clear cell all round: 72dp of the 108dp canvas, 1.5dp a cell. */
+    /** Cells across the ball's layer, with one clear cell all round: 48dp of the 108dp canvas, 1dp a cell. */
     const val SIZE = 48
 
     /** The dark theme's card colour, in light and dark. */

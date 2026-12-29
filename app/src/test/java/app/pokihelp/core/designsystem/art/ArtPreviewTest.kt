@@ -139,7 +139,7 @@ class ArtPreviewTest {
         val fg = IconXml.cells(IconXml.FG)
         val canvas = Array(n) { y ->
             IntArray(n) { x ->
-                val safe = kotlin.math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) in 21.5..22.5 // 33dp at 1.5dp a cell
+                val safe = kotlin.math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) in 32.5..33.5 // 1dp a cell
                 fg.getOrNull(y - o)?.getOrNull(x - o)?.takeIf { it != 0 } ?: if (safe) red else bg
             }
         }
