@@ -9,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -20,7 +19,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import app.pokihelp.boards.SlotFixtures
 import app.pokihelp.boards.TeamFixtures
@@ -72,8 +70,8 @@ class SlotEditorFlowTest {
         override fun onKeep(slot: Int, place: Int, on: Boolean) = set(slot, slots[slot].copy(keep = if (on) slots[slot].keep + place else slots[slot].keep - place))
     }
 
-    private fun show(field: SheetField? = null, start: SlotStart = SlotStart(), font: Float = 1f) = compose.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font), LocalInspectionMode provides true) {
+    private fun show(field: SheetField? = null, start: SlotStart = SlotStart()) = compose.setContent {
+        CompositionLocalProvider(LocalInspectionMode provides true) {
             PokiHelpTheme(darkTheme = false) {
                 Surface(Modifier.fillMaxSize()) {
                     SlotEditorPage(TeamFixtures.state(slots), 3, actions, f.data, f.used(slots[3]), TeamPageNav(), {}, {}, {}, field, canUndo = true, brain = TeamFixtures.brain, mostUsedOf = f::used, sources = SlotFixtures.Sources, start = start)
@@ -114,8 +112,9 @@ class SlotEditorFlowTest {
         assertEquals(Nature.HARDY, slots[0].nature)
     }
 
-    @Test @Config(qualifiers = "w320dp-h1600dp-mdpi") fun aTapOnTheAbilityOpensItsList() {
-        show(font = 2f) // the names don't fit as chips, so the ability is a field
+    @Test @Config(qualifiers = "w280dp-h1600dp-mdpi") fun aTapOnTheAbilityOpensItsList() {
+        slots = f.team(TeamSlot("farigiraf", "armortail")) // three names don't fit as chips on a narrow window, so the ability is a field
+        show()
         compose.onNode(hasContentDescription("Choose ability", substring = true) and hasClickAction()).performScrollTo().performClick()
         wait(hasText("Choose ability"))
     }
