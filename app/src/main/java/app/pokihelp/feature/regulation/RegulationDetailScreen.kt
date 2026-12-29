@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,10 +66,11 @@ private const val FIRST_LEGAL = 5
 
 /** The changes' sprites: 40dp, seven in a row on a phone. */
 private const val SPRITES_PER_ROW = 7
+private val CELL = 48.dp
 
 /**
- * One regulation of the history: what it added and removed, then everything legal in it, the most used first. Sources are named at the
- * foot. An id the file doesn't have (an old link, or a data update dropped it) shows "Regulation not found".
+ * One regulation of the history: what it added and removed, then everything legal in it, the most used first while it is the current one.
+ * Sources stand before the long list. An id the file doesn't have (an old link, or a data update dropped it) shows "Regulation not found".
  */
 @Composable
 fun RegulationDetailScreen(regId: String?, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier) =
@@ -82,8 +84,10 @@ fun RegulationDetailContent(
     val reg = regulationById(file, regId)
         ?: return EmptyState(BittoPose.NoResults, "Regulation not found", "It may have left the regulation list.", modifier)
     TitleInTopBar(regulationName(reg.name))
-    HelpInTopBar(RegulationHelp)
-    val usage = realUsage(best)
+    HelpInTopBar(RegulationDetailHelp)
+    // Today's usage belongs to the regulation played today: an ended or coming one never shows it as its own.
+    val now = remember(file, today) { currentRegulation(file, today)?.id }
+    val usage = if (reg.id == now) realUsage(best) else null
     val legal = remember(reg, data, usage) { legalRows(reg.legal.species, data, usage) { shownName(it, file, data) } }
     val added = remember(reg, data, usage) { legalRows(reg.added?.species.orEmpty(), data, usage) { shownName(it, file, data) } }
     val removed = remember(reg, data, usage) { legalRows(reg.removed?.species.orEmpty(), data, usage) { shownName(it, file, data) } }
@@ -103,11 +107,14 @@ fun RegulationDetailContent(
         reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { ids -> item { ItemGroup("Items removed", ids.map { it to file.nameOf(it, data) }, stones) } }
         item {
             Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.xs)) {
+                val source = "${file.source} · updated ${regulationDay(file.generatedAt)}"
+                LinkedSource(source, source, file.sourceUrl.ifEmpty { null }, "Open the source", Modifier.padding(bottom = Spacing.sm))
                 PixelDivider()
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     SectionLabel("Legal Pokémon") { Text("${legal.size}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 PixelSearchBar(query, { query = it }, "Search ${legal.size} Pokémon")
+                if (best != null && usage != null && legal.any { it.value != null }) BestSourceLine(best, Modifier.padding(top = Spacing.xs))
             }
         }
         items(shown, key = { "legal-${it.id}" }) { r ->
@@ -118,11 +125,7 @@ fun RegulationDetailContent(
         }
         if (query.isNotBlank() && found.isEmpty()) item { Text("No Pokémon match", Modifier.padding(vertical = Spacing.lg), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (query.isBlank() && legal.size > FIRST_LEGAL) item { FoldRow(if (all) "Show less" else "Show more", all) { all = !all } }
-        if (best != null && legal.any { it.value != null }) item { BestSourceLine(best, Modifier.padding(top = Rhythm.block)) }
-        item {
-            val source = "${file.source} · updated ${regulationDay(file.generatedAt)}"
-            LinkedSource(source, source, file.sourceUrl.ifEmpty { null }, "Open the source", Modifier.padding(top = Spacing.sm))
-        }
+
     }
 }
 
@@ -141,15 +144,17 @@ private fun SpriteGroup(title: String, rows: List<LegalRow>, onOpen: (String) ->
     GroupLabel(title, rows.size, top)
     val compact = LocalWidthClass.current == WidthClass.Compact
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fits = ((maxWidth + Spacing.sm) / (Dense.listSprite + Spacing.sm)).toInt().coerceAtLeast(1)
+        // A 40dp sprite in a 48dp target; the row reaches 4dp into the edges, so the sprites still start where the text does.
+        val width = maxWidth + CELL - Dense.listSprite
+        val fits = (width / CELL).toInt().coerceAtLeast(1)
         val n = if (compact) minOf(fits, SPRITES_PER_ROW) else fits
-        val gap = if (n > 1) (maxWidth - Dense.listSprite * n) / (n - 1) else 0.dp
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        val gap = if (n > 1) (width - CELL * n) / (n - 1) else 0.dp
+        Column(Modifier.requiredWidth(width)) {
             rows.chunked(n).forEach { line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     line.forEach { r ->
                         val s = r.species
-                        Box(if (s != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(s.id) } else Modifier) {
+                        Box(Modifier.size(CELL).then(if (s != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(s.id) } else Modifier), Alignment.Center) {
                             SpriteSlot(s?.spriteId, s?.types?.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = r.name)
                         }
                     }

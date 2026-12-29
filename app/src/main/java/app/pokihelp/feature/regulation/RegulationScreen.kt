@@ -52,13 +52,23 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.ranked.OneLineText
 import java.time.LocalDate
 
-/** The "?" of the list and of one regulation. */
+/** The "?" of the list. */
 internal val RegulationHelp = HelpTopic(
     "Regulation",
     listOf(
         "A regulation is the list of Pokémon and items you may use in ranked battles.",
         "The days left show only when the end date is known.",
         "Tap a regulation for what it added and removed, and for all its legal Pokémon.",
+    ),
+)
+
+/** The "?" of one regulation. */
+internal val RegulationDetailHelp = HelpTopic(
+    "One regulation",
+    listOf(
+        "Added and Removed compare it with the regulation before it.",
+        "Legal Pokémon lists everything you may use in it. The current one starts with the most used today; for any other the list has no usage, because today's belongs to another list.",
+        "Tap a Pokémon to open its page.",
     ),
 )
 
@@ -128,7 +138,7 @@ private fun RegulationLine(r: RegRow, onClick: () -> Unit) {
     val state = if (r.current) "current" else if (r.upcoming) "not started" else "ended"
     val spoken = listOfNotNull("$name, $state", "${r.dates}, ${r.legalCount} legal", changeLine(r.added, r.removed)).joinToString(". ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin - 1.dp).pixelClickable(role = Role.Button, onClickLabel = "Open regulation", onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Open regulation", onClick = onClick)
             .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick("Open regulation") { onClick(); true } }.padding(top = 7.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {

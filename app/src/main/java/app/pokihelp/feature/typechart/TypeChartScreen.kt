@@ -97,7 +97,7 @@ val TypeChartHelp = HelpTopic(
     listOf(
         "Defending: pick one or two types to see what hits them hard and what they resist.",
         "Attacking: pick up to four types, like the moves of one Pokémon. The best one counts.",
-        "Full chart: tap a cell, or slide your finger. Tap a type in a result to see its moves.",
+        "Full chart: tap a cell, or slide your finger. Tap a line of the result to see the moves of its types.",
     ),
     "Dragon + Ground (Garchomp) takes ×4 from Ice and ×0 from Electric.",
 )
@@ -184,18 +184,41 @@ private fun Result(chart: TypeChart, view: ChartView, picked: List<String>, onCl
         }
         val groups = remember(chart, attacking, picked) { if (attacking) attackingGroups(chart, picked) else defendingGroups(chart, picked) }
         val badge = BADGE * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        // The tags are small, so a line is one target: it lists its types, each with its moves; a single type opens at once.
+        var listed by rememberSaveable(view, picked) { mutableIntStateOf(-1) }
+        groups.getOrNull(listed)?.let { (m, types) ->
+            PickerDialog("${timesText(m)} ${if (attacking) strikeWord(m) else defendWord(m)}", { listed = -1 }) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm)) {
+                    types.forEachIndexed { i, type ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show $type moves") { onType(type) }.semantics(mergeDescendants = true) {},
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TypeChip(type)
+                            Spacer(Modifier.weight(1f))
+                            Text("Moves", style = t.body, color = soft)
+                            PixelGlyph(Glyphs.chevronRight, tint = soft)
+                        }
+                        if (i < types.lastIndex) PixelDivider()
+                    }
+                }
+            }
+        }
         groups.forEachIndexed { i, (m, types) ->
+            val word = "${timesText(m)} ${if (attacking) strikeWord(m) else defendWord(m)}"
             Row(
-                Modifier.fillMaxWidth().heightIn(min = if (i == groups.lastIndex) 40.dp else 39.dp).padding(top = 7.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .pixelClickable(role = Role.Button, onClickLabel = if (types.size == 1) "Show ${types[0]} moves" else "List the types") { if (types.size == 1) onType(types[0]) else listed = i }
+                    .clearAndSetSemantics { contentDescription = "$word: ${types.joinToString(", ")}" }.padding(vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 val good = if (attacking) m > 1 else m < 1
                 StatusBadge(
-                    "${timesText(m)} ${if (attacking) strikeWord(m) else defendWord(m)}", if (good) StatusTone.GOOD else StatusTone.BAD, Modifier.widthIn(min = badge), pad = 6.dp, align = Alignment.Start,
+                    word, if (good) StatusTone.GOOD else StatusTone.BAD, Modifier.widthIn(min = badge), pad = 6.dp, align = Alignment.Start,
                 )
                 // Every type keeps its picture here, also when that takes one more line.
                 FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(TAG_GAP), verticalArrangement = Arrangement.spacedBy(TAG_GAP)) {
-                    types.forEach { type -> TypeChip(type, Modifier.pixelClickable(role = Role.Button, onClickLabel = "Show $type moves") { onType(type) }) }
+                    types.forEach { TypeChip(it) }
                 }
             }
             if (i < groups.lastIndex) PixelDivider()

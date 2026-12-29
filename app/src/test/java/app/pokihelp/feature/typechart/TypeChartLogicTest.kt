@@ -80,7 +80,7 @@ class TypeChartLogicTest {
         assertTrue("Ice" !in groups.getValue(2.0) && listOf("Fire", "Dragon", "Flying").all { it in groups.getValue(2.0) })
         assertNull("Ice reaches what Ground cannot hit", groups[0.0])
         assertEquals(emptyList<Pair<Double, List<String>>>(), attackingGroups(chart, emptyList()))
-        assertEquals(listOf("Strong", "Weak", "No effect", "Neutral"), listOf(2.0, 0.5, 0.0, 1.0).map(::strikeWord))
+        assertEquals(listOf("Strong", "Resisted", "No effect", "Neutral"), listOf(2.0, 0.5, 0.0, 1.0).map(::strikeWord))
     }
 
     @Test fun aFingerFindsItsCell() {

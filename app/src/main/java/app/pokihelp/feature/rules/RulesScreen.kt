@@ -11,12 +11,16 @@ import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +53,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pixelClickable
@@ -119,36 +124,63 @@ internal fun RulesContent(
 private fun RuleEntry(rule: Rule, users: List<RuleUser>, open: Boolean, onToggle: () -> Unit, onOpenPokemon: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(
+    val folds = rule.brief != null
+    // The title and its text are one target, so it is 48 high without more air between them. The foot's targets bring their own air.
+    val foot = users.isNotEmpty() || rule.sources.isNotEmpty()
+    Column(Modifier.fillMaxWidth().padding(bottom = if (foot) 0.dp else 10.dp)) {
+        Column(
             Modifier.fillMaxWidth().then(
-                if (rule.brief != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Show less" else "Show the full note", onClick = onToggle)
-                    .semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
+                if (folds) Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Show less" else "Show the full note", onClick = onToggle)
+                    .semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }.heightIn(min = 48.dp)
                 else Modifier,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ).padding(top = 10.dp),
         ) {
-            Text(rule.title, Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
-            if (rule.brief != null) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
-        }
-        Text(if (open || rule.brief == null) rule.body else rule.brief, Modifier.padding(top = 2.dp, bottom = Spacing.sm), style = t.body)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (users.isNotEmpty()) {
-                Text("Used by", style = t.caption, color = soft)
-                users.forEach { u ->
-                    Box(Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpenPokemon(u.pageId) }) {
-                        SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", USED_BY_SPRITE, contentDescription = displayName(u.species))
-                    }
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(rule.title, Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
+                if (folds) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
             }
+            Text(if (open || rule.brief == null) rule.body else rule.brief, Modifier.padding(top = 2.dp), style = t.body)
+        }
+        if (foot) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            if (users.isNotEmpty()) UsedBy(rule.title, users, onOpenPokemon)
             Spacer(Modifier.weight(1f))
             rule.sources.firstOrNull()?.let { SourceMark(it) }
         }
         if (open) rule.sources.drop(1).distinctBy { sourceLabel(it) }.filter { sourceLabel(it) != sourceLabel(rule.sources[0]) }.forEach {
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.End) { SourceMark(it) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { SourceMark(it) }
         }
     }
     PixelDivider()
+}
+
+/** "Used by" and its small sprites as one target: it lists the Pokémon, each to open; a single one opens at once. */
+@Composable
+private fun UsedBy(rule: String, users: List<RuleUser>, onOpenPokemon: (String) -> Unit) {
+    var listed by rememberSaveable { mutableStateOf(false) }
+    val names = users.joinToString(", ") { displayName(it.species) }
+    Row(
+        Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (users.size == 1) "Open Pokémon" else "List the Pokémon") { if (users.size == 1) onOpenPokemon(users[0].pageId) else listed = true }
+            .clearAndSetSemantics { contentDescription = "Used by $names" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Used by", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        users.forEach { u -> SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", USED_BY_SPRITE, contentDescription = null, peekable = false, tapRetries = false) }
+    }
+    if (listed) PickerDialog("$rule: used by", { listed = false }, titleLines = 2) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm)) {
+            users.forEachIndexed { i, u ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { listed = false; onOpenPokemon(u.pageId) }.semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", 32.dp, contentDescription = null, peekable = false, tapRetries = false)
+                    Text(displayName(u.species), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+                    PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (i < users.lastIndex) PixelDivider()
+            }
+        }
+    }
 }
 
 private val USED_BY_SPRITE = 24.dp
@@ -160,8 +192,8 @@ private fun SourceMark(url: String) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open the source") { runCatching { uri.openUri(url) } }
-            .semantics(mergeDescendants = true) { contentDescription = "Source: ${sourceLabel(url)}, ${sourceName(url)}" },
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            .semantics(mergeDescendants = true) { contentDescription = "Source: ${sourceLabel(url)}, ${sourceName(url)}" }.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelGlyph(Glyphs.external, 11.dp, tint = soft)
         Text(sourceLabel(url), style = MaterialTheme.pokiType.caption, color = soft, textDecoration = TextDecoration.Underline, maxLines = 1, softWrap = false)

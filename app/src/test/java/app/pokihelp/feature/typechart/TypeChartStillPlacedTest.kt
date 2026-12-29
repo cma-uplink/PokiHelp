@@ -13,7 +13,7 @@ class TypeChartStillPlacedTest {
 
     @Test fun everythingTheLookupShowedIsStillPlaced() {
         for (piece in listOf("HelpInTopBar(TypeChartHelp)", "SegmentedControl(", "Pick one or two types", "Pick up to four types",
-            "\"Clear\"", "defendingGroups(", "attackingGroups(", "defendWord(", "strikeWord(", "TypeChip(type, ", "Best of the chosen types counts", "TypeMovesDialog("))
+            "\"Clear\"", "defendingGroups(", "attackingGroups(", "defendWord(", "strikeWord(", "TypeChip(type)", "types.forEach { TypeChip(it) }", "Show \$type moves", "Best of the chosen types counts", "TypeMovesDialog("))
             assertTrue("TypeChartScreen lost $piece", piece in src)
     }
 

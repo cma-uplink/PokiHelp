@@ -49,7 +49,7 @@ fun defendWord(multiplier: Double): String = when (multiplier) {
 }
 
 /** The word in an attacking result's badge. */
-fun strikeWord(multiplier: Double): String = when (multiplier) { 2.0 -> "Strong"; 0.5 -> "Weak"; 0.0 -> "No effect"; else -> "Neutral" }
+fun strikeWord(multiplier: Double): String = when (multiplier) { 2.0 -> "Strong"; 0.5 -> "Resisted"; 0.0 -> "No effect"; else -> "Neutral" }
 
 /** "Fire attacking: ×2 on 4 · ×½ on 4" (the traced row). */
 fun rowSummary(chart: TypeChart, type: String): String =
