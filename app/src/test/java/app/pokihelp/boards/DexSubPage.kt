@@ -31,7 +31,7 @@ internal fun DexSubPage(title: String? = null, rail: Boolean = false, content: @
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(TABS, 1, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title ?: own.current.orEmpty(), null, null) {}
+                SubTopBar(title ?: own.current.orEmpty(), null) {}
                 Box(Modifier.weight(1f)) { content() }
                 if (!rail) PixelNavigationBar(TABS, 1, {})
             }
