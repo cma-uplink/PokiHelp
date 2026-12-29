@@ -12,7 +12,7 @@ import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
 
 /** Said when the copied text names none of their Pokémon (wave 2, item 3). */
-const val PASTE_NOTHING = "Copy their team first: Showdown text, a team code, or their names"
+const val PASTE_NOTHING = "The clipboard has no team"
 
 /** Showdown set lines: a text with one of these is a team export, not a list of names. */
 private val SET_LINE = Regex("^(Ability:|EVs:|IVs:|Tera Type:|Level:|- |[A-Za-z]+ Nature)", RegexOption.IGNORE_CASE)

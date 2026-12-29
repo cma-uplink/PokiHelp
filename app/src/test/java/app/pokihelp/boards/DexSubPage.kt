@@ -1,5 +1,7 @@
 package app.pokihelp.boards
 
+import app.pokihelp.core.designsystem.components.LocalTopBarActions
+import app.pokihelp.core.designsystem.components.TopBarActions
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.WidthClass
@@ -25,18 +27,19 @@ private val TABS = listOf(
     PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
 )
 
-/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own), and the tabs below or, with [rail], beside it. */
+/** A page opened from the Dex (or, with [tab], from another tab) as the shell draws it: its bar with Back and [title] (null: the page's own), and the tabs below or, with [rail], beside it. */
 @Composable
-internal fun DexSubPage(title: String? = null, rail: Boolean = false, content: @Composable () -> Unit) {
+internal fun DexSubPage(title: String? = null, rail: Boolean = false, tab: Int = 1, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
     val help = remember { TopBarHelp() } // the "?" of the page itself
-    CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
+    val actions = remember { TopBarActions() } // and its own buttons
+    CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalTopBarActions provides actions, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
         Row(Modifier.fillMaxSize()) {
-            if (rail) PixelNavigationRail(TABS, 1, {})
+            if (rail) PixelNavigationRail(TABS, tab, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title ?: own.current.orEmpty(), help.current) {}
+                SubTopBar(title ?: own.current.orEmpty(), help.current, { actions.current?.invoke() }) {}
                 Box(Modifier.weight(1f)) { content() }
-                if (!rail) PixelNavigationBar(TABS, 1, {})
+                if (!rail) PixelNavigationBar(TABS, tab, {})
             }
         }
     }

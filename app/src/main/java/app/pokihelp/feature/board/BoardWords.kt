@@ -1,18 +1,21 @@
 package app.pokihelp.feature.board
 
-import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.koChanceBand
+import app.pokihelp.core.designsystem.rollRange
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.calc.FIELD_WIDE_ABILITIES
 import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.calc.enumLabel
-import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.teams.page.SpeedLine
 import app.pokihelp.feature.teams.page.SpeedRow
 
@@ -22,15 +25,50 @@ private fun signed(n: Int) = if (n > 0) "+$n" else if (n < 0) "−${-n}" else "0
 /** "HP 50% · Atk +1 · Spe −1 · Burned": what differs from a fresh Pokémon; null when nothing does. */
 fun monStateText(mon: BoardMon): String? = listOfNotNull(
     "HP ${mon.side.hpPercent}%".takeIf { mon.side.hpPercent < 100 },
-    "Atk ${signed(mon.side.boost)}".takeIf { mon.side.boost != 0 },
-    "Spe ${signed(mon.speStage)}".takeIf { mon.speStage != 0 },
+    *Stat.entries.filter { mon.stage(it) != 0 }.map { "${it.short} ${signed(mon.stage(it))}" }.toTypedArray(),
     mon.side.status.label.takeIf { mon.side.status != Status.NONE },
 ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-/** The KO word for a hit: "Blocked" (priority stopped), "No effect" (immune), "5+ hits" (no KO in five), else the calc's badge ("2HKO", "43.8% OHKO"). */
+/** The small tags on a card: each stage in force, an Intimidate across the field included ("−1 Atk"), then the status. */
+fun monTags(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot): List<String> {
+    val mon = mons[spot] ?: return emptyList()
+    val drops = intimidateStages(data, mons, field, spot)
+    return Stat.entries.mapNotNull { s -> (mon.stage(s) + (drops[s] ?: 0)).coerceIn(-6, 6).takeIf { it != 0 }?.let { "${signed(it)} ${s.short}" } } +
+        listOfNotNull(mon.side.status.label.takeIf { mon.side.status != Status.NONE })
+}
+
+/** "Choice Scarf · Jolly · 32 Atk 32 Spe": the set in one line. */
+fun boardSetLine(data: GameData, mon: BoardMon): String = listOfNotNull(
+    mon.side.item?.let { data.itemsById[it]?.name }, mon.side.nature.label,
+    Stat.entries.filter { mon.side.sp[it] > 0 }.joinToString(" ") { "${mon.side.sp[it]} ${it.short}" }.ifEmpty { null },
+).joinToString(" · ")
+
+/** "185–219%"; "0%" without any damage. */
+fun hitRange(h: BoardHit): String = if (h.damage.effectiveness == 0.0) "0%" else rollRange(h.damage.minPercent, h.damage.maxPercent)
+
+/** The KO colour of a hit: green without damage, else by how many uses it takes. */
+fun koBandOf(h: BoardHit): KoBand = if (h.damage.effectiveness == 0.0) KoBand.SURVIVES else h.ko?.let { koChanceBand(it.hits) } ?: KoBand.THREE_PLUS
+
+/** Under a move's name: "Garchomp · 100 BP · hits everyone beside it", with what a spread hit costs. */
+fun moveLine(data: GameData, mons: Map<Spot, BoardMon>, spot: Spot, move: Move, hits: List<BoardHit>): String = listOfNotNull(
+    nameAt(data, mons, spot), "${move.power} BP".takeIf { move.power > 0 },
+    when (move.target) {
+        "allAdjacent" -> "hits everyone beside it"
+        "allAdjacentFoes" -> "hits both foes"
+        else -> hitsCaption(move, hits)?.replaceFirstChar { it.lowercase() }
+    },
+    "×0.75 each".takeIf { hits.any { h -> h.spread } },
+).joinToString(" · ")
+
+/** What TalkBack reads for a move on a card: "Earthquake: Sneasler 185–219%, OHKO; Kingambit 53–64%, 2HKO". */
+fun moveSpoken(data: GameData, mons: Map<Spot, BoardMon>, move: Move, hits: List<BoardHit>?): String =
+    if (hits.isNullOrEmpty()) "${move.name}: no damage"
+    else "${move.name}: " + hits.joinToString("; ") { "${nameAt(data, mons, it.target)}${if (it.target.mine) " (yours)" else ""} ${hitRange(it)}, ${koWord(it)}" }
+
+/** The KO word for a hit: "Blocked" (priority stopped), "Immune" (no effect), "5+ hits" (no KO in five), else the calc's badge ("2HKO", "43.8% OHKO"). */
 fun koWord(h: BoardHit): String = when {
     isPriorityBlock(h.damage.hits.first().blockedBy) -> "Blocked" // Armor Tail and the like, or Psychic Terrain
-    h.damage.effectiveness == 0.0 -> "No effect"
+    h.damage.effectiveness == 0.0 -> "Immune"
     h.ko == null -> "5+ hits"
     else -> badgeText(h.ko)
 }
@@ -75,9 +113,6 @@ fun intimidateNote(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField,
     return "$head: $text" + if (stages != mapOf(Stat.ATK to -n)) " ($abilityName)" else ""
 }
 
-/** "38.2–45.1% · 2HKO", or just "No effect". */
-fun hitNumbers(h: BoardHit): String = if (h.damage.effectiveness == 0.0) koWord(h) else "${formatRange(h.damage.minPercent, h.damage.maxPercent)} · ${koWord(h)}"
-
 /** Your two are slots 0 and 1 on the Speed line (so they are tappable); foes have none. */
 fun slotOf(spot: Spot): Int? = when (spot) { Spot.YOU_1 -> 0; Spot.YOU_2 -> 1; else -> null }
 
@@ -93,7 +128,7 @@ fun boardSpeedRows(data: GameData, mons: Map<Spot, BoardMon>, order: List<OrderE
     )
 }
 
-private fun nameAt(data: GameData, mons: Map<Spot, BoardMon>, spot: Spot): String =
+internal fun nameAt(data: GameData, mons: Map<Spot, BoardMon>, spot: Spot): String =
     mons[spot]?.side?.speciesId?.let(data.speciesById::get)?.let(::displayName) ?: "?"
 
 /** "Fake Out +3", "Earthquake", or null with no move picked. */
@@ -124,6 +159,10 @@ fun boardFieldSummary(f: BoardField): String = listOfNotNull(
     "${enumLabel(f.terrain)} Terrain".takeIf { f.terrain != Terrain.NONE },
     "Trick Room".takeIf { f.trickRoom },
     "your Tailwind".takeIf { f.myTailwind }, "your Reflect".takeIf { f.myReflect }, "your Light Screen".takeIf { f.myLightScreen },
+    "your Aurora Veil".takeIf { f.myAuroraVeil }, "your Helping Hand".takeIf { f.myHelpingHand }, "your Friend Guard".takeIf { f.myFriendGuard },
     "foe Tailwind".takeIf { f.foeTailwind }, "foe Reflect".takeIf { f.foeReflect }, "foe Light Screen".takeIf { f.foeLightScreen },
+    "foe Aurora Veil".takeIf { f.foeAuroraVeil }, "foe Helping Hand".takeIf { f.foeHelpingHand }, "foe Friend Guard".takeIf { f.foeFriendGuard },
+    *FIELD_WIDE_ABILITIES.filter { it.first in f.fieldAbilities }.map { it.second }.toTypedArray(),
+    "critical hits".takeIf { f.crit },
     "Intimidate off".takeIf { !f.autoIntimidate },
 ).takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() } ?: "Nothing set"

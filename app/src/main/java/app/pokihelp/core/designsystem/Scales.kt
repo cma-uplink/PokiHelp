@@ -123,6 +123,9 @@ fun percentText(p: Double): String {
     return if (n == "100.0") "99.9%" else "$n%"
 }
 
+/** A damage range in whole percents, both ends cut down so a hit just short of a KO never reads 100: "101–121%". */
+fun rollRange(minPercent: Double, maxPercent: Double): String = "${minPercent.toInt()}–${maxPercent.toInt()}%"
+
 /** The scales for the theme in use. */
 @Immutable
 class PokiScales(val ko: Map<KoBand, ScaleStep>, val multiplier: Map<Double, ScaleStep>, val speed: Map<SpeedOutcome, ScaleStep>, val dark: Boolean)

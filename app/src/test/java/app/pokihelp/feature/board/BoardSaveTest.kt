@@ -6,6 +6,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -78,6 +79,25 @@ class BoardSaveTest {
         assertTrue(back.mons.isEmpty())
         assertTrue(back.field.trickRoom)
         assertTrue(back.field.autoIntimidate) // a key it doesn't have keeps its default
+    }
+
+    @Test fun aSaveFromBeforeTheFiveStagesReadsItsAttackStageForBothAttacks() {
+        val old = encodeBoard(board).replace("\"version\":3", "\"version\":2").replace(Regex(",\"(def|spa|spd)Stage\":0"), "")
+        assertTrue("version\":2" in old && "spaStage" !in old)
+        val you = decodeBoard(old, data)!!.mons.getValue(Spot.YOU_1)
+        assertEquals(listOf(1, 0, 1, 0, -1), listOf(Stat.ATK, Stat.DEF, Stat.SPA, Stat.SPD, Stat.SPE).map(you::stage))
+        // And once saved again it stays as it is.
+        val now = decodeBoard(old, data)!!
+        assertEquals(now, decodeBoard(encodeBoard(now), data))
+    }
+
+    @Test fun everyNewFieldSwitchAndStageIsKept() {
+        val field = BoardField(myAuroraVeil = true, foeHelpingHand = true, myFriendGuard = true, fieldAbilities = setOf("fairyaura"), crit = true)
+        val b = SavedBoardState(mapOf(Spot.YOU_1 to chomp.copy(defStage = 2, spaStage = -1, spdStage = 3)), field, setOf(Spot.YOU_1))
+        assertEquals(b, decodeBoard(encodeBoard(b), data))
+        // An ability that is not a field-wide one is not taken from a file.
+        val odd = encodeBoard(b).replace("\"fairyaura\"", "\"hugepower\"")
+        assertTrue(decodeBoard(odd, data)!!.field.fieldAbilities.isEmpty())
     }
 
     @Test fun outOfRangeNumbersAreClamped() {
@@ -196,11 +216,45 @@ class BoardSaveTest {
         val text = vm.saved()
         val before = vm.clear(data, teams, null, "")
         assertNotEquals(text, vm.saved())
-        vm.undoClear(before)
+        vm.undoClear(data, before)
         assertEquals(board.mons, vm.mons)
         assertEquals(board.field, vm.field)
         assertEquals(text, vm.saved()) // the same board is saved again, touched slots included
         assertEquals(board, decodeBoard(vm.saved(), data))
+    }
+
+    @Test fun undoAfterClearKeepsWhatWasSetSince() {
+        val vm = BoardViewModel()
+        vm.restore(data, encodeBoard(board))
+        val cleared = vm.clear(data, emptyList(), null, "")
+        vm.put(data, Spot.YOU_1, roar)
+        vm.changeField(vm.field.copy(trickRoom = false, myTailwind = true))
+        vm.undoClear(data, cleared)
+        assertEquals(roar, vm.mons[Spot.YOU_1]) // chosen since: stays
+        assertEquals(board.mons[Spot.FOE_2], vm.mons[Spot.FOE_2]) // the rest is back
+        assertEquals(BoardField(myTailwind = true), vm.field) // the field was set since: stays
+    }
+
+    @Test fun aDataUpdateKeepsTheBoardAndFreesOnlyAGoneSpecies() {
+        val vm = BoardViewModel()
+        vm.restore(data, encodeBoard(board))
+        val less = data.copy(species = data.species.filter { it.id != "tyranitar" }, items = data.items.filter { it.id != "lifeorb" })
+        vm.onData(less)
+        assertEquals(setOf(Spot.YOU_1, Spot.FOE_1), vm.mons.keys)
+        assertNull(vm.mons.getValue(Spot.YOU_1).side.item)
+        assertEquals(40, vm.mons.getValue(Spot.YOU_1).side.hpPercent)
+        assertEquals(board.field, vm.field)
+        assertEquals(setOf(Spot.YOU_1), decodeBoard(vm.saved(), less)!!.touched)
+    }
+
+    @Test fun aTeamsLeadTakesYourSideAndSetsItsField() {
+        val vm = BoardViewModel()
+        vm.restore(data, null)
+        vm.put(data, Spot.FOE_1, roar)
+        vm.useTeam(data, listOf(ttar, chomp))
+        assertEquals(listOf(ttar, chomp), listOf(Spot.YOU_1, Spot.YOU_2).map { vm.mons[it] })
+        assertEquals(roar, vm.mons[Spot.FOE_1])
+        assertEquals(Weather.SAND, vm.field.weather)
     }
 
     // --- Writer ---

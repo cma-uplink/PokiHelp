@@ -1,11 +1,14 @@
 package app.pokihelp.core.data.meta
 
+import androidx.lifecycle.ViewModelStore
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.domain.MetaSpeed
@@ -14,32 +17,30 @@ import app.pokihelp.core.domain.drills.DrillMode
 import app.pokihelp.core.domain.drills.drillSet
 import app.pokihelp.core.domain.pro.StubBattleEngine
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
-import app.pokihelp.core.domain.pro.prep.MassCalcs
 import app.pokihelp.feature.calc.CalcViewModel
-import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.buildState
-import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.newSpeciesSide
 import app.pokihelp.feature.dex.itemUsers
+import app.pokihelp.feature.export.calcNote
 import app.pokihelp.feature.export.sheetContent
 import app.pokihelp.feature.home.metaNow
 import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.meta.buildMetaState
 import app.pokihelp.feature.meta.watchCandidates
 import app.pokihelp.feature.teams.CounterChoice
-import app.pokihelp.feature.teams.buildCounterState
-import app.pokihelp.releaseMain
-import androidx.lifecycle.ViewModelStore
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.TeamsState
-import app.pokihelp.feature.export.calcNote
 import app.pokihelp.feature.teams.CounterViewModel
 import app.pokihelp.feature.teams.MOST_USED_SET
+import app.pokihelp.feature.teams.buildCounterState
 import app.pokihelp.feature.teams.counterSetLoader
 import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
 import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
-import app.pokihelp.core.domain.pro.prep.StubMassCalc
+import app.pokihelp.releaseMain
+import java.io.File
+import java.io.FileNotFoundException
+import java.time.Instant
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,11 +49,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,11 +63,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.FileNotFoundException
-import java.time.Instant
-import java.time.LocalDate
-import java.util.concurrent.CopyOnWriteArrayList
 
 /** Phase 2: every feature that reads usage takes live battle data when it is usable, and the Smogon file only as the fallback. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -259,10 +255,10 @@ class LiveEverywhereTest {
         val top40 = ladder.take(40).toHashSet() // Drill.sprites holds species ids
         assertTrue(drills.isNotEmpty() && drills.all { d -> d.sprites.all { it in top40 } })
         val team = Team("t", "Mine", listOf(TeamSlot("garchomp", moves = listOf("earthquake", null, null, null))))
-        val sheet = sheetContent(team, data, true, r.bestUsage(true, data), MassCalcs.create(), full = false, cheat = true, player = "", date = "")
+        val sheet = sheetContent(team, data, true, r.bestUsage(true, data), null, full = false, cheat = true, player = "", date = "")
         assertEquals("$credit · https://championsbattledata.com/", sheet.cheat!!.source) // paper cannot link: the address is printed
-        assertEquals(calcNote(MassCalcs.create(), live = true), sheet.cheat.calcNote)
-        assertTrue("typical nature and SP" in calcNote(MassCalcs.create(), live = true) && "typical nature and SP" in calcNote(StubMassCalc, live = true))
+        assertEquals(calcNote(live = true), sheet.cheat.calcNote)
+        assertTrue("typical nature and SP" in calcNote(live = true) && "typical nature and SP" !in calcNote())
         assertTrue(sheet.cheat.tiers.any { !it.mine })
         assertEquals(credit, bestSourceText(best))
     }
@@ -443,7 +439,7 @@ class LiveEverywhereTest {
             val surfaces = mapOf<String, String?>(
                 "calc" to buildState(defaultInputs(data).let { it.copy(field = it.field.copy(doubles = true)) }, data, usage = BestUsagePair(best, best)).meta?.source,
                 "counter" to buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), best).sourceLabel,
-                "sheet" to sheetContent(Team("t", "Mine", listOf(TeamSlot("garchomp"))), data, true, best, MassCalcs.create(), false, true, "", "").cheat?.source,
+                "sheet" to sheetContent(Team("t", "Mine", listOf(TeamSlot("garchomp"))), data, true, best, null, false, true, "", "").cheat?.source,
                 "source line" to bestSourceText(best),
             )
             assertEquals("Smogon, Nov 2026", surfaces["calc"])

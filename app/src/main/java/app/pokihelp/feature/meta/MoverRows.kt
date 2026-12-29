@@ -100,7 +100,7 @@ internal fun moversCompare(s: MetaState): String = s.liveMovers?.let { liveCompa
  */
 @Composable
 internal fun MoversTab(s: MetaState, list: LazyListState, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit, appRegulation: String = "") {
-    val week = remember(s.liveMovers, s.movers, s.file, s.format, s.doubles) { metaWeekOf(s) } // what Share draws; null: nothing moved
+    val week = remember(s) { metaWeekOf(s) } // what Share draws; null: nothing moved
     var sharing by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
     var newOpen by rememberSaveable { mutableStateOf(false) }
@@ -239,14 +239,11 @@ internal fun AmberNotice(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The Meta this week card in the share sheet, drawn in the app's theme. */
+/** The Meta this week picture in its preview, drawn in the app's theme. */
 @Composable
 private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val spoken = remember(week) { week.title + ": " + week.sections.joinToString("; ") { sec -> sec.title + " " + sec.entries.joinToString(", ") { it.name } } }
-    CardShareSheet(
-        week.shareLabel, spoken, week, { dark -> renderMetaWeekCard(context, week, dark) }, week.title, "Share meta picture", "meta-week-card.png",
-        // The tab's snackbar sits under the sheet: a failed share shows as a note in the sheet.
-        onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
-    )
+    val spoken = remember(week) { week.title + ": " + week.entries.joinToString(", ") { it.name } }
+    // The tab's snackbar sits under the preview: a failed share shows as a note in it.
+    CardShareSheet(spoken, week, { dark -> renderMetaWeekCard(context, week, dark) }, week.title, "Share meta picture", "meta-week-card.png", onMessage = null, onDismiss = onDismiss)
 }

@@ -130,6 +130,9 @@ internal object DataOrbIcon {
         "................................................",
     )
 
+    /** The ball alone, for the foot of a shared picture; 0 is clear. */
+    val ball: IntArray by lazy { IntArray(SIZE * SIZE) { i -> PALETTE[FG[i / SIZE][i % SIZE]] ?: 0 } }
+
     /** The icon as a launcher shows it, ball and background, row by row. */
     val pixels: IntArray by lazy { IntArray(SIZE * SIZE) { i -> PALETTE[FG[i / SIZE][i % SIZE]] ?: BACKGROUND } }
 }

@@ -1,22 +1,17 @@
 package app.pokihelp.feature.teams.brainui
 
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.core.domain.displayName
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -24,35 +19,33 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.contentDescription
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.SelectedNotch
-import app.pokihelp.core.designsystem.disabledLook
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.selection
-import app.pokihelp.core.domain.brain.BestKind
-import app.pokihelp.core.domain.brain.FoeMatchup
-import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,57 +54,67 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.meta.bestShortSource
-import app.pokihelp.feature.meta.rememberBestUsage
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.BottomActionBar
-import app.pokihelp.core.designsystem.components.SectionCard
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.TitleInTopBar
-import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.domain.brain.BestSixOptions
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.BestKind
+import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.core.domain.brain.FoeMatchup
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.share.CardShareSheet
 import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.feature.teams.share.cardDate
 import app.pokihelp.feature.teams.share.cardSubLine
-import androidx.compose.ui.platform.LocalContext
-import java.util.Locale
+import app.pokihelp.ui.LocalAppContainer
 import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 
 /**
  * H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). With an anchor ([around] from the route, or
@@ -260,7 +263,7 @@ fun BestSixScreen(
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
-    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format, role) { sharing = false }
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, engine, format, role) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -432,18 +435,24 @@ private fun KindRow(team: BestTeam, onKind: (BestKind) -> Unit) {
     }
 }
 
-/** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
+/** The Build around picture in its preview: the anchor's set, its partners with their first reason, and who threatens it. */
 @Composable
-private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, brain: TeamBrain?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val name = displayName(data, anchor)
-    val card = remember(team, data, name, profile, format, role) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate()), role) }
-    if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
-    val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
+    val sub = cardSubLine(format, data.regulation, null)
+    val spoken = remember(team, name) { "Build around $name: " + team.members.sortedBy { it.slotIndex }.mapNotNull { m -> team.slots.getOrNull(m.slotIndex)?.speciesId?.let { displayName(data, it) } }.joinToString(", ") }
     CardShareSheet(
-        "Share as image", spoken, card, { dark -> renderAroundCard(context, card, dark) }, card.title, "Share team picture", "around-card.png",
-        // No snackbar on this screen: a failed share shows as a note in the sheet.
-        onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
+        spoken, listOf(team, name, format, role, brain),
+        { dark ->
+            val card = withContext(Dispatchers.Default) {
+                aroundCardContent(team, data, name, brain?.let { b -> aroundThreats(b, team.slots[0]) { ensureActive() } }.orEmpty(), sub, role)
+            }
+            renderAroundCard(context, checkNotNull(card) { "unknown anchor" }, dark)
+        },
+        "Build around $name", "Share team picture", "around-card.png",
+        // No snackbar on this screen: a failed share shows as a note in the preview.
+        onMessage = null, onDismiss = onDismiss,
     )
 }
 

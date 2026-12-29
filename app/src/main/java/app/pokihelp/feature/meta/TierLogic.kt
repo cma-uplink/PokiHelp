@@ -1,6 +1,5 @@
 package app.pokihelp.feature.meta
 
-import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.UsageFormat
@@ -16,28 +15,6 @@ const val TIERS_HEADING = "Tiers by usage rank"
 const val SHARE_TIERS = "Share tiers"
 /** UI wave B32: the Tiers view's switch for names under the sprites. */
 const val TIER_NAMES_CHIP = "Names"
-
-/** A tier letter's tile: [fill] behind the letter and [ink] for it. */
-data class TierSwatch(val fill: Color, val ink: Color)
-
-/**
- * The shared picture's tier letters as a graded ramp instead of four golds (the tab itself has the status colours, [tierTone]). S is ink on light gold, A teal, B slate, C sand and D
- * the plain card, so the colour steps down with the tier while the letter still says it. Every pair keeps 4.5:1.
- */
-fun tierSwatch(name: String, dark: Boolean): TierSwatch = if (dark) when (name) {
-    "S" -> TierSwatch(Color(0xFFFFE38A), Color(0xFF1C1405))
-    "A" -> TierSwatch(Color(0xFF6EDAFF), Color(0xFF04212C))
-    "B" -> TierSwatch(Color(0xFF9AA6BD), Color(0xFF0C0D26))
-    "C" -> TierSwatch(Color(0xFF5B5240), Color(0xFFF6EEDA))
-    else -> TierSwatch(Color(0xFF1A1D40), Color(0xFFCACDEB))
-} else when (name) {
-    "S" -> TierSwatch(Color(0xFFFFE38A), Color(0xFF2A1F35))
-    "A" -> TierSwatch(Color(0xFF00617F), Color(0xFFFFF9EC))
-    "B" -> TierSwatch(Color(0xFF4E5B6E), Color(0xFFFFF9EC))
-    "C" -> TierSwatch(Color(0xFFE0D2B4), Color(0xFF2A1F35))
-    else -> TierSwatch(Color(0xFFFFFDF7), Color(0xFF5A4C62))
-}
-
 /** The room a tier's letter and the gap after it take, and a sprite tile's width and gap; with names the tile grows with the text. In dp. */
 internal const val TIER_LEFT = 48f
 internal const val TIER_CELL = 40f

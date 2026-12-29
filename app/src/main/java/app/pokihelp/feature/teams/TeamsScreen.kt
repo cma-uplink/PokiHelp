@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -107,6 +106,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.GradeView
+import app.pokihelp.feature.teams.share.COPIED
 import app.pokihelp.feature.teams.share.NEEDS_A_POKEMON
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
@@ -257,18 +257,18 @@ fun TeamsScreen(
         val say: (String) -> Unit = { m -> scope.launch { snackbar.showSnackbar(m) } }
         TeamEditorWithShare(team, data, say) { onShareImage, onShowQr ->
             if (pictureNow) LaunchedEffect(team.id) { pictureNow = false; onShareImage() }
-            if (shareMenu) ActionSheet("Share ${team.name.ifBlank { "team" }}", shareActions(
+            if (shareMenu) ActionSheet("Share", shareActions(
                 onCopy = {
                     scope.launch {
                         val text = formatShowdownTeam(team, data)
-                        if (text.isBlank()) say(NEEDS_A_POKEMON) else { copyText(clipboard, team.name, text); say("Team copied as Showdown text") }
+                        if (text.isBlank()) say(NEEDS_A_POKEMON) else { copyText(clipboard, team.name, text); say(COPIED) }
                     }
                 },
                 onCopyCode = {
                     scope.launch {
                         val code = teamCodeToCopy(team, data) ?: return@launch say(NEEDS_A_POKEMON)
                         copyText(clipboard, team.name, code)
-                        say("Team code copied")
+                        say(COPIED)
                     }
                 },
                 onShareText = { shareShowdownText(context, team, data, say) }, onShareImage = onShareImage, onShowQr = onShowQr,

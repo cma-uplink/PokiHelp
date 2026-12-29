@@ -1,7 +1,9 @@
 package app.pokihelp.feature.battle
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.domain.brain.MetaMatchup
@@ -12,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,9 +32,18 @@ import kotlinx.coroutines.withContext
 data class MetaCheckUiState(
     val team: Team?, val message: String?, val matchups: List<MetaMatchup>, val summary: String,
     val foeKeys: Map<Int, String> = emptyMap(), val tournament: Boolean = false,
+    /** Every saved team, for the choice at the top. */
+    val teams: List<Team> = emptyList(),
+    /** The foes of the top teams at most one of yours beats ([sureAnswers]), the most pressing first. */
+    val sure: List<SureAnswer> = emptyList(),
+    /** Where the tournament teams come from and when, with its link; null for the sample teams. */
+    val credit: MetaCredit? = null,
 )
 
+data class MetaCredit(val label: String, val generatedAt: String, val url: String)
+
 const val TEAM_NOT_FOUND = "Team not found"
+private const val TEAM = "team"
 const val NO_SAMPLES = "No sample teams to check."
 
 /** [hasTeams]: there is something to check against (the sample or tournament teams). */
@@ -42,7 +54,7 @@ fun metaCheckState(team: Team?, brain: TeamBrain, hasTeams: Boolean = brain.cont
         team == null -> says(TEAM_NOT_FOUND)
         !hasTeams -> says(NO_SAMPLES)
         filledCount(team.slots) < pickCount(doubles) -> says(tooFewMessage(doubles))
-        else -> check(team).let { MetaCheckUiState(team, null, sortedMatchups(it), metaSummary(it)) }
+        else -> check(team).let { MetaCheckUiState(team, null, sortedMatchups(it), metaCounts(it)) }
     }
 }
 
@@ -63,8 +75,17 @@ class MetaCheckViewModel(
     /** The tournament file (null while loading or missing: the sample teams are checked). */
     tournaments: Flow<TournamentFile?> = flowOf(null),
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    private val saved: SavedStateHandle = SavedStateHandle(),
+    /** The game data [brains] is made from; a data update changes it here and keeps the chosen team. */
+    private val game: MutableStateFlow<GameData>? = null,
 ) : ViewModel() {
-    val state: StateFlow<MetaCheckUiState?> = combine(teams, brains, tournaments) { ts, b, f -> Triple(ts.firstOrNull { it.id == teamId }, b, f) }
+    private val chosen = MutableStateFlow(saved[TEAM] ?: teamId)
+
+    fun onData(data: GameData) { game?.value = data }
+
+    fun onTeam(id: String) { chosen.value = id; saved[TEAM] = id }
+
+    private val checked = combine(chosen, teams, brains, tournaments) { id, ts, b, f -> Triple(ts.firstOrNull { it.id == id }, b, f) }
         .distinctUntilChanged() // another team's edit changes nothing here
         .mapLatest { (team, brain, file) ->
             try {
@@ -73,7 +94,12 @@ class MetaCheckViewModel(
                     val keys = tops.withIndex().mapNotNull { (i, t) -> t.foeKey?.let { i to it } }.toMap()
                     metaCheckState(team, brain, hasTeams = tops.isNotEmpty()) { t ->
                         topMatchups(brain.context.data, brain, sixSlots(t.slots), tops) { ensureActive() }
-                    }.copy(foeKeys = keys, tournament = keys.isNotEmpty())
+                    }.let {
+                        it.copy(
+                            foeKeys = keys, tournament = keys.isNotEmpty(), sure = sureAnswers(brain.context.data, it.matchups),
+                            credit = file?.takeIf { keys.isNotEmpty() }?.let { f -> MetaCredit(f.label, f.generatedAt, f.sourceUrl) },
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -81,5 +107,7 @@ class MetaCheckViewModel(
                 MetaCheckUiState(team, UNAVAILABLE, emptyList(), "") // spec 8.6
             }
         }
+
+    val state: StateFlow<MetaCheckUiState?> = combine(checked, teams) { s, ts -> s.copy(teams = ts) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

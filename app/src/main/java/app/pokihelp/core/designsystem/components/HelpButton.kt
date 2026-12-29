@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -111,6 +112,26 @@ fun TitleInTopBar(title: String) {
     DisposableEffect(bar, title) {
         bar?.current = title
         onDispose { if (bar?.current == title) bar.current = null }
+    }
+}
+
+/** Buttons a sub-screen puts at the end of its top bar while it is shown (the damage line's zoom): set by that screen, read by the shell. */
+class TopBarActions {
+    var current: (@Composable () -> Unit)? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarActions = staticCompositionLocalOf<TopBarActions?> { null }
+
+/** Puts [actions] at the end of the top bar while this screen is shown. */
+@Composable
+fun ActionsInTopBar(actions: @Composable () -> Unit) {
+    val bar = LocalTopBarActions.current
+    val latest by rememberUpdatedState(actions)
+    DisposableEffect(bar) {
+        val mine: @Composable () -> Unit = { latest() }
+        bar?.current = mine
+        onDispose { if (bar?.current === mine) bar.current = null }
     }
 }
 

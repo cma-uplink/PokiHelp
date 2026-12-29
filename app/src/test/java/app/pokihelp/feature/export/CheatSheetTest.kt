@@ -1,7 +1,7 @@
 package app.pokihelp.feature.export
 
 import app.pokihelp.RealData
-import app.pokihelp.core.data.GameData
+import app.pokihelp.boards.TeamFixtures
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -9,17 +9,13 @@ import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.core.domain.damage.KoResult
-import app.pokihelp.core.domain.damage.VerdictKind
-import app.pokihelp.core.domain.pro.prep.CalcCell
-import app.pokihelp.core.domain.pro.prep.MassCalc
-import app.pokihelp.core.domain.pro.prep.MassOptions
-import app.pokihelp.core.domain.pro.prep.MassRow
-import app.pokihelp.core.domain.pro.prep.SpeedCompare
-import app.pokihelp.core.domain.pro.prep.StubMassCalc
-import app.pokihelp.feature.speed.Order
+import app.pokihelp.core.domain.brain.BrainFixtures
+import app.pokihelp.core.domain.brain.GridTone
+import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.brain.matchupGrid
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.slotStats
@@ -28,7 +24,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.pokihelp.core.data.meta.asBest
 
 class CheatSheetTest {
     private val data = RealData.data
@@ -51,12 +46,14 @@ class CheatSheetTest {
         assertEquals(listOf("Earthquake", "Dragon Claw", "Protect"), m[0].moves)
         assertNull(m[0].nature)
         assertNull(m[0].sp)
+        assertNull(m[0].stats)
     }
 
-    @Test fun fullSheetAddsNatureAndSp() {
+    @Test fun fullSheetAddsNatureSpAndStats() {
         val m = sheetMembers(team, data, full = true)[0]
-        assertEquals(Nature.JOLLY.label, m.nature)
-        assertEquals("2 HP / 32 Atk / 32 Spe", m.sp)
+        assertEquals("Jolly", m.nature)
+        assertEquals("2 HP 32 Atk 32 Spe", m.sp)
+        assertEquals(slotStats(data, chomp), m.stats)
         assertEquals("None", spText(Stats.ZERO))
     }
 
@@ -69,7 +66,6 @@ class CheatSheetTest {
         val myChomp = tiers.single { it.mine && it.name == "Garchomp" }
         assertTrue(myChomp.scarf)
         assertEquals(effectiveSpeed(spe(chomp), SpeedMods(scarf = true)), myChomp.speed)
-        assertEquals(effectiveSpeed(spe(chomp), SpeedMods(scarf = true, tailwind = true)), myChomp.tailwind)
         assertFalse(tiers.single { it.mine && it.name == "Incineroar" }.scarf)
         // Threats: Scarf row at 20% and at exactly 15%, none at 10%.
         assertEquals(2, tiers.count { !it.mine && it.name == "Dragapult" })
@@ -94,61 +90,61 @@ class CheatSheetTest {
         assertEquals(SPEED_THREATS, tiers.size)
     }
 
-    /** Records what it was asked and answers with fixed cells. */
-    private class FakeCalc : MassCalc {
-        val asked = mutableListOf<Pair<String?, Int>>()
-        override fun run(data: GameData, mine: TeamSlot, threats: List<ThreatSet>, options: MassOptions, checkCancel: () -> Unit): List<MassRow> {
-            asked += mine.speciesId to threats.size
-            return threats.map {
-                MassRow(
-                    it, CalcCell("earthquake", 45.2, 53.1, KoResult(2, 1.0), "2HKO", VerdictKind.GUARANTEED),
-                    if (it.label == "Tyranitar") null else CalcCell("flareblitz", 60.0, 71.0, KoResult(2, 0.375), "37.5% 2HKO", VerdictKind.CHANCE),
-                    SpeedCompare(1, 2, Order.LAST),
-                )
+    private val brain by lazy { BrainFixtures.usageBrain() }
+
+    @Test fun bestHitsAreTheMatchupGridsOwn() {
+        val hits = bestHits(brain, team, data, threats)!!
+        assertEquals(listOf("Garchomp", "Incineroar"), hits.names)
+        assertEquals(threats.map { it.label }, hits.rows.map { it.first })
+        val grid = matchupGrid(brain.bringFour(team.slots, threats.map { it.slot }).board)!!
+        hits.rows.forEachIndexed { c, (_, cells) ->
+            cells.forEachIndexed { r, hit ->
+                assertEquals(grid.cells[r][c].tone, hit.tone)
+                assertTrue(hit.text, hit.text.startsWith(data.movesById.getValue(grid.cells[r][c].mine!!.moveId).name))
+                assertTrue(hit.text, hit.text.endsWith("%"))
             }
         }
+        assertNull(bestHits(brain, team, data, emptyList()))
+        assertEquals(HIT_THREATS, bestHits(brain, team, data, threatSets(TeamFixtures.usage.doubles!!, data, 20))!!.rows.size)
     }
 
-    @Test fun keyCalcsRunTheMassCalcOnTheTopEightForEachOfMine() {
-        val calc = FakeCalc()
-        val many = List(10) { i -> ThreatSet(threat("x$i", i + 1, 0.0), incin, if (i == 1) "Tyranitar" else "Threat $i") }
-        val groups = keyCalcs(team, data, many, calc, doubles = true)
-        assertEquals(listOf("garchomp" to CALC_THREATS, "incineroar" to CALC_THREATS), calc.asked)
-        assertEquals(listOf("Garchomp", "Incineroar"), groups.map { it.name })
-        val row = groups[0].rows[0]
-        assertEquals("Earthquake 45.2–53.1% · 2HKO", row.mine)
-        assertEquals("Flare Blitz 60.0–71.0% · 37.5% 2HKO", row.theirs)
-        assertNull(groups[0].rows[1].theirs)
-        assertTrue(keyCalcs(team, data, emptyList(), calc, doubles = true).isEmpty())
+    @Test fun marksSayWhoWinsWithoutColour() {
+        assertEquals(listOf("✓", "✓", "=", "▲", "▲"), GridTone.entries.map(::toneMark))
     }
 
-    @Test fun theNoteSaysWhenTheCalcIsTheStandIn() {
-        assertTrue(isStubCalc(StubMassCalc))
-        assertFalse(isStubCalc(FakeCalc()))
-        assertTrue(calcNote(StubMassCalc).contains("quick estimates"))
-        assertFalse(calcNote(FakeCalc()).contains("quick estimates"))
+    @Test fun thePlanIsTheSummarysOwnWithItsWholeReasons() {
+        val plan = gamePlan(brain, TeamFixtures.rain)!!
+        val lines = planLines(plan)
+        assertEquals(listOf("Lead", "Or lead", "Back"), lines.map { it.part })
+        assertEquals(plan.leads.map { it.names } + plan.back!!.names, lines.map { it.names })
+        assertTrue(lines.zip(plan.leads).all { (l, p) -> l.why.equals(p.why, ignoreCase = true) })
+        assertTrue(planLines(null).isEmpty())
+        assertTrue(planLines(plan.copy(leads = emptyList(), back = null)).isEmpty())
     }
 
     @Test fun contentWithoutUsageShowsMySpeedsOnly() {
-        val c = sheetContent(team, data, doubles = true, usage = null, calc = FakeCalc(), full = false, cheat = true, player = "  ", date = "15 Dec 2026")
+        val c = sheetContent(team, data, doubles = true, usage = null, brain = brain, full = false, cheat = true, player = "  ", date = "15 Dec 2026")
         val cheat = c.cheat!!
         assertNull(cheat.source)
-        assertTrue(cheat.calcs.isEmpty())
+        assertNull(cheat.hits)
         assertTrue(cheat.tiers.all { it.mine })
         assertEquals("", c.player)
         assertEquals("Doubles", c.format)
-        assertNull(sheetContent(team, data, true, null, FakeCalc(), false, cheat = false, player = "", date = "").cheat)
+        assertNull(sheetContent(team, data, true, null, brain, false, cheat = false, player = "", date = "").cheat)
     }
 
     @Test fun contentWithUsageNamesItsSource() {
         val usage = MetaFixtures.usageFile(label = "Sample", doubles = format)
-        val c = sheetContent(team.copy(name = " "), data, doubles = true, usage = usage.asBest(true), calc = FakeCalc(), full = true, cheat = true, player = "Player One", date = "15 Dec 2026")
+        val c = sheetContent(team.copy(name = " "), data, doubles = true, usage = usage.asBest(true), brain = brain, full = true, cheat = true, player = "Player One", date = "15 Dec 2026")
         assertEquals("Untitled team", c.teamName)
         assertTrue(c.cheat!!.source!!.startsWith("Sample · Reg M-D"))
         assertTrue(isSampleUsage(usage.asBest(true)))
-        assertEquals(2, c.cheat!!.calcs.size)
+        assertEquals(2, c.cheat!!.hits!!.names.size)
+        // No brain yet: the speeds still print.
+        val none = sheetContent(team, data, doubles = true, usage = usage.asBest(true), brain = null, full = true, cheat = true, player = "", date = "").cheat!!
+        assertTrue(none.hits == null && none.plan.isEmpty() && none.tiers.any { !it.mine })
         // Singles has no format in this file: no threats.
-        assertNull(sheetContent(team, data, doubles = false, usage = usage.asBest(false), calc = FakeCalc(), full = true, cheat = true, player = "", date = "").cheat!!.source)
+        assertNull(sheetContent(team, data, doubles = false, usage = usage.asBest(false), brain = brain, full = true, cheat = true, player = "", date = "").cheat!!.source)
     }
 
     @Test fun fileNamesAreSafe() {

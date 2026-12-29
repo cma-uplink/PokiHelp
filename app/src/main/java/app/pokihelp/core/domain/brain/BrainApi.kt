@@ -254,6 +254,10 @@ data class BringPlan(
     val board: DuelBoard? = null,
     /** The bring set is built for Trick Room ([speedPlan] of its members): the matchup grid opens under Trick Room. */
     val trickRoom: Boolean = false,
+    /** Their likely leads ([PairPlay.likelyLeads], the likeliest pair) as opponent indices; empty in Singles, with under three known or on [alternatives]. */
+    val foeLead: List<Int> = emptyList(),
+    /** What that pair does on turn 1: "Tailwind", "sun", "Fake Out"; empty when it only fights well. */
+    val foeLeadJobs: List<String> = emptyList(),
 )
 
 enum class MatchVerdict(val label: String) { GOOD("Good"), EVEN("Even"), BAD("Bad") }

@@ -7,9 +7,7 @@ import app.pokihelp.core.data.meta.MetaFixtures.tournament
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.Share
-import app.pokihelp.core.designsystem.contrast
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,17 +19,6 @@ class UxMetaWaveTest {
     private fun row(id: String, rank: Int, trend: List<Double?> = emptyList(), mover: MoverRow? = null, rankOnly: Boolean = false): UsageRow {
         val m = mon(id, rank, 0.2).copy(trend = trend)
         return UsageRow(m, data.speciesById.getValue(id), data.speciesById.getValue(id).name, mover?.copy(mon = m), rankOnly)
-    }
-
-    @Test fun tierLettersAreAGradedRampThatKeepsContrast() {
-        for (dark in listOf(false, true)) {
-            val fills = TIER_NAMES.map { tierSwatch(it, dark).fill }
-            assertEquals("every tier has its own colour", fills.size, fills.distinct().size)
-            for (t in TIER_NAMES) {
-                val s = tierSwatch(t, dark)
-                assertTrue("$t dark=$dark", contrast(s.fill, s.ink) >= 4.5)
-            }
-        }
     }
 
     @Test fun tierGridHasSixColumnsOnAPhoneAndThreeWithNames() {

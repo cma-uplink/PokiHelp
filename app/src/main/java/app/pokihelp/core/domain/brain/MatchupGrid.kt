@@ -16,8 +16,11 @@ enum class GridTone(val label: String, val arrows: Int) { STRONG("Strong", 2), G
 /** One side's best move in a square: its damage range as a percent of the target's HP. */
 data class GridSide(val moveId: String, val minPercent: Double, val maxPercent: Double)
 
-/** [mine]: your row Pokémon's best move into their column one; [theirs]: theirs into yours; null when it has no damaging move. */
-data class GridCell(val tone: GridTone, val order: Order, val mine: GridSide?, val theirs: GridSide?)
+/**
+ * [mine]: your row Pokémon's best move into their column one; [theirs]: theirs into yours; null when it has no damaging move. The two Speeds
+ * are the ones the duel was read with; 0 when not given.
+ */
+data class GridCell(val tone: GridTone, val order: Order, val mine: GridSide?, val theirs: GridSide?, val mySpeed: Int = 0, val theirSpeed: Int = 0)
 
 /** [rows]: your team's slot indices; [cols]: indices into the opponent list the plan was made from; `cells[row][col]`. */
 data class MatchupGrid(val rows: List<Int>, val cols: List<Int>, val cells: List<List<GridCell>>)
@@ -60,7 +63,7 @@ fun matchupGrid(board: DuelBoard?, trickRoom: Boolean = false): MatchupGrid? {
             val order = if (trickRoom) d.trOrder else d.order
             val mine = d.mine?.let { GridSide(it.moveId, it.minPercent, it.maxPercent) }
             val theirs = d.theirs?.let { GridSide(it.moveId, it.minPercent, it.maxPercent) }
-            GridCell(gridTone(mine?.maxPercent ?: 0.0, theirs?.maxPercent ?: 0.0, order), order, mine, theirs)
+            GridCell(gridTone(mine?.maxPercent ?: 0.0, theirs?.maxPercent ?: 0.0, order), order, mine, theirs, d.mySpeed, d.theirSpeed)
         }
     }
     return MatchupGrid(board.mine, board.opp, cells)

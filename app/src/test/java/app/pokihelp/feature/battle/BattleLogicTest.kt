@@ -4,21 +4,20 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.brain.BringPlan
-import app.pokihelp.core.domain.brain.GridSide
 import app.pokihelp.core.domain.brain.MatchVerdict
 import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.OpponentAnswer
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.teamRoster
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class BattleLogicTest {
     private val data = RealData.data
@@ -87,15 +86,19 @@ class BattleLogicTest {
         fun m(i: Int, v: MatchVerdict) = MetaMatchup(i, MetaTeam("t$i", emptyList()), v, 0.5, emptyList(), BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList()))
         val list = listOf(m(0, MatchVerdict.GOOD), m(1, MatchVerdict.BAD), m(2, MatchVerdict.EVEN), m(3, MatchVerdict.GOOD), m(4, MatchVerdict.EVEN), m(5, MatchVerdict.EVEN))
         assertEquals(listOf(1, 2, 4, 5, 0, 3), sortedMatchups(list).map { it.index })
-        assertEquals("2 good, 3 even, 1 bad", metaSummary(list))
-        assertEquals("0 good, 0 even, 0 bad", metaSummary(emptyList()))
+        assertEquals("Good 2 · Even 3 · Bad 1", metaCounts(list))
+        assertEquals("Good 0 · Even 0 · Bad 0", metaCounts(emptyList()))
     }
 
-    @Test fun gridSquareLines() {
-        assertEquals("You: Earthquake 85.2%–100%", gridSideLine(data, "You", GridSide("earthquake", 85.2, 101.4)))
-        assertEquals("They: Wood Hammer 40.0%–47.5%", gridSideLine(data, "They", GridSide("woodhammer", 40.0, 47.5)))
-        assertEquals("They: no damaging move", gridSideLine(data, "They", null))
+    @Test fun aRowSaysWhetherItIsInYourFour() {
         assertEquals("Garchomp, in your 4", gridRowSpoken("Garchomp", picked = true, pickSize = 4))
         assertEquals("Garchomp", gridRowSpoken("Garchomp", picked = false, pickSize = 4))
+    }
+
+    @Test fun undoPutsBackOnlySlotsNobodyFilledSince() {
+        val before = sixSlots(listOf(TeamSlot("garchomp"), TeamSlot("kingambit")))
+        val now = sixSlots(listOf(TeamSlot(), TeamSlot("pelipper")))
+        assertEquals(sixSlots(listOf(TeamSlot("garchomp"), TeamSlot("pelipper"))), restoredOpponents(now, before))
+        assertEquals(before, restoredOpponents(EMPTY_SIX, before))
     }
 }

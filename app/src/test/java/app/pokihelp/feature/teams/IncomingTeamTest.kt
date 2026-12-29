@@ -146,10 +146,10 @@ class IncomingTeamTest {
         assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", asked)
     }
 
-    @Test fun offlineNotFoundAndNonTeamPastesExplainThemselves() = runBlocking<Unit> {
-        val offline = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")).settled() as IncomingState.Problem
-        assertEquals("https://pokepast.es/0123456789abcdef", offline.retry)
-        assertTrue("connection" in offline.message)
+    @Test fun failedMissingAndNonTeamPastesExplainThemselves() = runBlocking<Unit> {
+        val failed = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")).settled() as IncomingState.Problem
+        assertEquals("https://pokepast.es/0123456789abcdef", failed.retry)
+        assertTrue("Couldn't get the paste" in failed.title + failed.message)
         val missing = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")) { PasteFetch.NotFound }.settled() as IncomingState.Problem
         assertNull(missing.retry)
         assertTrue("wasn't found" in missing.message)
@@ -157,6 +157,33 @@ class IncomingTeamTest {
         assertTrue("isn't a Showdown team" in notTeam.message)
         val other = vm(MutableStateFlow("hello")).settled() as IncomingState.Problem
         assertEquals(NOT_A_TEAM, other.message)
+    }
+
+    /** The site can't be reached: said in a few words, with the same link to try again. */
+    @Test fun noConnectionSaysSoAndKeepsTheLink() = runBlocking<Unit> {
+        var calls = 0
+        val vm = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")) { if (calls++ == 0) PasteFetch.Offline else PasteFetch.Text(team) }
+        val p = vm.settled() as IncomingState.Problem
+        assertEquals(IncomingState.Problem(NO_CONNECTION_TITLE, NO_CONNECTION, "https://pokepast.es/0123456789abcdef"), p)
+        vm.retry()
+        assertTrue(withTimeout(5_000) { vm.state.first { it is IncomingState.Preview } } is IncomingState.Preview)
+    }
+
+    @Test fun anUnreachableSiteIsNoConnectionNotAFailedPaste() = runBlocking<Unit> {
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { throw java.io.IOException("no route") }.build()
+        assertEquals(PasteFetch.Offline, fetchPaste(http, "https://pokepast.es/0123456789abcdef/raw"))
+    }
+
+    @Test fun aNewNameIsTheOneImported() = runBlocking<Unit> {
+        val store = TeamsStore(FlakyStore())
+        val vm = vm(MutableStateFlow(team), store)
+        vm.settled()
+        vm.rename("  My rain  ")
+        assertEquals("My rain", (vm.state.value as IncomingState.Preview).result.name)
+        val opened = CompletableDeferred<String>()
+        vm.import { opened.complete(it) }
+        withTimeout(5_000) { opened.await() }
+        assertEquals("My rain", store.teams.first().teams.first().name)
     }
 
     @Test fun retryRefetches() = runBlocking<Unit> {

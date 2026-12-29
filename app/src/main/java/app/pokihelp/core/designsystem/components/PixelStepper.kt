@@ -1,8 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
@@ -58,11 +59,11 @@ internal class HeldSteps(private val step: () -> Unit) {
 }
 
 /**
- * A − or + in a 48dp target: raised and 40dp, or the bare glyph beside a slider ([raised] false). At the limit it is disabled; held
+ * A − or + in a 48dp target: raised and 40dp ([width] wide), or the bare glyph beside a slider ([raised] false). At the limit it is disabled; held
  * down it repeats, one Step haptic each time.
  */
 @Composable
-fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, raised: Boolean = true) {
+fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, raised: Boolean = true, width: Dp = 40.dp) {
     val on by rememberUpdatedState(enabled)
     val step by rememberUpdatedState(onStep)
     val fire by rememberUpdatedState(rememberFeedback())
@@ -81,7 +82,7 @@ fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modi
             val quiet = if (enabled) null else disabledLook(c)
             val fill = quiet?.fill ?: MaterialTheme.pokiColors.raisedFill
             Box(
-                Modifier.size(40.dp).pixelSurface(
+                Modifier.size(width, 40.dp).pixelSurface(
                     PixelShapes.c4, fill, quiet?.border ?: c.outline, pressed = rememberPixelPressed(press), enabled = enabled,
                     depth = SlabDepth.Raised, ramp = slabRampFor(fill),
                 ),
@@ -91,6 +92,9 @@ fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modi
     }
 }
 
+/** [Row]: the sheet's stepper. [Wide]: a page row, 48dp buttons and an ink label (C1). [Tight]: two steppers share a line (C3). */
+enum class StepperLook { Row, Wide, Tight }
+
 /**
  * A stepper row (A9-08): [label], then −, the value and +. [onDelta] gets −1 or +1. The buttons stop at the ends of [range];
  * [signed] writes "+1". TalkBack reads the label with its value.
@@ -98,17 +102,25 @@ fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modi
 @Composable
 fun PixelStepper(
     label: String, value: Int, onDelta: (Int) -> Unit, modifier: Modifier = Modifier, range: IntRange = -6..6, signed: Boolean = true,
-    lowerSpoken: String = "Lower $label", raiseSpoken: String = "Raise $label",
+    lowerSpoken: String = "Lower $label", raiseSpoken: String = "Raise $label", look: StepperLook = StepperLook.Row,
 ) {
     val shown = if (signed && value > 0) "+$value" else if (value < 0) "\u2212${-value}" else "$value"
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val plain = look == StepperLook.Row
+    val tight = look == StepperLook.Tight
+    val button = if (look == StepperLook.Wide) 48.dp else 40.dp
+    // Two to a line: the buttons keep the line's 40dp and their 48dp targets reach into the gaps beside them.
+    val target = if (tight) Modifier.drawnSize(40.dp, 48.dp) else Modifier
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (look == StepperLook.Wide) 8.dp else 4.dp),
+    ) {
         Text(
             label, Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = shown },
-            style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.pokiType.body, color = if (plain) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
-        StepButton(false, lowerSpoken, { onDelta(-1) }, enabled = value > range.first)
-        Text(shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {}, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        StepButton(false, lowerSpoken, { onDelta(-1) }, target, enabled = value > range.first, width = button)
+        Text(shown, Modifier.widthIn(min = if (tight) 24.dp else 40.dp).clearAndSetSemantics {}, style = if (tight) MaterialTheme.pokiType.cardTitle else MaterialTheme.pokiType.title, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         // The button's edge, not its target's, meets the end of the row.
-        StepButton(true, raiseSpoken, { onDelta(1) }, Modifier.offset(x = 4.dp), enabled = value < range.last)
+        StepButton(true, raiseSpoken, { onDelta(1) }, target.offset(x = if (plain) 4.dp else 0.dp), enabled = value < range.last, width = button)
     }
 }

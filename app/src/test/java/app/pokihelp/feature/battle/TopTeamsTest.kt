@@ -9,12 +9,12 @@ import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.MatchVerdict
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.meta.tourFoe
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /** Wave 2, item 2: the team against the top 20 tournament teams. */
 class TopTeamsTest {
@@ -79,13 +79,6 @@ class TopTeamsTest {
         }
     }
 
-    @Test fun leadAndBackLines() {
-        val mine = sixSlots(BrainFixtures.reviewTeam1)
-        val plan = BringPlan(listOf(0, 1, 2, 3), listOf(0, 3), listOf(1, 2), 0.0, emptyList(), emptyList(), emptyList())
-        assertEquals("Lead Incineroar and Talonflame" to "Back Garchomp and Kingambit", leadBackLines(data, plan, mine))
-        assertEquals("Lead Incineroar" to null, leadBackLines(data, plan.copy(lead = listOf(0), back = emptyList()), mine))
-    }
-
     @Test fun worstValueFirstWithinAVerdict() {
         val plan = BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList())
         fun m(i: Int, v: MatchVerdict, value: Double) = app.pokihelp.core.domain.brain.MetaMatchup(i, app.pokihelp.core.data.sample.MetaTeam("t$i", emptyList()), v, value, emptyList(), plan)
@@ -95,9 +88,9 @@ class TopTeamsTest {
 
     @Test fun theScreensPlaceTheNewParts() {
         fun code(name: String) = File("src/main/java/app/pokihelp/feature/battle/$name").readText()
-        for (piece in listOf("BringLines(", "leadBackLines(", "topIntro(", "onPlanFoe(")) assertTrue("MetaCheckScreen lost $piece", piece in code("MetaCheckScreen.kt"))
-        for (piece in listOf("Paste their team", "theirTeamFromText(", "Battle notes", "state.notes")) assertTrue("PlannerScreen lost $piece", piece in code("PlannerScreen.kt"))
-        for (piece in listOf("gradeRows(", "gapRows(", "threatRows(", "speedRows(", "GradeSquare(", "Team A", "Team B")) assertTrue("CompareTeamsScreen lost $piece", piece in code("CompareTeamsScreen.kt"))
+        for (piece in listOf("topIntro(", "onPlan(", "metaCheckHelp(", "MatchupSheet(", "sureAnswerLine(")) assertTrue("MetaCheckScreen lost $piece", piece in code("MetaCheckScreen.kt"))
+        for (piece in listOf("Paste", "theirTeamFromText(", "state.notes")) assertTrue("PlannerScreen lost $piece", piece in code("PlannerScreen.kt"))
+        for (piece in listOf("gradeRows(", "gapRows(", "threatRows(", "speedRows(", "GradeTile(")) assertTrue("CompareTeamsScreen lost $piece", piece in code("CompareTeamsScreen.kt"))
     }
 
     @Test fun theIntroSaysHowManyAndWhichFour() =

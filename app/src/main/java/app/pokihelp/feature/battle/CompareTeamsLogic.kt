@@ -118,13 +118,13 @@ fun threatRows(a: CompareSide, b: CompareSide): List<CompareRow> = listOf(
     CompareRow("One answer", a.oneAnswer.size.toString(), b.oneAnswer.size.toString(), ahead(b.oneAnswer.size.toDouble(), a.oneAnswer.size.toDouble(), 1.0)),
 )
 
-/** Plan, speed-control count (more is ahead), fastest and slowest (facts, no side ahead). */
+/** Plan, speed-control count (more is ahead), fastest (the higher Speed is ahead) and slowest (a fact, no side ahead). */
 fun speedRows(a: CompareSide, b: CompareSide): List<CompareRow> {
     fun mon(m: SpeedMon?) = m?.let { "${it.name} ${it.speed}" } ?: "None"
     return listOf(
         CompareRow("Speed plan", a.speed.plan, b.speed.plan),
         CompareRow("Speed control", a.speed.control.size.toString(), b.speed.control.size.toString(), ahead(a.speed.control.size.toDouble(), b.speed.control.size.toDouble(), 1.0)),
-        CompareRow("Fastest", mon(a.speed.fastest), mon(b.speed.fastest)),
+        CompareRow("Fastest", mon(a.speed.fastest), mon(b.speed.fastest), ahead((a.speed.fastest?.speed ?: 0).toDouble(), (b.speed.fastest?.speed ?: 0).toDouble(), 1.0)),
         CompareRow("Slowest", mon(a.speed.slowest), mon(b.speed.slowest)),
     )
 }
@@ -133,6 +133,40 @@ fun speedRows(a: CompareSide, b: CompareSide): List<CompareRow> {
 fun compareSpoken(row: CompareRow, nameA: String, nameB: String): String {
     val who = when (row.ahead) { Ahead.A -> ", $nameA ahead"; Ahead.B -> ", $nameB ahead"; Ahead.NONE -> "" }
     return "${row.label}: $nameA ${row.a}, $nameB ${row.b}$who"
+}
+
+/** What a score part measures, for the sheet a tap on the grade rows opens; the words follow the scorer's own rules. */
+val Part.meaning: String get() = when (this) {
+    Part.THREATS -> "How well you answer the most used Pokémon. Two answers to one count in full."
+    Part.META_TEAMS -> "How your best four do against the top tournament teams."
+    Part.PAIR_PLAY -> "How your best lead does against the leads those teams are likely to pick."
+    Part.SPEED_CONTROL -> "Tailwind, Trick Room and other ways to move first."
+    Part.TYPE_BALANCE -> "Fewer shared weaknesses, above all to the types the meta attacks with."
+    Part.COVERAGE -> "How many types your moves hit super-effectively."
+    Part.POWER -> "Your base stats, less unspent Stat Points and drawbacks."
+    Part.DISRUPTION -> "Moves such as Taunt and Fake Out that stop the meta's setters and boosters."
+    Part.FAKE_OUT -> "Help that lets your Trick Room or Tailwind setter get its move off."
+    Part.INTIMIDATE -> "Intimidate, needed only while top physical attackers lack two answers."
+    Part.REDIRECTION -> "Follow Me, Rage Powder or an ability that draws attacks away."
+    Part.PROTECT -> "Enough members that can Protect."
+    Part.SPREAD -> "Two members with a move that hits both foes."
+    Part.FIELD -> "Weather and terrain that your own members use, with no conflict."
+    Part.MEGA -> "A Pokémon that can Mega Evolve."
+    Part.WIN_CONDITION -> "A speed plan with attackers for it, or an attacker that beats much of the meta."
+    Part.SWITCH_INS -> "Members that can come in safely on a teammate's threats."
+}
+
+/** What a line of the gaps list needs to be done. */
+val CheckKind.meaning: String get() = when (this) {
+    CheckKind.SPEED_CONTROL -> "A move or item that changes who moves first."
+    CheckKind.FAKE_OUT -> "A member that runs Fake Out."
+    CheckKind.INTIMIDATE -> "A member with Intimidate."
+    CheckKind.REDIRECTION -> "A member that draws attacks away with a move."
+    CheckKind.SPREAD -> "Two members with a spread move."
+    CheckKind.PROTECT -> "Two thirds of the team can Protect."
+    CheckKind.COVERAGE -> "Your moves hit every type super-effectively."
+    CheckKind.WEAK_SPOTS -> "No type that much of the team is weak to."
+    CheckKind.THREATS -> "An answer to every top threat."
 }
 
 /** The team to compare with [a] when none is chosen: the first other team, else [a] itself. */

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import androidx.lifecycle.SavedStateHandle
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -11,6 +12,7 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import app.pokihelp.releaseMain
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +28,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 /** Wave 2: the Meta check against the top 20, the planner's paste and notes, and Compare teams. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,13 +54,13 @@ class BattleWave2ViewModelTest {
         val top = vm.state.first { it?.tournament == true }!!
         assertEquals(TOP_TEAMS, top.matchups.size)
         assertEquals(TOP_TEAMS, top.foeKeys.size)
-        assertEquals("0 good, 20 even, 0 bad", top.summary)
+        assertEquals("Good 0 · Even 20 · Bad 0", top.summary)
         top.matchups.forEach { m -> assertNotNull(app.pokihelp.feature.meta.tourFoe(file, top.foeKeys[m.index])) }
     }
 
     @Test fun pasteFillsTheirTeamAndThePlanCarriesNotes() = runTest {
         val b = brain()
-        val vm = PlannerViewModel(data, teams, MutableStateFlow(b), "a", null, work = Dispatchers.Unconfined)
+        val vm = PlannerViewModel(MutableStateFlow(data), teams, MutableStateFlow(b), "a", null, work = Dispatchers.Unconfined)
         assertEquals(PICK_THEIRS, vm.state.first { it != null }!!.message)
         vm.onPaste(emptyList()) // nothing readable changes nothing
         assertEquals(PICK_THEIRS, vm.state.first { it != null }!!.message)
@@ -71,7 +72,7 @@ class BattleWave2ViewModelTest {
     }
 
     @Test fun compareResolvesTwoTeamsAndSwaps() = runTest {
-        val vm = CompareTeamsViewModel(data, teams, MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined)
+        val vm = CompareTeamsViewModel(teams, MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined)
         val s = vm.state.first { it?.a != null }!!
         assertEquals("a", s.aId); assertEquals("b", s.bId)
         assertEquals("Full", s.a!!.team.name); assertEquals("Other", s.b!!.team.name)
@@ -83,14 +84,25 @@ class BattleWave2ViewModelTest {
     }
 
     @Test fun compareNeedsTwoTeamsAndSurvivesAFailingBrain() = runTest {
-        val one = CompareTeamsViewModel(data, MutableStateFlow(listOf(full)), MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined)
+        val one = CompareTeamsViewModel(MutableStateFlow(listOf(full)), MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined)
         assertEquals(COMPARE_NEEDS_TWO, one.state.first { it != null }!!.message)
-        val none = CompareTeamsViewModel(data, MutableStateFlow(emptyList()), MutableStateFlow(brain()), null, null, work = Dispatchers.Unconfined).state.first { it != null }!!
+        val none = CompareTeamsViewModel(MutableStateFlow(emptyList()), MutableStateFlow(brain()), null, null, work = Dispatchers.Unconfined).state.first { it != null }!!
         assertTrue(none.teams.isEmpty()); assertNull(none.message); assertNull(none.a)
         val broken = object : TeamBrain by brain() {
             override fun score(slots: List<TeamSlot>, checkCancel: () -> Unit) = error("boom")
         }
-        val vm = CompareTeamsViewModel(data, teams, MutableStateFlow(broken), "a", "b", work = Dispatchers.Unconfined)
+        val vm = CompareTeamsViewModel(teams, MutableStateFlow(broken), "a", "b", work = Dispatchers.Unconfined)
         assertEquals(UNAVAILABLE, vm.state.first { it != null }!!.message)
+    }
+
+    @Test fun compareKeepsBothChoicesOverProcessDeath() = runTest {
+        val third = Team("c", "Third", meta[4].slots)
+        val all = MutableStateFlow(listOf(full, other, third))
+        val saved = SavedStateHandle()
+        val vm = CompareTeamsViewModel(all, MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined, saved = saved)
+        vm.state.first { it?.a != null }
+        vm.onB("c")
+        val again = CompareTeamsViewModel(all, MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined, saved = saved).state.first { it != null }!!
+        assertEquals("a" to "c", again.aId to again.bId)
     }
 }

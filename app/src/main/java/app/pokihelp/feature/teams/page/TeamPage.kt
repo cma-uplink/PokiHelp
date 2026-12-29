@@ -289,7 +289,7 @@ fun TeamPage(
             },
             toolsMenu(state.team.id, nav.onOpenPlanner, nav.onOpenMetaCheck, nav.onOpenTool).closing(close), close,
         )
-        PageSheet.SHARE -> ActionSheet("Share team", menu.shareActions, close)
+        PageSheet.SHARE -> ActionSheet("Share", menu.shareActions, close)
         PageSheet.NOTES -> TeamNotesSheet(state.team.note, actions::onNote, close)
         PageSheet.RENAME -> RenameDialog(state.team.name, { actions.onRename(it); close() }, close)
         PageSheet.FOLDER -> MoveToFolderSheet(menu.folders.current, menu.folders.counts, { menu.onMoveToFolder(it); close() }, close)

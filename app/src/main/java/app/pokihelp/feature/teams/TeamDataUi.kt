@@ -34,16 +34,15 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionRow
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.ConfirmDialog
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -57,13 +56,11 @@ import app.pokihelp.core.designsystem.components.wider
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
+import app.pokihelp.feature.backup.BACK_UP_DETAIL
+import app.pokihelp.feature.backup.COPY_KEPT
+import app.pokihelp.feature.backup.RESTORE_DETAIL
 import app.pokihelp.feature.teams.share.ShareIcons
 import kotlinx.coroutines.launch
-import app.pokihelp.core.designsystem.art.Glyphs
-import app.pokihelp.feature.backup.BACK_UP_DETAIL
-import app.pokihelp.feature.backup.RESTORE_DETAIL
-import app.pokihelp.core.designsystem.components.ConfirmDialog
-import app.pokihelp.feature.backup.COPY_KEPT
 
 /**
  * The team's own note (game plan, leads): a field that grows to half the window, then scrolls. Save keeps it, and closing the sheet
@@ -174,9 +171,9 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
 
 /** The ways to share a team: copy (text or team code), text, picture, QR. */
 internal fun shareActions(onCopy: () -> Unit, onCopyCode: () -> Unit, onShareText: () -> Unit, onShareImage: () -> Unit, onShowQr: () -> Unit): List<SheetAction> = listOf(
-    SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
-    SheetAction("Copy team code", PixelIcons.copy, "A friend taps Paste team in ${AppIdentity.APP_NAME} to get the team.", onCopyCode),
-    SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
-    SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
-    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in ${AppIdentity.APP_NAME} to get the team.", onShowQr),
+    SheetAction("Copy Showdown text", PixelIcons.copy, onClick = onCopy),
+    SheetAction("Copy team code", PixelIcons.copy, onClick = onCopyCode),
+    SheetAction("Share as text", PixelIcons.externalLink, onClick = onShareText),
+    SheetAction("Share as image", ShareIcons.image, onClick = onShareImage),
+    SheetAction("Show QR code", ShareIcons.qr, onClick = onShowQr),
 )

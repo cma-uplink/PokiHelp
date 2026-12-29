@@ -43,6 +43,15 @@ class PanesTest {
         assertFalse(opensBeside(null))
     }
 
+    @Test fun thePagesWithTwoPanesUseTheWholeWidth() {
+        assertTrue(usesWholeWidth(Routes.TEAMS)) // a page beside the list
+        assertTrue(usesWholeWidth(Routes.PLANNER)) // the plan beside their team
+        assertTrue(usesWholeWidth(Routes.BOARD)) // the board beside its results
+        assertTrue(usesWholeWidth(Routes.HOME))
+        assertFalse(usesWholeWidth(Routes.TYPE_CHART)) // a page of one column
+        assertFalse(usesWholeWidth(null))
+    }
+
     private class Probe : ViewModel() { var cleared = false; override fun onCleared() { cleared = true } }
 
     private fun probeIn(store: androidx.lifecycle.ViewModelStore): Probe =

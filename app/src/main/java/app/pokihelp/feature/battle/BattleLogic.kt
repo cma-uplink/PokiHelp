@@ -7,11 +7,8 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BringPlan
-import app.pokihelp.core.domain.brain.GridSide
-import app.pokihelp.core.designsystem.percentText
 import app.pokihelp.core.domain.brain.LEAD_DOUBLES
 import app.pokihelp.core.domain.brain.LEAD_SINGLES
-import app.pokihelp.core.domain.brain.MatchVerdict
 import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.OpponentAnswer
 import app.pokihelp.core.domain.brain.PICK_DOUBLES
@@ -138,27 +135,9 @@ fun bringLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String =
 /** Bad first, then Even, then Good (spec 9.3); worst value first within a verdict (wave 2), else the engine's order. */
 fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedWith(compareByDescending<MetaMatchup> { it.verdict.ordinal }.thenBy { it.value })
 
-/** The meta-check hero leans to the bigger side: Bad when more bad than good, Good when more good, else neutral (null). */
-fun metaCheckTone(good: Int, bad: Int): StatusTone? = when {
-    bad > good -> StatusTone.BAD
-    good > bad -> StatusTone.GOOD
-    else -> null
-}
-
-/** "2 good, 3 even, 1 bad". */
-fun metaSummary(list: List<MetaMatchup>): String {
-    fun n(v: MatchVerdict) = list.count { it.verdict == v }
-    return "${n(MatchVerdict.GOOD)} good, ${n(MatchVerdict.EVEN)} even, ${n(MatchVerdict.BAD)} bad"
-}
-
-/** A matchup grid square's side line: "You: Earthquake 85.2%–100%", "They: no damaging move". */
-fun gridSideLine(data: GameData, who: String, side: GridSide?): String =
-    if (side == null) "$who: no damaging move"
-    else "$who: ${data.movesById[side.moveId]?.name ?: side.moveId} ${percentText(side.minPercent)}–${percentText(side.maxPercent)}"
-
 /** What a row's sprite says aloud: "Garchomp, in your 4" for the planner's picks, else the name. */
 fun gridRowSpoken(name: String, picked: Boolean, pickSize: Int): String = if (picked) "$name, in your $pickSize" else name
 
-/** The Meta check's hero line for tournament teams: "How your team does against the top 20 tournament teams from Limitless, worst first. Each card says which 4 to bring." */
+/** The Meta check's hero line for tournament teams: "How your team does against the top 20 tournament teams from Limitless, worst first. Each row says which 4 to bring." */
 fun topIntro(teams: Int, pick: Int): String =
-    "How your team does against the top $teams tournament teams from Limitless, worst first. Each card says which $pick to bring."
+    "How your team does against the top $teams tournament teams from Limitless, worst first. Each row says which $pick to bring."
