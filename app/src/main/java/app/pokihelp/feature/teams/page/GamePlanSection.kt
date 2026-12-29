@@ -16,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -25,10 +24,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.BrainThreats
-import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyph
@@ -56,21 +53,18 @@ internal const val GAME_PLAN = "Game plan"
 /** While the leads are still being read against the top teams. */
 internal const val GAME_PLAN_WORKING = "Reading leads against the top teams…"
 
-/** The label column's width: "Or lead" fits; it grows with the text. */
+/** The label column's width: "Or lead" fits, with large text too. */
 private val LABEL_WIDTH = 56.dp
-
-@Composable
-private fun labelWidth(): Dp = LABEL_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
 /** A closed plan's row: the [label] and its [value], one line. */
 @Composable
 private fun PlanLine(label: String, value: String, modifier: Modifier = Modifier, strong: Boolean = false, arrow: Glyph? = null, lines: Int = 1) =
-    Row(modifier.fillMaxWidth().heightIn(min = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = if (lines == 1) Alignment.CenterVertically else Alignment.Top) {
         val t = MaterialTheme.pokiType
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(label, Modifier.width(labelWidth()), style = t.body, color = soft, maxLines = 1, softWrap = false)
+        Text(label, Modifier.width(LABEL_WIDTH), style = t.body, color = soft, maxLines = 1, softWrap = false)
         Text(value, Modifier.weight(1f), style = if (strong) t.cardTitle else t.cardTitle.copy(fontWeight = FontWeight.Medium), maxLines = lines, overflow = TextOverflow.Ellipsis)
-        if (arrow != null) PixelGlyph(arrow, tint = soft)
+        if (arrow != null) PixelGlyph(arrow, Modifier.padding(top = if (lines == 1) 0.dp else 6.dp), tint = soft)
     }
 
 /** An open plan's row (T3a): the choice, and under it its [details], which its own arrow folds away. */
@@ -81,7 +75,7 @@ private fun PlanRow(label: String, value: String, details: List<String>) {
         .pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide why" else "Show why") { open = !open }
     Column(Modifier.fillMaxWidth().then(tap).heightIn(min = if (details.isEmpty()) 0.dp else 48.dp).padding(vertical = Spacing.sm), verticalArrangement = Arrangement.Center) {
         PlanLine(label, value, strong = true, arrow = if (details.isEmpty()) null else if (open) Glyphs.chevronUp else Glyphs.chevronDown, lines = if (open) Int.MAX_VALUE else 1)
-        if (open) details.forEach { Text(it, Modifier.padding(start = labelWidth() + Spacing.sm, top = 2.dp, end = 20.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (open) details.forEach { Text(it, Modifier.padding(start = LABEL_WIDTH + Spacing.sm, top = 2.dp, end = 20.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -128,7 +122,7 @@ internal fun GamePlanBlock(
             v.drawsIn.forEach { i ->
                 PixelDivider()
                 PlanFact(i.foe.sprite, inviteWords(i, true), if (i.beaten) StatusTone.GOOD else StatusTone.WARN) {
-                    if (!i.beaten && i.top) SmallAction(FIX_BUTTON, "Fix ${i.foe.name}", { onFix(i) }, feedback = Feedback.Tap)
+                    if (!i.beaten && i.top) FixAction("Fix ${i.foe.name}", { onFix(i) })
                 }
             }
             v.keepsHome.forEach { i -> PixelDivider(); PlanFact(i.foe.sprite, inviteWords(i, false)) }

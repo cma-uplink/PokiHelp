@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +70,7 @@ import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.peekOnLongPress
 import app.pokihelp.core.designsystem.components.wider
 import app.pokihelp.core.designsystem.pixelClickable
@@ -173,7 +175,7 @@ internal fun DamageTab(
     else MemberRow(part.members, pickedMember(part, requested), act.onMine)
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionLabel("Against", Modifier.weight(1f))
-        against()
+        Box(Modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) { against() }
     }
     FoeRow(foes, pickedFoeKey(part, requested), act.onFoe, if (data != null) { { sheet = if (foes.isEmpty()) DamageSheet.ANY_FOE else DamageSheet.FOES } } else null)
 

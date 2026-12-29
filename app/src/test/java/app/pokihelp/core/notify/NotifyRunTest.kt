@@ -1,20 +1,20 @@
 package app.pokihelp.core.notify
 
-import app.pokihelp.core.data.meta.LegalIds
-import app.pokihelp.core.data.meta.MoverRow
-import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
+import app.pokihelp.core.data.meta.RankSnapshot
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.LegalIds
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.ui.LaunchTarget
-import java.time.ZoneId
-import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 private class Posted(val kind: NotifyKind, val title: String, val text: String, val target: LaunchTarget?, val id: Int, val source: String?)
 

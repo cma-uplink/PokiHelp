@@ -1,24 +1,23 @@
 package app.pokihelp.boards
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.onAllNodesWithText
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
@@ -36,7 +35,6 @@ import app.pokihelp.feature.teams.page.GamePlanBlock
 import app.pokihelp.feature.teams.page.GradeRow
 import app.pokihelp.feature.teams.page.LearnRowBody
 import app.pokihelp.feature.teams.page.LearnState
-import app.pokihelp.feature.teams.page.LocalLearnState
 import app.pokihelp.feature.teams.page.MetaShiftBlock
 import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.SheetField
@@ -50,28 +48,27 @@ import app.pokihelp.feature.teams.page.Todo
 import app.pokihelp.feature.teams.page.TodoBlock
 import app.pokihelp.feature.teams.page.headlines
 import app.pokihelp.feature.teams.page.winPlans
-import app.pokihelp.ui.BarTab
 import org.junit.Test
 
 /** The team page's Summary tab (T3), worked out by the app's own engines for the fixture teams; samples only where live data or a match log is needed. */
 class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
     private val f = TeamFixtures
-    private val games = LearnState(true, 24, listOf("Sneasler" to 1.6, "Mega Salamence" to 1.4, "Kingambit" to 1.3, "Whimsicott" to 1.2))
+    private val games = f.games
 
     /** Waits for what the tab works out besides the score. */
     private fun ready(vararg texts: String) = texts.forEach { t -> compose.waitUntil(120_000) { compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() } }
 
-    private fun page() = show { CompositionLocalProvider(LocalLearnState provides games) { TeamPageBoard() } }
+    private fun page() = show { TeamPageBoard() }
 
     @Test @Board("T3-summary") fun summary() { page(); ready("Lead"); save() }
     @Test @Board("T3-summary-font-1.3") fun largeText() { page(); ready("Lead"); save() }
     @Test @Board("T3-summary-tablet") fun tablet() {
-        show { CompositionLocalProvider(LocalLearnState provides games) { Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, BarTab.Teams.ordinal, {}); Box(Modifier.weight(1f)) { TeamPageBoard(bars = false) } } } }
+        show { WithRail { TeamPageBoard(bars = false) } }
         ready("Back")
         save()
     }
 
-    @Composable private fun Part(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg), content = content)
+    @Composable private fun Part(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg), content = content)
 
     private val slowTeam = listOf(
         TeamSlot("farigiraf", "armortail", "sitrusberry", Nature.QUIET, Stats(32, 0, 2, 32, 0, 0), listOf("trickroom", "beatup", "psychic", "protect")),
@@ -89,7 +86,7 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
         slowTeam, PlanExtras(orders = ownOrder(f.brain, slowTeam).ifEmpty { listOf(OwnOrder(0, 1, "Farigiraf and Terrakion tie at 73", "", OrderFix(0, slowTeam[0], "1 Speed point less on Farigiraf makes it move first under Trick Room", null))) }),
     )
     @Test @Board("T3b-summary-not-complete") fun notComplete() = board { TeamPageBoard(slots = f.four, analysis = f.analysis(f.four), name = "Sand Rush", bars = false) }
-    @Test @Board("T3c-summary-calculating") fun calculating() = board { Part { SummarySkeleton(still = true) } }
+    @Test @Board("T3c-summary-calculating") fun calculating() = board { CompositionLocalProvider(LocalInspectionMode provides true) { Part { SummarySkeleton(still = true) } } }
     @Test @Board("T3d-summary-unavailable") fun unavailable() = board {
         Part {
             GradeRow(null, false, {}) {}

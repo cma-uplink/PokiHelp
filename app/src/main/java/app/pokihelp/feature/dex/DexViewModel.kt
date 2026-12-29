@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.page.ItemCategory
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -25,15 +26,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** What the Dex list is built from besides the filters: the game data, My Pokémon ids, the starred ids and the usage ranks (B6). */
-data class DexSources(val data: GameData, val owned: Set<String>, val favourites: Set<String>, val ranks: Map<String, Int> = emptyMap(), val itemUsage: ItemUsage = ItemUsage())
+data class DexSources(val data: GameData, val owned: Set<String>, val favourites: Set<String>, val ranks: Map<String, Int> = emptyMap(), val usage: UsageFormat? = null)
 
-/** The parsed query and the rows for [filters], worked out together so they always agree. */
-data class DexResults(val filters: DexFilters, val parsed: ParsedQuery, val rows: DexRows)
+/** The parsed query and the rows for [filters], worked out together so they always agree, and the [usage] they are ordered by. */
+data class DexResults(val filters: DexFilters, val parsed: ParsedQuery, val rows: DexRows, val usage: DexUsage = DexUsage())
 
 /** The Dex list for [f]: only the Pokémon tab understands query filters. What DexContent used to work out on every keystroke. */
-fun dexResults(data: GameData, f: DexFilters, owned: Set<String> = emptySet(), favourites: Set<String> = emptySet(), ranks: Map<String, Int> = emptyMap(), itemUsage: ItemUsage = ItemUsage()): DexResults {
+fun dexResults(data: GameData, f: DexFilters, owned: Set<String> = emptySet(), favourites: Set<String> = emptySet(), ranks: Map<String, Int> = emptyMap(), usage: DexUsage = DexUsage()): DexResults {
     val parsed = if (f.tab == DexTab.POKEMON) dexParsed(f, data) else ParsedQuery(f.query, emptyList())
-    return DexResults(f, parsed, dexRows(data, f, parsed, owned, favourites, ranks, itemUsage))
+    return DexResults(f, parsed, dexRows(data, f, parsed, owned, favourites, ranks, usage.items), usage)
 }
 
 /** One key added or removed: typing, which waits for a pause. A paste, a recent search or a filter chip changes more at once. */
@@ -73,16 +74,21 @@ class DexViewModel(
 
     /** The screen hands over what the rows also depend on; the first call starts the work (so a bare view model starts none). */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun setSources(data: GameData, owned: Set<String>, favourites: Set<String>, ranks: Map<String, Int> = emptyMap(), itemUsage: ItemUsage = ItemUsage()) {
-        sources.value = DexSources(data, owned, favourites, ranks, itemUsage)
+    fun setSources(data: GameData, owned: Set<String>, favourites: Set<String>, ranks: Map<String, Int> = emptyMap(), usage: UsageFormat? = null) {
+        sources.value = DexSources(data, owned, favourites, ranks, usage)
         if (job != null) return
         var last: Pair<DexFilters, DexSources>? = null
+        var counted: Pair<UsageFormat?, DexUsage> = null to DexUsage() // a filter change must not count the usage again
         job = viewModelScope.launch {
             combine(_filters, sources.filterNotNull(), ::Pair).mapLatest { key ->
                 val wait = dexRowsDelay(last, key, typingMs)
                 last = key
                 if (wait > 0) delay(wait) // a newer key cancels this one, so only the pause after the last key is worked out
-                withContext(work) { dexResults(key.second.data, key.first, key.second.owned, key.second.favourites, key.second.ranks, key.second.itemUsage) }
+                withContext(work) {
+                    val s = key.second
+                    if (counted.first !== s.usage) counted = s.usage to dexUsageOf(s.usage)
+                    dexResults(s.data, key.first, s.owned, s.favourites, s.ranks, counted.second)
+                }
             }.collect { _results.value = it }
         }
     }
@@ -105,6 +111,8 @@ class DexViewModel(
     fun openSearch(q: String) = change { it.copy(tab = DexTab.POKEMON, query = q, picked = "", pokemonTypes = emptyList(), ownedOnly = false, favouritesOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
     /** B6: a stat or usage order shows that value in the right column too. A new order starts its own way round; the same one keeps its own. */
     fun onSort(s: DexOrder) = change { if (it.sort == s) it else it.copy(sort = s, column = s.column ?: it.column, reversed = false) }
+    /** What stands at the end of the rows, whatever the order. */
+    fun onColumn(c: DexColumn) = change { it.copy(column = c) }
     /** "Low to high" or "High to low". */
     fun onHighFirst(high: Boolean) = change { it.copy(reversed = high != it.sort.startsHigh) }
     /** The Items tab's chip; the chosen one tapped again shows every item. */

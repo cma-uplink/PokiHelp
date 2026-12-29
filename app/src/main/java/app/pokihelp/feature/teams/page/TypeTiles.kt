@@ -34,7 +34,7 @@ import app.pokihelp.core.domain.displayName
 /** One type opened (T4a, T5a): the type in the title, its chip ([chip]), then who and what. */
 @Composable
 internal fun TypeSheet(type: String, onDismiss: () -> Unit, chip: Boolean = true, content: @Composable ColumnScope.() -> Unit) = PixelBottomSheet(onDismiss, title = type) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
         if (chip) TypeChip(type, Modifier.padding(bottom = Spacing.xs))
         content()
     }

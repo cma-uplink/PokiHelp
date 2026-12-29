@@ -2,46 +2,98 @@
 
 ## 0.51.0
 
-- Invites, in the team's Game plan: which common foes your team draws in and which it keeps home, read from the top 20 tournament teams. When your team draws in a foe it does not beat, a warning with a Fix button follows. Your team score does not change.
-- Move order in your team, on the Speed tab: when two of your Pokémon tie on Speed and one has to move first (Tailwind, Icy Wind, Beat Up), the app says so. Apply makes the smallest Stat Point change and names any foe you no longer outspeed.
-- Combos: Helping Hand, Beat Up with Justified, Weakness Policy, Steely Spirit, Unnerve and Knock Off against resist Berries, and Earthquake beside a partner it cannot hit. The builders and the Game plan name what each combo knocks out, from the damage calc.
-- Fix what beat you: open a saved Doubles loss with at least four of their Pokémon noted. The app shows your worst matchup in it and offers one change, with the score before and after, what you give up, and Undo.
+### 2026-12-28
+
+### New
+
+- Invites, in the team's Game plan: which common foes your team draws in and which it keeps home.
+- Invites are read from the top 20 tournament teams. A foe your team draws in but does not beat gets a warning with a Fix button. Your team score does not change.
+- Move order, on the Speed tab: the app says when two of your Pokémon tie on Speed and one has to move first (Tailwind, Icy Wind, Beat Up).
+- Apply makes the smallest Stat Point change that settles the order. It names any foe you no longer outspeed.
+- Combos: the builders and the Game plan name what each combo knocks out, from the damage calc.
+- The combos are Helping Hand, Beat Up with Justified, Weakness Policy, Steely Spirit, Unnerve and Knock Off against resist Berries, and Earthquake beside a partner it cannot hit.
+- Fix what beat you: open a saved Doubles loss with at least four of their Pokémon noted.
+- The app shows your worst matchup in that loss and offers one change. You see the score before and after, what you give up, and Undo.
+
+### Better
+
 - A saved loss also shows the record of this version of your team, and of the versions before it.
 
 ## 0.50.0
 
-- Learn from my games: Pokémon that you lose to more often than usual count more in team scores and suggestions, up to 2×. It reads your match log from the last 60 days, and starts after 10 games where you noted the other team. You see which Pokémon count more, and can turn it off, where you choose the Top foes.
-- Don't suggest: tell the app to leave a Pokémon, a move or an item out of its suggestions, for one team or for every team. Hold a Pokémon and tap Don't suggest, or use the ⋮ menu of a team slot. A message with Undo follows.
-- Best 6, Build around, Step by step, Improve team, Check gaps, Fit, Fix and the slot picks all follow your Don't suggest list. What you put on a team yourself stays, team scores don't change, and foes still use everything.
-- Settings > Suggestions shows your Don't suggest list. Remove one entry or clear them all. When it leaves fewer than six Pokémon to pick from, the builders say so.
+### 2026-12-28
+
+### New
+
+- Learn from my games: Pokémon you lose to more often than usual count more in team scores and suggestions, up to 2×.
+- It reads the last 60 days of your match log. It starts after 10 games where you noted the other team.
+- Where you choose the Top foes, you see which Pokémon count more and can turn it off.
+- Don't suggest: leave a Pokémon, a move or an item out of the app's suggestions, for one team or for every team.
+- Hold a Pokémon and tap Don't suggest, or use the ⋮ menu of a team slot. A message with Undo follows.
+- Settings > Suggestions shows your Don't suggest list. Remove one entry or clear them all.
+
+### Better
+
+- Best 6, Build around, Step by step, Improve team, Check gaps, Fit, Fix and the slot picks all follow your Don't suggest list.
+- What you put on a team yourself stays, team scores don't change, and foes still use everything.
+- When the list leaves fewer than six Pokémon to pick from, the builders say so.
 - Backups include your Don't suggest list. Everything stays on your phone.
 
 ## 0.49.0
 
-- Best 6 shows three teams: Strongest, Safest (its worst matchup is the least bad) and Different (another plan or core). Pick one in the row above the team; Save keeps the one on screen.
+### 2026-12-28
+
+### New
+
+- Best 6 shows three teams: Strongest, Safest (its worst matchup is the least bad) and Different (another plan or core).
+- Pick one in the row above the team. Save keeps the one on screen.
 - Worst matchup: Best 6 names the top foe your team handles worst and how many of your six beat it.
-- Threats: the foes your team handles worst come first, and each one without a sure answer has a Fix button. It looks for one change that beats that foe without costing team score, and shows the score before and after and what you give up. When there is none, it says so. The tab now reads matchups the same way as the team score.
-- Play it as: in Build around and Step by step, choose how your main Pokémon plays: Auto, Sweep late, Lead hard or Support. Its set, its partners and its place in battle follow. A line warns you when the role does not suit it.
-- Why not this one?: pick any Pokémon to see the best team with it, the score before and after, what it wins, what it loses and the rule it breaks. Use it anyway puts it in, with Undo.
-- Suggested sets no longer use Outrage and similar moves that lock a Pokémon in, unless most players run them, and no Electro Shot on a full team without rain.
+- Fix, on the Threats tab: each foe without a sure answer has a Fix button.
+- Fix looks for one change that beats that foe without costing team score. You see the score before and after and what you give up. When there is none, it says so.
+- Play it as, in Build around and Step by step: choose how your main Pokémon plays, Auto, Sweep late, Lead hard or Support.
+- Its set, its partners and its place in battle follow the role. A line warns you when the role does not suit it.
+- Why not this one?: pick any Pokémon to see the best team with it.
+- You see the score before and after, what it wins, what it loses and the rule it breaks. Use it anyway puts it in, with Undo.
+
+### Better
+
+- Threats: the foes your team handles worst come first. The tab now reads matchups the same way as the team score.
+- Suggested sets no longer use Outrage and similar moves that lock a Pokémon in, unless most players run them.
+- Suggested sets have no Electro Shot on a full team without rain.
 - Improve team, Fit to team, Check gaps and Fix never give up your only Mega or a Pokémon's main attack of its own type.
 - The app uses less memory after many team searches in a row.
 
 ## 0.48.0
 
-- Pair play: teams are now also judged by how two Pokémon fight side by side. Each likely lead is played out for a few turns against the top tournament teams' likely leads, with Fake Out, redirection, Protect, Tailwind, Trick Room, spread moves and focused attacks counted. It is a new row in the team score, and the game plan picks its leads the same way.
-- Common sets of a foe: a top threat is judged on its usual set and up to two other common ones, weighted by how often each is used. Lines say when an item turns a matchup, such as "not if it holds Choice Scarf (28% of sets)".
+### 2026-12-28
+
+### New
+
+- Pair play: teams are now also judged by how two Pokémon fight side by side. It is a new row in the team score.
+- Each likely lead is played out for a few turns against the likely leads of the top tournament teams.
+- It counts Fake Out, redirection, Protect, Tailwind, Trick Room, spread moves and focused attacks. The game plan picks its leads the same way.
+- Common sets of a foe: a top threat is judged on its usual set and up to two other common ones, weighted by how often each is used.
+- Lines say when an item turns a matchup, such as "not if it holds Choice Scarf (28% of sets)".
 - Rarely brought: the team score tells you when a Pokémon hardly ever makes the best four against top teams, and counts it.
 - Plan B: the game plan shows what is left of your best lead when your Trick Room or Tailwind setter is Taunted.
-- Focus Sash and resist Berries now count once for both sides in every matchup. Before, some foes' Focus Sash was ignored, so some wins were overstated.
+
+### Better
+
 - Vs meta: the Win, Even and Loss tags use all of a foe's common sets, so more matchups read Even.
 - Reasons name the Mega when they mean it, such as "Mega Garchomp Z".
-- Suggested sets no longer put a Choice item on a Pokémon with Fake Out.
 - Game plan: the Win line names the setter your lead really brings, or says it comes in from the back.
-- Fit to team no longer leaves an empty slot empty on a slow phone.
 - Improve team offers a move change against a foe outside the top 10 only when the team score gains at least 1 point.
-- Best 6 and Build around keep the rules a player expects on every team they show: one Mega, one Fake Out user, one Tailwind setter, one weather setter. A second Tailwind setter or a team without a Mega needs a clearly better score. They no longer drop your only Fake Out or redirection for a small gain elsewhere, and slot picks put Pokémon that clash with your speed plan last.
-- Team scores move by a few points with this update, because the points are shared out differently. A lower number does not mean your team got worse.
+- Best 6 and Build around keep the rules a player expects: one Mega, one Fake Out user, one Tailwind setter, one weather setter.
+- A second Tailwind setter or a team without a Mega needs a clearly better score.
+- They no longer drop your only Fake Out or redirection for a small gain elsewhere.
+- Slot picks put Pokémon that clash with your speed plan last.
+- Team scores move by a few points, because the points are shared out differently. A lower number does not mean your team got worse.
+
+### Fixed
+
+- Focus Sash and resist Berries now count once for both sides in every matchup. Before, some foes' Focus Sash was ignored, so some wins were overstated.
+- Suggested sets no longer put a Choice item on a Pokémon with Fake Out.
+- Fit to team no longer leaves an empty slot empty on a slow phone.
 
 ## 0.47.3
 

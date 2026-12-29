@@ -209,7 +209,8 @@ private fun VersionRow(v: TeamVersion, clock: String, line: String, spoken: Stri
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val kind = kindWord(v.kind).takeIf { (v.kind == "restore" || v.kind == "before-restore") && it != line }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    val menu = !isNow && !picking
+    Row(Modifier.fillMaxWidth().heightIn(min = if (menu) 64.dp else 56.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClickLabel = if (picking) "Compare with this version" else if (isNow) "Name" else "Compare with now", onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = spoken + if (isNow) ", now" else "" },
@@ -222,7 +223,7 @@ private fun VersionRow(v: TeamVersion, clock: String, line: String, spoken: Stri
             }
             if (isNow) MiniTag("Now", Modifier.clearAndSetSemantics {})
         }
-        if (!isNow && !picking) PixelIconButton(ShareIcons.more, "Actions for $spoken", onMenu, Modifier.offset(x = 12.dp), boxed = false)
+        if (menu) PixelIconButton(ShareIcons.more, "Actions for $spoken", onMenu, Modifier.offset(x = 12.dp), boxed = false)
     }
     if (divider) PixelDivider()
 }

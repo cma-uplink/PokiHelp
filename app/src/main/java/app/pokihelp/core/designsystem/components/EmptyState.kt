@@ -85,7 +85,7 @@ private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, ti
         art()
         if (title != null) Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
         if (body != null) Text(
-            body, Modifier.widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
+            body, Modifier.padding(top = if (title == null) Spacing.sm else 0.dp).widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         if (action != null) Box(Modifier.padding(top = Spacing.sm)) { action() }

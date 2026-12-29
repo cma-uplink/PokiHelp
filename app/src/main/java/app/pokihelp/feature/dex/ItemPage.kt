@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.art.ItemArt
@@ -21,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.BestUsage
@@ -101,8 +101,8 @@ fun ItemContent(
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.md)) {
         item(key = "head") {
             Row(Modifier.padding(top = Spacing.xs, bottom = Rhythm.block), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                PixelSurface(Modifier.size(56.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.cardFill, border = MaterialTheme.colorScheme.outlineVariant, role = null) {
-                    ItemArt(item.id, megaTypes[item.id], 56.dp, Modifier.align(Alignment.Center))
+                PixelSurface(Modifier.size(Sprites.hero), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.cardFill, border = MaterialTheme.colorScheme.outlineVariant, role = null) {
+                    ItemArt(item.id, megaTypes[item.id], Sprites.hero, Modifier.align(Alignment.Center))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (item.id in data.notInChampionsItems) NotInChampionsTag()

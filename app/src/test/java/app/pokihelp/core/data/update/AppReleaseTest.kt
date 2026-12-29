@@ -1,9 +1,9 @@
 package app.pokihelp.core.data.update
 
 import app.pokihelp.core.data.NoteGroup
-import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class AppReleaseTest {
     private val base = "https://github.com/cma-uplink/PokiHelp/releases/download/v0.18.0/"

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,6 +21,7 @@ import app.pokihelp.feature.firstrun.TOUR_CARDS
 import app.pokihelp.feature.firstrun.TourCardContent
 import app.pokihelp.feature.firstrun.TourOverlay
 import app.pokihelp.feature.firstrun.detailSamples
+import app.pokihelp.feature.firstrun.shownSpot
 import app.pokihelp.feature.home.HomeContent
 import app.pokihelp.feature.home.HomePage
 import app.pokihelp.feature.home.HomeTeams
@@ -42,21 +44,31 @@ class FirstRunBoardsTest(look: String) : BoardTest(look) {
     private val f = HomeFixtures
 
     @Test @Board("H5a-first-run-format") fun format() = board { FirstRunFormatScreen({}) }
-    @Test @Board("H5b-first-run-detail") fun detail() = board {
-        FirstRunViewScreen(detailSamples(f.data, null, null).mapIndexed { i, s -> s.copy(rank = listOf(7, 2)[i], places = listOf(-2, -1)[i], item = listOf("Choice Scarf", "Sitrus Berry")[i]) }, {}, {})
-    }
+    @Test @Board("H5b-first-run-detail") fun detail() = board { Detail() }
     @Test @Board("H5c-first-run-pictures") fun pictures() = board { FirstRunPicturesScreen(18, {}, {}, {}) }
+
+    // The same questions with large text and on the narrowest phone.
+    @Composable private fun Detail() = FirstRunViewScreen(detailSamples(f.data, null, null).mapIndexed { i, s -> s.copy(rank = listOf(7, 2)[i], places = listOf(-2, -1)[i], item = listOf("Choice Scarf", "Sitrus Berry")[i]) }, {}, {})
+    @Test @Board("H5a-first-run-format", extra = "font-1.3", font = 1.3f) fun formatLargeText() = board { FirstRunFormatScreen({}) }
+    @Test @Board("H5a-first-run-format", extra = "320", width = 320) fun formatNarrow() = board { FirstRunFormatScreen({}) }
+    @Test @Board("H5b-first-run-detail", extra = "font-1.3", font = 1.3f) fun detailLargeText() = board { Detail() }
+    @Test @Board("H5b-first-run-detail", extra = "320", width = 320) fun detailNarrow() = board { Detail() }
+    @Test @Board("H5c-first-run-pictures", extra = "font-1.3", font = 1.3f) fun picturesLargeText() = board { FirstRunPicturesScreen(18, {}, {}, {}) }
+    @Test @Board("H5c-first-run-pictures", extra = "320", width = 320) fun picturesNarrow() = board { FirstRunPicturesScreen(18, {}, {}, {}) }
 
     /** The app with the tour on card [index] over it, as the shell lays them out. */
     private fun tour(index: Int, app: @Composable () -> Unit) = board {
         Box(Modifier.fillMaxSize()) {
             app()
-            TourOverlay(TOUR_CARDS[index].let { c -> TourSpots.boundsOf(c.spot) ?: c.instead?.let(TourSpots::boundsOf) }, {}, {}) { TourCardContent(index, {}, {}) }
+            val at = TOUR_CARDS[index].shownSpot()
+            DisposableEffect(at) { TourSpots.lit = at; onDispose { TourSpots.lit = null } }
+            TourOverlay(at?.let(TourSpots::boundsOf), {}, {}) { TourCardContent(index, {}, {}) }
         }
     }
     private val noTeam: @Composable () -> Unit = { TabPage(BarTab.Home) { HomeContent(f.data, HomeUiState(), HomePage(HomeTeams.Loaded(emptyList())), {}, onOpenUpdate = {}) } }
 
     @Test @Board("H6a-tour-best-6") fun tourBestSix() = tour(0, noTeam)
+    @Test @Board("H6a-tour-best-6", extra = "with-team") fun tourBestSixWithATeam() = tour(0) { TabPage(BarTab.Home) { HomeContent(f.data, HomeUiState(), f.oneTeam, {}, onOpenUpdate = {}) } }
     @Test @Board("H6b-tour-check-gaps") fun tourCheckGaps() {
         val team = Team("rain", "Rain Balance", f.teams[0].slots)
         val input = AnalysisInput(f.data, setOf("garchomp", "incineroar"), team.slots, true, DefaultTeamBrain(BrainContext(f.data, true, emptyList(), emptyList())), Foes.Top(listOf("garchomp", "incineroar")))

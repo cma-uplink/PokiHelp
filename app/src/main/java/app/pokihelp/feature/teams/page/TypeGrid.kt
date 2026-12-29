@@ -82,7 +82,7 @@ private fun edgeColour(edge: TileEdge): Color = when (edge) {
 /** T4 and T5's first line: [title], the [types] it is about (none when there are more than [SUMMARY_ROWS_MAX]), the badge and the tab's "?". */
 @Composable
 internal fun TypeHeadRow(title: String, types: List<String>, word: String, tone: StatusTone, help: HelpTopic) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(top = Spacing.sm).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
@@ -110,6 +110,7 @@ internal fun TypeCountGrid(cells: List<GridCell>, onOpen: (String) -> Unit) = Bo
 @Composable
 private fun TypeCountTile(cell: GridCell, modifier: Modifier, onOpen: () -> Unit) {
     val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = cell.spoken; role = Role.Button; onClick("Show the team") { onOpen(); true } }
             .pixelClickable(onClick = onOpen),
@@ -122,7 +123,7 @@ private fun TypeCountTile(cell: GridCell, modifier: Modifier, onOpen: () -> Unit
             TypeIcon(cell.type, size = 16.dp)
             Column(Modifier.weight(1f)) {
                 FitText(cell.type, t.caption.copy(fontWeight = FontWeight.SemiBold))
-                OneLineText(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("${cell.count}") }; append(" ${cell.word}") }, style = t.caption)
+                OneLineText(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("${cell.count}") }; withStyle(SpanStyle(color = soft)) { append(" ${cell.word}") } }, style = t.caption)
             }
             when (cell.edge) {
                 TileEdge.OPEN -> PixelGlyph(Glyphs.problem, height = 9.dp, tint = MaterialTheme.colorScheme.error)

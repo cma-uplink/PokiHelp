@@ -53,6 +53,7 @@ import androidx.compose.ui.zIndex
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -209,7 +210,7 @@ fun TeamPage(
             strip = if (inBar) ({ strip(StripPlace.BAR, Modifier.widthIn(max = BAR_STRIP_WIDTH)) }) else null,
         ) {
             if (wide) strip(StripPlace.WIDE_BAR, Modifier.width(WIDE_STRIP_WIDTH))
-            PixelIconButton(Glyphs.undo.icon, if (canUndo) "Undo" else "Undo, nothing to undo", actions::onUndo, enabled = canUndo, boxed = false)
+            PixelIconButton(Glyphs.undo.icon, if (canUndo) "Undo" else "Undo, nothing to undo", actions::onUndo, enabled = canUndo, boxed = false, iconSize = AppIconSize.bar)
             PixelIconButton(PixelIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 12.dp), boxed = false)
         }
         // The pinned header: the six, then the tabs. The strip leaves when the page scrolls and comes back at the top.
@@ -330,10 +331,10 @@ internal const val EMPTY_TEAM_BEST_SIX = "Let Best 6 pick"
  */
 @Composable
 private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () -> Unit, onCore: (() -> Unit)? = null) {
-    EmptyState(BittoPose.Wave, EMPTY_TEAM_TITLE, null, Modifier.padding(top = Spacing.xs))
+    EmptyState(BittoPose.Idle, EMPTY_TEAM_TITLE, null, Modifier.padding(top = Spacing.xs))
     PixelButton(EMPTY_TEAM_ADD, onAdd, Modifier.fillMaxWidth().padding(bottom = Spacing.sm), style = PixelButtonStyle.Primary, icon = PixelIcons.plus)
     val rows = listOfNotNull(
-        onAround?.let { SheetAction(EMPTY_TEAM_AROUND, PixelIcons.star, null, null, opensList = true, onClick = it) },
+        onAround?.let { SheetAction(EMPTY_TEAM_AROUND, PixelIcons.starFilled, null, null, opensList = true, onClick = it) },
         SheetAction(EMPTY_TEAM_BEST_SIX, IconMeaning.BestSix, null, opensList = true, onClick = onBestSix),
         onCore?.let { SheetAction(EMPTY_TEAM_CORE, IconMeaning.Counters, null, opensList = true, onClick = it) },
     )

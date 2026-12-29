@@ -1,5 +1,7 @@
 package app.pokihelp.boards
 
+import app.pokihelp.core.designsystem.components.TopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.LocalWidthClass
 import androidx.compose.foundation.layout.Box
@@ -27,11 +29,12 @@ private val TABS = listOf(
 @Composable
 internal fun DexSubPage(title: String? = null, rail: Boolean = false, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
-    CompositionLocalProvider(LocalTopBarTitle provides own, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
+    val help = remember { TopBarHelp() } // the "?" of the page itself
+    CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(TABS, 1, {})
             Column(Modifier.weight(1f)) {
-                SubTopBar(title ?: own.current.orEmpty(), null) {}
+                SubTopBar(title ?: own.current.orEmpty(), help.current) {}
                 Box(Modifier.weight(1f)) { content() }
                 if (!rail) PixelNavigationBar(TABS, 1, {})
             }

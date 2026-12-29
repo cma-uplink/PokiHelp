@@ -110,10 +110,8 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 TypeIcon(m.move.type, size = 20.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(m.move.name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(displayName(m.form), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(m.move.name, Modifier.weight(1f), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(displayName(m.form), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 SpriteSlot(m.form.spriteId, m.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
             }
         }

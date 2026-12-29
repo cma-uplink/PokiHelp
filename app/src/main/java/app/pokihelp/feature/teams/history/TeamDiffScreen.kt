@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -109,7 +108,8 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
     var why by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.xs, bottom = Spacing.lg)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Side(label(state.fromAt), score?.before, Modifier.weight(1f)) { Spacer(Modifier.weight(1f)); PixelGlyph(Glyphs.arrowRight) }
+            Side(label(state.fromAt), score?.before, Modifier.weight(1f)) {}
+            PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Side(state.toAt?.let(label) ?: "Now", score?.after, Modifier.weight(1f)) {
                 val gain = score?.let { it.after.total.roundToInt() - it.before.total.roundToInt() }
                 if (gain != null) ChangeNumber(if (gain > 0) "+$gain" else if (gain < 0) "−${-gain}" else "±0", if (gain == 0) null else gain > 0, style = MaterialTheme.pokiType.label)
@@ -160,7 +160,7 @@ private fun DiffBlock(name: String, sprite: (@Composable () -> Unit)?, lines: Li
                 val from = if (alone) null else l.from ?: if (l.to != null && l.what in FIELDS_ALONE) null else l.what?.let { "No $it" }
                 val to = if (alone) (if (l.from == null) "Added" else "Removed") else l.to ?: l.what?.let { "No $it" }.orEmpty()
                 Row(Modifier.clearAndSetSemantics { contentDescription = if (from == null) to else "$from to $to" }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    if (from != null) { Text(from, Modifier.weight(1f, fill = false), style = t.body, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis); PixelGlyph(Glyphs.arrowRight) }
+                    if (from != null) { Text(from, Modifier.weight(1f, fill = false), style = t.body, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis); PixelGlyph(Glyphs.arrowRight, tint = soft) }
                     Text(if (from == null && l.what == "note") "Notes $to" else to, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }

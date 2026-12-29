@@ -1,7 +1,7 @@
 package app.pokihelp.feature.firstrun
 
-import app.pokihelp.core.designsystem.TourSpot
 import org.junit.Assert.assertEquals
+import app.pokihelp.core.designsystem.TourSpot
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,10 +51,10 @@ class TourLogicTest {
         assertTrue("prefs.setTourSeen(false)" in java.io.File("src/main/java/app/pokihelp/feature/settings/SettingsViewModel.kt").readText())
     }
 
-    /** Each card points at its own spot: Best 6 on Home, Check gaps on a team (without one: the Teams tab), the Calc tab. */
+    /** Each card points at its own spot: Best 6 on Home (with a team saved: All tools), Check gaps on a team (without one: the Teams tab), the Calc tab. */
     @Test fun eachCardHasItsSpot() {
         assertEquals(listOf(TourSpot.BestSix, TourSpot.CheckGaps, TourSpot.Calc), TOUR_CARDS.map { it.spot })
-        assertEquals(listOf(null, TourSpot.Teams, null), TOUR_CARDS.map { it.instead })
+        assertEquals(listOf(TourSpot.AllTools, TourSpot.Teams, null), TOUR_CARDS.map { it.instead })
         assertTrue("TourSpot.CheckGaps" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/SummaryTab.kt").readText())
         // The nav bar and rail mark their Teams and Calc keys; Home's first-team card marks its Best 6 button.
         assertEquals(TourSpot.Teams, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Teams))

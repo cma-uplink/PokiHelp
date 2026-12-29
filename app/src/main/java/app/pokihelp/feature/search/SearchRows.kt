@@ -1,16 +1,22 @@
 package app.pokihelp.feature.search
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Dp
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,20 +26,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.eyebrowNow
-import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.brainui.GradeView
 
 /** A group's name in the eyebrow style and its count, over a 1dp rule; one TalkBack heading ("Pokémon, 20 of 64"). */
 @Composable
@@ -59,13 +62,14 @@ fun SearchLine(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** A search result with its own page: [title] over one caption line, [leading] art before it and [end] after it. One merged button. */
+/** A search result with its own page: [title] over [line] (two lines at most), [leading] art before it and [end] after it. One button that says [spoken]. */
 @Composable
 fun ResultRow(
-    title: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 48.dp, leading: (@Composable () -> Unit)? = null,
+    title: String, line: String?, onClick: () -> Unit, spoken: String, modifier: Modifier = Modifier, height: Dp = 48.dp, leading: (@Composable () -> Unit)? = null,
     afterTitle: (@Composable RowScope.() -> Unit)? = null, end: (@Composable () -> Unit)? = null,
 ) = Row(
-    modifier.fillMaxWidth().heightIn(min = height).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 4.dp),
+    modifier.fillMaxWidth().heightIn(min = height).pixelClickable(role = Role.Button, onClick = onClick)
+        .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick { onClick(); true } }.padding(vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     val t = MaterialTheme.pokiType
@@ -75,7 +79,7 @@ fun ResultRow(
             Text(title, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             afterTitle?.invoke(this)
         }
-        if (line != null) Text(line, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (line != null) Text(line, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     end?.invoke()
 }
@@ -83,7 +87,23 @@ fun ResultRow(
 /** A move result: its type, the name with the category badge over what it does, and its power. */
 @Composable
 fun SearchMoveRow(move: Move, onClick: () -> Unit, modifier: Modifier = Modifier) = ResultRow(
-    move.name, move.desc, onClick, modifier.semantics { contentDescription = "${move.type}, ${move.category}" },
+    move.name, move.desc, onClick, moveSpoken(move), modifier,
     leading = { TypeIcon(move.type) }, afterTitle = { MoveCategorySymbol(move.category) },
-    end = { Text(if (move.power > 0) "${move.power} BP" else "–", Modifier.semantics { if (move.power <= 0) contentDescription = "No power" }, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
+    end = { Text(if (move.power > 0) "${move.power} BP" else "–", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
 )
+
+/** What TalkBack says for a Pokémon result: name, types, whether it is owned, its place in the ranking. */
+internal fun speciesSpoken(s: Species, rank: Int?, owned: Boolean): String = listOfNotNull(
+    displayName(s), s.types.joinToString(" and "), if (owned) "owned" else null, rank?.let { "rank $it" }, if (s.isUpcoming) "not in Champions yet" else null,
+).joinToString()
+
+/** What TalkBack says for a move result: name, type, category, power, then what it does. */
+internal fun moveSpoken(m: Move): String =
+    listOf(m.name, m.type, m.category, if (m.power > 0) "${m.power} power" else "no power").joinToString() + if (m.desc.isBlank()) "" else ". ${m.desc}"
+
+/** What TalkBack says for a team result: name, the member that was looked for, the grade once it is known. */
+internal fun teamSpoken(team: FoundTeam, grade: GradeView?): String =
+    listOfNotNull(team.team.name, team.has?.let { "has $it" }, grade?.spoken).joinToString()
+
+/** A name and what it does. */
+internal fun textSpoken(name: String, desc: String): String = if (desc.isBlank()) name else "$name. $desc"

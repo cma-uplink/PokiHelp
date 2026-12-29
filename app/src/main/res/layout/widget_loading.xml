@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown until the widget has drawn itself for the first time, and in the launcher's list. -->
+<!-- Shown until the widget has drawn itself for the first time, and in the launcher's list. The places of the pictures get smaller where the widget is low. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -7,109 +7,67 @@
     android:orientation="vertical"
     android:paddingHorizontal="12dp"
     android:paddingVertical="8dp">
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-medium"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="@string/widget_label"
-        android:textColor="@color/widget_text"
-        android:textSize="13sp" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_skeleton" />
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="10dp"
-                android:layout_marginTop="4dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_track" />
-        </LinearLayout>
-        <LinearLayout
+            android:layout_marginEnd="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_label"
+            android:textColor="@color/widget_text"
+            android:textSize="13sp" />
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="8dp"
+            android:importantForAccessibility="no"
+            android:src="@color/widget_track" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <ImageView
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_skeleton" />
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="10dp"
-                android:layout_marginTop="4dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_track" />
-        </LinearLayout>
-        <LinearLayout
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_skeleton" />
+        <ImageView
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_skeleton" />
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="10dp"
-                android:layout_marginTop="4dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_track" />
-        </LinearLayout>
-        <LinearLayout
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_skeleton" />
+        <ImageView
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_skeleton" />
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="10dp"
-                android:layout_marginTop="4dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_track" />
-        </LinearLayout>
-        <LinearLayout
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_skeleton" />
+        <ImageView
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/widget_skeleton" />
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="10dp"
-                android:layout_marginTop="4dp"
-                android:importantForAccessibility="no"
-                android:src="@color/widget_track" />
-        </LinearLayout>
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_skeleton" />
+        <ImageView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_skeleton" />
     </LinearLayout>
 </LinearLayout>

@@ -1,5 +1,8 @@
 package app.pokihelp.boards
 
+import app.pokihelp.feature.dex.MoveHalfSheet
+import app.pokihelp.core.designsystem.components.TopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,10 +23,8 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.feature.dex.AbilityContent
-import app.pokihelp.feature.dex.DEX_HELP
 import app.pokihelp.feature.dex.DexContent
 import app.pokihelp.feature.dex.DexFilters
 import app.pokihelp.feature.dex.DexOrder
@@ -31,10 +32,6 @@ import app.pokihelp.feature.dex.DexTab
 import app.pokihelp.feature.dex.ItemContent
 import app.pokihelp.feature.dex.MoveContent
 import app.pokihelp.feature.dex.MoveKind
-import app.pokihelp.feature.dex.MoveSheetContent
-import app.pokihelp.feature.dex.byShare
-import app.pokihelp.feature.dex.legalLearners
-import app.pokihelp.feature.dex.realUsage
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.ListDetailPanes
 import app.pokihelp.ui.LocalOpenBeside
@@ -57,14 +54,21 @@ class DexBoardsTest(look: String) : BoardTest(look) {
     }
 
     private fun dex(start: DexFilters = DexFilters(), pro: Boolean = false) =
-        show { CompositionLocalProvider(LocalProMode provides pro) { TabPage(BarTab.Dex, DEX_HELP) { Dex(start) } } }
+        show { CompositionLocalProvider(LocalProMode provides pro) { DexPage { Dex(start) } } }
+
+    /** The Dex in the shell; the "?" stands in the bar only when the screen itself puts its help there. */
+    @Composable
+    private fun DexPage(rail: Boolean = false, content: @Composable () -> Unit) {
+        val help = remember { TopBarHelp() }
+        CompositionLocalProvider(LocalTopBarHelp provides help) { TabPage(BarTab.Dex, help.current, rail = rail, content = content) }
+    }
 
     private val fireFast = DexFilters(pokemonTypes = listOf("Fire"), picked = "spe>=100", sort = DexOrder.SPEED, column = app.pokihelp.feature.dex.DexColumn.SPE)
 
     @Test @Board("D1-dex-pokemon") fun pokemon() { dex(); save() }
     @Test @Board("D1-dex-pokemon-font-1.3") fun pokemonLargeText() { dex(); save() }
     @Test @Board("D1-dex-pokemon-tablet") fun pokemonTablet() { show {
-        TabPage(BarTab.Dex, DEX_HELP, rail = true) {
+        DexPage(rail = true) {
             ListDetailPanes(PaneLayout(true, app.pokihelp.ui.LIST_PANE_MAX_WIDTH), app.pokihelp.ui.LIST_PANE_MAX_WIDTH, { CompositionLocalProvider(LocalOpenBeside provides "garchomp") { Dex() } }) {}
         } }
         compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("Garchomp")); save()
@@ -74,7 +78,7 @@ class DexBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("D1c-dex-nothing-found", 554) fun nothingFound() { dex(DexFilters(query = "garch", picked = "spe>=100", pokemonTypes = listOf("Fire"))); save() }
     @Test @Board("D1d-dex-favourites-empty", 490) fun noFavourites() { dex(DexFilters(favouritesOnly = true)); save() }
     @Test @Board("D1e-dex-loading") fun loading() { show {
-        TabPage(BarTab.Dex, DEX_HELP) { Dex(data = GameData(0, 0, "", "", "", Rules(50, 32, 66), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap()), loading = true) }
+        DexPage { Dex(data = GameData(0, 0, "", "", "", Rules(50, 32, 66), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap()), loading = true) }
         }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1000); save()
     }
@@ -97,8 +101,8 @@ class DexBoardsTest(look: String) : BoardTest(look) {
         filterSheet(DexFilters(), "Move"); compose.waitForIdle()
         compose.onAllNodes(hasSetTextAction())[1].performTextInput("earth"); save()
     }
-    @Test @Board("D9a-type-picker-one") fun oneType() = board { TabPage(BarTab.Dex, DEX_HELP) { Dex(); TypePickerSheet(setOf("Fire"), 1) {} } }
-    @Test @Board("D9b-type-picker-two") fun twoTypes() = board { TabPage(BarTab.Dex, DEX_HELP) { Dex(); TypePickerSheet(setOf("Fire"), 2) {} } }
+    @Test @Board("D9a-type-picker-one") fun oneType() = board { DexPage { Dex(); TypePickerSheet(setOf("Fire"), 1) {} } }
+    @Test @Board("D9b-type-picker-two") fun twoTypes() = board { DexPage { Dex(); TypePickerSheet(setOf("Fire"), 2) {} } }
 
     @Test @Board("D10-move-filter-sheet") fun moveSheet() {
         dex(DexFilters(DexTab.MOVES, moveTypes = setOf("Fire"))); compose.onNodeWithContentDescription("Kind: any. Change").performClick(); compose.waitForIdle()
@@ -111,9 +115,8 @@ class DexBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("D11-move-page") fun movePage() = board { DexSubPage { MoveContent(data, "flareblitz", best, {}) } }
     @Test @Board("D11a-move-half-sheet") fun moveHalf() = board {
-        val m = data.movesById.getValue("flareblitz")
         DexSubPage {}
-        PixelBottomSheet({}, title = m.name, half = true) { MoveSheetContent(m, byShare(legalLearners(data, m.id), m.id, realUsage(best)) { it.moves }, null, best = best) }
+        MoveHalfSheet(data.movesById.getValue("flareblitz"), data, best = best) {}
     }
     @Test @Board("D12-ability-page") fun ability() = board { DexSubPage { AbilityContent(data, "intimidate", best, {}) } }
     @Test @Board("D12a-ability-no-holders", 290) fun abilityNone() = board { DexSubPage { AbilityContent(data, "asonespectrier", best, {}) } }

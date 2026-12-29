@@ -406,7 +406,7 @@ private fun TeamRow(t: TeamListItem, onOpen: () -> Unit, onOptions: () -> Unit) 
         .semantics(mergeDescendants = true) { contentDescription = spoken; if (open) selected = true }
     Row(
         if (open) Modifier.wider(Spacing.sm).background(MaterialTheme.colorScheme.surfaceContainer).then(row).padding(horizontal = Spacing.sm) else row,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).padding(top = 9.dp, bottom = 10.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             GradeTile(t.grade?.square ?: if (filled == 0) "0/$TEAM_SIZE" else "$filled/$TEAM_SIZE", t.grade?.tone ?: StatusTone.NEUTRAL, GradeSize.Small)

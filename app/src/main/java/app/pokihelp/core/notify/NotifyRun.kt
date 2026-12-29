@@ -8,9 +8,9 @@ import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.shouldNotifyUpdate
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.ui.LaunchTarget
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.ZonedDateTime
-import kotlinx.coroutines.CancellationException
 
 /** The four alert switches; all off until the person turns one on. */
 data class NotifySwitches(val update: Boolean = false, val regulation: Boolean = false, val watchlist: Boolean = false, val teams: Boolean = false) {

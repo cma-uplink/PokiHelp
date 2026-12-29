@@ -10,14 +10,15 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures
+import app.pokihelp.feature.teams.ListWarning
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamListItem
-import app.pokihelp.feature.teams.ListWarning
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.page.AnalysisCache
 import app.pokihelp.feature.teams.page.AnalysisInput
 import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.LearnState
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.analysisPart
@@ -36,8 +37,11 @@ internal object TeamFixtures {
         slot("basculegion", "swiftswim", "choicescarf", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "wavecrash", "lastrespects", "aquajet", "flipturn"),
         slot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL, Stats(32, 0, 2, 0, 32, 0), "fakeout", "flareblitz", "partingshot", "knockoff"),
     )
+    /** Everybody is legal here: the boards show no roster of one season. */
+    private val all = data.species.mapTo(HashSet()) { it.id }
     val team = Team("rain", "Rain Balance", rain)
-    fun state(slots: List<TeamSlot> = rain, name: String = "Rain Balance"): TeamEditorUiState = buildEditorState(Team("rain", name, slots), data)
+    fun state(slots: List<TeamSlot> = rain, name: String = "Rain Balance"): TeamEditorUiState = buildEditorState(Team("rain", name, slots), data, roster = data.species)
+    val games = LearnState(true, 24, listOf("Sneasler" to 1.6, "Mega Salamence" to 1.4, "Kingambit" to 1.3, "Whimsicott" to 1.2))
     val empty = List(6) { TeamSlot() }
     /** Four chosen, two free: T2f and T3b. */
     val four = listOf(rain[3], slot("tyranitar", "sandstream", "sitrusberry", Nature.ADAMANT, Stats(32, 32, 0, 0, 2, 0), "rockslide", "crunch", "lowkick", "protect"), slot("excadrill", "sandrush", "focussash", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "highhorsepower", "ironhead", "rockslide", "protect"), rain[1], TeamSlot(), TeamSlot())
@@ -47,7 +51,7 @@ internal object TeamFixtures {
     val brain by lazy { BrainFixtures.usageBrain() }
 
     fun analysis(slots: List<TeamSlot> = rain, vararg tabs: TeamTab = TeamTab.entries.toTypedArray()): TeamAnalysis {
-        val input = AnalysisInput(data, emptySet(), slots, true, brain, foes)
+        val input = AnalysisInput(data, all, slots, true, brain, foes)
         val cache = AnalysisCache()
         return tabs.fold(TeamAnalysis(input, pending = emptySet())) { a, t -> a.with(t, analysisPart(t, input, cache) {}) }
     }

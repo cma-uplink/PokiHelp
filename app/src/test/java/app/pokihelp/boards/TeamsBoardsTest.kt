@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -17,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
@@ -25,11 +26,12 @@ import app.pokihelp.feature.teams.FolderNameDialog
 import app.pokihelp.feature.teams.MoveToFolderSheet
 import app.pokihelp.feature.teams.RenameDialog
 import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.TeamNotesSheet
 import app.pokihelp.feature.teams.TeamsContent
-import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoesSheets
+import app.pokihelp.feature.teams.page.LocalLearnState
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamTab
@@ -46,12 +48,20 @@ import org.junit.Test
 internal fun TeamPageBoard(
     tab: TeamTab = TeamTab.SUMMARY, analysis: TeamAnalysis? = TeamFixtures.full, slots: List<app.pokihelp.core.data.TeamSlot> = TeamFixtures.rain, name: String = "Rain Balance",
     canUndo: Boolean = true, canRedo: Boolean = false, saveFailed: Boolean = false, bars: Boolean = true, pair: app.pokihelp.feature.teams.page.DamagePair = app.pokihelp.feature.teams.page.DamagePair(),
-) = Column(Modifier.fillMaxSize()) {
-    TeamPage(
-        TeamFixtures.state(slots, name), object : TeamEditorActions {}, analysis, tab, {}, Modifier.weight(1f), data = TeamFixtures.data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed,
-        choices = FoeChoices(saved = listOf(TeamFixtures.team)), pair = pair,
-    )
-    if (bars) BottomBar(BarTab.Teams)
+) = CompositionLocalProvider(LocalLearnState provides TeamFixtures.games) {
+    Column(Modifier.fillMaxSize()) {
+        TeamPage(
+            TeamFixtures.state(slots, name), object : TeamEditorActions {}, analysis, tab, {}, Modifier.weight(1f), data = TeamFixtures.data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed,
+            choices = FoeChoices(saved = listOf(TeamFixtures.team)), pair = pair,
+        )
+        if (bars) BottomBar(BarTab.Teams)
+    }
+}
+
+/** A wide window with the rail at the left. */
+@Composable
+internal fun WithRail(content: @Composable () -> Unit) = CompositionLocalProvider(LocalWidthClass provides WidthClass.Expanded, LocalWindowHeight provides 800.dp) {
+    Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, BarTab.Teams.ordinal, {}); Box(Modifier.weight(1f).fillMaxHeight()) { content() } }
 }
 
 /** The Teams tab: the list, its menus, the team page's header and the menus of both. */
@@ -76,16 +86,13 @@ class TeamsBoardsTest(look: String) : BoardTest(look) {
         save()
     }
     @Test @Board("T1e-teams-deleted") fun deleted() = board {
-        Teams(f.list.filter { it.id != "sun" }) { Box(Modifier.fillMaxSize().padding(bottom = 8.dp), contentAlignment = Alignment.BottomCenter) { PixelSnackbar("Deleted Sun Offense", actionLabel = "Undo", onAction = {}) } }
+        Teams(f.list.filter { it.id != "sun" }) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { PixelSnackbar("Deleted Sun Offense", actionLabel = "Undo", onAction = {}) } }
     }
 
     /** The list with a team open beside it. */
-    @Composable private fun Beside(page: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
-        PixelNavigationRail(NAV, BarTab.Teams.ordinal, {})
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            ListDetailPanes(paneLayoutFor(WidthClass.Expanded, 1200.dp), 1200.dp, { CompositionLocalProvider(LocalOpenBeside provides "rain") { Teams(bars = false) } }) {
-                CompositionLocalProvider(LocalPageBeside provides true) { page() }
-            }
+    @Composable private fun Beside(page: @Composable () -> Unit) = WithRail {
+        ListDetailPanes(paneLayoutFor(WidthClass.Expanded, 1200.dp), 1200.dp, { CompositionLocalProvider(LocalOpenBeside provides "rain") { Teams(bars = false) } }) {
+            CompositionLocalProvider(LocalPageBeside provides true) { page() }
         }
     }
 

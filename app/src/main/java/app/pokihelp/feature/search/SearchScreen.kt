@@ -33,8 +33,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.ownedKey
@@ -61,7 +60,6 @@ import app.pokihelp.core.designsystem.components.GradeSize
 import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.OwnedBadge
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -77,9 +75,8 @@ import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.core.domain.search
-import app.pokihelp.feature.dex.MoveSheet
 import app.pokihelp.feature.dex.SearchFilterChips
-import app.pokihelp.feature.dex.legalLearners
+import app.pokihelp.feature.dex.MoveHalfSheet
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.rememberRecentSearches
 import app.pokihelp.feature.teams.megaTypesByItem
@@ -125,7 +122,7 @@ fun SearchScreen(data: GameData, onOpen: (String) -> Unit, onOpenDexSearch: (Str
     )
     moveId?.let { id ->
         data.movesById[id]?.let { m ->
-            PixelBottomSheet({ moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpen = { pid -> moveId = null; recents.add(state.query); onOpen(Routes.pokemon(pid)) }) }
+            MoveHalfSheet(m, data, onOpen = { pid -> moveId = null; recents.add(state.query); onOpen(Routes.pokemon(pid)) }) { moveId = null }
         }
     }
 }
@@ -144,6 +141,9 @@ internal fun SearchContent(
     // The group whose "Show all" is open, for these words only.
     var all by rememberSaveable(state.query) { mutableStateOf<String?>(null) }
     BackHandler(all != null) { all = null }
+    // Both go over the whole game data: once per result, not at every redraw.
+    val shortcut = remember(state.query, state.results, data) { state.results?.let { abilityShortcut(state.query, it.abilities, data) } }
+    val stones = remember(data) { megaTypesByItem(data.species) }
     Column(modifier.fillMaxSize().imePadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = pad - 12.dp, end = pad), verticalAlignment = Alignment.CenterVertically) {
             PixelIconButton(PixelIcons.back, "Back", { if (all != null) all = null else onBack() }, boxed = false)
@@ -151,7 +151,7 @@ internal fun SearchContent(
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (state.query.isBlank()) start(state, recentSearches, h, pad, pick, onClearRecentSearches, onOpen)
-            else results(state, data, h, all, { all = it }, pick, onQuery, onOpen, onOpenDexSearch, onSearchUsed, owned)
+            else results(state, h, shortcut, stones, all, { all = it }, pick, onQuery, onOpen, onOpenDexSearch, onSearchUsed, owned)
         }
     }
 }
@@ -178,7 +178,7 @@ private fun LazyListScope.start(state: SearchUiState, recentSearches: List<Strin
 }
 
 private fun LazyListScope.results(
-    state: SearchUiState, data: GameData, h: Modifier, all: String?, onAll: (String?) -> Unit, pick: (String) -> Unit, onQuery: (String) -> Unit, onOpen: (String) -> Unit,
+    state: SearchUiState, h: Modifier, shortcut: Pair<Ability, Int>?, stones: Map<String, List<String>>, all: String?, onAll: (String?) -> Unit, pick: (String) -> Unit, onQuery: (String) -> Unit, onOpen: (String) -> Unit,
     onOpenDexSearch: (String) -> Unit, onSearchUsed: (String) -> Unit, owned: Set<String>,
 ) {
     val tools = state.foundTools
@@ -214,8 +214,8 @@ private fun LazyListScope.results(
     group("Teams", teams, { it.team.id }) { t ->
         val grade = state.grades[t.team.id]
         ResultRow(
-            t.team.name, t.has?.let { "Has $it" }, { used(Routes.team(t.team.id)) }, Modifier.semantics { grade?.let { stateDescription = it.spoken } }, height = 56.dp,
-            leading = { if (grade == null) SkeletonBlock(Modifier.size(40.dp)) else GradeTile(grade.square, grade.tone, GradeSize.Small) },
+            t.team.name, t.has?.let { "Has $it" }, { used(Routes.team(t.team.id)) }, teamSpoken(t, grade), height = 56.dp,
+            leading = { if (grade == null) { if (t.team.id in state.ungraded) Spacer(Modifier.size(40.dp)) else SkeletonBlock(Modifier.size(40.dp)) } else GradeTile(grade.square, grade.tone, GradeSize.Small) },
             end = { PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
     }
@@ -229,8 +229,8 @@ private fun LazyListScope.results(
         val rank = state.ranks[s.id]
         val mine = ownedKey(s) in owned
         ResultRow(
-            displayName(s), if (s.isUpcoming) "Not in Champions yet" else null, { used(Routes.pokemon(s.id)) },
-            Modifier.peekOnRow(s.spriteId).semantics { contentDescription = listOfNotNull(s.types.joinToString(" and "), if (mine) "owned" else null).joinToString() }, height = 56.dp,
+            displayName(s), if (s.isUpcoming) "Not in Champions yet" else null, { used(Routes.pokemon(s.id)) }, speciesSpoken(s, rank, mine),
+            Modifier.peekOnRow(s.spriteId), height = 56.dp,
             leading = {
                 Box {
                     SpriteSlot(s.spriteId, s.types.first(), Dense.listSprite, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
@@ -238,17 +238,15 @@ private fun LazyListScope.results(
                 }
             },
             afterTitle = { s.types.forEach { TypeIcon(it) } },
-            end = if (rank == null) null else ({ Text("#$rank", Modifier.semantics { contentDescription = "Rank $rank" }, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }),
+            end = if (rank == null) null else ({ Text("#$rank", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }),
         )
     }
     group("Moves", r.moves, { it.id }) { m -> SearchMoveRow(m, { used(Routes.move(m.id)) }) }
     // An ability typed in full also offers its Pokémon, listed with the filter chip.
-    val shortcut = abilityShortcut(state.query, r.abilities, data)
     group("Abilities", r.abilities, { it.id }, more = shortcut?.let { (a, n) -> { SearchLine("Pokémon with ${a.name} · $n", { pick(abilityQuery(a)) }) { AppIcon(IconMeaning.Dex, null, size = AppIconSize.section) } } }) { a ->
-        ResultRow(a.name, a.desc, { used(Routes.ability(a.id)) })
+        ResultRow(a.name, a.desc, { used(Routes.ability(a.id)) }, textSpoken(a.name, a.desc))
     }
-    val stones = megaTypesByItem(data.species)
-    group("Items", r.items, { it.id }) { x -> ResultRow(x.name, x.desc, { used(Routes.item(x.id)) }, leading = { ItemTile(x.id, stones[x.id], size = 32.dp) }) }
+    group("Items", r.items, { it.id }) { x -> ResultRow(x.name, x.desc, { used(Routes.item(x.id)) }, textSpoken(x.name, x.desc), leading = { ItemTile(x.id, stones[x.id], size = 32.dp) }) }
 }
 
 // Previews use the Dex's small hand-made data; nothing here ships in a production path.

@@ -63,15 +63,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.Glyph
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -234,8 +237,15 @@ internal fun SpeedLineCaption(foes: Boolean, modifier: Modifier = Modifier, onFu
         Text("Moves first", style = t, color = soft)
         PixelGlyph(Glyphs.chevronRight, tint = soft)
     }
-    onFull?.let { PixelIconButton(PixelIcons.expand, "Full screen", it, Modifier.offset(x = Spacing.md), boxed = false) }
+    onFull?.let { PixelIconButton(PixelIcons.expand, "Full screen", it, Modifier.offset(x = Spacing.md), boxed = false, iconSize = AppIconSize.bar) }
 }
+
+/** − or +: a raised 40dp tile in a 48dp target. */
+@Composable
+private fun ZoomButton(glyph: Glyph, spoken: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) = PixelSurface(
+    modifier.semantics { contentDescription = spoken }, PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, MaterialTheme.colorScheme.onSurface,
+    shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = 40.dp, tileWidth = 40.dp,
+) { PixelGlyph(glyph, Modifier.align(Alignment.Center)) }
 
 private const val MAX_ZOOM = 4f
 private const val NAMES_FROM = 3f
@@ -255,8 +265,8 @@ internal fun SpeedLinePage(part: SpeedPart, switches: SpeedSwitches, onSwitches:
             "Speed line",
             navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 12.dp), boxed = false) },
             actions = {
-                PixelIconButton(PixelIcons.minus, "Zoom out", { zoom = (ceil(zoom) - 1f).coerceAtLeast(1f) }, enabled = zoom > 1f)
-                PixelIconButton(PixelIcons.plus, "Zoom in", { zoom = (floor(zoom) + 1f).coerceAtMost(MAX_ZOOM) }, Modifier.padding(end = screenPadding() - Spacing.xs), enabled = zoom < MAX_ZOOM)
+                ZoomButton(Glyphs.minus, "Zoom out", { zoom = (ceil(zoom) - 1f).coerceAtLeast(1f) }, zoom > 1f)
+                ZoomButton(Glyphs.plus, "Zoom in", { zoom = (floor(zoom) + 1f).coerceAtMost(MAX_ZOOM) }, zoom < MAX_ZOOM, Modifier.padding(end = Spacing.sm))
             },
         )
         Row(

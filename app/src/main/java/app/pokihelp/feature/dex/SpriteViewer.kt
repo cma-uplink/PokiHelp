@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.ViewerSizes
 import app.pokihelp.core.designsystem.components.LabelGroup
 import androidx.compose.ui.platform.testTag
 import app.pokihelp.core.designsystem.SafeBarsInsets
@@ -54,7 +58,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -155,14 +158,14 @@ internal fun SpriteViewerPage(data: GameData, species: Species, shiny: Boolean, 
     val c = MaterialTheme.colorScheme
     CompositionLocalProvider(LocalContentColor provides c.onBackground) {
         Column(Modifier.fillMaxSize().background(c.background.copy(alpha = PAGE_ALPHA)).windowInsetsPadding(SafeBarsInsets).semantics { paneTitle = name }.testTag(VIEWER_TAG)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = if (isLargeText()) 60.dp else Dense.topBar).padding(start = screenPadding(), end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (isLargeText()) ViewerSizes.largeBar else Dense.topBar).padding(start = screenPadding(), end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 PixelIconButton(PixelIcons.close, "Close", onClose, boxed = false)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val controls: @Composable (Modifier) -> Unit = { m -> ViewerControls(form, forms, shinyOn, { shinyOn = it }, { formId = it }, m) }
                 // A low window (a phone on its side) has the controls beside the picture.
-                if (maxHeight < 360.dp && maxWidth > maxHeight) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                if (maxHeight < ViewerSizes.lowWindow && maxWidth > maxHeight) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     ViewerPicture(form, shinyOn, name, onClose, Modifier.weight(1f).fillMaxHeight())
                     controls(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                 } else Column(Modifier.fillMaxSize()) {
@@ -179,10 +182,7 @@ internal const val VIEWER_TAG = "spriteViewer"
 
 private const val PAGE_ALPHA = 0.94f
 
-/** The largest the frame gets on a tablet. */
-private val MAX_FRAME = 480.dp
-
-/** The frame in the middle of the page. A drag anywhere around it counts too: the picture is the only thing here to move. */
+/** The frame in the middle of the page with the form's types over it. A drag anywhere around it counts too: the picture is the only thing here to move. */
 @Composable
 private fun ViewerPicture(form: Species, shiny: Boolean, name: String, onClose: () -> Unit, modifier: Modifier) {
     var picture by remember(form.id, shiny) { mutableStateOf(SlotPicture.Loading) }
@@ -191,7 +191,7 @@ private fun ViewerPicture(form: Species, shiny: Boolean, name: String, onClose: 
     val note = shinyNote(shiny, picture)
     val missing = shiny && picture == SlotPicture.Missing
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth - Spacing.lg * 2, maxHeight - Spacing.xl, MAX_FRAME).coerceAtLeast(96.dp)
+        val side = minOf(maxWidth - Spacing.lg * 2, maxHeight - (ViewerSizes.typesLine + Spacing.sm) * 2, ViewerSizes.maxFrame).coerceAtLeast(ViewerSizes.minFrame)
         val sidePx = with(LocalDensity.current) { side.toPx() }
         Column(
             Modifier.fillMaxSize()
@@ -227,12 +227,15 @@ private fun ViewerPicture(form: Species, shiny: Boolean, name: String, onClose: 
                     uncropped = true, framed = false,
                 ) { picture = it }
                 if (missing && note != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelGlyph(Glyphs.picture, height = 36.dp, modifier = Modifier.alpha(0.6f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PixelGlyph(Glyphs.picture, height = ViewerSizes.glyph, modifier = Modifier.alpha(0.6f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(note, style = MaterialTheme.pokiType.cardTitle)
                 }
             }
             if (note != null && !missing) Text(note, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (form.isUpcoming) NotInChampionsNote()
+        }
+        Box(Modifier.align(Alignment.TopCenter).padding(horizontal = Spacing.lg).heightIn(min = ViewerSizes.typesLine), contentAlignment = Alignment.Center) {
+            TypeChipFlow(align = Alignment.CenterHorizontally) { form.types.forEach { TypeChip(it, size = ChipSize.Full) } }
         }
     }
 }

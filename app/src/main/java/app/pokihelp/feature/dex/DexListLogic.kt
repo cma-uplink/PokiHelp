@@ -53,9 +53,9 @@ enum class DexOrder(val label: String, val spoken: String, val column: DexColumn
     val startsHigh: Boolean get() = column != null
 }
 
-/** B6: what the right column of the Pokémon list shows: [head] over it, [spoken] before each row's number. */
-enum class DexColumn(val head: String, val spoken: String) {
-    BST("BST", "BST"), HP("HP", "HP"), ATK("Atk", "Attack"), DEF("Def", "Defense"), SPA("SpA", "Special Attack"), SPD("SpD", "Special Defense"),
+/** B6: what the right column of the Pokémon list shows: [head] over it, [spoken] before each row's number, [title] in the Sort pop-up. */
+enum class DexColumn(val head: String, val spoken: String, val title: String = spoken) {
+    BST("BST", "BST", "Base stat total"), HP("HP", "HP"), ATK("Atk", "Attack"), DEF("Def", "Defense"), SPA("SpA", "Special Attack", "Sp. Atk"), SPD("SpD", "Special Defense", "Sp. Def"),
     SPE("Spe", "Speed"), RANK("Rank", "Usage rank"),
 }
 
@@ -235,7 +235,15 @@ fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, qu
  * How much each item is held across the format: [order] the ids, most held first; [share] their share of all sets, 0..1, which only the
  * Smogon file knows (live data gives the order alone).
  */
-data class ItemUsage(val order: List<String> = emptyList(), val share: Map<String, Double> = emptyMap())
+data class ItemUsage(val order: List<String> = emptyList(), val share: Map<String, Double> = emptyMap()) {
+    /** Each id's place in [order], from 0. */
+    val place: Map<String, Int> = order.withIndex().associate { it.value to it.index }
+}
+
+/** What the Dex needs of the usage shown: [items], and the [moves] and [abilities], most used first. Worked out once for each usage. */
+data class DexUsage(val items: ItemUsage = ItemUsage(), val moves: List<String> = emptyList(), val abilities: List<String> = emptyList())
+
+fun dexUsageOf(f: UsageFormat?): DexUsage = DexUsage(itemUsageOf(f), popularIds(f, abilities = false), popularIds(f, abilities = true))
 
 fun itemUsageOf(f: UsageFormat?): ItemUsage = when {
     f == null -> ItemUsage()
@@ -261,13 +269,15 @@ fun dexItems(data: GameData, f: DexFilters, usage: ItemUsage = ItemUsage()): Lis
     val category = itemCategoryNow(f, usage)
     val found = filterItems(data.items.filter { inItemCategory(it, category, stones, usage.order.take(POPULAR_ITEMS).toHashSet()) }, f.query)
     if (f.query.isNotBlank()) return found
-    val place = usage.order.withIndex().associate { it.value to it.index }
-    return found.sortedBy { place[it.id] ?: Int.MAX_VALUE }
+    return found.sortedBy { usage.place[it.id] ?: Int.MAX_VALUE }
 }
 
 /** An item's right column: its share of all sets ("18.2%", Smogon) or its place ("#4", live); "–" for one nobody holds. */
 fun itemUsageText(id: String, usage: ItemUsage): String =
-    if (usage.share.isNotEmpty()) usage.share[id]?.let(::usageShareText) ?: "–" else usage.order.indexOf(id).let { if (it < 0) "–" else "#${it + 1}" }
+    if (usage.share.isNotEmpty()) usage.share[id]?.let(::usageShareText) ?: "–" else usage.place[id]?.let(::placeText) ?: "–"
+
+/** "#4", for a [place] counted from 0: what live data says instead of a share. */
+internal fun placeText(place: Int): String = "#${place + 1}"
 
 /** "18.2%", for a share 0..1 of a whole format. */
 internal fun usageShareText(p: Double): String = percentText(p)
@@ -355,6 +365,9 @@ fun filterValueText(group: FilterGroup, filters: List<QueryFilter>): String? = f
         else -> it.label
     }
 }.ifEmpty { null }
+
+/** What the empty Items list says when a name was typed inside a category: the category is a filter too. Null without one. */
+internal fun itemCategoryOnText(c: ItemCategory?): String? = c?.let { "The ${it.label} filter is on" }
 
 /** "Two filters are on": what the empty list says; null with none. */
 fun filtersOnText(n: Int): String? = when {

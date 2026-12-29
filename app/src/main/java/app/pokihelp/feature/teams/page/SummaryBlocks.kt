@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -26,14 +28,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
@@ -59,7 +65,6 @@ import app.pokihelp.core.designsystem.components.SKELETON_SPOKEN
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.statusGlyph
@@ -163,7 +168,7 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
             else {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(counted.headline, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    PixelGlyph(Glyphs.chevronRight)
+                    PixelGlyph(Glyphs.chevronRight, tint = soft)
                     ScoreDelta(score.total) // after Apply or Undo: the change, fading out
                 }
                 gradeLines(score).forEach { Text(it, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -220,7 +225,8 @@ internal fun ActionButtons(onGaps: (() -> Unit)?, onImprove: (() -> Unit)?, onOp
         button(IMPROVE_TITLE, IMPROVE_TITLE, onImprove, gold && onImprove != null, m)
         button("Optimize", "Optimize spreads against the top foes", onOptimize, false, m)
     }
-    if (isLargeText()) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.fillMaxWidth()) }
+    if (isLargeText()) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
+         all(Modifier.fillMaxWidth()) }
     else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.weight(1f)) }
 }
 
@@ -245,7 +251,7 @@ internal fun StatusRow(h: Headline, onOpen: () -> Unit) {
         if (waiting) SkeletonBlock(Modifier.width(84.dp).height(24.dp), PixelShapes.c2)
         else {
             StatusBadge(h.word, h.tone)
-            PixelGlyph(Glyphs.chevronRight)
+            PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -255,12 +261,15 @@ internal fun StatusRow(h: Headline, onOpen: () -> Unit) {
 internal fun BeforeAfter(before: String, after: String, gain: Double?, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
     val t = MaterialTheme.pokiType
     if (before.isNotEmpty()) {
-        Text(before, Modifier.weight(1f, fill = false), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(before, Modifier.widthIn(max = BEFORE_WIDTH), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         PixelGlyph(Glyphs.arrowRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(after, Modifier.weight(1f, fill = false), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(after, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (gain != null && abs(gain) >= MIN_SHOWN_GAIN) ChangeNumber(gainText(gain), gain > 0, style = t.label)
 }
+
+/** The old value gives way after this, so the new one always has room. */
+private val BEFORE_WIDTH = 140.dp
 
 /** A smaller change of the score reads as none. */
 internal const val MIN_SHOWN_GAIN = 0.05
@@ -270,9 +279,14 @@ internal const val MIN_SHOWN_GAIN = 0.05
 internal fun EndButton(label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { SmallAction(label, spoken, onClick) }
 
+/** A 40dp button that takes no more room than it is drawn; its target stays 48dp. */
 @Composable
 internal fun SmallAction(label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, feedback: Feedback = Feedback.Success) =
-    PixelButton(label, onClick, modifier, PixelButtonStyle.Secondary, maxLines = 1, spokenText = spoken, size = PixelButtonSize.Compact, feedback = feedback)
+    PixelButton(label, onClick, modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), PixelButtonStyle.Secondary, maxLines = 1, spokenText = spoken, size = PixelButtonSize.Compact, feedback = feedback)
+
+/** "Fix": narrower than its 48dp target, so the target reaches over the page's edge and the button ends on it. */
+@Composable
+internal fun FixAction(spoken: String, onClick: () -> Unit) = SmallAction(FIX_BUTTON, spoken, onClick, if (isLargeText()) Modifier else Modifier.offset(x = 4.dp), feedback = Feedback.Tap)
 
 /**
  * One thing the set check found on a member (T3 6): the flag, what its fix takes out ([before]) and puts in ([after]), and what the
@@ -330,7 +344,7 @@ private fun CheckRow(c: TeamCheck, slots: List<TeamSlot>, data: GameData, onAppl
     ) {
         FixSprite(data, slots.getOrNull(f.slot))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("$name: ${f.text}", style = t.body.copy(fontWeight = FontWeight.SemiBold))
+            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("$name:") }; append(" ${f.text}") }, style = t.body)
             if (c.after != null) BeforeAfter(c.before, c.after, c.gain) else Text("No safe one-tap fix: change it by hand.", style = t.body, color = soft)
             if (why) more.forEach { Text(it, style = t.caption, color = soft) }
         }
@@ -421,7 +435,7 @@ private fun JobCell(job: Job, team: Int, modifier: Modifier, onOpen: () -> Unit)
     val t = MaterialTheme.pokiType
     val tone = jobTone(job.status)
     Column(
-        modifier.drawnHeight(40.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = if (job.status == JobStatus.DONE) "Show who" else "Show what helps", onClick = onOpen),
+        modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = if (job.status == JobStatus.DONE) "Show who" else "Show what helps", onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
     ) {
         Text(job.kind.label, style = t.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -501,9 +515,9 @@ internal fun TodoBlock(todo: List<Todo>, nameOf: (Int) -> String?, onOpen: (Todo
                 .pixelClickable(role = Role.Button, onClickLabel = "Open slot ${x.slot + 1}") { onOpen(x) },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusMark(if (x.broken) StatusTone.BAD else StatusTone.WARN, size = 20.dp)
+            Box(Modifier.width(20.dp)) { if (x.broken) PixelGlyph(Glyphs.problem, height = 16.dp, tint = statusInk(StatusTone.BAD)) else PixelGlyph(Glyphs.watch, tint = statusInk(StatusTone.WARN)) }
             Text(todoWords(x, nameOf(x.slot)), Modifier.weight(1f), style = t.body)
-            PixelGlyph(Glyphs.chevronRight)
+            PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

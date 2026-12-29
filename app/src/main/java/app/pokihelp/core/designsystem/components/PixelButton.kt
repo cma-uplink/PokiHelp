@@ -241,6 +241,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
+    iconSize: Dp = Dense.glyphButton, // the drawing; the tile and its target keep their size
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -259,7 +260,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink, onTile = selected) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else iconSize, ink, onTile = selected) }
         }
         return
     }
@@ -273,7 +274,7 @@ fun PixelIconButton(
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph) }
+        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph, iconSize) }
     }
 }
 

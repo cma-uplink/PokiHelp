@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -117,7 +118,7 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (help) HelpButton(LEARN_HELP, boxed = false)
             Row(
-                Modifier.weight(1f).drawnHeight(44.dp).toggleable(s.on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
+                Modifier.weight(1f).drawnHeight(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).toggleable(s.on, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(LEARN_HELP.title, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -128,9 +129,9 @@ internal fun LearnRowBody(s: LearnState, help: Boolean = true, startOpen: Boolea
         val rest = if (s.games >= LEARN_MIN_GAMES && !s.unreadable) s.foes.drop(LEARN_NAMED) else emptyList()
         Row(
             Modifier.fillMaxWidth().offset(y = (-6).dp).then(
-                if (rest.isEmpty()) Modifier else Modifier.drawnHeight(22.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
+                if (rest.isEmpty()) Modifier.heightIn(min = 24.dp) else Modifier.drawnHeight(24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).semantics(mergeDescendants = true) { stateDescription = if (all) "Open" else "Closed" }
                     .pixelClickable(role = Role.Button, onClickLabel = if (all) "Show fewer" else "Show all") { all = !all },
-            ).padding(bottom = 2.dp),
+            ),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(line, Modifier.weight(1f), style = t.caption, color = soft)

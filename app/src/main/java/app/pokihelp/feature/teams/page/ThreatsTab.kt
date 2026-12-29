@@ -31,7 +31,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -178,7 +177,7 @@ private fun ThreatTitle(r: ThreatRow, usage: String?, onFix: (() -> Unit)?) =
             usage?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         ThreatBadge(r)
-        onFix?.let { SmallAction(FIX_BUTTON, "Fix ${displayName(r.species)}", it, feedback = Feedback.Tap) }
+        onFix?.let { FixAction("Fix ${displayName(r.species)}", it) }
     }
 
 /** One foe (T6): its name, usage and badge, then both best hits with "Fix" ([onFix]) beside them. A tap opens the team against it. */
@@ -213,7 +212,7 @@ private fun ThreatRowView(r: ThreatRow, usage: String?, onFix: (() -> Unit)?, op
                     HitLine("You: ${displayName(b.species)}, ", b.mine, b.mineHp, b.theirs, "no attack it can use", MaterialTheme.colorScheme.onSurface, large)
                     HitLine("Foe: ", b.theirs, b.theirsHp, b.mine, "no attack", soft, large)
                 }
-                onFix?.let { SmallAction(FIX_BUTTON, "Fix ${displayName(r.species)}", it, feedback = Feedback.Tap) }
+                onFix?.let { FixAction("Fix ${displayName(r.species)}", it) }
             }
         }
     }

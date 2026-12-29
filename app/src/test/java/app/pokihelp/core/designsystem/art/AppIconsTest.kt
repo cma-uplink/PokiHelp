@@ -3,13 +3,13 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.feature.pro.ProTool
 import app.pokihelp.feature.pro.meaning
-import java.util.IdentityHashMap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.IdentityHashMap
 
 /** Spec F5: one icon per meaning, and every tool its own icon. */
 class AppIconsTest {

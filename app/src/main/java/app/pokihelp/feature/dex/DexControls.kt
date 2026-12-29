@@ -2,7 +2,6 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.isLargeText
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,7 +79,8 @@ internal const val FORMS_TOGGLE = "Forms"
  * The list controls: the search field, then one row of chips that never wraps or scrolls. Pokémon: Sort, Filters (ink with a count while
  * any is on) and Forms; Moves: Category, Type and Kind, each opening the filter sheet at its own part and showing what is picked; Items:
  * the item categories ([itemChips]) with "+N" for the ones that do not fit; Abilities: nothing. When Sort, Filters and Forms do not
- * fit (large text), first the Filters symbol goes, then the word "Sort:", and last the three share the row.
+ * fit (large text), first the Filters symbol goes, then the word "Sort:", and last the three share the row. In a wide window they stand
+ * beside the search field.
  */
 @Composable
 internal fun DexControlRow(
@@ -90,26 +90,51 @@ internal fun DexControlRow(
 ) {
     // A field scrolled away must not leave the recent list open.
     DisposableEffect(Unit) { onDispose { onFocusChange(false) } }
-    Column(Modifier.fillMaxWidth()) {
-        PixelSearchBar(f.query, onQuery, dexSearchHint(f.tab, count), onSearch = { onSearchUsed(f.query) }, focusRequester = focus, onFocusChange = onFocusChange)
-        when (f.tab) {
-            DexTab.POKEMON -> FirstThatFits(
-                listOf(!isLargeText() to sortButtonText(f.sort), false to sortButtonText(f.sort), false to f.sort.label).map { (icon, sort) ->
-                    { PokemonChips(f, filterCount, icon, sort, onSort, onFilters, onShowForms) }
-                },
-            ) { PokemonChips(f, filterCount, false, f.sort.label, onSort, onFilters, onShowForms, Modifier.fillMaxWidth()) { Modifier.weight(1f, fill = false) } }
-            DexTab.MOVES -> ChipRow { MovePart.entries.forEach { p ->
-                val picks = movePartPicks(p, f)
-                PixelFilterChip(
-                    movePartLabel(p, f), picks.isNotEmpty(), { onMovePart(p) }, Modifier.weight(1f, fill = false), opensList = true, role = Role.Button, maxLines = 1,
-                    spoken = "${p.label}: ${picks.joinToString().ifEmpty { "any" }}. Change",
-                )
-            } }
-            DexTab.ABILITIES -> Unit
-            DexTab.ITEMS -> if (itemChips.isNotEmpty()) OneRowChips(itemChips.size, { "$it more kinds of item" }, onItemChips, Modifier.fillMaxWidth()) {
-                itemChips.forEach { PixelFilterChip(it.label, it.selected, it.onClick, role = Role.RadioButton, maxLines = 1) }
+    val shared: RowScope.() -> Modifier = { Modifier.weight(1f, fill = false) }
+    val pokemon = f.tab == DexTab.POKEMON
+    SearchAndChips(
+        search = { PixelSearchBar(f.query, onQuery, dexSearchHint(f.tab, count), onSearch = { onSearchUsed(f.query) }, focusRequester = focus, onFocusChange = onFocusChange) },
+        choices = when (f.tab) {
+            DexTab.POKEMON -> listOf(!isLargeText() to sortButtonText(f.sort), false to sortButtonText(f.sort), false to f.sort.label).map { (icon, sort) ->
+                { PokemonChips(f, filterCount, icon, sort, onSort, onFilters, onShowForms) }
             }
+            DexTab.MOVES -> listOf { MoveChips(f, onMovePart) }
+            else -> emptyList()
+        },
+    ) {
+        if (pokemon) PokemonChips(f, filterCount, false, f.sort.label, onSort, onFilters, onShowForms, Modifier.fillMaxWidth(), shared)
+        else if (f.tab == DexTab.MOVES) MoveChips(f, onMovePart, Modifier.fillMaxWidth(), shared)
+        else if (f.tab == DexTab.ITEMS && itemChips.isNotEmpty()) OneRowChips(itemChips.size, { "$it more kinds of item" }, onItemChips, Modifier.fillMaxWidth()) {
+            itemChips.forEach { PixelFilterChip(it.label, it.selected, it.onClick, enabled = it.enabled, role = Role.RadioButton, maxLines = 1) }
         }
+    }
+}
+
+/** The least the search field keeps beside the chips; with less room they take their own row. */
+private val MIN_SEARCH = 200.dp
+
+/**
+ * The [search] field with a row of chips: beside it when the first of [choices] leaves it [MIN_SEARCH], else under it, the first of [choices]
+ * that fits the width on its own, or [last], which gets exactly that width. The field is one slot in both, so it keeps the keyboard.
+ */
+@Composable
+private fun SearchAndChips(search: @Composable () -> Unit, choices: List<@Composable () -> Unit>, last: @Composable () -> Unit) = SubcomposeLayout(Modifier.fillMaxWidth()) { k ->
+    val w = k.maxWidth
+    val gap = Spacing.sm.roundToPx()
+    var chips = choices.firstOrNull()?.let { c -> subcompose(0, c).map { it.measure(Constraints()) } }
+    val beside = chips != null && chips.maxOf { it.width } + gap + MIN_SEARCH.roundToPx() <= w
+    val field = subcompose("search", search).map { it.measure(Constraints.fixedWidth(if (beside) w - gap - chips!!.maxOf { p -> p.width } else w)) }
+    val fieldHeight = field.maxOf { it.height }
+    if (!beside) {
+        var i = 0
+        while (chips != null && chips.any { it.width > w }) { i++; chips = choices.getOrNull(i)?.let { c -> subcompose(i, c).map { it.measure(Constraints()) } } }
+        if (chips == null) chips = subcompose("last", last).map { it.measure(Constraints(maxWidth = w)) }
+    }
+    val chipHeight = chips!!.maxOfOrNull { it.height } ?: 0
+    val h = if (beside) maxOf(fieldHeight, chipHeight) else fieldHeight + chipHeight
+    layout(w, h) {
+        field.forEach { it.placeRelative(0, if (beside) (h - it.height) / 2 else 0) }
+        chips.forEach { if (beside) it.placeRelative(w - it.width, (h - it.height) / 2) else it.placeRelative(0, fieldHeight) }
     }
 }
 
@@ -118,26 +143,27 @@ private fun ChipRow(modifier: Modifier = Modifier.fillMaxWidth(), content: @Comp
     Row(modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
+private fun MoveChips(f: DexFilters, onMovePart: (MovePart) -> Unit, modifier: Modifier = Modifier, share: RowScope.() -> Modifier = { Modifier }) = ChipRow(modifier) {
+    MovePart.entries.forEach { p ->
+        val picks = movePartPicks(p, f)
+        PixelFilterChip(
+            movePartLabel(p, f), picks.isNotEmpty(), { onMovePart(p) }, share(), opensList = true, role = Role.Button, maxLines = 1,
+            spoken = "${p.label}: ${picks.joinToString().ifEmpty { "any" }}. Change",
+        )
+    }
+}
+
+@Composable
 private fun PokemonChips(
     f: DexFilters, filterCount: Int, icon: Boolean, sort: String, onSort: () -> Unit, onFilters: () -> Unit, onShowForms: () -> Unit,
     modifier: Modifier = Modifier, share: RowScope.() -> Modifier = { Modifier },
 ) = ChipRow(modifier) {
-    PixelFilterChip(sort, false, onSort, share(), opensList = true, role = Role.Button, maxLines = 1, spoken = "Sort by ${f.sort.spoken}. Change")
+    PixelFilterChip(sort, false, onSort, share(), opensList = true, role = Role.Button, maxLines = 1, gap = Spacing.sm, spoken = "Sort by ${f.sort.spoken}. Change")
     PixelFilterChip(
         dexFiltersText(filterCount), filterCount > 0, onFilters, share(), role = Role.Button, maxLines = 1, leading = if (icon) ({ PixelGlyph(Glyphs.sliders) }) else null,
         spoken = if (filterCount == 0) "Add a filter" else "Filters, $filterCount on",
     )
     PixelFilterChip(FORMS_TOGGLE, f.showForms, onShowForms, share(), maxLines = 1, spoken = "Show forms")
-}
-
-/** The first of [choices] that fits the width on its own, else [last], which gets exactly that width. */
-@Composable
-private fun FirstThatFits(choices: List<@Composable () -> Unit>, last: @Composable () -> Unit) = SubcomposeLayout(Modifier.fillMaxWidth()) { k ->
-    val fits = choices.indices.firstNotNullOfOrNull { i ->
-        subcompose(i, choices[i]).map { it.measure(Constraints()) }.takeIf { ps -> ps.all { it.width <= k.maxWidth } }
-    }
-    val shown = fits ?: subcompose("last", last).map { it.measure(Constraints(maxWidth = k.maxWidth)) }
-    layout(k.maxWidth, shown.maxOf { it.height }) { shown.forEach { it.placeRelative(0, 0) } }
 }
 
 /** The filters that are on, in one line of chips a tap removes; when they do not all fit, "+N" opens the filter sheet ([onMore]). */

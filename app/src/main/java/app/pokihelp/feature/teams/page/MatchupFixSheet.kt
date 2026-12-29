@@ -131,7 +131,7 @@ internal fun MatchupFixSheet(brain: DefaultTeamBrain, slots: List<TeamSlot>, anc
     }
     val shown = found.getOrNull(at)
     PixelBottomSheet(onDismiss, title = "Fix $name") {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
             MatchupFixBody(
                 if (shown != null) FixUi.Done(shown.fix, too = shown.too, more = found.size > at + 1) else end ?: FixUi.Working,
                 brain.context.data, slots, onAgain = { end = null; runs++ }, onImprove = onImprove, onNext = { at++ },
@@ -173,7 +173,7 @@ internal fun MatchupFixBody(ui: FixUi, data: GameData, slots: List<TeamSlot>, on
             }
             PixelDivider()
             Column(Modifier.padding(vertical = Spacing.sm)) {
-                FixLine(Glyphs.check, statusInk(StatusTone.GOOD), AnnotatedString(fix.fixes))
+                if (fix.fixes.isNotEmpty()) FixLine(Glyphs.check, statusInk(StatusTone.GOOD), AnnotatedString(fix.fixes))
                 ui.too.forEach { FixLine(Glyphs.check, statusInk(StatusTone.GOOD), AnnotatedString("Fixes $it too")) }
                 fix.costs?.lines()?.forEach { FixLine(Glyphs.watch, statusInk(StatusTone.WARN), AnnotatedString(it)) }
                 val up = fix.after >= fix.before

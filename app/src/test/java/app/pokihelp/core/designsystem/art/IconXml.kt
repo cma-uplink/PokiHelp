@@ -5,58 +5,52 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
- * Writes the launcher icon from the Data orb icon ([DataOrbIcon]), the splash from the same ball without its floating digits and
- * the alerts' status-bar mark from the Data orb ([STAT]), so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
+ * Writes the launcher icon and the splash from the Data orb icon ([DataOrbIcon]) and the alerts' status-bar mark from the small one-colour
+ * orb ([STAT]), so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
-    /** 108dp adaptive-icon canvas at 1dp per unit; one grid cell is [CELL] units, so the 54-cell background covers it edge to edge. */
+    /** The 108dp adaptive-icon canvas at 1dp a unit, one unit a cell. */
     const val ICON_VIEWPORT = 108
-    const val ICON_UNIT_DP = 1
-    const val CELL = 2
+    const val ICON_DP = 108
 
-    /** Where the 32-cell bust and themed layer start, in units: cell [DataOrbIcon.FG_AT] of the background grid. */
-    const val FG_ORIGIN = DataOrbIcon.FG_AT * CELL
+    /** Where the [DataOrbIcon.SIZE] cells of the ball start: centred, 48dp of the 72dp a launcher shows. */
+    const val FG_ORIGIN = (ICON_VIEWPORT - DataOrbIcon.SIZE) / 2
 
-    /** The 66dp safe zone every mask keeps, in viewport units. */
-    const val SAFE_MIN = 21
-    const val SAFE_MAX = 87
-
-    /** 288dp Android 12 splash canvas; the orb's ball, 24 cells, sits in its middle at [SPLASH_CELL] units a cell: 128dp, inside the 192dp circle. */
-    const val SPLASH_VIEWPORT = 216
+    /** The Android 12 splash canvas, 288dp; the ball's 48 cells take 128dp in its middle, inside the 192dp circle. */
+    const val SPLASH_VIEWPORT = 108
     const val SPLASH_DP = 288
-    const val SPLASH_CELL = 4
+    const val SPLASH_ORIGIN = (SPLASH_VIEWPORT - DataOrbIcon.SIZE) / 2
 
     /** The alerts' status-bar mark: 24dp, one unit a cell. */
     const val STAT_DP = 24
 
-    val BG get() = DataOrbIcon.BG
     val FG get() = DataOrbIcon.FG
     val MONO get() = DataOrbIcon.MONO
 
-    /** The Data orb in white with its two seams cut out (the launcher's themed layer, cropped to 24), for the notification's small icon. */
+    /** The small one-colour orb of design 0.51 in white, seams and digits cut out, for the notification's small icon. */
     val STAT = listOf(
         "........................",
         "........MMMMMMMM........",
-        ".......MMMMMMMMMM.......",
-        ".....MMMMMMMMMMMMMM.....",
-        "....MMMMMMMMMMMMMMMM....",
-        "...MMMMMMMMMMMMMMMMMM...",
-        "...MMMMMMMMMMMMMMMMMM...",
-        "..MM.M.MMMMMMMMMMMMMMM..",
-        ".MMM.MM.MMMMMMMMMMMMMMM.",
-        ".MMMM.M..MMMMMMMMMMMMMM.",
-        ".MMMM.MM..MMMMMMMMMMMMM.",
-        ".MMMM.MMM..MMMMMMMMMMMM.",
-        ".MMMMM.MMM..MMMMMMMMMMM.",
-        ".MMMMM.MMMM..MMMMMMMMMM.",
-        ".MMMMMM.MMMMM.MMMMMMMMM.",
-        ".MMMMMM.MMMMMM.MMMMMMMM.",
-        "..MMMMMM.MMMMMM..MMMMM..",
-        "...MMMMMMM.MMMMMM.MMM...",
-        "...MMMMMMMM.MMMMMM..M...",
-        "....MMMMMMMM..MMMMMM....",
-        ".....MMMMMMMMM...MM.....",
-        ".......MMMMMMMMMM.......",
+        "........MMMMMMMMMM......",
+        "....M..MMMMMMMMMMMMM....",
+        "...MM..MMMMMMMMMMMMMM...",
+        "......MMMMMMMMMMMMMMM...",
+        ".....MMMMMMMMMMMMMMMMM..",
+        "...MMMMMMMMMMMMMMMMMMM..",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMM..MM...M.M.MMMMMM.",
+        ".MMMMMM.MM.M.M.M.MMMMMM.",
+        ".MMMMMM.MM.M.M...MMMMMM.",
+        ".MMMMMM.MM.M.MMM.MMMMMM.",
+        ".MMMMM...M...MMM.MMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        "..MMMMMMMMMMMMMMMMMMM...",
+        "..MMMMMMMMMMMMMMMMM.....",
+        "...MMMMMMMMMMMMMMM......",
+        "...MMMMMMMMMMMMMM..MM...",
+        "....MMMMMMMMMMMMM..M....",
+        "......MMMMMMMMMM........",
         "........MMMMMMMM........",
         "........................",
     )
@@ -64,23 +58,6 @@ internal object IconXml {
     /** [grid] as pixels, one per cell, in [palette]; anything else is clear. */
     fun cells(grid: List<String>, palette: Map<Char, Int> = DataOrbIcon.PALETTE): Pixels =
         Array(grid.size) { y -> IntArray(grid[y].length) { x -> palette[grid[y][x]] ?: 0 } }
-
-    /** The icon's ball alone: every cell from one side of its outline to the other, without the rings and digits round it. */
-    fun ball(): Pixels {
-        val px = cells(FG)
-        FG.forEachIndexed { y, row ->
-            val from = row.indexOf('o'); val to = row.lastIndexOf('o')
-            for (x in row.indices) if (from < 0 || x !in from..to) px[y][x] = 0
-        }
-        return px
-    }
-
-    /** Where the splash ball goes: its drawn cells centred on the canvas. */
-    val splashOrigin: Pair<Int, Int> by lazy {
-        val b = ball().bounds()!!
-        val c = SPLASH_VIEWPORT / 2
-        (c - (b[0] + b[2] + 1) * SPLASH_CELL / 2) to (c - (b[1] + b[3] + 1) * SPLASH_CELL / 2)
-    }
 
     private const val ICON = "the Data orb icon"
     private const val MARK = "the Data orb mark"
@@ -90,38 +67,43 @@ internal object IconXml {
 
     private class P(val color: String, val data: String)
 
-    fun foreground(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(FG), CELL, FG_ORIGIN, FG_ORIGIN))
+    fun foreground(): String = vector(ICON, ICON_DP, ICON_VIEWPORT, paths(cells(FG), FG_ORIGIN))
 
-    fun background(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(BG, DataOrbIcon.BG_PALETTE), CELL, 0, 0))
+    fun background(): String = vector(ICON, ICON_DP, ICON_VIEWPORT, listOf(P(hex(DataOrbIcon.BACKGROUND), "M0,0h${ICON_VIEWPORT}v${ICON_VIEWPORT}h-${ICON_VIEWPORT}z")))
 
     /** One colour; the system recolours it from alpha. */
-    fun monochrome(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(cells(MONO, mapOf('M' to WHITE)), CELL, FG_ORIGIN, FG_ORIGIN) { it != 0 })))
+    fun monochrome(): String = vector(ICON, ICON_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(cells(MONO, mapOf('M' to WHITE)), FG_ORIGIN) { it != 0 })))
 
     /** White only, as Android wants a notification's small icon. */
-    fun statusMark(): String = vector(MARK, STAT_DP, STAT_DP, listOf(P("#FFFFFF", runs(cells(STAT, mapOf('M' to WHITE)), 1, 0, 0) { it != 0 })))
+    fun statusMark(): String = vector(MARK, STAT_DP, STAT_DP, listOf(P("#FFFFFF", runs(cells(STAT, mapOf('M' to WHITE)), 0) { it != 0 })))
 
     /** The same in light and dark: only the page colour behind it changes. */
-    fun splash(): String {
-        val (ox, oy) = splashOrigin
-        return vector(ICON, SPLASH_DP, SPLASH_VIEWPORT, paths(ball(), SPLASH_CELL, ox, oy))
-    }
+    fun splash(): String = vector(ICON, SPLASH_DP, SPLASH_VIEWPORT, paths(cells(FG), SPLASH_ORIGIN))
 
     private const val WHITE = 0xFFFFFFFF.toInt()
 
-    /** One path per colour, in the order the colours first appear. */
-    private fun paths(px: Pixels, cell: Int, ox: Int, oy: Int): List<P> =
-        px.flatMap { it.toList() }.filter { it != 0 }.distinct().map { c -> P("#%06X".format(c and 0xFFFFFF), runs(px, cell, ox, oy) { it == c }) }
+    private fun hex(argb: Int) = "#%06X".format(argb and 0xFFFFFF)
 
-    /** Horizontal runs of [take] pixels as closed rects [cell] units tall, moved by ([ox], [oy]) units. */
-    private fun runs(px: Pixels, cell: Int, ox: Int, oy: Int, take: (Int) -> Boolean): String = buildString {
+    /**
+     * One path per colour, in the order the colours first appear, over the ball's inside in its main gold: where a cell is no whole
+     * number of screen pixels, the page would else show as hairlines between two colours.
+     */
+    private fun paths(px: Pixels, at: Int): List<P> = listOf(P(hex(DataOrbIcon.PALETTE.getValue('g')), runs(inside(px), at) { it != 0 })) + px.flatMap { it.toList() }.filter { it != 0 }.distinct().map { c -> P(hex(c), runs(px, at) { it == c }) }
+
+    /** The cells with a drawn cell on all four sides. */
+    private fun inside(px: Pixels): Pixels = Array(px.size) { y ->
+        IntArray(px[y].size) { x -> if (listOf(0 to 0, 0 to 1, 0 to -1, 1 to 0, -1 to 0).all { (dx, dy) -> px.getOrNull(y + dy)?.getOrNull(x + dx) ?: 0 != 0 }) 1 else 0 }
+    }
+
+    /** Horizontal runs of [take] pixels as closed rects one unit tall, moved by [at] units both ways. */
+    private fun runs(px: Pixels, at: Int, take: (Int) -> Boolean): String = buildString {
         px.forEachIndexed { y, row ->
             var x = 0
             while (x < row.size) {
                 if (!take(row[x])) { x++; continue }
                 val start = x
                 while (x < row.size && take(row[x])) x++
-                val w = (x - start) * cell
-                append("M${ox + start * cell},${oy + y * cell}h${w}v${cell}h-${w}z")
+                append("M${at + start},${at + y}h${x - start}v1h-${x - start}z")
             }
         }
     }

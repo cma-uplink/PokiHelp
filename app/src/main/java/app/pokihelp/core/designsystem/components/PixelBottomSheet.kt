@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -155,7 +156,7 @@ fun PixelBottomSheet(
             (if (reduced) Modifier else Modifier.graphicsLayer { translationY = slide.shiftPx(size.height) })
                 .closeOnDragDown({ slide.state }, bottomInsets) { latestClose() }
                 .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
-                .heightIn(max = maxHeight).fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
+                .heightIn(max = maxHeight).then(if (grow != null) Modifier.onSizeChanged { grow.laidOut(it.height) } else Modifier).fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
                 .then(if (grow != null) Modifier.nestedScroll(grow) else Modifier),
@@ -173,17 +174,23 @@ fun PixelBottomSheet(
 /** How much of the window a half sheet opens with: the design shows 420 of 800. */
 private const val SHEET_HALF_SHARE = 0.525f
 
-/** The height of a half sheet in px: it grows from [start] to [max] with a drag up, before its list scrolls. */
+/** The most height of a half sheet in px: it grows from [start] to [max] with a drag up, before its list scrolls, but not past its content. */
 @Stable
 internal class SheetGrow(private val start: Float, private val max: Float) : NestedScrollConnection {
     var height by mutableFloatStateOf(start)
         private set
-    val full: Boolean get() = height >= max
+    /** The height of the whole content once all of it shows; until then unknown. */
+    private var content by mutableFloatStateOf(Float.MAX_VALUE)
+    private val top: Float get() = minOf(max, content)
+    val full: Boolean get() = height >= top
 
-    fun drag(dy: Float) { height = (height - dy).coerceIn(0f, max) }
+    /** The sheet was laid out [px] high: less than it may be means that all of its content shows. */
+    fun laidOut(px: Int) { if (px < height - 1f) content = px.toFloat() else if (px > content) content = Float.MAX_VALUE }
+
+    fun drag(dy: Float) { height = (minOf(height, top) - dy).coerceIn(0f, top) }
 
     /** After a drag on the header: true closes the sheet (a quarter of it gone); otherwise it never stays under its opening height. */
-    fun dropped(): Boolean = (height < start * 0.75f).also { if (!it) height = height.coerceAtLeast(start) }
+    fun dropped(): Boolean = minOf(start, content).let { least -> (height < least * 0.75f).also { if (!it) height = height.coerceAtLeast(least) } }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (available.y >= 0 || full) return Offset.Zero

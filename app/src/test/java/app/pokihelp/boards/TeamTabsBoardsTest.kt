@@ -3,7 +3,6 @@ package app.pokihelp.boards
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,16 +13,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.MatchupFix
@@ -50,8 +49,6 @@ import org.junit.Test
 class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     private val f = TeamFixtures
 
-    private fun first(text: String) = compose.onAllNodesWithText(text).onFirst()
-
     @Test @Board("T4-defense") fun defense() = board { TeamPageBoard(TeamTab.DEFENSE) }
     @Test @Board("T4a-defense-type") fun defenseType() {
         show { TeamPageBoard(TeamTab.DEFENSE, bars = false) }
@@ -68,11 +65,11 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("T6-threats") fun threats() = board { TeamPageBoard(TeamTab.THREATS) }
     @Test @Board("T6-threats-font-1.3") fun threatsLargeText() = board { TeamPageBoard(TeamTab.THREATS) }
     @Test @Board("T6-threats-tablet") fun threatsTablet() = board {
-        Row(Modifier.fillMaxSize()) { PixelNavigationRail(NAV, BarTab.Teams.ordinal, {}); Box(Modifier.weight(1f)) { TeamPageBoard(TeamTab.THREATS, bars = false) } }
+        WithRail { TeamPageBoard(TeamTab.THREATS, bars = false) }
     }
     @Test @Board("T6a-threats-open") fun threatOpen() = board {
         val part = f.full.threats!!
-        val row = part.rows.first { it.level == ThreatLevel.WATCH && it.setCount != null }
+        val row = part.rows.run { firstOrNull { it.level == ThreatLevel.WATCH && it.setCount != null } ?: first { it.setCount != null } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg)) {
             ThreatsTab(
                 part.copy(rows = listOf(row) + part.rows.filter { it.level == ThreatLevel.WATCH && it != row }.take(1)), false, { FoesChip(f.data, part.foes, emptyList(), FoeChoices()) }, onFix = {},
@@ -91,24 +88,24 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
     }
     @Test @Board("T7a-fix-looking") fun fixLooking() = fix(FixUi.Working)
     @Test @Board("T7b-fix-found") fun fixFound() =
-        fix(FixUi.Done(MatchupFix(Change(1, ChangeKind.SET, "Archaludon", "Protect", "Flash Cannon", "") { it }, "", "You lose Protect", 82.0, 83.1), too = listOf("Sylveon")))
+        fix(FixUi.Done(MatchupFix(Change(1, ChangeKind.SET, "Archaludon", "Protect", "Flash Cannon", "") { it }, "Beats Mega Floette", "You lose Protect", 82.0, 83.1), too = listOf("Sylveon")))
     @Test @Board("T7c-fix-none") fun fixNone() = fix(FixUi.Done(null))
     @Test @Board("T7d-fix-timeout") fun fixOutOfTime() = fix(FixUi.Done(null, timedOut = true))
 
     private fun conditions(vararg taps: String) {
         compose.onNodeWithText("Conditions").performClick()
-        taps.forEach { first(it).performClick() } // yours stand first
+        taps.forEach { compose.onAllNodesWithContentDescription(it).onFirst().performScrollTo().performClick() }
     }
     @Test @Board("T8-speed") fun speed() {
         show { TeamPageBoard(TeamTab.SPEED) }
-        conditions("Trick Room", "Rain", "Choice Scarf")
+        conditions("Trick Room", "Rain", "Yours as if each held a Choice Scarf")
         compose.onNodeWithContentDescription("Close").performClick()
         compose.onAllNodes(hasContentDescription("Rillaboom, yours", substring = true) and hasClickAction()).onLast().performClick()
         save()
     }
     @Test @Board("T8a-speed-conditions") fun speedConditions() {
         show { TeamPageBoard(TeamTab.SPEED, bars = false) }
-        conditions("Trick Room", "Rain", "Choice Scarf")
+        conditions("Trick Room", "Rain", "Yours as if each held a Choice Scarf")
         save()
     }
     private val trickRoom = SpeedSwitches(trickRoom = true)

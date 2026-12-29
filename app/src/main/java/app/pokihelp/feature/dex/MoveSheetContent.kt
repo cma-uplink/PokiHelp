@@ -1,5 +1,15 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.DexRow
@@ -83,9 +93,9 @@ internal fun MoveSheetContent(
             PixelDivider()
         }
         item(key = "facts") {
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(facts.spoken) }.padding(vertical = 8.dp)) {
+            EvenCells(Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(facts.spoken) }.padding(vertical = 8.dp)) {
                 facts.columns.forEach { (value, label) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(value, style = t.cardTitle, textAlign = TextAlign.Center, maxLines = 2)
                         Text(label, style = t.caption, color = ink, maxLines = 1, softWrap = false)
                     }
@@ -108,11 +118,33 @@ internal fun MoveSheetContent(
     }
 }
 
+/**
+ * A move over another page, as a half sheet: what it does and the Champions Pokémon that learn it, as on its own page. [onOpen] null: the
+ * learners are not tappable. [notes] and [action] stand under the description. [best]: the usage for the shares; by default what is there already.
+ */
+@Composable
+internal fun MoveHalfSheet(
+    move: Move, data: GameData, onOpen: ((String) -> Unit)? = null, notes: List<String> = emptyList(), action: (@Composable () -> Unit)? = null,
+    shinyIds: Set<String> = emptySet(), best: BestUsage? = rememberUsageAtHand(data), onDismiss: () -> Unit,
+) {
+    val rows = remember(move.id, data, best) { byShare(legalLearners(data, move.id), move.id, realUsage(best)) { it.moves } }
+    PixelBottomSheet(onDismiss, title = move.name, half = true) {
+        MoveSheetContent(move, rows, onOpen, notes = listOfNotNull(spreadNote(move)) + notes, shinyIds = shinyIds, action = action, best = best)
+    }
+}
+
+/** The usage of the player's format as far as it is there; never a request. */
+@Composable
+private fun rememberUsageAtHand(data: GameData): BestUsage? {
+    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
+    return rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false)
+}
+
 /** Rows of Pokémon with how much of each one's sets run something ([text] of the share), as they stand in [rows]; no number where the usage has none. */
 internal fun LazyListScope.shareRows(rows: List<ShareRow>, onOpen: ((String) -> Unit)?, shinyIds: Set<String> = emptySet(), text: (Double) -> String = ::shareText) =
     itemsIndexed(rows, key = { _, r -> r.species.id }) { i, (s, share) ->
         DexRow(
-            displayName(s), s.types, s.spriteId, value = share?.let(text), spokenValue = share?.let { "used in ${shareText(it)} of its sets" }, share = true,
+            displayName(s), s.types, s.spriteId, value = share?.let(text), shortValue = share?.let(::shareText), spokenValue = share?.let { "used in ${shareText(it)} of its sets" }, share = true,
             shiny = s.id in shinyIds, onClick = onOpen?.let { open -> { open(s.id) } }, divider = i < rows.lastIndex,
         )
     }
@@ -120,6 +152,18 @@ internal fun LazyListScope.shareRows(rows: List<ShareRow>, onOpen: ((String) -> 
 /** The credit under a list with shares; nothing where none is shown. */
 internal fun LazyListScope.shareSource(rows: List<ShareRow>, best: BestUsage?, regulation: String? = null) {
     if (best != null && rows.any { it.share != null }) item(key = "source") { BestSourceLine(best, Modifier.padding(top = Rhythm.block), selectedRegulation = regulation) }
+}
+
+/** Equal cells across the row; when a cell's words need more than that (large text on a small phone), each gets its own width and an equal part of the rest. */
+@Composable
+internal fun EvenCells(modifier: Modifier, cells: @Composable () -> Unit) = Layout(cells, modifier) { ms, k ->
+    val w = k.maxWidth
+    val own = ms.map { it.maxIntrinsicWidth(k.maxHeight) }
+    val even = own.all { it * ms.size <= w }
+    val spare = (w - own.sum()) / ms.size
+    val widths = own.map { if (even || spare < 0) w / ms.size else it + spare }
+    val placed = ms.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(widths[i])) }
+    layout(w, placed.maxOf { it.height }) { var x = 0; placed.forEach { it.placeRelative(x, 0); x += it.width } }
 }
 
 /** One soft line where a list would be. */
@@ -132,8 +176,8 @@ private val previewEq get() = previewDetailData.movesById.getValue("earthquake")
 private val previewChomp get() = previewDetailData.speciesById.getValue("garchomp")
 
 @Preview(showBackground = true, heightDp = 800) @Composable private fun MoveSheetLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { MoveSheetContent(previewEq, listOf(ShareRow(previewChomp, 0.9)), {}, notes = listOfNotNull(spreadNote("allAdjacent"))) }
+    Surface { MoveSheetContent(previewEq, listOf(ShareRow(previewChomp, 0.9)), {}, notes = listOfNotNull(spreadNote(previewEq))) }
 }
 @Preview(showBackground = true, heightDp = 800, backgroundColor = 0xFF1B1B1F) @Composable private fun MoveSheetDark() = PokiHelpTheme(darkTheme = true) {
-    Surface { MoveSheetContent(previewEq, listOf(ShareRow(previewChomp, null)), null, notes = listOfNotNull(spreadNote("allAdjacent")), showName = true) }
+    Surface { MoveSheetContent(previewEq, listOf(ShareRow(previewChomp, null)), null, notes = listOfNotNull(spreadNote(previewEq)), showName = true) }
 }

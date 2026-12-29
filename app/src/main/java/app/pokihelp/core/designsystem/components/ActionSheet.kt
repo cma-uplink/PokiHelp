@@ -92,7 +92,7 @@ internal fun menuOrder(actions: List<SheetAction>): List<SheetAction> = actions.
 /** A titled list of full-width actions; choosing one closes the sheet first, so the action may open a sheet of its own. */
 @Composable
 fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = title) {
-    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp))
+    ActionRows(actions, onDismiss, Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
 }
 
 /** [actions] in [menuOrder], one [ActionRow] each; a divider only before what deletes. */
@@ -115,7 +115,7 @@ private val ACTION_GAP = 12.dp
 internal fun ActionRow(a: SheetAction, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val ink = if (a.destructive) c.error else c.onSurface
-    val soft = if (a.destructive) c.error else c.onSurfaceVariant
+    val soft = c.onSurfaceVariant
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { a.selected?.let { selected = it } }.pixelClickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(ACTION_GAP), verticalAlignment = Alignment.CenterVertically,
