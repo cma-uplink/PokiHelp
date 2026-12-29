@@ -34,8 +34,8 @@ import java.nio.file.StandardCopyOption
 /** How many of the most used Pokémon a team is checked against. */
 const val TOP_THREATS = 20
 
-/** One meta file for the data status page: [downloaded] true when the copy in use is the downloaded one, saved at [savedAt]. */
-data class MetaFileOrigin(val name: String, val loaded: Boolean, val downloaded: Boolean, val savedAt: Long?)
+/** One meta file for the data status page: [downloaded] true when the copy in use is the downloaded one, saved at [savedAt]; [bytes] is that copy's size. */
+data class MetaFileOrigin(val name: String, val loaded: Boolean, val downloaded: Boolean, val savedAt: Long?, val bytes: Long? = null)
 
 /** What a meta screen shows for one format: live ladder data when usable ([updated] "2026-12-22", the day the site built it), else the Smogon file's format. */
 data class ShownUsage(val format: UsageFormat?, val live: Boolean, val updated: String?)
@@ -100,12 +100,18 @@ class MetaRepository(
             UpdateResult.FAILED
         }
 
+        /** The built-in copy's size, read once, when the data status page asks. */
+        private val bundledBytes: Long? by lazy { runCatching { bundled(name).toByteArray().size.toLong() }.getOrNull() }
+
         /** Where the copy in use came from: the downloaded file (with when it was saved) or the copy built into the app. Never throws. */
         fun origin(): MetaFileOrigin {
             val current = state.value?.let(version)
             val downloaded = runCatching { file.takeIf { it.exists() }?.let { f -> peekTopLevelLong(f.readText(), "version") } }.getOrNull()
             val inUse = current != null && downloaded != null && downloaded == current
-            return MetaFileOrigin(name, loaded = current != null, downloaded = inUse, savedAt = if (inUse) runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 } else null)
+            return MetaFileOrigin(
+                name, loaded = current != null, downloaded = inUse, savedAt = if (inUse) runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 } else null,
+                bytes = if (inUse) runCatching { file.length() }.getOrNull() else bundledBytes,
+            )
         }
 
         private fun write(text: String, fresh: T): UpdateResult {

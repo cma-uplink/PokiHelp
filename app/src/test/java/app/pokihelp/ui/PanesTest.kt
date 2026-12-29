@@ -41,6 +41,10 @@ class PanesTest {
         assertEquals(setOf(Routes.DEX, Routes.TEAMS, Routes.META), tabRoutes.filter(::opensBeside).toSet())
         assertFalse(opensBeside(Routes.POKEMON))
         assertFalse(opensBeside(null))
+        assertTrue(usesWholeWidth(Routes.SPEED)) // the table with the pinned Pokémon beside it
+        assertTrue(usesWholeWidth(Routes.PRO)) // four columns of tools
+        assertTrue(usesWholeWidth(Routes.HOME))
+        assertFalse(usesWholeWidth(Routes.TYPE_CHART)) // a page of one column
     }
 
     private class Probe : ViewModel() { var cleared = false; override fun onCleared() { cleared = true } }
@@ -87,7 +91,7 @@ class PanesTest {
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
         // The Dex row draws the open Pokémon itself, in the selection ink.
         assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())
-        for (f in listOf("teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
+        for (f in listOf("teams/TeamsScreen.kt", "meta/UsageTab.kt")) {
             assertTrue(f, "openBesideMark(" in java.io.File("src/main/java/app/pokihelp/feature/$f").readText())
         }
     }

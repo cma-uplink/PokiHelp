@@ -159,9 +159,9 @@ const val LIVE_USABLE_MS = USABLE_MS
 /**
  * What the live cache holds for one format, read from disk with no request (the data status page). [rankingsFetchedAt]: when the
  * phone last fetched the ladder; [rankingsBuiltAt]: when the site built it. [setsCached]: species whose sets are cached, the
- * newest fetched at [setsNewestAt].
+ * newest fetched at [setsNewestAt]. [rankingsBytes] and [setsBytes]: what they take on the phone.
  */
-data class LiveCacheInfo(val rankingsFetchedAt: Long?, val rankingsBuiltAt: Long?, val setsCached: Int, val setsNewestAt: Long?)
+data class LiveCacheInfo(val rankingsFetchedAt: Long?, val rankingsBuiltAt: Long?, val setsCached: Int, val setsNewestAt: Long?, val rankingsBytes: Long? = null, val setsBytes: Long? = null)
 
 /**
  * The championsbattledata.com client with its load limits: a cache under a day old answers without a request, at most
@@ -274,7 +274,11 @@ class BattleDataSource(
             store.listFiles { f -> f.name.startsWith("battle-$format-") && f.name.endsWith(".time") }.orEmpty()
                 .mapNotNull { runCatching { it.readText().trim().toLongOrNull() }.getOrNull() }
         }.orEmpty()
-        return LiveCacheInfo(rankings?.second, rankings?.first?.let(::builtAt), sets.size, sets.maxOrNull())
+        val setsBytes = io { store.listFiles { f -> f.name.startsWith("battle-$format-") }.orEmpty().sumOf { it.length() } }
+        return LiveCacheInfo(
+            rankings?.second, rankings?.first?.let(::builtAt), sets.size, sets.maxOrNull(),
+            rankingsBytes = rankings?.first?.length?.toLong(), setsBytes = setsBytes?.takeIf { sets.isNotEmpty() },
+        )
     }
 
     /** Counts a failure, once per burst: requests already in flight when another failed add nothing to the wait. */

@@ -67,6 +67,8 @@ enum class IconMeaning {
     App,
     /** Settings group: notifications and backup. */
     Backup,
+    /** Settings group: suggestions; also an idea in the feedback sheet. */
+    Suggestions,
     /** Settings group: credits and licenses. */
     Credits,
     /** Action: add or make something new. */

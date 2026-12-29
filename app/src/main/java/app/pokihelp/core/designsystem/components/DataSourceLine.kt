@@ -42,6 +42,9 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.usageRegulationNote
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 
 /**
  * The line a data source gets: [source] ("Smogon · Reg M-C · Nov 2026"). When the data is another regulation's than the one
@@ -92,15 +95,15 @@ fun DataSourceFooter(
 
 /** The live data's [LinkedSource]: the credit, the format and the date; TalkBack hears both and [BATTLE_DATA_LINK_LABEL]. */
 @Composable
-internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) =
-    LinkedSource("${lines.credit} · ${lines.detail}", "${lines.credit}, ${lines.detail}", safeLink(BATTLE_DATA_SITE), BATTLE_DATA_LINK_LABEL, modifier)
+internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier, stacked: Boolean = false) =
+    LinkedSource("${lines.credit} · ${lines.detail}", "${lines.credit}, ${lines.detail}", safeLink(BATTLE_DATA_SITE), BATTLE_DATA_LINK_LABEL, modifier, if (stacked) lines else null)
 
 /**
  * The footer data line (A9-14): the arrow that says it opens a website, then [text], underlined, on one line drawn 24dp high in a
  * 48dp target. The whole line is one [link]. A narrow phone wraps it, so the date is never cut off.
  */
 @Composable
-internal fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier) {
+internal fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier, stacked: LiveSourceLines? = null) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val uri = LocalUriHandler.current
     var textPx by remember { mutableIntStateOf(0) } // two lines take their own height, so they never touch the line below
@@ -111,7 +114,12 @@ internal fun LinkedSource(text: String, spoken: String, link: String?, linkLabel
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PixelGlyph(Glyphs.external, tint = soft)
-        Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft, textDecoration = TextDecoration.Underline, onTextLayout = { textPx = it.size.height })
+        val underlined = SpanStyle(textDecoration = TextDecoration.Underline)
+        val shown = buildAnnotatedString {
+            withStyle(underlined) { append(stacked?.credit ?: text) }
+            if (stacked != null) append("\n${stacked.detail}")
+        }
+        Text(shown, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft, onTextLayout = { textPx = it.size.height })
     }
 }
 

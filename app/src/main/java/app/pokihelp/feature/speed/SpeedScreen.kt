@@ -48,7 +48,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.WidthClass
+
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
@@ -85,8 +85,10 @@ import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.ui.ListDetailPanes
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.PaneLayout
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.mayShowPageBeside
 import kotlinx.coroutines.flow.combine
 
 @Composable
@@ -134,7 +136,7 @@ fun SpeedContent(
     var adjust by rememberSaveable { mutableStateOf(false) }
     var modsOpen by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val beside = LocalWidthClass.current != WidthClass.Compact && maxWidth >= LIST_PANE + SIDE_PANE
+        val beside = mayShowPageBeside(LocalWidthClass.current, LocalWindowHeight.current) && maxWidth >= LIST_PANE + SIDE_PANE
         if (beside) ListDetailPanes(PaneLayout(true, LIST_PANE), maxWidth, {
             TierList(state, actions, onOpenTeams, onOpenPokemon, bar = false, onPick = { picker = true }, onAdjust = {}, onModifiers = { modsOpen = true })
         }) { PinPane(state, actions) { picker = true } }

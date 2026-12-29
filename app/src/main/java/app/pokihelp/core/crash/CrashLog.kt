@@ -116,11 +116,14 @@ const val CRASH_LOG_TRIMMED = "… trimmed to fit the link. The whole log is in 
  */
 fun crashIssueUrl(issuesUrl: String, log: String, maxLength: Int = CRASH_ISSUE_URL_MAX): String {
     val title = "[Crash] " + exceptionClass(log)
-    fun url(lines: List<String>, trimmed: Boolean): String {
-        val shown = lines.joinToString("\n") + if (trimmed) "\n$CRASH_LOG_TRIMMED" else ""
-        val body = "**What were you doing when the app closed?**\n\n\n---\n```\n$shown\n```"
-        return "$issuesUrl?title=${enc(title)}&body=${enc(body)}"
+    return urlWithLog(log, maxLength) { shown ->
+        "$issuesUrl?title=${enc(title)}&body=${enc("**What were you doing when the app closed?**\n\n\n---\n```\n$shown\n```")}"
     }
+}
+
+/** The link [url] makes of [log], trimmed line by line from the end when it would pass [maxLength]. */
+fun urlWithLog(log: String, maxLength: Int = CRASH_ISSUE_URL_MAX, url: (shown: String) -> String): String {
+    fun url(lines: List<String>, trimmed: Boolean) = url(lines.joinToString("\n") + if (trimmed) "\n$CRASH_LOG_TRIMMED" else "")
     val lines = log.trimEnd().lines()
     url(lines, trimmed = false).let { if (it.length <= maxLength) return it }
     // Halve, then step: a 64 KB log needs a few tries, not hundreds.

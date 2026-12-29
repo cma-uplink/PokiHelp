@@ -1,12 +1,12 @@
 package app.pokihelp.feature.meta
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -14,134 +14,128 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.LiveSourceLines
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.safeLink
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.HelpQuestion
-import app.pokihelp.core.designsystem.components.LiveSourceBlock
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.datastatus.DataStatusLink
 import app.pokihelp.feature.pro.sourceNote
 import app.pokihelp.feature.pro.usageSourceText
 
-/** What "About this data" shows: the full source, every note, the update date, the source link and what to call it when spoken. */
-internal data class SourceInfo(val full: String?, val notes: List<String>, val updated: String?, val url: String?, val label: String)
+const val ABOUT_DATA = "About this data"
+const val OPEN_SOURCE = "Open the source"
+const val CHECK_DATA = "Check for new meta data"
+/** The fold at the end of the sheet that keeps the longer notes. */
+const val MORE_NOTES = "More about these numbers"
+const val LIVE_USAGE_MEANS = "Percentages are not available"
 
-/** Smogon/sample usage: the details today's header opens. [extra] notes (the Watchlist's rule) come last. Null without a file. */
+/**
+ * What "About this data" shows: the source, its date and link ([label] names it when spoken), what each number means in a few words
+ * ([means]), and the longer [notes] behind an arrow.
+ */
+internal data class SourceInfo(
+    val source: String, val updated: String?, val url: String?, val label: String, val means: List<Pair<String, String>>, val notes: List<String> = emptyList(),
+)
+
+private fun rankMeans(doubles: Boolean) = "Rank" to "Place in the ${if (doubles) "Doubles" else "Singles"} list"
+
+/** Smogon's or the sample's usage; [extra] notes come last. Null without a file. */
 internal fun usageInfo(s: MetaState, extra: List<String> = emptyList()): SourceInfo? {
     val f = s.format ?: return null
     val file = s.file ?: return null
     val full = usageSourceText(file.label, f)
-    return SourceInfo(full, listOfNotNull(sourceNote(full), LADDER_NOTE, s.regulationNote) + extra, dateText(file.generatedAt), file.sourceUrl, file.label)
+    return SourceInfo(
+        full, dateText(file.generatedAt), file.sourceUrl, file.label,
+        listOf("Usage" to "Share of teams that have it", "Change" to "Points since last month", rankMeans(s.doubles)),
+        listOfNotNull(sourceNote(full), LADDER_NOTE, s.regulationNote) + extra,
+    )
 }
 
-/** Live ranks: the rank note only; the date is on the header's second line and the credit block is the link. */
-internal fun liveInfo(extra: List<String> = emptyList()): SourceInfo = SourceInfo(null, listOf(RANK_ONLY_NOTE) + extra, null, null, BATTLE_DATA_NAME)
-
-internal fun tournamentInfo(file: TournamentFile, events: Int): SourceInfo = SourceInfo(
-    "${file.source} · ${file.regulation} · $events tournaments · top 8 teams", listOf(SP_NOTE), dateText(file.generatedAt), file.sourceUrl, file.label,
+/** Live ranks built on [updated]; [since] is the day their changes count from, null while there is none. */
+internal fun liveInfo(updated: String, doubles: Boolean, since: String?, extra: List<String> = emptyList()): SourceInfo = SourceInfo(
+    BATTLE_DATA_NAME, dateText(updated), BATTLE_DATA_SITE, BATTLE_DATA_NAME,
+    listOf("Usage" to LIVE_USAGE_MEANS, "Change" to (since?.let { "Places since ${dateText(it)}" } ?: "Places, after 7 days of ranks"), rankMeans(doubles)),
+    listOf(RANK_ONLY_NOTE) + extra,
 )
 
-/**
- * Live header: the credit block (it wraps, and opens their site) beside the info button (Q95). [help] false leaves the button
- * out: UI wave A4 puts the credit at the foot of a Meta tab and the "?" ([MetaHelp]) at its top.
- */
-@Composable
-internal fun LiveMetaHeader(lines: LiveSourceLines, info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, help: Boolean = true) {
-    var open by rememberSaveable(info.label) { mutableStateOf(false) }
-    Column(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LiveSourceBlock(lines, Modifier.weight(1f))
-            if (help) HelpQuestion("About this data", { open = true })
-        }
-        // The credit cannot be replaced while a check runs, so the check says so under it.
-        if (checking) Text(
-            "Checking…", Modifier.semantics { contentDescription = "Checking for new meta data" },
-            style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
-}
+internal fun tournamentInfo(file: TournamentFile, events: Int, hidden: String? = null): SourceInfo = SourceInfo(
+    "${file.source} · ${file.regulation}", dateText(file.generatedAt), file.sourceUrl, file.label,
+    listOf("Teams" to "Top 8 of $events ${if (events == 1) "tournament" else "tournaments"}", "Result" to "Place, wins and losses"),
+    listOfNotNull(LIBRARY_HELP, SP_NOTE, hidden),
+)
 
-/** File header (Smogon, Limitless, Sample): two caption lines beside the info button. Line 1 is the longest of [shorts] that fits. [help]: as for [LiveMetaHeader]. */
-@Composable
-internal fun FileMetaHeader(
-    label: String, shorts: List<String>, second: String?, info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
-    help: Boolean = true,
-) {
-    var open by rememberSaveable(info.label, shorts.first()) { mutableStateOf(false) }
-    val c = MaterialTheme.colorScheme
-    val caption = MaterialTheme.pokiType.caption
-    val measurer = rememberTextMeasurer()
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            if (label == SAMPLE_LABEL) StatusBadge(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
-            else BoxWithConstraints {
-                val text = remember(shorts, caption, constraints.maxWidth, measurer) {
-                    pickSource(shorts, shorts.map { measurer.measure(it, caption, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)
-                }
-                Text(
-                    text, Modifier.semantics { contentDescription = shorts.first() }, style = caption, fontWeight = FontWeight.Normal,
-                    color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val line2 = if (checking) "Checking…" else second
-            if (line2 != null) Text(
-                line2, Modifier.semantics { if (checking) contentDescription = "Checking for new meta data" }, style = caption, fontWeight = FontWeight.Normal,
-                color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (help) HelpQuestion("About this data", { open = true })
-    }
-    if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
-}
+/** What a usage tab's "?" opens: the live source while live ranks show, else Smogon or the sample; null without either. */
+internal fun usageTabInfo(s: MetaState, notes: List<String>): SourceInfo? = s.live?.let { liveInfo(it.updated, s.doubles, s.liveMovers?.since, notes) } ?: usageInfo(s, notes)
 
-/** UI wave A4: a Meta tab's "?" at its top, opening "About this data" ([info]: the source, every note, Check data). */
-@Composable
-internal fun MetaHelp(info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier) {
-    var open by rememberSaveable(info.label) { mutableStateOf(false) }
-    HelpQuestion("About this data", { open = true }, modifier)
-    if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
-}
+/** A tab's source line and what TalkBack hears for it: live data names the site in full, as its rules ask. */
+internal data class SourceWords(val text: String, val spoken: String = text)
 
-/** Everything the old one-line header opened (full source, notes, date, Check data, Source), now in a sheet. */
+internal fun liveWords(updated: String) = "updated ${dateText(updated)}".let { SourceWords("Battle data · $it", "$BATTLE_DATA_CREDIT, $it") }
+
+/** "Smogon · updated 14 Dec 2026", from the file's own label. */
+internal fun fileWords(label: String, generatedAt: String) = SourceWords("$label · updated ${dateText(generatedAt)}")
+
+/** Everything about a tab's data (M7): the source and its date, its link, what the numbers mean, the notes, and the check for newer data. */
 @Composable
 internal fun SourceInfoSheet(info: SourceInfo, checking: Boolean, onCheck: () -> Unit, onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
-    val link = safeLink(info.url)
-    val body = MaterialTheme.pokiType.body
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PixelBottomSheet(onDismiss, title = "About this data") {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            info.full?.let { Text(it, style = body, color = muted) }
-            info.notes.forEach { Text(it, style = body, color = muted) }
-            info.updated?.let { Text("Updated $it", style = body, color = muted) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelButton(
-                    if (checking) "Checking" else CHECK_DATA, onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
-                    spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
-                )
-                if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) }.getOrNull() }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: ${info.label}")
+    val link = if (info.url == BATTLE_DATA_SITE) info.url else safeLink(info.url) // a file's link must be on a known host; the live site is the app's own
+    var more by rememberSaveable { mutableStateOf(false) }
+    PixelBottomSheet(onDismiss, title = ABOUT_DATA) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            InfoRow("Source", info.source)
+            info.updated?.let { InfoRow("Updated", it) }
+            if (link != null) {
+                PixelDivider()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { runCatching { uri.openUri(link) } }
+                        .semantics(mergeDescendants = true) { contentDescription = "$OPEN_SOURCE: ${info.label}" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PixelGlyph(Glyphs.external, height = 14.dp)
+                    Text(OPEN_SOURCE, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+                }
             }
+            PixelDivider()
+            Column(Modifier.padding(vertical = 4.dp)) { info.means.forEach { (label, value) -> InfoRow(label, value) } }
+            PixelDivider()
+            SectionLabel(MORE_NOTES, Modifier.heightIn(min = 48.dp), open = more, onToggle = { more = !more })
+            if (more) Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                info.notes.forEach { Body(it) }
+                if (!LocalInspectionMode.current) DataStatusLink() // what is live, saved and how old
+            }
+            PixelButton(CHECK_DATA, onCheck, Modifier.fillMaxWidth().padding(top = 12.dp), style = PixelButtonStyle.Secondary, loading = checking)
         }
     }
+}
+
+/** A word and what stands for it, side by side. */
+@Composable
+private fun InfoRow(label: String, value: String) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(vertical = 4.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Text(label, Modifier.width(if (isLargeText()) 84.dp else 64.dp), style = MaterialTheme.pokiType.cardTitle)
+    Text(value, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

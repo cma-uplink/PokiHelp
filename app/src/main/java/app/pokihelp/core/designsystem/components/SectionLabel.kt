@@ -35,6 +35,7 @@ import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.art.Glyph
 
 /** The line a section label sits in: 24dp, 28dp with large text. */
 @Composable
@@ -86,13 +87,17 @@ fun Modifier.drawnSize(width: Dp, height: Dp): Modifier = layout { m, _ ->
  * ([atEnd]), so a link lines up with the page edge. [pad]: room beside the words inside the target, for links that stand side by side.
  */
 @Composable
-fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label, atEnd: Boolean = true, pad: Dp = 0.dp) {
+fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label, atEnd: Boolean = true, pad: Dp = 0.dp, icon: Glyph? = null) {
     val c = MaterialTheme.colorScheme
     Box(
         modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; if (enabled) onClick { onClick(); true } else disabled() }.padding(horizontal = pad),
         contentAlignment = if (atEnd) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        PixelText(label, style = MaterialTheme.pokiType.label, color = if (enabled) c.primary else c.onSurfaceVariant)
+        val ink = if (enabled) c.primary else c.onSurfaceVariant
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) PixelGlyph(icon, tint = ink)
+            PixelText(label, style = MaterialTheme.pokiType.label, color = ink)
+        }
     }
 }

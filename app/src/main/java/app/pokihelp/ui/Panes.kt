@@ -88,6 +88,10 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 /** The tabs that open a page beside their list on a wide window. */
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
+/** Pages that use the whole width off a phone: a page beside the list, or two panes of their own (Stat tiers, All tools). */
+internal fun usesWholeWidth(route: String?): Boolean =
+    opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.SPEED || route == Routes.PRO
+
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
 

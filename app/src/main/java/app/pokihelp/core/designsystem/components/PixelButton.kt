@@ -100,6 +100,8 @@ internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitti
 /** The room of a button's icon: a 16dp glyph in a 20dp column. */
 private val ICON_COLUMN = 20.dp
 private val ICON_GAP = 8.dp
+/** The same in a tight button. */
+private val TIGHT_ICON = 10.dp
 
 /**
  * c4, a 3dp step, at least 48dp tall (40dp [PixelButtonSize.Compact]; Pro mode 36dp), 16dp of side padding (12dp compact); see [PixelButtonStyle].
@@ -127,11 +129,14 @@ fun PixelButton(
     size: PixelButtonSize = PixelButtonSize.Regular,
     loading: Boolean = false,
     feedback: Feedback? = Feedback.Tap, // Success for an action that changes the team at once (Apply, Autofill, Fit team)
+    tight: Boolean = false, // 10dp of side padding and the icon at its own width with a 6dp gap, for a button that shares its line with text
 ) {
     val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val compact = size == PixelButtonSize.Compact
     val dense = LocalDenseTokens.current
-    val padH = if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
+    val padH = if (tight) 10.dp else if (compact) narrowPad(12.dp, 8.dp) else narrowPad(16.dp, 10.dp)
+    val iconRoom = if (tight) TIGHT_ICON else ICON_COLUMN
+    val iconGap = if (tight) 6.dp else ICON_GAP
     val tile = if (compact) minOf(dense.buttonTile, Dense.buttonCompact) else dense.buttonTile
     val reason = disabledReason?.takeIf { !enabled }
     val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
@@ -148,14 +153,18 @@ fun PixelButton(
         feedback = feedback,
     ) {
         @Composable
-        fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+        fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(iconGap), verticalAlignment = Alignment.CenterVertically) {
+            if (label.isEmpty()) { // the dots alone
+                Box(Modifier.semantics { contentDescription = spoken }) { lead?.invoke() }
+                return@Row
+            }
             lead?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
         }
         @Composable
         fun Face(label: String) {
             val rest: @Composable () -> Unit = {
-                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
+                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(if (tight) Modifier.drawnSize(iconRoom, Dense.glyph) else Modifier.width(iconRoom), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
             }
             // A disabled tile has no step; its words stay where they were on the one that has.
             val face = Modifier.align(Alignment.Center).padding(bottom = if (enabled) 0.dp else 3.dp).padding(horizontal = padH, vertical = Spacing.xs)
@@ -172,7 +181,7 @@ fun PixelButton(
             val widths = remember(labels, labelStyle, measurer, groupPixel) { labels.map { measurer.measure(it, labelStyle.forLabel(it, groupPixel), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
-                val chromePx = with(density) { (padH * 2 + if (icon != null) ICON_COLUMN + ICON_GAP else 0.dp).roundToPx() }
+                val chromePx = with(density) { (padH * 2 + if (icon != null) iconRoom + iconGap else 0.dp).roundToPx() }
                 val room = if (constraints.hasBoundedWidth) constraints.maxWidth - chromePx else Int.MAX_VALUE
                 Face(labels[pickButtonLabel(widths, room)])
             }
@@ -230,7 +239,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
-    iconSize: Dp = Dense.glyphButton, // a boxed tile's drawing; the tile and its target keep their size
+    iconSize: Dp = Dense.glyphButton, // the drawing (16dp for the cross at the end of a list row); the tile and its target keep their size
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -249,7 +258,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink, onTile = selected) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else iconSize, ink, onTile = selected) }
         }
         return
     }
@@ -267,10 +276,11 @@ fun PixelIconButton(
     }
 }
 
-/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22, the bell 21, the gear 22, a card's small cross 12; at most [ON_TILE] on an ink tile. */
+/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22, the bell 21, the gear 22, a card's small cross and Share as image 12; at most [ON_TILE] on an ink tile. */
 private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
     listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp),
-        Triple(PixelIcons.bell, Glyphs.bell, 21.dp), Triple(Glyphs.gear.icon, Glyphs.gear, 22.dp), Triple(Glyphs.clear.icon, Glyphs.clear, 12.dp))
+        Triple(PixelIcons.bell, Glyphs.bell, 21.dp), Triple(Glyphs.gear.icon, Glyphs.gear, 22.dp), Triple(Glyphs.clear.icon, Glyphs.clear, 12.dp),
+        Triple(Glyphs.picture.icon, Glyphs.picture, 12.dp))
 }
 
 private val ON_TILE = 20.dp
@@ -280,7 +290,7 @@ private val ON_TILE = 20.dp
 internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
     if (drawn == null) PixelIcon(icon, null, size = box, tint = tint)
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else drawn.third, tint = tint) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else minOf(drawn.third, box), tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */

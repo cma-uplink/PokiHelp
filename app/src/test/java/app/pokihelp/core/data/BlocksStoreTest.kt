@@ -79,7 +79,7 @@ class BlocksStoreTest {
         val rows = blockRows(RealData.data, listOf(chomp, protectT1, protectT1.copy(teamId = "gone"), Block(BlockKind.ITEM, "nosuchitem")), mapOf("t1" to "Rain"))
         assertEquals(listOf(BlockKind.POKEMON, BlockKind.MOVE, BlockKind.ITEM), rows.map { it.first })
         assertEquals(listOf("Garchomp" to EVERY_TEAM, "Protect" to "Deleted team", "Protect" to "Rain", "nosuchitem" to EVERY_TEAM), rows.flatMap { it.second }.map { it.name to it.where })
-        assertEquals("1 Pokémon · 1 move", blocksLine(BlocksState(listOf(chomp, protectT1, protectT1.copy(teamId = "t2")))))
+        assertEquals("1 Pokémon and 1 move blocked", blocksLine(BlocksState(listOf(chomp, protectT1, protectT1.copy(teamId = "t2")))))
         val targets = blockTargets(RealData.data, TeamSlot("garchomp", item = "lifeorb", moves = listOf("protect", null, null, null)))
         assertEquals(listOf("Garchomp", "Life Orb", "Protect"), targets.map { it.name })
     }

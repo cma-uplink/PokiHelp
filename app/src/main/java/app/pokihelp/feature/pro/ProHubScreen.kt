@@ -63,7 +63,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.Routes
+import app.pokihelp.ui.mayShowPageBeside
 
 /** The hub's flags in one place, so [proHubSections] can be tested with any mix. */
 data class ProFlags(
@@ -139,7 +141,7 @@ fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
 fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, data: GameData? = null) {
     var pickTeam by rememberSaveable { mutableStateOf(false) }
     val open = { tool: ProTool -> tool.route?.let(onOpen) ?: run { pickTeam = true } }
-    val wide = LocalWidthClass.current == WidthClass.Expanded
+    val wide = LocalWidthClass.current == WidthClass.Expanded && mayShowPageBeside(LocalWidthClass.current, LocalWindowHeight.current)
     // Large text on a narrow phone needs the whole width for a tool's name.
     val columns = if (isLargeText() && LocalNarrowWindow.current) 1 else 2
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (wide) Spacing.xl else screenPadding()).padding(top = Spacing.xs, bottom = if (wide) Spacing.xl else Spacing.lg)) {
