@@ -275,10 +275,10 @@ class BuildViewModelTest {
         withTimeout(5_000) { vm.ui.first { it.finished != null } }
         vm.show(1)
         val shown = vm.ui.value.result
-        var opened: String? = null
-        vm.save { opened = it }
+        val opened = kotlinx.coroutines.CompletableDeferred<String>()
+        vm.save { opened.complete(it) }
         withTimeout(5_000) { vm.ui.first { it.savedId != null } }
-        assertEquals("new", opened)
+        assertEquals("new", withTimeout(5_000) { opened.await() })
         val team = store.teams.first().teams.single()
         assertEquals("pinsir", team.main)
         assertEquals(shown, team.slots)

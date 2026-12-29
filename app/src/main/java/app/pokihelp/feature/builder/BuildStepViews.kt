@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -99,7 +101,10 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
         BuildStep.HELP, BuildStep.SUPPORT, BuildStep.GAPS -> {
             Lines(v.lines)
             if (ui.full) Text("All six are chosen", Modifier.padding(vertical = Spacing.sm), style = t.body, color = soft)
-            v.choices.forEach { ChoiceCards(it, data, act.onAdd, act.onNotForMe, act.onOwn) }
+            v.choices.forEachIndexed { i, c ->
+                if (i > 0) Spacer(Modifier.height(Spacing.lg))
+                ChoiceCards(c, data, act.onAdd, act.onNotForMe, act.onOwn)
+            }
             if (!ui.full) BuildLimits(ui, data, act)
         }
         BuildStep.FINISH -> FinishStep(ui, data, v.lines)
