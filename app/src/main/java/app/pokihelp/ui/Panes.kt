@@ -95,6 +95,7 @@ internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route
 internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: Dp): Boolean = when {
     route == Routes.POKEMON -> true
     route == Routes.COLLECTION -> widthClass == WidthClass.Expanded
+    route == Routes.COMPARE -> widthClass != WidthClass.Compact // its numbers and its damage stand side by side
     else -> (opensBeside(route) || route == Routes.HOME || route == Routes.MATCHES || route == Routes.TRACKER || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
 }
 

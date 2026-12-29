@@ -55,6 +55,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -109,7 +110,9 @@ fun CompareScreen(data: GameData, aId: String, bId: String?, modifier: Modifier 
     val onSwap = { a = b.also { b = a } }
     val onChange: (CompareSide) -> Unit = { if (it == CompareSide.A) a = null else b = null }
     if (sa != null && sb != null) CompareContent(data, sa, sb, onSwap, onChange, onOpenPokemon, modifier)
-    else ComparePickContent(data, sa, sb, { id -> if (sa == null) a = id else b = id }, onSwap, onChange, onOpenPokemon, modifier)
+    else Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { // one list: it keeps the reading width in a wide window
+        ComparePickContent(data, sa, sb, { id -> if (sa == null) a = id else b = id }, onSwap, onChange, onOpenPokemon, Modifier.widthIn(max = MaxContentWidth))
+    }
 }
 
 /** What the empty side says, and the heading of the list that fills it. */
