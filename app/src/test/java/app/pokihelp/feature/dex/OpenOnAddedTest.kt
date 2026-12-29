@@ -20,6 +20,14 @@ class OpenOnAddedTest {
         assertNull(TeamSlotRequest.take("a", now = TeamSlotRequest.TTL_MS + 1))
     }
 
+    /** An open team page listens to the count, so "Open" works when that page is already on top. */
+    @Test fun everyRequestIsAnnounced() {
+        val before = TeamSlotRequest.asked.value
+        TeamSlotRequest.request("a", 1); TeamSlotRequest.request("a", 1)
+        assertEquals(before + 2, TeamSlotRequest.asked.value)
+        assertEquals(1, TeamSlotRequest.take("a"))
+    }
+
     @Test fun lastOpenedTeamsAndThreatsComeFirst() = runBlocking {
         val p = Preferences(MemoryPrefsStore())
         listOf("a", "b", "a").forEach { p.setTeamTab(it, "SUMMARY") }

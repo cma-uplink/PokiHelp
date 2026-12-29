@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.feature.calc.canBring
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.size
@@ -49,7 +50,6 @@ import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.newTeamName
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamLabel
-import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -69,7 +69,7 @@ sealed interface AddOutcome {
  */
 internal fun newMemberSlot(data: GameData, speciesId: String): TeamSlot? {
     val target = anchorTarget(data, speciesId) ?: return null
-    val species = data.speciesById[target.speciesId]?.takeIf { s -> teamRoster(data).any { it.id == s.id } } ?: return null
+    val species = data.speciesById[target.speciesId]?.takeIf { canBring(it) && !it.isMega } ?: return null // the team roster's rule, without building the roster
     return slotWithSpecies(TeamSlot(), species).copy(ability = abilityIds(species).singleOrNull(), item = target.megaStone)
 }
 

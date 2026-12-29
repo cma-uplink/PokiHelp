@@ -274,14 +274,14 @@ internal fun takes(r: CounterRow): String = r.taken?.let { "Takes ${wholeRange(i
 
 /** Under the team: the three best counters of all Pokémon, the rest behind a link. Skeleton rows while they are worked out. */
 @Composable
-internal fun BestCountersPart(best: BestCounters?, threat: String, all: Boolean, onAll: () -> Unit, onOpen: (CounterRow, TeamSlot) -> Unit) {
+internal fun BestCountersPart(best: BestCounters?, threat: String, all: Boolean, onAll: () -> Unit, onOpen: (speciesId: String) -> Unit) {
     SectionLabel("Best counters", Modifier.padding(top = Spacing.lg))
     when {
         best == null -> repeat(BEST_SHOWN) { SkeletonBlock(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(72.dp)) }
         best.rows.isEmpty() -> Text("No Pokémon wins against this set one against one.", style = MaterialTheme.pokiType.body)
         else -> {
             val rows = best.rows.take(if (all) best.rows.size else BEST_SHOWN)
-            rows.forEachIndexed { i, r -> CounterRowView(r, threat, divider = i < rows.lastIndex) { onOpen(r, best.slots[r.index]) } }
+            rows.forEachIndexed { i, r -> CounterRowView(r, threat, divider = i < rows.lastIndex) { onOpen(r.species.id) } }
             if (!all && best.rows.size > BEST_SHOWN) TextLink("Show all ${best.rows.size}", onAll, atEnd = false)
         }
     }
@@ -408,11 +408,14 @@ internal fun ThreatItemSheet(data: GameData, state: CounterUiState, build: TeamS
     )
 }
 
-/** The top of the item sheet: the threat's most used items with their share, while the search is empty. */
+/** What the order of the threat's items and abilities rests on. Live data gives an order only; a share names its source ("Smogon"). */
+internal fun sharesCaption(state: CounterUiState): String = if (state.rankOnly) "most used first" else "share of its sets" + state.sourceLabel?.let { " · $it" }.orEmpty()
+
+/** The top of the item sheet: the threat's most used items, with their share where one is known, while the search is empty. */
 @Composable
 private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String, List<String>>, onPick: (String) -> Unit) {
     if (state.items.isEmpty()) return
-    SectionLabel(if (state.sourceLabel == SAMPLE_LABEL) "Sample items" else "Top items")
+    SectionLabel(if (state.sourceLabel == SAMPLE_LABEL) "Sample items" else "Top items", caption = sharesCaption(state))
     state.items.forEach { (item, p) ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -420,7 +423,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
         ) {
             ItemTile(item.id, megaTypes[item.id])
             Text(item.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
+            if (!state.rankOnly) Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
         }
         PixelDivider()
     }
@@ -514,9 +517,10 @@ private fun AbilityPickDialog(data: GameData, state: CounterUiState, build: Team
     val species = build.speciesId?.let(data.speciesById::get) ?: return
     PickerDialog("Ability", onDismiss) {
         Column(Modifier.selectableGroup().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            if (state.abilityShares.isNotEmpty()) Text(sharesCaption(state).replaceFirstChar(Char::uppercase), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             abilitiesByUse(abilityIds(species), state.abilityShares).forEach { id ->
                 val name = data.abilitiesById[id]?.name ?: id
-                PickLine(state.abilityShares[id]?.let { "$name · ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) }, Modifier.fillMaxWidth())
+                PickLine(state.abilityShares[id]?.takeIf { !state.rankOnly }?.let { "$name · ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) }, Modifier.fillMaxWidth())
             }
         }
     }

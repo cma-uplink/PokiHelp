@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -149,6 +150,36 @@ class CounterScreenTest {
         assertEquals(best.rows.size, best.rows.map { it.species.id }.distinct().size)
         val first = best.rows.first().species.id
         assertTrue(bestCounters(data, build, true, few, format, skip = setOf(first))!!.rows.none { it.species.id == first })
+    }
+
+    /** Beside a one-hit KO move its other moves are tested, on the set the row then opens. */
+    @Test fun aLuckyMoveDoesNotCostAPokemonItsPlace() {
+        val build = state(CounterChoice("garchomp", null)).build!!
+        val best = bestCounters(data, build, true, roster, format)!!.rows.first { "sheercold" in it.species.learnset || "fissure" in it.species.learnset || "guillotine" in it.species.learnset || "horndrill" in it.species.learnset }
+        val lucky = listOf("sheercold", "fissure", "guillotine", "horndrill").first { it in best.species.learnset }
+        val slot = prefillBuild(data, best.species.id, format)!!.first
+        val moves = listOf(best.dealt!!.move.id, lucky)
+        val mon = chompMon.copy(id = best.species.id, abilities = listOf(Share(slot.ability!!, 1.0)), items = slot.item?.let { listOf(Share(it, 1.0)) }.orEmpty(), moves = moves.map { Share(it, 1.0) })
+        val out = bestCounters(data, build, true, listOf(best.species), format.copy(pokemon = listOf(chompMon, mon)))!!
+        val row = out.rows.single()
+        assertEquals(moves[0], row.dealt!!.move.id)
+        assertTrue(moves[0] in out.slots[row.index].moves)
+    }
+
+    /** Live data has an order, no share; Smogon's shares name it. */
+    @Test fun sharesNameTheirSource() {
+        assertEquals("share of its sets · Smogon", sharesCaption(state(CounterChoice("garchomp", null))))
+        val live = buildCounterState(data, CounterChoice("garchomp", null), teams, true, roster, BestUsage(format.copy(rankOnly = true), label = null, updated = "2026-12-26"))
+        assertTrue(live.rankOnly); assertEquals("most used first", sharesCaption(live))
+    }
+
+    /** An open matchup is found again by its key, with the numbers of now. */
+    @Test fun anOpenMatchupIsFoundAgain() {
+        val s = state(CounterChoice("garchomp", "a", compare = true))
+        val p = teamPair(s, rowKey(s.rows.single()))!!
+        assertEquals("weavile", p.slot.speciesId); assertEquals(s.rowsB.single(), p.b)
+        assertNull(teamPair(state(CounterChoice("garchomp", "b")), rowKey(s.rows.single())))
+        assertNull(bestPair(null, "weavile"))
     }
 
     /** A one-hit KO move lands three times in ten: a win by it is no counter. */

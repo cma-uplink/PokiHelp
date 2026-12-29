@@ -131,7 +131,7 @@ val COUNTERS_HELP = HelpTopic(
         "The best hit is the one that gets the KO in the fewest turns. A move that charges first takes two turns each time, unless the weather or an ability like Mega Sol skips that. Focus Punch only counts when the other side can't hit.",
         "Each verdict counts only the weather and terrain these two set, never a teammate's. Priority moves, Speed abilities and the HP left after the first hit count, as on the team page.",
         "Compare 2 items runs every verdict again with a second item, side by side. Tap a Pokémon for the detail and the full calc.",
-        "Best counters are tested the same way, each with its most used set. Pokémon you marked Don't suggest stay out.",
+        "Best counters are tested the same way, each with its most used set. Pokémon you marked Don't suggest for every team stay out.",
         "Each Pokémon in a quick team uses its most used real set.",
         SPEED_NOTE,
     ),
@@ -178,6 +178,7 @@ data class CounterUiState(
     val doubles: Boolean,
     val roster: List<Species>,
     val quickCount: Int,
+    val rankOnly: Boolean = false,           // live data: items and abilities have an order, no share
     val ranked: List<RankedThreat> = emptyList(), // the format's most used Pokémon, for the threat picker
 )
 
@@ -209,12 +210,14 @@ fun bestCounters(data: GameData, build: TeamSlot, doubles: Boolean, roster: List
     val threat = threatOf(data, build) ?: return null
     val slots = roster.filter { it.id !in skip && it.baseSpecies !in skip }.mapNotNull { prefillBuild(data, it.id, format)?.first }
         .distinctBy { battleSpecies(data, it)?.id }
-    val wins = judged(data, slots, threat, doubles, countersAgainst(data, slots, threat, doubles, checkCancel), checkCancel)
-        // A win by a move that lands three times in ten is no counter (Fissure).
-        .filter { it.matchup == Matchup.WINS && (it.dealt?.move?.accuracy ?: 100) > LUCKY_ACCURACY }
+    fun test(sets: List<TeamSlot>) = judged(data, sets, threat, doubles, countersAgainst(data, sets, threat, doubles, checkCancel), checkCancel)
+    // A win by a move that lands three times in ten is no counter (Fissure): such a Pokémon is tested again with its other moves.
+    val (lucky, sure) = test(slots).partition { (it.dealt?.move?.accuracy ?: 100) <= LUCKY_ACCURACY }
+    val again = lucky.map { r -> slots[r.index].let { s -> s.copy(moves = s.moves.map { m -> m?.takeIf { (data.movesById[it]?.accuracy ?: 100) > LUCKY_ACCURACY } }) } }
+    val wins = (sure + test(again).map { it.copy(index = slots.size + it.index) }).filter { it.matchup == Matchup.WINS }
     // The team's own order ([countersAgainst]), on the hits the judge settled on.
     return BestCounters(
-        wins.sortedWith(compareBy({ it.dealt?.turns ?: Int.MAX_VALUE }, { -(it.taken?.turns ?: Int.MAX_VALUE) }, { it.taken?.damage?.maxPercent ?: 0.0 })).take(BEST_COUNTERS), slots,
+        wins.sortedWith(compareBy({ it.dealt?.turns ?: Int.MAX_VALUE }, { -(it.taken?.turns ?: Int.MAX_VALUE) }, { it.taken?.damage?.maxPercent ?: 0.0 })).take(BEST_COUNTERS), slots + again,
     )
 }
 
@@ -254,7 +257,7 @@ fun buildCounterState(
         sourceLabel = usage?.label?.takeIf { format != null }, sourceText = usage?.let(::bestSourceText), sourceUrl = usage?.url?.takeIf { format != null },
         items = items, abilityShares = mon?.abilities.orEmpty().associate { it.id to it.p },
         teams = all, team = team, rows = rows, rowsB = rowsB, compare = choice.compare, itemB = itemB,
-        doubles = doubles, roster = roster, quickCount = quick.size, ranked = rankedThreats(usage, roster),
+        doubles = doubles, roster = roster, quickCount = quick.size, rankOnly = usage?.live == true || format?.rankOnly == true, ranked = rankedThreats(usage, roster),
     )
 }
 
@@ -330,8 +333,8 @@ interface CounterActions {
     fun onQuickRestore(ids: List<String>) {}
 }
 
-/** Undo of the quick team's "Clear": its Pokémon come back first, any added since stay after them, six at most. */
-fun restoredQuick(now: List<String>, cleared: List<String>): List<String> = (cleared + now).distinct().take(TEAM_SIZE)
+/** Undo of the quick team's "Clear": any added since stay, first, and its Pokémon come back after them, six at most. */
+fun restoredQuick(now: List<String>, cleared: List<String>): List<String> = (now + cleared).distinct().take(TEAM_SIZE)
 
 /** shortcut: the quick team lives for the process (it survives leaving Counters, not process death); persist it if users ask. */
 private val quickTeam = MutableStateFlow(emptyList<String>())
@@ -470,7 +473,9 @@ fun CounterContent(
 ) {
     var over by rememberSaveable { mutableStateOf(if (pickerOpen) CounterOver.THREAT else null) }
     var itemOpen by rememberSaveable { mutableStateOf<Int?>(null) } // Compare 2 items: which of the two is being picked
-    var pair by remember { mutableStateOf<CounterPair?>(null) }
+    // The matchup sheet's Pokémon, by id so it survives a rotation: a row of the team, or one of the best counters.
+    var openRow by rememberSaveable { mutableStateOf<String?>(null) }
+    var openBest by rememberSaveable { mutableStateOf<String?>(null) }
     var allBest by rememberSaveable { mutableStateOf(false) }
     val t = state.threat
     val build = state.build
@@ -507,8 +512,8 @@ fun CounterContent(
                 val a = itemName(data, build?.item)
                 val b = itemName(data, state.itemB)
                 TwoItemHead(a, b) { over = CounterOver.TEAM }
-                state.rows.forEachIndexed { i, r -> TwoItemRow(r, state.rowsB.getOrNull(i), a, b, divider = i < state.rows.lastIndex) { pair = CounterPair(r, state.rowsB.getOrNull(i), team!!.slots[r.index]) } }
-            } else if (t != null) state.rows.forEachIndexed { i, r -> CounterRowView(r, displayName(t), divider = i < state.rows.lastIndex) { pair = CounterPair(r, null, team!!.slots[r.index]) } }
+                state.rows.forEachIndexed { i, r -> TwoItemRow(r, state.rowsB.getOrNull(i), a, b, divider = i < state.rows.lastIndex) { openRow = rowKey(r) } }
+            } else if (t != null) state.rows.forEachIndexed { i, r -> CounterRowView(r, displayName(t), divider = i < state.rows.lastIndex) { openRow = rowKey(r) } }
             if (team?.id == QUICK_TEAM_ID) {
                 if (t == null) Text(quickNames(data, team), Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -518,7 +523,7 @@ fun CounterContent(
             }
         }
         // Not while two items are compared: the list tests the first item only.
-        if (t != null && !state.compare) BestCountersPart(best, displayName(t), allBest, { allBest = true }) { r, slot -> pair = CounterPair(r, null, slot) }
+        if (t != null && !state.compare) BestCountersPart(best, displayName(t), allBest, { allBest = true }) { openBest = it }
         if (t != null && build != null && !state.edited && state.fromUsage && state.sourceLabel != null && state.sourceText != null) {
             Box(Modifier.padding(top = Spacing.sm)) { SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl) }
         }
@@ -531,8 +536,22 @@ fun CounterContent(
         null -> {}
     }
     itemOpen?.let { which -> if (build != null) ThreatItemSheet(data, state, build, second = which == 1, { id -> if (which == 1) actions.onItemB(id) else actions.onEdit { it.copy(item = id) }; itemOpen = null }) { itemOpen = null } }
-    pair?.let { p -> if (build != null) CounterDetailSheet(data, state, p, build, onOpenCalc) { pair = null } }
+    val pair = openRow?.let { teamPair(state, it) } ?: openBest?.let { bestPair(best, it) }
+    if (pair != null && build != null) CounterDetailSheet(data, state, pair, build, onOpenCalc) { openRow = null; openBest = null }
 }
+
+/** A team row's name across a rotation: its slot and Pokémon. */
+internal fun rowKey(r: CounterRow): String = "${r.index}:${r.species.id}"
+
+/** The team's row with [key] ([rowKey]) as it stands now, with its row for item B while two items are compared. */
+internal fun teamPair(state: CounterUiState, key: String): CounterPair? {
+    val i = state.rows.indexOfFirst { rowKey(it) == key }
+    val row = state.rows.getOrNull(i) ?: return null
+    return state.team?.slots?.getOrNull(row.index)?.let { CounterPair(row, state.rowsB.getOrNull(i), it) }
+}
+
+internal fun bestPair(best: BestCounters?, speciesId: String): CounterPair? =
+    best?.rows?.firstOrNull { it.species.id == speciesId }?.let { CounterPair(it, null, best.slots[it.index]) }
 
 /** What the threat's set line leads with: "Your build" once edited, else where the set came from, else the default build. Never "Most used set" for live data. */
 internal fun closedSetLabel(edited: Boolean, fromUsage: Boolean, setNote: String?): String =
