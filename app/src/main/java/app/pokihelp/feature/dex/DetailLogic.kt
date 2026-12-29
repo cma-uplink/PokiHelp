@@ -50,7 +50,6 @@ enum class DetailTab(val label: String) {
 
 enum class AbilitySlot(val label: String) { FIRST("Ability 1"), SECOND("Ability 2"), HIDDEN("Hidden") }
 
-
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill); [withSp] is it with the SP but a neutral nature. */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int, val withSp: Int = zeroSp)
 data class AbilityRow(val id: String, val name: String, val desc: String)
@@ -68,11 +67,12 @@ data class ShareLine(val id: String, val label: String, val p: Double, val sprit
 
 /**
  * Top-8 tournament teams that used this Pokémon: [teams] of [ofTeams], in [events] of the [latest] tournaments; [best] "1st · Cup"
- * lines. The lists are shares of those teams, most used first.
+ * lines. The lists are shares of those teams, most used first. [label], [source] and [url] credit the tournament file.
  */
 data class TourPresence(
     val teams: Int, val ofTeams: Int, val events: Int, val best: List<String>, val latest: Int = 0,
     val items: List<ShareLine> = emptyList(), val abilities: List<ShareLine> = emptyList(), val moves: List<ShareLine> = emptyList(), val teammates: List<ShareLine> = emptyList(),
+    val label: String = "", val source: String = "", val url: String? = null,
 )
 
 /** One Pokémon's ladder numbers in one format. [trend] per [months], oldest first (null: absent that month). */
@@ -90,6 +90,7 @@ data class UsageEntry(
 data class UsageView(
     val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
     val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
+    val upcoming: Boolean = false, // not in Champions yet
     val notInLiveList: Boolean = false, // live ranks are shown and do not list this Pokémon: say so under the live credit, not Smogon's file
 )
 
@@ -247,10 +248,10 @@ fun formGroup(data: GameData, species: Species): List<Species> {
     return listOfNotNull(root) + data.species.filter { it.isMega && it.baseSpecies == baseId }
 }
 
-/** "Base", "Mega", "Mega X", "Curly Mega"... */
 /** Whether a team can be built around [species]: Champions legal and not a battle-only forme (a Mega form is fine). */
 fun canBuildAround(species: Species): Boolean = species.status == "legal" && !species.isBattleOnly
 
+/** "Base", "Mega", "Mega X", "Curly Mega"... */
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
 
 /** "#445", "#3": no leading zeros (B7). */
@@ -357,6 +358,7 @@ fun tourPresence(file: TournamentFile?, species: Species, data: GameData): TourP
         teammates = shares({ team -> team.slots.filterNot(::mine).mapNotNull { it.speciesId } }) { id, p ->
             data.speciesById[id]?.let { ShareLine(id, displayName(it), p, it.spriteId, it.types.first()) }
         },
+        label = file.label, source = file.source, url = file.sourceUrl,
     )
 }
 
@@ -404,7 +406,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     return UsageView(
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
-        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null,
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null, upcoming = species.isUpcoming,
     )
 }
 
@@ -415,7 +417,7 @@ private fun liveView(meta: DetailMeta, species: Species, data: GameData, shown: 
         formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
         source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
         updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
-        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList,
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species, data) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList, upcoming = species.isUpcoming,
     )
 }
 

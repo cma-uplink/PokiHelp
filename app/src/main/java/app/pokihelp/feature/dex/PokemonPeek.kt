@@ -267,7 +267,7 @@ private fun PeekSpeeds(card: PeekCard) = FlowRow(
 ) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Text("Speed at level 50", Modifier.weight(1f), style = t.caption, color = soft, maxLines = 1, softWrap = false)
+    Text("Speed at level 50, ${card.maxSp} SP", Modifier.weight(1f), style = t.caption, color = soft, maxLines = 2)
     Text("Neutral", style = t.caption, color = soft, maxLines = 1)
     Text("${card.neutralSpeed}", style = t.numberMid, maxLines = 1, softWrap = false)
     Text("Max", Modifier.padding(start = 8.dp), style = t.caption, color = soft, maxLines = 1)

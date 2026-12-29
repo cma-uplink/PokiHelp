@@ -74,25 +74,39 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false,
         return
     }
     val e = usage.entry
-    if (e == null) {
-        EmptyState(BittoPose.NoResults, "No usage data yet", "Too few teams use it")
+    val tour = usage.tour
+    if (e == null && (tour == null || tour.teams == 0)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = detailPad())) { NoLadderUse(usage); UsageFooter(usage, null) }
         return
     }
     var source by rememberSaveable { mutableIntStateOf(0) }
-    val tour = usage.tour
     val cup = source == 1
     Column(Modifier.fillMaxWidth().padding(start = detailPad(), end = detailPad(), top = 12.dp)) {
         when {
             cup && tour != null -> HeadLines("On ${tour.teams} of ${tour.ofTeams} top teams") { HeadCaption(lastTournaments(tour.latest)) }
+            e == null -> {} // the reason stands in the lists' place
             // Only places moved here: a change in share points would be a percentage after all.
             usage.rankOnly -> HeadLines("Rank ${e.rank} on the ladder") { HeadCaption("Percentages are not available"); RankMoved(e.mover?.takeIf { it.places }) }
             else -> HeadLines("Used on ${percentText(e.usage)} of ${usage.formatName} teams") { HeadCaption("Rank ${e.rank} on the ladder"); RankMoved(e.mover) }
         }
         SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth().padding(top = 12.dp))
-        if (cup) TournamentUse(tour, name) else LadderUse(e, usage, speciesId)
-        UsageFooter(usage, cup && tour != null)
+        if (cup) TournamentUse(tour, name) else if (e == null) NoLadderUse(usage) else LadderUse(e, usage, speciesId)
+        if (!cup) UsageFooter(usage, null) else if (tour != null) UsageFooter(usage, tour)
     }
 }
+
+@Composable
+private fun NoLadderUse(usage: UsageView) =
+    EmptyState(BittoPose.NoResults, "No usage data yet", noUsageReason(usage))
+
+/** Why a Pokémon has no ladder numbers: not in the game yet, not in the live top list (Megas never are), or on too few teams for the usage file. */
+internal fun noUsageReason(usage: UsageView): String = when {
+    usage.upcoming -> "It isn't in Champions yet"
+    usage.notInLiveList -> NOT_IN_LIVE_LIST
+    else -> "Too few teams use it"
+}
+
+internal const val NOT_IN_LIVE_LIST = "Not in the live top list."
 
 @Composable
 private fun HeadLines(title: String, under: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
@@ -236,10 +250,14 @@ private fun TrendEnds(first: String, from: String, to: String, last: String) = R
     Text(last, style = t, fontWeight = FontWeight.SemiBold, maxLines = 1)
 }
 
-/** Where the numbers come from. What they mean opens from the line itself, or from a "?" beside it where the line has no details (live, Sample). */
+/** Where the numbers shown come from: the ladder's source, or with [cup] the tournament file's. What they mean opens from the line itself, or from a "?" beside it where the line has no details (live, Sample). */
 @Composable
-private fun UsageFooter(usage: UsageView, cup: Boolean) {
-    val notes = usageNotes(usage) + listOfNotNull(TOUR_NOTE.takeIf { cup })
+private fun UsageFooter(usage: UsageView, cup: TourPresence?) {
+    if (cup != null) {
+        SourceLine(cup.label, cup.source, cup.url, Modifier.padding(top = Spacing.lg), details = listOf(TOUR_NOTE))
+        return
+    }
+    val notes = usageNotes(usage)
     val inLine = notesInSourceLine(usage)
     Row(Modifier.padding(top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
         SourceLine(usage.label, usage.source, usage.url, Modifier.weight(1f), details = if (inLine) notes else emptyList())
@@ -247,5 +265,5 @@ private fun UsageFooter(usage: UsageView, cup: Boolean) {
     }
 }
 
-/** Where the Tournament view's numbers come from: with the tab's other notes, in the footer's details or behind its "?". */
+/** Where the Tournament view's numbers come from: in the footer's details. */
 internal const val TOUR_NOTE = "From Limitless tournament results. The Meta tab's Teams list has every team."

@@ -240,7 +240,7 @@ private fun WideHero(state: DetailUiState, actions: DetailActions, taps: HeroTap
                 LegalLine(state.species.isUpcoming, null, LocalContentColor.current)
             }
         }
-        if (state.group.size > 1) FormControl(state, actions, Modifier.width(if (state.group.size == 2) 176.dp else 232.dp))
+        if (state.group.size > 1) FormControl(state, actions, Modifier.width(176.dp), labelShown = false) // so the types and "Champions legal" keep one line
         ShinyToggle(state, actions)
     }
     ActionRow(state, actions, taps, canAdd, tall = false)
@@ -413,10 +413,10 @@ private fun ShinyToggle(state: DetailUiState, actions: DetailActions) {
 
 /** Which form the page shows: Base and Mega side by side, or with three forms and more a select row that opens the list of them. */
 @Composable
-private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) {
+private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier, labelShown: Boolean = true) {
     if (state.group.size == 2) return SegmentedControl(state.group.map { formLabel(it) }, state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier)
     var open by rememberSaveable { mutableStateOf(false) }
-    SelectRow("Form", displayName(state.species), { open = true }, modifier)
+    SelectRow("Form", displayName(state.species), { open = true }, modifier, labelShown = labelShown)
     if (open) FormDialog(state.group, state.species.id, { actions.onForm(it); open = false }) { open = false }
 }
 

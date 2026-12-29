@@ -66,7 +66,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -408,11 +407,6 @@ internal fun tabFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = wh
 @Composable
 internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modifier) -> Unit) =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) { buttons(Modifier.weight(1f)) }
-
-/** A move in the search page's sheet, which has no title of its own. */
-@Composable
-internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit, shiny: Set<String> = emptySet()) =
-    MoveSheetContent(m, learners.map { ShareRow(it, null) }, onOpen, notes = listOfNotNull(spreadNote(m)), shinyIds = shiny, showName = true)
 
 /** Route MOVE: what a move does and who learns it. A learner opens on its Moves tab. */
 @Composable

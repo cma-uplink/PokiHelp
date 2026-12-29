@@ -113,12 +113,12 @@ fun RankedPokemonRow(
 /**
  * One named thing with one line about it: an ability, an item. 48dp, or the sprite row's 56 with a picture ([leading]); [trailing] stands at
  * the end, and [arrow] after it says the row opens a page. [quiet]: the name in soft ink, for something that can't be used yet. With [onClick] the
- * whole row is one button. [tag] is a small tag after the name ("Mega").
+ * whole row is one button. [tag] is a small tag after the name ("Mega"). [captionLines]: how many lines the caption may take.
  */
 @Composable
 fun NameCaptionRow(
     name: String, caption: String?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null, quiet: Boolean = false,
-    arrow: Boolean = false, divider: Boolean = true, tag: String? = null, trailing: (@Composable () -> Unit)? = null,
+    arrow: Boolean = false, divider: Boolean = true, tag: String? = null, captionLines: Int = 1, trailing: (@Composable () -> Unit)? = null,
 ) = Column(modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
@@ -136,7 +136,7 @@ fun NameCaptionRow(
                 )
                 if (tag != null) MiniTag(tag)
             }
-            if (!caption.isNullOrEmpty()) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!caption.isNullOrEmpty()) Text(caption, style = t.caption, color = soft, maxLines = captionLines, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
         if (arrow) PixelGlyph(Glyphs.chevronRight, tint = soft)

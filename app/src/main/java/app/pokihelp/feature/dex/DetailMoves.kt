@@ -102,7 +102,7 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
             Column(Modifier.padding(horizontal = detailPad())) {
                 // B13: a move its usage sets carry most gets a "Common" tag under its name, inside the row (owner rule: no extra line).
                 MoveRow(
-                    m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.heightIn(min = 51.dp), onClick = { onOpen(m.id) }, typeSize = 32.dp,
+                    m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.heightIn(min = 51.dp), onClick = { onOpen(m.id) }, typeSize = DEX_TYPE_ICON,
                     under = if (m.id in state.commonMoves) ({ MiniTag("Common", Modifier.semantics { contentDescription = "Common in its sets" }, dense = true) }) else null,
                 )
                 PixelDivider()
@@ -232,7 +232,7 @@ internal fun AbilityRows(rows: List<AbilityRow>, megaNotes: List<MegaNote>, onOp
 }
 
 @Composable
-private fun AbilityLine(id: String, name: String, desc: String, tag: String?, onOpen: (String) -> Unit) = NameCaptionRow(name, desc, { onOpen(id) }, arrow = true, tag = tag)
+private fun AbilityLine(id: String, name: String, desc: String, tag: String?, onOpen: (String) -> Unit) = NameCaptionRow(name, desc, { onOpen(id) }, arrow = true, tag = tag, captionLines = 2)
 
 @Composable
 internal fun InfoCallout(text: String) {

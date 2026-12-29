@@ -49,11 +49,7 @@ fun MoveKind.matches(m: Move): Boolean = when (this) {
 
 private val SPREAD_KINDS = setOf(MoveKind.SPREAD, MoveKind.REDIRECTION, MoveKind.HITS_BOTH_FOES, MoveKind.HITS_EVERYONE)
 
-/**
- * The chips of the Kind sheet with their counts over [moves] (already narrowed by Type and Category).
- * A kind with no move is left out, unless it is [selected]: it stays so it can be unselected. Spread and redirection only matter in Doubles.
- */
-/** Every kind with its count over [moves], the ones without a move too: a filter sheet shows all its options. Singles has no spread kinds. */
+/** Every kind with its count over [moves], the ones without a move too: a filter sheet shows all its options. Singles has no spread kinds, but one that is [selected] stays so it can be unselected. */
 fun kindOptions(moves: List<Move>, selected: Set<MoveKind>, doubles: Boolean): List<Pair<MoveKind, Int>> =
     MoveKind.entries.filter { doubles || it !in SPREAD_KINDS || it in selected }.map { it to moves.count(it::matches) }
 
