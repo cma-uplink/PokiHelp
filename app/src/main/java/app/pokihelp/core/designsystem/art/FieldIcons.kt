@@ -336,13 +336,18 @@ internal fun sideInBox(box: Float, density: Float): Float {
 
 /**
  * A 32-grid HD glyph ([FieldIcons], [ItemIcons]) at the nearest whole-number scale for [size], as [StatusIcon] draws status
- * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it.
- * [inBox]: never bigger than [size], for a row whose gaps count ([sideInBox]).
+ * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it. [snug]: exactly
+ * [size], so it never stands over the number or the word beside it. [inBox]: never bigger than [size], but still at a whole-number
+ * scale where one fits ([sideInBox]).
  */
 @Composable
-fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null, inBox: Boolean = false) {
+fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null, snug: Boolean = false, inBox: Boolean = false) {
     val density = LocalDensity.current
-    val side = if (inBox) sideInBox(size.value, density.density).dp else with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
+    val side = when {
+        snug -> size
+        inBox -> sideInBox(size.value, density.density).dp
+        else -> with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
+    }
     Box(
         modifier.size(size).then(
             if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image } else Modifier,

@@ -69,7 +69,4 @@ object ScreenFixtures {
             parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), doubles = true,
         )
     }
-
-    /** Content width of a 360 dp phone: the screen less 16 dp padding each side. */
-    const val CONTENT_DP = 360f - 2 * 16f
 }

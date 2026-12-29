@@ -55,8 +55,10 @@ fun PixelFilterChip(
     role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
     maxLines: Int = Int.MAX_VALUE, // 1 in a row that must stay one line
     spoken: String? = null, // what TalkBack says in place of the label
+    listOpen: Boolean = false, // with [opensList]: the list stands open under the chip, so the arrow points up
+    pad: Dp = CHIP_PAD, // its side padding; the calc's Field rows take 8dp beside their 24dp glyphs
+    tile: Dp = LocalDenseTokens.current.chipTile, // its drawn height
     onRemove: (() -> Unit)? = null, // a removable chip: a tap anywhere on it takes it away, and a small cross says so
-    pad: Dp = CHIP_PAD, // its side padding: less in a grid of equal chips, and 8dp beside the 24dp glyphs of the calc's Field rows
     gap: Dp = 6.dp, // between the label and what stands beside it
 ) {
     val c = MaterialTheme.colorScheme
@@ -65,7 +67,7 @@ fun PixelFilterChip(
         modifier.semantics { if (onRemove == null) this.selected = selected; if (spoken != null) contentDescription = spoken }, shape = PixelShapes.c4,
         color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (selected) pick.content else c.onSurface, border = if (selected && enabled) pick.fill else c.outline,
-        shadow = 2.dp, onClick = onRemove ?: onClick, enabled = enabled, pressed = pressed, role = if (onRemove != null) Role.Button else role, tileHeight = LocalDenseTokens.current.chipTile,
+        shadow = 2.dp, onClick = onRemove ?: onClick, enabled = enabled, pressed = pressed, role = if (onRemove != null) Role.Button else role, tileHeight = tile,
         toggleState = if (role == Role.Checkbox && onRemove == null) androidx.compose.ui.state.ToggleableState(selected) else null, feedback = Feedback.Select,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
@@ -75,7 +77,7 @@ fun PixelFilterChip(
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.
             if (spoken == null) PixelText(label, style = style, maxLines = maxLines) else Text(label, style = style, maxLines = maxLines)
-            if (opensList) PixelGlyph(Glyphs.chevronDown)
+            if (opensList) PixelGlyph(if (listOpen) Glyphs.chevronUp else Glyphs.chevronDown)
             if (onRemove != null) PixelGlyph(Glyphs.clear, Modifier.padding(start = 2.dp))
         }
     }

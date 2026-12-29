@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,27 +57,29 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * The one text field (A9-08, Z10a): [label] as a caption above a 48dp box without a step; [placeholder] shows while it is empty.
  * [error] turns the edge to the problem colour and says what to do under the box; set it after the field is left or Save is
- * pressed, never while typing. More than one line ([singleLine] false) makes the box 96dp or taller.
+ * pressed, never while typing. More than one line ([singleLine] false) makes the box [minHeight] or taller. [code]: a team as text, in even
+ * letters, in a box that stays [minHeight] high and scrolls; its label is only spoken.
  */
 @Composable
 fun PixelTextField(
     value: String, onValueChange: (String) -> Unit, label: String, placeholder: String = "", modifier: Modifier = Modifier, error: String? = null,
     singleLine: Boolean = true, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+    minHeight: Dp = 96.dp, code: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Column(modifier.fillMaxWidth()) {
         // The field itself speaks its label.
-        Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
+        if (!code) Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = t.caption, color = c.onSurfaceVariant)
         BasicTextField(
             value, onValueChange,
-            Modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp)
+            Modifier.fillMaxWidth().then(if (code) Modifier.height(minHeight) else Modifier.heightIn(min = if (singleLine) Dense.searchHeight else minHeight))
                 .semantics { contentDescription = label; if (error != null) error(error) }
                 .pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, if (error != null) c.error else c.outline),
-            textStyle = t.body.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+            textStyle = (if (code) t.caption.copy(fontFamily = FontFamily.Monospace) else t.body).copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
             decorationBox = { inner ->
-                Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                Box(Modifier.padding(horizontal = 12.dp, vertical = if (singleLine) 0.dp else 12.dp), contentAlignment = if (singleLine || minHeight <= Dense.searchHeight) Alignment.CenterStart else Alignment.TopStart) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = t.body, color = c.onSurfaceVariant)
                     inner()
                 }

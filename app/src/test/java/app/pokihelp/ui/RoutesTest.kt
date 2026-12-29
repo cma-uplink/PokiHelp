@@ -30,6 +30,7 @@ class RoutesTest {
     @Test fun proToolRoutes() {
         assertEquals("pro", Routes.PRO)
         assertEquals("tournament/sample-cup", Routes.tournament("sample-cup"))
+        assertEquals("tournament/sample-cup?team=2", Routes.tournament("sample-cup", 2)) // opens on the third team
         assertEquals("optimizer", Routes.optimizer())
         assertEquals("optimizer?team=t1&slot=2", Routes.optimizer("t1", 2))
         assertEquals("masscalc?slot=0", Routes.massCalc(slot = 0))

@@ -103,8 +103,8 @@ fun liveMoverSections(movers: LiveMovers, data: GameData): MoverSections {
     return MoverSections(of(Mover.RISING), of(Mover.FALLING), of(Mover.NEW))
 }
 
-/** "Compared with the ladder on 15 Dec 2026." for live movers; [since] is the snapshot's day. */
-fun liveCompareText(since: String): String = "Compared with the ladder on ${dateText(since)}."
+/** "Compared with the ladder on 15 Dec 2026" for live movers; [since] is the snapshot's day. */
+fun liveCompareText(since: String): String = "Compared with the ladder on ${dateText(since)}"
 
 /** "Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet." when the usage regulation is not the app's. */
 fun regulationNote(format: UsageFormat, appRegulation: String): String? = usageRegulationNote(format.regulation, appRegulation)
@@ -129,9 +129,6 @@ fun compareMonth(format: UsageFormat): String? = format.months.dropLast(1).lastO
 
 /** The header's short source: "Smogon · M-C · Nov 2026"; the rating and the battles are in the details. */
 fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regulation.removePrefix("Reg ")} · ${monthText(f.month)}"
-
-/** [shortSourceText], then without the regulation for a narrow line (the details still say it). */
-fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shortSourceText(label, f), "$label · ${monthText(f.month)}")
 
 /** Live ladder data's header, always in full (their API rules ask for this credit, so it has no short form); [updated] "2026-12-22". */
 fun liveHeaderText(updated: String): String = sourceLabel(live = true, updated = dateText(updated))
@@ -158,22 +155,12 @@ fun recordSpoken(t: TourTeam): String = listOfNotNull(
     if (t.ties > 0) "${t.ties} ${if (t.ties == 1) "tie" else "ties"}" else null,
 ).joinToString(", ")
 
-/** "13 Dec 2026 · 101 players · Best of 3". */
-fun tournamentLine(t: Tournament): String = "${dateText(t.date)} · ${t.players} players · Best of ${t.bestOf}"
-
 /** A tournament team the app can show and copy whole: at least one Pokémon and PT0's [usableMetaTeam] (spec 10). */
 fun usableTourTeam(team: TourTeam, data: GameData): Boolean =
     team.slots.any { it.speciesId != null } && usableMetaTeam(MetaTeam("", team.slots), data)
 
 /** The teams of [t] that [usableTourTeam] accepts, by placing; the card says how many were left out. */
 fun shownTeams(t: Tournament, data: GameData): List<TourTeam> = t.teams.filter { usableTourTeam(it, data) }.sortedBy { it.placing }
-
-/** One row of team cards on the tournament page, with its list key; each team keeps its place in the shown list. */
-class TeamRow(val key: String, val teams: List<IndexedValue<TourTeam>>)
-
-/** Keyed by position, not placing: placings can tie (two teams out in the same round), and a repeated key crashes the list. */
-fun teamRows(teams: List<TourTeam>, perRow: Int): List<TeamRow> =
-    teams.withIndex().chunked(perRow).map { row -> TeamRow("t-${row.first().index}", row) }
 
 /** "1 team isn't shown: it uses Pokémon, items or moves this app's data doesn't have yet." */
 fun hiddenTeamsNote(hidden: Int): String? = when (hidden) {

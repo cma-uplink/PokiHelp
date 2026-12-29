@@ -59,11 +59,11 @@ internal class HeldSteps(private val step: () -> Unit) {
 }
 
 /**
- * A − or + in a 48dp target: raised and 40dp ([width] wide), or the bare glyph beside a slider ([raised] false). At the limit it is disabled; held
+ * A − or + in a 48dp target: raised and 40dp ([width] wide), or the bare glyph beside a slider ([raised] false). [room] is what it takes in its row. At the limit it is disabled; held
  * down it repeats, one Step haptic each time.
  */
 @Composable
-fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, raised: Boolean = true, width: Dp = 40.dp) {
+fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, raised: Boolean = true, width: Dp = 40.dp, room: Dp = 48.dp) {
     val on by rememberUpdatedState(enabled)
     val step by rememberUpdatedState(onStep)
     val fire by rememberUpdatedState(rememberFeedback())
@@ -74,7 +74,7 @@ fun StepButton(plus: Boolean, spoken: String, onStep: () -> Unit, modifier: Modi
     val c = MaterialTheme.colorScheme
     val glyph = if (plus) Glyphs.plus else Glyphs.minus
     Box(
-        modifier.size(48.dp).clickable(press, indication = null, enabled = enabled, role = Role.Button) { steps.click() }
+        modifier.size(room, 48.dp).clickable(press, indication = null, enabled = enabled, role = Role.Button) { steps.click() }
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {

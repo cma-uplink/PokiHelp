@@ -91,7 +91,7 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
 /** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
-internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.CALC || route == Routes.MASS_CALC
+internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER
 
 /** How wide the shell draws [route]: the whole width where a page or a pane may stand beside it, else one column of a page's usual width. */
 internal fun shellWidth(route: String?, widthClass: WidthClass, windowHeight: Dp): Modifier =

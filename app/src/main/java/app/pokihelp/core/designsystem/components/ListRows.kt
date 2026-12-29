@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -85,16 +87,13 @@ fun RankedPokemonRow(
             .clearAndSetSemantics { contentDescription = spoken }.padding(top = 7.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.widthIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.widthIn(min = if (isLargeText()) 28.dp else 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("$rank", style = t.label, maxLines = 1, softWrap = false)
             rankMove?.invoke()
         }
         SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                types.forEach { TypeIcon(it) }
-            }
+            NameAndTypes(name, types)
             if (caption != null) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         middle?.invoke()
@@ -131,13 +130,64 @@ fun NameCaptionRow(
     if (divider) PixelDivider()
 }
 
-/** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */
+/**
+ * A name with its types after it, never cut on a phone: one that is too long takes a second line beside the types, and where two lines
+ * there are too narrow for its words, the types go under it.
+ */
 @Composable
-fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier) {
+private fun NameAndTypes(name: String, types: List<String>) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.pokiType.cardTitle
+    // Words are kept whole: a line that breaks inside "Rotom-Wash" is no line.
+    fun lines(room: Int): Int {
+        fun width(s: String) = measurer.measure(s, style, softWrap = false, maxLines = 1).size.width
+        var line = ""
+        var n = 1
+        for (word in name.split(' ')) {
+            if (width(word) > room) return Int.MAX_VALUE
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (width(longer) <= room) line = longer else { n++; line = word }
+        }
+        return n
+    }
+    Layout({
+        Text(name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeIcon(it) } }
+    }) { (text, icons), k ->
+        val marks = icons.measure(Constraints())
+        val gap = if (types.isEmpty()) 0 else 6.dp.roundToPx()
+        val room = (k.maxWidth - marks.width - gap).coerceAtLeast(0)
+        val under = types.isNotEmpty() && text.maxIntrinsicWidth(Constraints.Infinity) > room && lines(room) > 2
+        val word = text.measure(Constraints(maxWidth = if (under) k.maxWidth else room))
+        if (under) {
+            val y = word.height + 2.dp.roundToPx()
+            layout(maxOf(word.width, marks.width), y + marks.height) { word.placeRelative(0, 0); marks.placeRelative(0, y) }
+        } else {
+            val h = maxOf(word.height, marks.height)
+            layout(word.width + gap + marks.width, h) { word.placeRelative(0, (h - word.height) / 2); marks.placeRelative(word.width + gap, (h - marks.height) / 2) }
+        }
+    }
+}
+
+/** One of several possibilities and how much of the whole it is: its name, a 96dp bar and the percent, 32dp. */
+@Composable
+fun ShareRow(name: String, share: Float, percent: String, modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+    val value = MaterialTheme.pokiColors.value
+    val track = MaterialTheme.pokiColors.track
+    Canvas(Modifier.size(96.dp, BarHeight)) { drawValueBar(share, value, track) }
+    Text(percent, Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+}
+
+/** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". [dense]: smaller, in a row of 40dp. */
+@Composable
+fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier, dense: Boolean = false) {
     val colour = MaterialTheme.scales.ko.getValue(band).band
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (dense) 4.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(colour))
-        Text(word, style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false)
+        Text(word, style = MaterialTheme.pokiType.let { if (dense) it.caption.copy(fontWeight = FontWeight.SemiBold) else it.label }, maxLines = 1, softWrap = false)
     }
 }
 

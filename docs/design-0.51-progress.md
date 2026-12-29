@@ -33,9 +33,11 @@ Everywhere else the app's own rules and limits stay (list below).
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
 | 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
-| 2 | Batch 1, Home | built, review findings being fixed (branch design-b1) |
+| 2 | Batch 1, Home | done 2026-12-29: reviewed, fixed, merged; tested together with Settings |
 | 3 | Batch 2, Dex | done 2026-12-28: reviewed, fixed, merged; 4,747 logic tests (0 failed, 1 skipped) and 560 picture tests (0 failed) on the merge |
-| 4 to 13 | Batches 3 to 12 | in work in their own branches design-b3, b4, b5, b9, b11, b12; 6, 7, 8 and 10 not started |
+| 4 | Batch 12, Settings | done 2026-12-29: 4,774 logic tests (one time-budget test failed on the busy machine, passed when repeated) and 560 picture tests (0 failed) on the merge |
+| 5 | Batch 9, Meta | done 2026-12-29: 4,785 logic tests on the merge (1 failed: two tests set the main dispatcher at the same time; repeated on its own) and 566 picture tests (3 failed, one row too low, fixed, repeated: 999 tests, 0 failed) |
+| 6 to 13 | Batches 3 to 8, 10, 11 | in work in their own branches: b3, b4, b5, b10, b11 fixing review findings; b6, b7 (two builders), b8 being built |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts before phase 1
@@ -554,31 +556,61 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| M1 | M1-usage | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | needs logic | Live "Battle data" has ranks only: no percent, no point change. Rank moves compare 7 days, not last month. Build as M1c. | no |
-| M1 | M1-usage-font-1.3 | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | needs logic | As M1. | no |
-| M1 | M1-usage-tablet | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1; opening a Pokémon beside the list exists. | no |
-| M1a | M1a-usage-search | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | change | Search is an always open field today; design opens it from an icon. App also keeps typo matches. | no |
-| M1b | M1b-usage-smogon | feature/meta/MetaScreen.kt | restyle | Same line and Retry exist; this is the only list with percentages. Result note after Retry not drawn. | no |
-| M1c | M1c-usage-ranks-only | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | change | This is the normal live state in the app, not an exception; reason is in the "?" sheet. | no |
-| M1d | M1d-usage-offline | feature/meta/MetaScreen.kt, feature/meta/UsageRows.kt | new | Saved list shows without any offline line today; saved date and connection state exist. | no |
-| M1d2 | M1d2-usage-offline-empty | feature/meta/MetaScreen.kt | change | Exists with mascot and longer text; tabs row stays, header row hidden. | no |
-| M1e | M1e-usage-loading | feature/meta/MetaScreen.kt | change | Skeleton of 6 rows exists for the whole page; design keeps the header usable, 10 rows. | no |
-| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Same bands. D fold after three rows new; gold "Share tiers" becomes an icon; live moves compare 7 days. | no |
-| M2a | M2a-tiers-names | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Names switch exists; app five per row on one shrinking line, design three with two lines. | no |
-| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | Live movers have places, not percent or points (7 days); percent only from Smogon. App's New section and trend lines not drawn. | no |
-| M3a | M3a-movers-too-early | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | change | App shows Smogon's monthly movers instead, or "No monthly numbers"; live movers need 7 days, not two updates. | no |
-| M3b | M3b-movers-none | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | restyle | Same sentence exists; app's limit is 0.5 points (Smogon) or 2 places (live), not one point. | no |
-| M4 | M4-teams | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | Same grouping without player names; row tap opens the menu today, design opens M5 on that team (route needs a team). | no |
-| M4a | M4a-teams-filters | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | Has and Excludes exist as chips; sprite rows, count line and Clear in the header new. | no |
-| M4b | M4b-teams-none | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | restyle | State and "Clear filters" exist; second line new. | no |
-| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | Same three actions; copy goes to folder "Tournament teams", message with Open exists. | no |
-| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | Cards with show or hide sets become one open team; app shows a guessed nature and Stat Points note, design neither. | no |
-| M5a | M5a-tournament-text | feature/meta/TournamentScreen.kt | restyle | Sheet exists; button wording "Copy text". | no |
-| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | App lists top 12 plus risers, sorts by rise first, row opens fixes; "New on list" badge not drawn. Live change is places. | no |
-| M6a | M6a-watchlist-none | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Exists with mascot; design one line, "Also watch" stays. | no |
-| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | Gain, cost and "Add a move" fixes missing, Undo missing; app groups fixes by attack type. "Find counters" not drawn. | no |
-| M6c | M6c-watchlist-no-team | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | restyle | Exists with mascot; app also has an empty-team state, not drawn. | no |
-| M7 | M7-about-data | feature/meta/MetaSourceHeader.kt | change | Sheet, source link and check exist; Usage and Change wording is wrong for live ranks (no shares, 7 days). | no |
+| M1 | M1-usage | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | Live rows show the rank and the places moved, no percent or points: the live data has none. | yes |
+| M1 | M1-usage-font-1.3 | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | needs logic | As M1. The format pill is shorter and the tabs are taller (app shell). | yes |
+| M1 | M1-usage-tablet | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt, ui/Panes.kt | needs logic | As M1. List pane 420 dp instead of 480, open row marked by an ink bar and a notch, top bar over both panes (shared shell). The page beside opens with its short header (batch 3). | yes |
+| M1a | M1a-usage-search | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | As M1: no percent on live rows. | yes |
+| M1b | M1b-usage-smogon | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | restyle | At 320 dp a long name takes a second line, or its types go under it. | yes |
+| M1c | M1c-usage-ranks-only | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | change | "Percentages are not available" shows only while there is no 7-day history; after that the arrows show. | yes |
+| M1d | M1d-usage-offline | feature/meta/UsageTab.kt, feature/meta/UsageRows.kt | new | As M1: no percent on live rows. | yes |
+| M1d2 | M1d2-usage-offline-empty | feature/meta/MetaScreen.kt | change | Mascot a little smaller (shared empty state). | yes |
+| M1e | M1e-usage-loading | feature/meta/MetaScreen.kt | change | | yes |
+| M2 | M2-tiers | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | Arrows compare 7 days for live ranks. Sprites stand 8 dp apart, 7 on the board, so each is a 48 dp touch target. | yes |
+| M2a | M2a-tiers-names | feature/meta/TierViews.kt, feature/meta/TierLogic.kt | change | | yes |
+| M3 | M3-movers | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | needs logic | New and Trend lines stay, folded, above the source line. The source line names the real source (Smogon); live ranks say "Compared with the ladder on <date>" and show places. | yes |
+| M3a | M3a-movers-too-early | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | change | Shows only when live ranks have no 7-day history and there are no two monthly files. | yes |
+| M3b | M3b-movers-none | feature/meta/MetaScreen.kt, feature/meta/MoverRows.kt | restyle | The source line names the real source (Smogon). | yes |
+| M4 | M4-teams | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
+| M4a | M4a-teams-filters | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | change | | yes |
+| M4b | M4b-teams-none | feature/meta/TourLibraryUi.kt, feature/meta/TourLibrary.kt | restyle | Mascot a little smaller (shared empty state). | yes |
+| M4c | M4c-teams-row-menu | feature/meta/MetaScreen.kt | restyle | | yes |
+| M5 | M5-tournament | feature/meta/TournamentScreen.kt | change | The top bar is 4 dp taller (shared). No bottom bar on this page (app shell). | yes |
+| M5a | M5a-tournament-text | feature/meta/TournamentScreen.kt | restyle | Text uses the phone's own monospace font. Guessed Stat Points and natures are left out. | yes |
+| M6 | M6-watchlist | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Contents follow the app: top 12 and risers. "New on list" badge stays. Live change is in places. | yes |
+| M6a | M6a-watchlist-none | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | change | Mascot a little smaller (shared empty state). | yes |
+| M6b | M6b-watchlist-fixes | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | needs logic | "Find counters" stays under the options. One line below it says whether the longer search still runs; a change it finds joins the list, by gain, when "Show" is tapped. | yes |
+| M6c | M6c-watchlist-no-team | feature/meta/WatchlistUi.kt, feature/meta/Watchlist.kt | restyle | Mascot a little smaller (shared empty state). | yes |
+| M7 | M7-about-data | feature/meta/MetaSourceHeader.kt | change | Usage says "Percentages are not available" and Change says "Places since <date>" for live ranks. "More about these numbers" keeps the longer notes behind an arrow. | yes |
+
+### Batch 9: differences and notes
+
+Differences on several boards
+- Live "Battle data" shows ranks and places only, never a percentage. Percentages show only where the list is labelled Smogon.
+- Movers compares 7 days for live ranks (from 2 places) and last month for Smogon (from 0.5 points). The line at the top of the tab says which.
+- The amber notice about an older regulation stays above Smogon's months.
+- The search icon in the top bar belongs to the app shell; the Meta boards draw none.
+
+Controls and pictures left out or changed
+- The watchlist row opens the team's Threats tab; it cannot scroll to that Pokémon there.
+
+Features no board shows, and where they are
+- New Pokémon and trend lines: folded at the end of Movers. The Smogon usage list also shows each trend line where the row has room: phones from about 411 dp wide at the normal text size, and one-pane tablets. Not at 360 dp and not beside an open page, where the boards draw none.
+- "New on list" badge: on the watchlist row. "Also watch": under the list.
+- "Find counters": last row of the Fix sheet.
+- Empty team: its own state on the Watchlist tab.
+- Long notes, credits and the Data status link: in the "?" sheet behind "More about these numbers".
+
+New logic
+- Fix options show what goes, what comes, the score gained and what the team gives up (WatchFixes.kt). Only changes that raise the score and pass the rules of Improve team are offered.
+- Undo puts back only the slot the fix changed, on the newest copy of the team. When that slot changed since, it says so and changes nothing.
+- Back closes the Usage search first.
+- A tournament page opens on the team that was tapped (tournament/{id}?team=n).
+
+Movers and "Also watch" rows are 48 dp high instead of 36 and 40: rows right under each other cannot reach a 48 dp touch height otherwise, and the rule for 48 dp targets wins.
+
+Not checked
+- On a phone or emulator, and with a real lost connection.
+- The Showdown text sheet (M5a) in landscape. The other screens were looked at in light at 320 dp with font 1.3 and at 800 x 360.
 
 ## 10. Tools (29)
 
@@ -622,51 +654,65 @@ Not checked
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| K1 | K1-tracker-set-up | feature/tracker/TrackerScreen.kt | change | Exists. Start needs at least one foe in the app; Doubles/Singles control and Clear not on the board. | no |
-| K1a | K1a-tracker-in-progress | feature/tracker/TrackerScreen.kt | change | Resume card exists. End today discards without saving, should open the end sheet; add '22 minutes ago'. | no |
-| K2 | K2-tracker-team-preview | feature/tracker/TrackerScreen.kt | change | Exists; rows of Bring and Lead marks under both strips. App also needs both their leads before Start. | no |
-| K2a | K2a-tracker-guess | feature/tracker/TrackerMons.kt | change | Guess table exists (item, ability, Speed, moves). Nature and SP row new, from Belief.sets; Speed row not drawn. | no |
-| K3 | K3-tracker-battle | feature/tracker/TrackerScreen.kt, feature/tracker/TrackerLogBar.kt | change | Content exists; fixed page, six log buttons in two rows, End at the top, Undo beside Next turn. | no |
-| K3 | K3-tracker-battle-font-1.3 | feature/tracker/TrackerScreen.kt, feature/tracker/TrackerLogBar.kt | change | Large-text layout exists; follows K3. | no |
-| K3 | K3-tracker-battle-tablet | feature/tracker/TrackerScreen.kt | needs logic | Missing: two panes and the log list with entries that can be changed. | no |
-| K3a | K3a-tracker-live-calcs | feature/tracker/TrackerCalcRows.kt, feature/tracker/TrackerMatchups.kt | change | Best hit per pair exists both ways; strongest first and a closed form are new. | no |
-| K3b | K3b-tracker-turn-ideas | feature/tracker/TrackerCards.kt | change | Three ideas with risk and reasons exist; compact rows, explanation behind '?'. | no |
-| K3c | K3c-tracker-earlier-games | feature/tracker/TrackerScreen.kt, feature/tracker/TrackerText.kt | change | Card exists on team preview only; also shown in battle. | no |
-| K4a | K4a-log-move-who | feature/tracker/TrackerSheets.kt | change | First step of the move sheet exists; becomes sprite tiles. | no |
-| K4b | K4b-log-move-which | feature/tracker/TrackerSheets.kt | change | Move step exists; grouped into seen and likely, with other move behind search. | no |
-| K4c | K4c-log-move-target | feature/tracker/TrackerSheets.kt | change | Target step and spread logic exist; becomes tiles. | no |
-| K4d | K4d-log-move-hp | feature/tracker/TrackerSheets.kt | needs logic | Missing: slider starting at the calculated HP left. Today it starts at current HP and Missed logs at once. | no |
-| K4e | K4e-log-item | feature/tracker/TrackerSheets.kt | change | Exists with search, 'No item' and gone; likely items on top, foe chosen first. | no |
-| K4f | K4f-log-ability | feature/tracker/TrackerSheets.kt | change | Exists; new layout. | no |
-| K4g | K4g-log-switch | feature/tracker/TrackerSheets.kt | change | Order turns round: who goes out, then who comes in. Today incoming first. | no |
-| K4h | K4h-log-fainted | feature/tracker/TrackerSheets.kt, feature/tracker/TrackerLogic.kt | change | Exists; opening the switch sheet afterwards is new. | no |
-| K4i | K4i-log-field | feature/tracker/TrackerSheets.kt, feature/tracker/TrackerModel.kt, core/domain/damage/FieldTurns.kt | needs logic | Missing: 8 turns from Damp Rock or Light Clay, and turns changed by hand. App uses fixed turns. | no |
-| K4j | K4j-log-more | feature/tracker/TrackerSheets.kt | needs logic | Missing: log list with entries to change. Stages, status and Mega live in the Pokémon sheet today. | no |
-| K4k | K4k-log-pokemon | feature/tracker/TrackerMons.kt, feature/tracker/TrackerModel.kt | needs logic | Missing: Defense, Sp. Atk and Sp. Def stages; the app stores Speed and Attack only. | no |
-| K4l | K4l-log-matchup | feature/tracker/TrackerMatchups.kt | needs logic | Missing: all four moves each way and Speed numbers; today best hit and chance to move first. Open in Calc new. | no |
-| K4m | K4m-log-paste-team | feature/tracker/TrackerSheets.kt, feature/tracker/TrackerText.kt | needs logic | Missing: paste during battle without wiping picks, live count, plain names or team code. | no |
-| K5 | K5-end-game | feature/tracker/TrackerSheets.kt, feature/tracker/TrackerViewModel.kt | needs logic | Missing: rating field (record has it, tracker never fills it) and result set when four fainted. | no |
-| K5a | K5a-end-game-saved | feature/tracker/TrackerScreen.kt | change | Saved card exists; becomes a sheet with the set score, results are kept per game. | no |
-| K5b | K5b-end-set-saved | feature/tracker/TrackerScreen.kt, feature/tracker/TrackerViewModel.kt | needs logic | Missing: set result and automatic end after two wins; today only 'Set ended.' text. | no |
-| K5c | K5c-end-log-full | feature/tracker/TrackerSheets.kt, feature/ranked/MatchLogScreen.kt | change | App offers to replace the oldest match; design never drops. Limit 3,000 in the app, 2,000 on the board. | no |
-| R1 | R1-match-log | feature/ranked/MatchLogScreen.kt | needs logic | Missing: rating change per match, day headings, 'Fix what beat you' row. Summary, team filter and buttons exist. | no |
-| R1 | R1-match-log-font-1.3 | feature/ranked/MatchLogScreen.kt | change | Follows R1. | no |
-| R1 | R1-match-log-tablet | feature/ranked/MatchLogScreen.kt, ui/Panes.kt | change | New two-pane layout, stats at the right; panes exist only for Dex, Teams and Meta. | no |
-| R1a | R1a-match-log-empty | feature/ranked/MatchLogScreen.kt | change | Empty state exists; its two buttons are new and Stats is hidden. | no |
-| R1b | R1b-match-log-filtered | feature/ranked/MatchLogScreen.kt | change | Team filter exists; Clear beside it is new. | no |
-| R2 | R2-fix-what-beat-you | feature/teams/page/MatchupFixSheet.kt, core/domain/brain/TeamImprover.kt | needs logic | Not built (planned). Missing: who did most damage, single-change search for one foe, link to the new version. | no |
-| R2a | R2a-fix-what-beat-you-working | feature/teams/page/MatchupFixSheet.kt | needs logic | Not built; working state of R2. | no |
-| R2b | R2b-fix-what-beat-you-none | feature/teams/page/MatchupFixSheet.kt | needs logic | Not built; no-result state of R2. | no |
-| R3 | R3-match-edit | feature/ranked/MatchLogScreen.kt | change | Exists; chips become Bring and Lead marks under sprites, foe paste new, nothing chosen as result at first. | no |
-| R3a | R3a-match-discard | feature/ranked/MatchLogScreen.kt | restyle | Question on back after a change exists; sheet becomes dialog. | no |
-| R3b | R3b-match-deleted | feature/ranked/MatchLogScreen.kt, ui/PokiHelpAppUi.kt | change | Delete with Undo exists from the edit page; swipe or long press on the row is new. | no |
-| R4 | R4-match-stats | feature/ranked/MatchStatsScreen.kt, feature/ranked/MatchStats.kt | needs logic | Missing: regulation filter, version key without nature and SP, 'Before' total and sentence. Rates and tables exist. | no |
-| R5 | R5-season-goals | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | needs logic | Missing: numeric rank goal with logged ranks (today free text ticked by hand). Other goals, reminder, other seasons exist. | no |
-| R5a | R5a-goal-type | feature/ranked/SeasonsScreen.kt | change | Sheet exists; hides kinds already used. Today a kind can be added twice. | no |
-| R5b | R5b-goal-number | feature/ranked/SeasonsScreen.kt | change | Number sheet exists with the phone keyboard; own keys and current value new; changing a goal is new. | no |
-| R5c | R5c-season-edit | feature/ranked/SeasonsScreen.kt | change | Exists; match count for the dates and Delete with Undo in the sheet are new. | no |
-| R5d | R5d-season-none | feature/ranked/SeasonsScreen.kt | restyle | 'No season running' card with New season exists. | no |
-| R5e | R5e-season-all-done | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | new | No all-goals-reached state on the page; each goal's done flag exists. | no |
+| K1 | K1-tracker-set-up | feature/tracker/TrackerSetup.kt | change | Built. The Doubles/Singles switch and Clear stay; the board does not show them. The plus of an empty place has no dark edge (shared EmptySlot). | yes |
+| K1a | K1a-tracker-in-progress | feature/tracker/TrackerSetup.kt | change | Built. End opens the end sheet; in team preview, before anything is logged, it leaves the battle. | yes |
+| K2 | K2-tracker-team-preview | feature/tracker/TrackerSetup.kt | change | Built. Start names what is still missing. The reasons of the plan open with a tap on "Suggested". | yes |
+| K2a | K2a-tracker-guess | feature/tracker/TrackerMon.kt | change | Built. Extra: the Speed range and "All guesses" at the end. | yes |
+| K3 | K3-tracker-battle | feature/tracker/TrackerBattle.kt | change | Built. Turns of the field: see K4i. | yes |
+| K3 | K3-tracker-battle-font-1.3 | feature/tracker/TrackerBattle.kt | change | Built. | yes |
+| K3 | K3-tracker-battle-tablet | feature/tracker/TrackerBattle.kt | needs logic | Built. Extra: "Change" at the log, the data line under the live calcs, "How turn ideas work". | yes |
+| K3a | K3a-tracker-live-calcs | feature/tracker/TrackerBattle.kt | change | Built. The warnings and the data line stay under the rows. | yes |
+| K3b | K3b-tracker-turn-ideas | feature/tracker/TrackerBattle.kt | change | Built. In Doubles an idea is for both of yours, so a row has two sprites and two moves. A tap opens the other reasons and the risk. | yes |
+| K3c | K3c-tracker-earlier-games | feature/tracker/TrackerBattle.kt | change | Built. A row can also name an ability and a Speed that was seen. Only the games before this one count, not a pasted team. | yes |
+| K4a | K4a-log-move-who | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4b | K4b-log-move-which | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4c | K4c-log-move-target | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4d | K4d-log-move-hp | feature/tracker/TrackerLog.kt | needs logic | Built. Your own Pokémon shows its real HP ("0 / 185"), a foe a percent. A number you did not touch follows Crit. | yes |
+| K4e | K4e-log-item | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4f | K4f-log-ability | feature/tracker/TrackerLog.kt | change | Built. Only the foes are in the strip: your own abilities are known. | yes |
+| K4g | K4g-log-switch | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4h | K4h-log-fainted | feature/tracker/TrackerLog.kt | change | Built. | yes |
+| K4i | K4i-log-field | feature/tracker/TrackerLog.kt | needs logic | Built. Turns can be set by hand. Your own rocks and Light Clay are counted; see the notes for when the app cannot tell who set the weather. | yes |
+| K4j | K4j-log-more | feature/tracker/TrackerLog.kt | needs logic | Built. Extra: "End without saving". The shared sheet draws its icons in its own way. | yes |
+| K4k | K4k-log-pokemon | feature/tracker/TrackerMon.kt | needs logic | Built. The live numbers count Speed and your own Attack stages; the other stages are noted only, and the card says so. The card is as high as drawn and scrolls. | yes |
+| K4l | K4l-log-matchup | feature/tracker/TrackerBattle.kt, core/domain/pro/live/PairNumbers.kt | needs logic | Built. Extra: a line that says what the numbers stand for. A move that has no room beside its numbers gets its own line. | yes |
+| K4m | K4m-log-paste-team | feature/tracker/TrackerPaste.kt | needs logic | Built. | yes |
+| K5 | K5-end-game | feature/tracker/TrackerEnd.kt | needs logic | Built. | yes |
+| K5a | K5a-end-game-saved | feature/tracker/TrackerEnd.kt | change | Built. | yes |
+| K5b | K5b-end-set-saved | feature/tracker/TrackerEnd.kt | needs logic | Built. | yes |
+| K5c | K5c-end-log-full | feature/tracker/TrackerEnd.kt | change | Built. Extra: "Replace the oldest match", when the oldest one may go. Limit 3,000 as in the app. | yes |
+| R1 | R1-match-log | feature/ranked/MatchLogScreen.kt | needs logic | Built. | yes |
+| R1 | R1-match-log-font-1.3 | feature/ranked/MatchLogScreen.kt | change | Built. | yes |
+| R1 | R1-match-log-tablet | feature/ranked/MatchLogScreen.kt | change | Built. | yes |
+| R1a | R1a-match-log-empty | feature/ranked/MatchLogScreen.kt | change | Built. The mascot is a little smaller than on the board (shared picture). | yes |
+| R1b | R1b-match-log-filtered | feature/ranked/MatchLogScreen.kt | change | Built. The page bar stays while the list scrolls. | yes |
+| R2 | R2-fix-what-beat-you | feature/ranked/AfterLossSheet.kt, core/domain/brain/AfterLoss.kt | needs logic | Built. The line under the foe says how many of yours it beats; the app does not know which hits did it. Open team opens the team page. Extra: the record of the version, and a note when the team has changed since. After Apply the match keeps the key of the new version and shows its record. | yes |
+| R2a | R2a-fix-what-beat-you-working | feature/ranked/AfterLossSheet.kt | needs logic | Built. | yes |
+| R2b | R2b-fix-what-beat-you-none | feature/ranked/AfterLossSheet.kt | needs logic | Built. | yes |
+| R3 | R3-match-edit | feature/ranked/MatchEditScreen.kt | change | Built. The time follows the phone (12 or 24 hours). | yes |
+| R3a | R3a-match-discard | feature/ranked/MatchEditScreen.kt | restyle | Built. The dim behind a dialog is the shared one of PixelDialog. | yes |
+| R3b | R3b-match-deleted | feature/ranked/MatchLogScreen.kt, ui/PokiHelpAppUi.kt | change | Built. Swipe, long press or the bin deletes. | yes |
+| R4 | R4-match-stats | feature/ranked/MatchStatsScreen.kt, feature/ranked/MatchStats.kt | needs logic | Built. Format is Doubles, Singles or All: a match does not store its regulation. Extra: "Show the N versions". | yes |
+| R5 | R5-season-goals | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | needs logic | Built. "Add goal" goes once every kind has a goal (R5a hides used kinds). Extra rows: New season, Match log. Another season also says when it ended and how many goals were done. | yes |
+| R5a | R5a-goal-type | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
+| R5b | R5b-goal-number | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
+| R5c | R5c-season-edit | feature/ranked/SeasonsScreen.kt | change | Built. | yes |
+| R5d | R5d-season-none | feature/ranked/SeasonsScreen.kt | restyle | Built. Mascot as in R1a. | yes |
+| R5e | R5e-season-all-done | feature/ranked/SeasonsScreen.kt, feature/ranked/Seasons.kt | new | Built. Shown once; mascot as in R1a. Under the goals the edit row, the reminder, the other seasons, New season and Match log stay. | yes |
+
+### Batch 11: differences and notes
+
+- Team records (answer 2): a match stores a second key made of Pokémon, moves, items and abilities. A nature or Stat Point change keeps the record. The order of Pokémon and moves does not matter. Old matches have no such key: after an update the app looks it up once in the saved versions of the team and writes it into the match, so the record stays when that version is gone. No other field changes. Tested with 0.51.0 data. A match whose version is gone already keeps counting under "Before".
+- Rank goal (answer 3): a number that ticks itself off with the ranks you log. An old goal with a word ("Master") stays, is ticked by hand and can be given a number.
+- Turns with an item: a move of yours counts its rock or Light Clay. Weather or terrain ticked by hand counts it when one of yours with that ability came in this turn and no foe out could have set it; a screen ticked by hand when everyone of yours out who knows the move holds Light Clay. In every other case, and always for a foe, the short time counts and can be changed by hand.
+- A spread move keeps for each target whether you set its HP or the app calculated it. Only what you set teaches the app something about their set.
+- The match log beside a second pane asks before an unsaved match closes. The team filter leaves an open match alone.
+- Limits stay: 3,000 matches; a win rate goal counts from 20 matches; weather and terrain 5 turns, Tailwind 4, screens 5.
+- Defense, Sp. Atk and Sp. Def stages are logged and shown; the live numbers do not count them (no change to the calculations).
+- The tracker has no mascot on the boards, so its lines and moments are no longer used by the app. The shared mascot code and its tests stay.
+- Every row that reacts to a tap is a real 48dp, line included. The boards draw less: K3 live calc rows and part heads 40dp, K4l move rows 36dp (a tap shows hit and KO chance), R4 rows 40 and 44dp. So these pages are longer than drawn. On a window lower than 776dp the battle page takes the height back from its gaps (top line, tiles, log bar), so tiles, live calcs, both part heads and the log bar fit 360 by 740 without a scroll. The accessibility test has no exception for low rows.
+- The bottom bar under the R pages and its absence in the tracker are the shell's (batch 1).
+- The board tests are `boards/TrackerBoardsTest.kt` and `boards/RankedBoardsTest.kt`; their sample is a real battle, so numbers and orders differ from the boards.
 
 ## 12. Settings, data, shared states (44)
 
@@ -765,5 +811,6 @@ The parts are ready and drawn (Z boards). These pages do not use them yet.
 - `LongPressMenu` (Z8): Meta Usage rows; other Pokémon rows only where the peek card fits less. Check T1c, T1d, TH2 and M4c.
 - `OneLineTopBar` (Z12): Meta in landscape, then the other tab pages.
 - `OfflineLine` (Z2): every page with live data. Only Home has it.
+- The open row on Meta (tablet) as a filled row, like the board and the Teams list, instead of the ink bar with a notch.
 - Meta's search: the boards have it in the row under the tabs, the app's top bar has one too. Keep one of them (batch 9).
 - `SkeletonTeamCard` (Z1b) and `SkeletonPopUpBody` (Z1c): the cards and pop-ups that load.
