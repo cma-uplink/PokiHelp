@@ -1,28 +1,30 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.LegalIds
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.tournament
 import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
-import app.pokihelp.core.data.meta.LegalIds
-import app.pokihelp.core.data.meta.MetaFixtures
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.Mover
+import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.ShownUsage
-import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.TourTeam
-import app.pokihelp.feature.meta.trendPoints
+import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.meta.trendPoints
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,9 +90,9 @@ class DetailLogicTest {
         assertEquals("Draco Meteor", moves.first().name) // strongest STAB move first
         assertEquals(
             setOf("outrage", "dragonrush", "dragonclaw", "breakingswipe", "dragontail", "scaleshot"),
-            filterMoves(moves, "Dragon", setOf("Physical")).map { it.id }.toSet(),
+            filterMoves(moves, setOf("Dragon"), setOf("Physical")).map { it.id }.toSet(),
         )
-        assertEquals(moves, filterMoves(moves, null, emptySet()))
+        assertEquals(moves, filterMoves(moves, emptySet(), emptySet()))
         assertTrue(learnsetMoves(data, sp("zygardemega")).isEmpty())
     }
 
@@ -144,7 +146,7 @@ class DetailLogicTest {
         assertEquals(listOf("Dragon Claw", "Earthquake"), e.moves.map { it.label })
         assertEquals(listOf("Jolly · 2 HP / 32 Atk / 32 Spe"), e.spreads.map { it.label })
         assertEquals(listOf("Incineroar"), e.teammates.map { it.label })
-        assertEquals("Rank 3 on the ladder · last month 16.0% · lead share 5.0%", usageSummary(e))
+        assertEquals("Last month 16.0%. Lead share 5.0%.", usageSummary(e))
         assertEquals(listOf(0.12, 0.187), trendPoints(e.trend))
     }
 
@@ -189,17 +191,35 @@ class DetailLogicTest {
     }
 
     @Test fun tournamentUseCountsMegasByTheirStone() {
-        val stoneSlot = TeamSlot("garchomp", item = "garchompite")
-        val plain = TeamSlot("garchomp", item = "lifeorb")
+        val stoneSlot = TeamSlot("garchomp", item = "garchompite", ability = "roughskin", moves = listOf("earthquake", "protect", null, null))
+        val plain = TeamSlot("garchomp", item = "lifeorb", moves = listOf("earthquake", null, null, null))
         val file = tournamentFile(tournaments = listOf(
-            tournament("a", 100, teams = listOf(TourTeam(2, 5, 1, 0, listOf(stoneSlot)), TourTeam(1, 6, 0, 0, listOf(TeamSlot("sneasler"))))),
+            tournament("a", 100, teams = listOf(TourTeam(2, 5, 1, 0, listOf(stoneSlot, TeamSlot("sneasler"))), TourTeam(1, 6, 0, 0, listOf(TeamSlot("sneasler"))))),
             tournament("b", 50, teams = listOf(TourTeam(1, 6, 0, 0, listOf(plain)))),
         ))
-        val base = tourPresence(file, sp("garchomp"))!!
-        assertEquals(TourPresence(2, 3, 2, listOf("1st · Cup b", "2nd · Cup a")), base) // every Garchomp slot, Mega or not
-        val mega = tourPresence(file, sp("garchompmega"))!!
-        assertEquals(TourPresence(1, 3, 1, listOf("2nd · Cup a")), mega)
-        assertNull(tourPresence(null, sp("garchomp")))
+        val base = tourPresence(file, sp("garchomp"), data)!! // every Garchomp slot, Mega or not
+        assertEquals(listOf(2, 3, 2, 2), listOf(base.teams, base.ofTeams, base.events, base.latest))
+        assertEquals(listOf("1st · Cup b", "2nd · Cup a"), base.best)
+        // Shares of its own teams, most used first.
+        assertEquals(listOf("Earthquake" to 1.0, "Protect" to 0.5), base.moves.map { it.label to it.p })
+        assertEquals(setOf("Garchompite", "Life Orb"), base.items.map { it.label }.toSet())
+        assertEquals(listOf("Sneasler" to 0.5), base.teammates.map { it.label to it.p })
+        val mega = tourPresence(file, sp("garchompmega"), data)!!
+        assertEquals(listOf(1, 3, 1), listOf(mega.teams, mega.ofTeams, mega.events)); assertEquals(listOf("2nd · Cup a"), mega.best)
+        assertNull(tourPresence(null, sp("garchomp"), data))
+    }
+
+    @Test fun aSpreadRowLeavesOutSparePoints() {
+        assertEquals("Jolly · 32 Atk 32 Spe", spreadShown("Jolly:2/32/0/0/0/32"))
+        assertEquals("Calm · 2 HP", spreadShown("Calm:2/0/0/0/0/0")) // nothing else to say
+        assertEquals("broken", spreadShown("broken"))
+    }
+
+    @Test fun theRankChangeReadsInSharesOrPlaces() {
+        assertEquals("−2.3", rankMoveText(MoverRow(chompUsage, Mover.FALLING, -0.023)))
+        assertEquals("+1.0", rankMoveText(MoverRow(chompUsage, Mover.RISING, 0.01)))
+        assertEquals("4", rankMoveText(MoverRow(chompUsage, Mover.RISING, 4.0, places = true)))
+        assertEquals("New", rankMoveText(MoverRow(chompUsage, Mover.NEW, 0.0)))
     }
 
     @Test fun aTabRequestAppliesOnceTheLastTapWinsAndItExpires() {
@@ -226,7 +246,6 @@ class DetailLogicTest {
         assertEquals(66, s.spLeft)
         assertEquals("garchompmega", s.inputs.openedId)
         assertEquals(s.moves.size, s.shownMoves.size)
-        assertTrue("Dragon" in s.moveTypes && "Ice" !in s.moveTypes)
     }
 
     /** Kinds narrow the Type/Category list; the kind chips count within that list, not the whole learnset. */
@@ -237,7 +256,7 @@ class DetailLogicTest {
         assertTrue(s.shownMoves.isNotEmpty())
         assertTrue(s.shownMoves.all { MoveKind.SOUND.matches(it) && it.category == "Special" })
         assertEquals(special.count(MoveKind.SOUND::matches), s.shownMoves.size)
-        assertEquals(kindChips(special, inputs.kinds, doubles = true), s.kindChips)
+        assertEquals(kindOptions(special, inputs.kinds, doubles = true), s.kindChips)
         // Counted from the Special list: a Status sound move (if any) is not in the Sound chip's count.
         assertEquals(special.count(MoveKind.SOUND::matches), s.kindChips.first { it.first == MoveKind.SOUND }.second)
     }
@@ -255,6 +274,5 @@ class DetailLogicTest {
         // The lowered stat keeps its neutral reference, so the bar can show what the nature took away.
         assertEquals(122, brave.getValue(Stat.SPE).withSp)
         assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_DOWN), brave.getValue(Stat.SPE).segments().map { it.kind })
-        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_UP, BarSegmentKind.NATURE_DOWN), statLegendKinds(brave.values.toList()))
     }
 }

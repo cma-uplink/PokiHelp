@@ -7,6 +7,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.RankedThreat
 import app.pokihelp.feature.teams.teamRoster
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +18,33 @@ class CollectionLogicTest {
     private val data = RealData.data
     private val chomp = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
     private fun ids() = generateSequence(1) { it + 1 }.map { "n$it" }.iterator().let { i -> { i.next() } }
+
+    @Test fun theListSortsByNameOrDate() {
+        val shown = listOf("venusaur", "charizard", "archaludon").map { data.speciesById.getValue(it) to OwnedEntry(it) }
+        assertEquals(listOf("archaludon", "charizard", "venusaur"), sortOwned(shown, OwnedSort.NAME).map { it.first.id })
+        assertEquals(shown, sortOwned(shown, OwnedSort.ADDED))
+    }
+
+    /** The most used Pokémon not owned yet; a Mega counts as owned with its base. */
+    @Test fun missingPicksSkipWhatIsOwned() {
+        val ranked = listOf("charizardmegay", "rillaboom", "incineroar", "garchomp", "pelipper").mapIndexed { i, id -> RankedThreat(data.speciesById.getValue(id), i + 1, null) }
+        assertEquals(listOf("incineroar", "garchomp", "pelipper"), missingMostUsed(ranked, setOf("charizard", "rillaboom")).map { it.species.id })
+        assertEquals(listOf(1, 2, 3), missingMostUsed(ranked, emptySet()).map { it.rank })
+    }
+
+    @Test fun progressPercentRoundsDown() {
+        val p = collectionProgress(data, listOf(OwnedEntry("garchomp")), emptyList(), app.pokihelp.feature.teams.teamRoster(data))
+        assertEquals(38, ownedPercent(p.copy(owned = 142, total = 370))); assertEquals(99, ownedPercent(p.copy(owned = 369, total = 370))); assertEquals(0, ownedPercent(p.copy(owned = 0, total = 0)))
+        assertEquals(2, p.megas.size); assertTrue(p.megaTotal > p.megas.size) // Mega and Mega Z of all the Megas there are
+    }
+
+    @Test fun aBuildReadsInTwoLinesAndGetsAName() {
+        assertEquals("Choice Scarf · Rough Skin · Jolly · 2 / 32 / 0 / 0 / 0 / 32", buildSetLine(data, chomp))
+        assertEquals("Earthquake", buildMovesLine(data, chomp)); assertEquals("No moves", buildMovesLine(data, TeamSlot("garchomp")))
+        assertEquals("Choice Scarf", namedBuild(OwnedBuild("a", "", chomp), data).label)
+        assertEquals("Mine", namedBuild(OwnedBuild("a", "Mine", chomp), data).label)
+        assertEquals("", namedBuild(OwnedBuild("a", "", chomp.copy(item = null)), data).label)
+    }
 
     @Test fun shinyIsToggledOnTheEntry() {
         val e = listOf(OwnedEntry("garchomp"))

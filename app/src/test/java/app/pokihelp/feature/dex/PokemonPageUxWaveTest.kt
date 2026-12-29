@@ -4,7 +4,6 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
-import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.domain.Nature
 import org.junit.Assert.assertEquals
@@ -18,23 +17,10 @@ class PokemonPageUxWaveTest {
     private val data = RealData.data
     private fun sp(id: String) = data.speciesById.getValue(id)
 
-    @Test fun shareHeadersNameWhatThePercentIsAndTheSource() {
-        assertEquals("share of its sets · live 25 Dec", shareHeaderTag(teammates = false, "live 25 Dec"))
-        assertEquals("share of its teams · Smogon Nov 2026", shareHeaderTag(teammates = true, "Smogon Nov 2026"))
-        assertEquals("share of its sets", shareHeaderTag(teammates = false, ""))
-        val chomp = mon("garchomp", 1, 0.3, items = listOf(Share("choicescarf", 0.4)))
-        val smogon = usageView(DetailMeta(usage = usageFile(doubles = format(chomp))), sp("garchomp"), data)!!
-        assertEquals("Smogon Nov 2026", smogon.shortSource)
-        val live = usageView(DetailMeta(usage = usageFile(), shown = ShownUsage(format(chomp).copy(rankOnly = true), live = true, updated = "2026-12-25")), sp("garchomp"), data)!!
-        assertEquals("live 25 Dec 2026", live.shortSource)
-    }
-
     @Test fun usageSectionsShowTheTopThreeThenShowAll() {
         val rows = (1..7).toList()
         assertEquals(listOf(1, 2, 3), usageRowsShown(rows, open = false))
         assertEquals(rows, usageRowsShown(rows, open = true))
-        assertEquals("Show all 7", showAllText(7))
-        assertNull(showAllText(3))
     }
 
     @Test fun theSpreadRowSaysWhatIsSet() {
@@ -58,7 +44,7 @@ class PokemonPageUxWaveTest {
         // Garchomp itself is left out; Dragonite's Dragon type hits it ×2; Incineroar and Kingambit have no type that does.
         assertEquals(listOf("dragonite"), a.list.map { it.id })
         assertEquals(4, a.list.single().rank)
-        assertEquals(listOf("Dragon"), a.list.single().hits)
+        assertEquals(listOf(MetaHit("Dragon")), a.list.single().hits)
         assertTrue(a.source, a.source.startsWith("Battle data provided by Pokémon Champions Battle Data"))
         assertNull(metaAttackers(DetailMeta(), sp("garchomp"), data))
     }
@@ -69,15 +55,17 @@ class PokemonPageUxWaveTest {
         assertEquals(listOf("earthquake"), found.map { it.id })
         val byName = sortAndSearchMoves(moves, "", MoveSort.NAME, emptySet()).map { it.name }
         assertEquals(byName.sorted(), byName)
-        val common = setOf("protect", "earthquake")
-        assertEquals(common, sortAndSearchMoves(moves, "", MoveSort.COMMON, common).take(2).map { it.id }.toSet())
+        val common = listOf("protect", "earthquake")
+        assertEquals(common, sortAndSearchMoves(moves, "", MoveSort.COMMON, common).take(2).map { it.id })
         assertEquals(moves, sortAndSearchMoves(moves, "  ", MoveSort.POWER, emptySet()))
         val view = UsageView("Doubles", "Smogon", "", "", "", null, null, null)
         assertEquals(emptySet<String>(), commonMoveIds(view))
         assertEquals("Sort: Power", moveSortText(MoveSort.POWER))
-        assertEquals("Filters: 2", moveFiltersText(2))
-        assertTrue(moveControlsFit(346f, 90f, 120f))
-        assertFalse(moveControlsFit(345f, 90f, 120f))
+        // Accuracy: moves that never miss first; PP: most first.
+        val byAccuracy = sortAndSearchMoves(moves, "", MoveSort.ACCURACY, emptySet()).map { it.accuracy ?: 101 }
+        assertEquals(byAccuracy.sortedDescending(), byAccuracy)
+        val byPp = sortAndSearchMoves(moves, "", MoveSort.PP, emptySet()).map { it.pp }
+        assertEquals(byPp.sortedDescending(), byPp)
     }
 
     @Test fun theCollapsedBarsMenuHoldsTheRowsActions() {

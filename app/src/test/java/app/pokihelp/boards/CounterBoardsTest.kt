@@ -13,7 +13,6 @@ import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
-import app.pokihelp.feature.teams.COUNTERS_HELP
 import app.pokihelp.feature.teams.CounterActions
 import app.pokihelp.feature.teams.CounterChoice
 import app.pokihelp.feature.teams.CounterContent
@@ -40,7 +39,7 @@ class CounterBoardsTest(look: String) : BoardTest(look) {
     private fun counters(compare: Boolean = false, picker: Boolean = false) {
         val s = state(compare)
         val top = if (compare || picker) null else bestCounters(data, set, true, roster, best.format)
-        show { DexSubPage("Counters", help = COUNTERS_HELP) { CounterContent(data, s, object : CounterActions {}, pickerOpen = picker, best = top) } }
+        show { DexSubPage("Counters") { CounterContent(data, s, object : CounterActions {}, pickerOpen = picker, best = top) } }
         compose.waitForIdle()
     }
 

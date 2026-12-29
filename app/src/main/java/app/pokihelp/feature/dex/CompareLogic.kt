@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.inDex
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.ALL_TYPES
@@ -145,9 +146,9 @@ fun matchupWord(m: Double): Pair<String, String> = when (m) {
     else -> "×${m.toBigDecimal().stripTrailingZeros().toPlainString()}" to when { m > 1.0 -> "Weak"; m > 0.0 -> "Resists"; else -> "Immune" }
 }
 
-/** The picker's list: every Dex Pokémon but battle-only formes (Megas and upcoming stay), without [exclude]. */
+/** The picker's list: the Dex's own Pokémon ([inDex]), every form on its own, without [exclude]. */
 fun compareRoster(data: GameData, exclude: String? = null): List<Species> =
-    data.species.filter { !it.isBattleOnly && it.id != exclude }.sortedWith(compareBy({ it.num }, { it.name }))
+    data.species.filter { it.inDex && it.id != exclude }.sortedWith(compareBy({ it.num }, { it.name }))
 
 /** "Garchomp moves first", "Speed tie". */
 fun speedLineVerdict(line: SpeedLine, aName: String, bName: String): String = when (line.order) {

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.LocalProMode
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,9 +41,14 @@ import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 
-/** The Sort pop-up: what to sort by, read down and then across, and which way round. A tap sorts at once; the pop-up stays open so both can be changed. */
+/**
+ * The Sort pop-up: what to sort by, read down and then across, and which way round. A tap sorts at once; the pop-up stays open so both can be
+ * changed. "Shown value", closed at first, picks what stands at the end of the rows without changing the order.
+ */
 @Composable
-internal fun DexSortDialog(f: DexFilters, onSort: (DexOrder) -> Unit, onHighFirst: (Boolean) -> Unit, onDismiss: () -> Unit) = PickerDialog("Sort", onDismiss) {
+internal fun DexSortDialog(
+    f: DexFilters, onSort: (DexOrder) -> Unit, onHighFirst: (Boolean) -> Unit, onDismiss: () -> Unit, onColumn: (DexColumn) -> Unit = {}, pro: Boolean = LocalProMode.current,
+) = PickerDialog("Sort", onDismiss) {
     // The last rows keep 4 dp of their touch target below and above the drawn tile, so the paddings around them are 4 less.
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = 12.dp)) {
         SectionLabel("Column")
@@ -51,13 +58,25 @@ internal fun DexSortDialog(f: DexFilters, onSort: (DexOrder) -> Unit, onHighFirs
                 Column(Modifier.weight(1f)) { side.forEach { o -> PickLine(o.title, o == f.sort, { onSort(o) }, Modifier.fillMaxWidth()) } }
             }
         }
-        SectionLabel("Order", Modifier.padding(top = Spacing.sm))
+        SectionLabel("Order", Modifier.padding(top = Spacing.sm).offset(y = Spacing.xs)) // the tiles under it have their own 4 dp above
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PickLine("Low to high", !f.highFirst, { onHighFirst(false) }, Modifier.weight(1f))
             PickLine("High to low", f.highFirst, { onHighFirst(true) }, Modifier.weight(1f))
         }
+        var open by rememberSaveable { mutableStateOf(false) }
+        SectionLabel(SHOWN_VALUE, open = open, onToggle = { open = !open })
+        // The Pro rows hold the six stats already.
+        if (open) Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val shown = DexColumn.entries.filter { !pro || it !in PRO_STATS }
+            shown.chunked((shown.size + 1) / 2).forEach { side ->
+                Column(Modifier.weight(1f)) { side.forEach { c -> PickLine(c.title, c == dexShownColumn(f.column, pro), { onColumn(c) }, Modifier.fillMaxWidth()) } }
+            }
+        }
     }
 }
+
+/** The Sort pop-up's closed part: what stands at the end of the rows. */
+internal const val SHOWN_VALUE = "Shown value"
 
 /** The frame of the Dex's two filter sheets: [title], "Clear" while something [on] can be cleared, the rows, and the gold button that shows what is left. */
 @Composable
@@ -67,8 +86,8 @@ private fun FilterSheetFrame(title: String, on: Boolean, onClear: () -> Unit, sh
         PixelButton(show, onDismiss, Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Rhythm.block, bottom = Spacing.lg), enabled = !empty)
     }
 
-/** "Show 24 Pokémon", "Show 1 move", "No moves found". */
-internal fun showResultsText(n: Int, one: String, many: String): String = when (n) { 0 -> "No $many found"; 1 -> "Show 1 $one"; else -> "Show $n $many" }
+/** "Show 24 Pokémon", "Show 1 move", "No moves found"; "Show moves" while the count is not known yet (null). */
+internal fun showResultsText(n: Int?, one: String, many: String): String = when (n) { null -> "Show $many"; 0 -> "No $many found"; 1 -> "Show 1 $one"; else -> "Show $n $many" }
 
 /**
  * The Pokémon tab's filter sheet: one row for each kind with what is set, two switches, and how many Pokémon are left. [filters] are the ones
@@ -76,7 +95,7 @@ internal fun showResultsText(n: Int, one: String, many: String): String = when (
  */
 @Composable
 internal fun DexFilterSheet(
-    f: DexFilters, filters: List<QueryFilter>, results: Int, onType: () -> Unit, onGroup: (FilterGroup) -> Unit, onOpenMatchFinder: () -> Unit,
+    f: DexFilters, filters: List<QueryFilter>, results: Int?, onType: () -> Unit, onGroup: (FilterGroup) -> Unit, onOpenMatchFinder: () -> Unit,
     onOwnedOnly: () -> Unit, onFavouritesOnly: () -> Unit, onClear: () -> Unit, onDismiss: () -> Unit,
 ) = FilterSheetFrame("Filter Pokémon", dexFilterCount(filters, f) > 0, onClear, showResultsText(results, "Pokémon", "Pokémon"), results == 0, onDismiss) {
     FilterValueRow("Type", null, onType, types = (f.pokemonTypes + filters.filterIsInstance<QueryFilter.Type>().map { it.type }).distinct())
@@ -96,7 +115,7 @@ internal fun DexFilterSheet(
  */
 @Composable
 internal fun MoveFilterSheet(
-    f: DexFilters, start: MovePart?, kinds: List<MoveKind>, results: Int, onTypes: (Set<String>) -> Unit, onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit,
+    f: DexFilters, start: MovePart?, kinds: List<Pair<MoveKind, Int>>, results: Int?, onTypes: (Set<String>) -> Unit, onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit,
     onClear: () -> Unit, common: Boolean? = null, onCommon: () -> Unit = {}, onDismiss: () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(start) }
@@ -119,7 +138,7 @@ internal fun MoveFilterSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MovePartChoices(part: MovePart, f: DexFilters, kinds: List<MoveKind>, onTypes: (Set<String>) -> Unit, onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit) {
+private fun MovePartChoices(part: MovePart, f: DexFilters, kinds: List<Pair<MoveKind, Int>>, onTypes: (Set<String>) -> Unit, onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit) {
     val room = Modifier.padding(bottom = Rhythm.block)
     when (part) {
         MovePart.TYPE -> TypeChoiceGrid(f.moveTypes, { onTypes(if (it in f.moveTypes) f.moveTypes - it else f.moveTypes + it) }, room)
@@ -127,7 +146,8 @@ private fun MovePartChoices(part: MovePart, f: DexFilters, kinds: List<MoveKind>
             PixelFilterChip(c, c in f.categories, { onCategory(c) }, m, maxLines = 1, pad = 2.dp, leading = { MoveCategorySymbol(c, nameOnLongPress = false) })
         }
         MovePart.KIND -> FlowRow(room.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            kinds.forEach { k -> PixelFilterChip(k.label, k in f.kinds, { onKind(k) }, Modifier.semantics { contentDescription = k.label }, maxLines = 1) }
+            // Every kind shows; one without a move is off, unless it is picked and has to come off.
+            kinds.forEach { (k, n) -> PixelFilterChip(k.label, k in f.kinds, { onKind(k) }, Modifier.semantics { contentDescription = k.label }, enabled = n > 0 || k in f.kinds, maxLines = 1) }
         }
     }
 }

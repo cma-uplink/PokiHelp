@@ -35,8 +35,7 @@ class DexControlsTest {
         val f = DexFilters(query = "spe>100 move:earthquake", pokemonTypes = listOf("Fire", "Water"), ownedOnly = true, favouritesOnly = true)
         var removed = ""
         val chips = activeChips(f, parsed.filters, { removed = "types=$it" }, { removed = "owned" }, { removed = "fav" }, { removed = "query=$it" })
-        assertEquals(listOf("Fire", "Water", "spe>100", "Earthquake", "Owned", "Favourites").size, chips.size)
-        assertEquals(listOf("Fire", "Water"), chips.take(2).map { it.label }); assertEquals(listOf("Owned", "Favourites"), chips.takeLast(2).map { it.label })
+        assertEquals(listOf("Fire", "Water", "Speed > 100", "Learns Earthquake", "Owned", "Favourites"), chips.map { it.label })
         assertEquals(dexFilterCount(parsed.filters, f), chips.size)
         chips[2].remove(); assertEquals("query=${parsed.filters[0]}", removed)
         chips[0].remove(); assertEquals("types=[Water]", removed)
@@ -47,6 +46,14 @@ class DexControlsTest {
     @Test fun onlyPokemonFiltersGetTheirOwnLine() = assertEquals(
         emptyList<String>(), activeChips(DexFilters(tab = DexTab.MOVES, moveTypes = setOf("Ground"), categories = setOf("Physical")), emptyList(), {}, {}, {}, {}).map { it.label },
     )
+
+    /** Abilities and Items have no filters, so what is set for moves is neither counted nor cleared there. */
+    @Test fun onlyTheTabsOwnFiltersCount() {
+        val f = DexFilters(moveTypes = setOf("Ground"), categories = setOf("Physical"), kinds = setOf(MoveKind.SPREAD), pokemonTypes = listOf("Fire"))
+        assertEquals(listOf(1, 3, 0, 0), DexTab.entries.map { tabFilterCount(emptyList(), f.copy(tab = it)) })
+    }
+
+    @Test fun everyTabHasItsOwnHelp() = assertEquals(DexTab.entries.size, DexTab.entries.map { dexHelp(it).title }.toSet().size)
 
     @Test fun helpDescribesTheNewControls() {
         assertTrue(DEX_HELP.lines.any { "Sort" in it }); assertTrue(DEX_HELP.lines.any { "chips under the search box" in it })

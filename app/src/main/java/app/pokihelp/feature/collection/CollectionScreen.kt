@@ -200,8 +200,8 @@ internal fun CollectionContent(
     Row(Modifier.fillMaxSize()) {
         Column(if (wide) Modifier.width(LIST_PANE) else Modifier.weight(1f)) {
             PixelTabRow(TABS, tab, { tab = it })
-            val motion = rememberTabMotion(tab)
-            Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }, motion = motion).tabContent(motion)) {
+            val tabMotion = rememberTabMotion(tab)
+            Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion)) {
                 if (tab == 0) OwnedList(shown, entries.sumOf { it.builds.size }, open.takeIf { wide }, { open = it }, actions) else ProgressPage(data, progress, missing, picks, actions)
             }
         }

@@ -22,7 +22,7 @@ class DexListPlacedTest {
             "No Pokémon marked", "Tap the star on a Pokémon’s page to keep it here.", " found\", filtersOnText(", "Clear filters", "My Pokémon",
             "\"Filter Pokémon\"", "Owned only", "Favourites only", "By matchup", "TypePickerSheet(", "StatFilterSheet(",
             "NameFilterSheet(FilterGroup.MOVE", "NameFilterSheet(FilterGroup.ABILITY", "DexSortDialog(", "MovePart.CATEGORY", "championsCaption(", "ItemTile(",
-            "GridCells.Fixed(columns)", "HelpInTopBar(DEX_HELP)", "focusRequests", "onOpenMatchFinder", "onOpenCollection",
+            "GridCells.Fixed(columns)", "HelpInTopBar(dexHelp(f.tab))", "\"Show all\"", "SHOWN_VALUE", "focusRequests", "onOpenMatchFinder", "onOpenCollection",
             "onSearchUsed(", "onOpenMove(m.id)", "DexActiveChips(", "ownedKey(s) in owned",
         ) + (if (shinyMerged) listOf("shinySpecies") else emptyList())
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })

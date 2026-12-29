@@ -2,7 +2,8 @@ package app.pokihelp.boards
 
 import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.core.designsystem.components.TopBarEnd
-import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.TopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.LocalWidthClass
 import androidx.compose.foundation.layout.Box
@@ -28,14 +29,17 @@ private val TABS = listOf(
 
 /** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own; [bar] false: the page draws its header itself), and the tabs below or, with [rail], beside it. */
 @Composable
-internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boolean = true, help: HelpTopic? = null, tabs: Boolean = true, content: @Composable () -> Unit) {
+internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boolean = true, tabs: Boolean = true, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
+    val help = remember { TopBarHelp() } // the "?" of the page itself
     val end = remember { TopBarEnd() }
-    CompositionLocalProvider(LocalTopBarTitle provides own, LocalTopBarEnd provides end, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact) {
+    CompositionLocalProvider(
+        LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalTopBarEnd provides end, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact,
+    ) {
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(TABS, 1, {})
             Column(Modifier.weight(1f)) {
-                if (bar) SubTopBar(title ?: own.current.orEmpty(), null, help, end.current) {}
+                if (bar) SubTopBar(title ?: own.current.orEmpty(), null, help.current, end.current) {}
                 Box(Modifier.weight(1f)) { content() }
                 if (tabs && !rail) PixelNavigationBar(TABS, 1, {})
             }

@@ -19,12 +19,15 @@ private val OTHER_PIVOTS = setOf("batonpass", "chillyreception", "shedtail")
 /** Moves that decide who is first, besides the ones the team engines count ([SPEED_DROP_MOVES]): the field effects, paralysis and the other sure Speed drops. */
 private val OTHER_SPEED_CONTROL = setOf(
     "tailwind", "trickroom", "stickyweb", "thunderwave", "glare", "nuzzle", "stunspore", "stringshot", "cottonspore", "toxicthread", "mudshot", "drumbeating",
-    "pounce", "syrupbomb",
+    "pounce", "syrupbomb", "zapcannon", "quash", "afteryou", "speedswap",
 )
+
+/** Moves that hit one foe, but both on Psychic Terrain (the calc's [app.pokihelp.core.domain.damage.resolveMove] does the same). */
+internal val TERRAIN_SPREAD_MOVES = setOf("expandingforce")
 
 fun MoveKind.matches(m: Move): Boolean = when (this) {
     MoveKind.PRIORITY -> m.priority > 0
-    MoveKind.SPREAD -> m.target == "allAdjacentFoes" || m.target == "allAdjacent"
+    MoveKind.SPREAD -> m.target == "allAdjacentFoes" || m.target == "allAdjacent" || m.id in TERRAIN_SPREAD_MOVES
     MoveKind.PIVOTING -> m.id in PIVOT_MOVES || m.id in OTHER_PIVOTS
     MoveKind.REDIRECTION -> m.id in REDIRECT_MOVES
     MoveKind.SPEED_CONTROL -> m.id in SPEED_DROP_MOVES || m.id in OTHER_SPEED_CONTROL
@@ -50,17 +53,12 @@ private val SPREAD_KINDS = setOf(MoveKind.SPREAD, MoveKind.REDIRECTION, MoveKind
  * The chips of the Kind sheet with their counts over [moves] (already narrowed by Type and Category).
  * A kind with no move is left out, unless it is [selected]: it stays so it can be unselected. Spread and redirection only matter in Doubles.
  */
-fun kindChips(moves: List<Move>, selected: Set<MoveKind>, doubles: Boolean): List<Pair<MoveKind, Int>> =
-    MoveKind.entries.mapNotNull { k ->
-        val n = moves.count(k::matches)
-        if ((n > 0 && (doubles || k !in SPREAD_KINDS)) || k in selected) k to n else null
-    }
+/** Every kind with its count over [moves], the ones without a move too: a filter sheet shows all its options. Singles has no spread kinds. */
+fun kindOptions(moves: List<Move>, selected: Set<MoveKind>, doubles: Boolean): List<Pair<MoveKind, Int>> =
+    MoveKind.entries.filter { doubles || it !in SPREAD_KINDS || it in selected }.map { it to moves.count(it::matches) }
 
 /** No kind selected means "all"; otherwise a move matches when it has any of them. */
 fun filterKinds(moves: List<Move>, kinds: Set<MoveKind>): List<Move> =
     if (kinds.isEmpty()) moves else moves.filter { m -> kinds.any { it.matches(m) } }
 
 fun Set<MoveKind>.toggled(k: MoveKind): Set<MoveKind> = if (k in this) this - k else this + k
-
-/** "Kind", the one picked, or how many. */
-internal fun kindLabel(picked: Set<MoveKind>): String? = when (picked.size) { 0 -> null; 1 -> picked.first().label; else -> "Kind: ${picked.size}" }

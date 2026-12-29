@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PickLine
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.PickerDialog
@@ -16,15 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -205,7 +201,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         DexActiveChips(moveChips(i, actions), { filtering = true })
     }
     if (filtering) MoveFilterSheet(
-        DexFilters(DexTab.MOVES, moveTypes = i.moveTypes, categories = i.categories, kinds = i.kinds), null, state.kindChips.map { it.first }, state.shownMoves.size,
+        DexFilters(DexTab.MOVES, moveTypes = i.moveTypes, categories = i.categories, kinds = i.kinds), null, state.kindChips, state.shownMoves.size,
         actions::onMoveTypes, actions::onMoveCategory, actions::onMoveKind, actions::onClearMoveFilters,
         common = if (state.commonMoves.isEmpty()) null else i.commonOnly, onCommon = actions::onCommonOnly,
     ) { filtering = false }
@@ -281,20 +277,15 @@ private fun SpeciesLine(species: Species) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MoveSheet(move: Move, data: GameData, species: Species, action: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
-    val learners = remember(move.id, data) { moveLearners(data, move.id) }
-    val container = LocalAppContainer.current
-    val format by container.preferences.format.collectAsStateWithLifecycle(null)
-    val shown = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false) // passive: what is already there
-    val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    val rows = remember(learners, shown) { byShare(learners, move.id, realUsage(shown)) { it.moves } }
-    PixelBottomSheet(onDismiss, title = move.name, half = true) { MoveSheetContent(move, rows, onOpen = null, notes = notes, action = action, best = shown) }
+    val support = remember(move.id, species.id, data) { calcSupportNote(data, species, move) }
+    MoveHalfSheet(move, data, notes = listOfNotNull(support), action = action, onDismiss = onDismiss)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AbilitySheet(abilityId: String, data: GameData, species: Species, onDismiss: () -> Unit) {
     val ability = data.abilitiesById[abilityId]
-    val holders = remember(abilityId, data) { abilityHolders(data, abilityId).map { it.first }.sortedByDescending { it.id == species.id } } // stable: the opening species first
+    val holders = remember(abilityId, data) { legalHolders(data, abilityId).map { it.first }.sortedByDescending { it.id == species.id } } // stable: the opening species first
     PixelBottomSheet(onDismiss) {
         AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), holders, notInChampions = ability?.champions == false)
     }

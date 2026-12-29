@@ -8,7 +8,6 @@ import app.pokihelp.feature.pro.percentText
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.designsystem.components.BarSegment
-import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Ability
@@ -230,7 +229,7 @@ data class DetailUiState(
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
-    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
+    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the filter sheet: every kind, counted over the Type and Category result
     val commonMoves: Set<String> = emptySet(), // B13: the moves tagged "Common"
     val attackers: MetaAttackers? = null, // B12: top meta attackers that hit it super-effectively
     val targets: MetaTargets? = null, // wave 3 item 21: top meta Pokémon it hits super-effectively (the default view)
@@ -449,7 +448,7 @@ fun buildDetail(
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
         shownMoves = sortAndSearchMoves(filterKinds(typed, inputs.kinds), inputs.moveQuery, inputs.moveSort, usedMoveIds(usageView)),
-        kindChips = kindChips(typed, inputs.kinds, meta.doubles),
+        kindChips = kindOptions(typed, inputs.kinds, meta.doubles),
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
         usage = usageView,
@@ -460,15 +459,6 @@ fun buildDetail(
         targets = metaTargets(meta, species, data, usageView),
         matchupSets = matchupSets(meta),
     )
-}
-
-/** Which parts of the stat bars apply, in legend order (nothing when no SP or nature applies; else the stat itself first): SP when any SP is on, a nature raise or drop when a row shows one. */
-fun statLegendKinds(rows: List<StatRow>): List<BarSegmentKind> = buildList {
-    if (rows.none { it.withSp > it.zeroSp || it.value != it.withSp }) return@buildList
-    add(BarSegmentKind.BASE)
-    if (rows.any { it.withSp > it.zeroSp }) add(BarSegmentKind.SP)
-    if (rows.any { it.value > it.withSp }) add(BarSegmentKind.NATURE_UP)
-    if (rows.any { it.value < it.withSp }) add(BarSegmentKind.NATURE_DOWN)
 }
 
 fun StatRow.segments(max: Int = 255): List<BarSegment> = statBarSegments(zeroSp, withSp, value, max)

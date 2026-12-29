@@ -1,10 +1,9 @@
 package app.pokihelp.screenshots
 
-import org.robolectric.annotation.Config
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
@@ -21,6 +20,7 @@ import app.pokihelp.feature.dex.PeekCard
 import app.pokihelp.feature.dex.PeekRank
 import app.pokihelp.feature.dex.matchupGroups
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 /** Wave 3 items 21 and 23: the Matchups meta section ("Strong against" first), the peek card's buttons, and Compare with side B empty. */
 class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
@@ -37,7 +37,7 @@ class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
             ),
             "Champions Battle Data", source, "https://example.invalid",
         )
-        val attackers = MetaAttackers(listOf(MetaAttacker("dragonite", "Dragonite", "dragonite", "Dragon", 6, listOf("Dragon"))), "Champions Battle Data", source, "https://example.invalid")
+        val attackers = MetaAttackers(listOf(MetaAttacker("dragonite", "Dragonite", "dragonite", "Dragon", 6, listOf(MetaHit("Dragon")))), "Champions Battle Data", source, "https://example.invalid")
         // In the app the tab sits in the page's scrolling list; a scrolling column gives it the same unbounded height.
         Column(Modifier.verticalScroll(rememberScrollState())) { MatchupsTab(matchupGroups(data.typeChart, chomp), "Garchomp", {}, attackers, targets) }
     }

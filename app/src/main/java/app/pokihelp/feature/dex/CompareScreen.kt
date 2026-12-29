@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.inDex
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.CompareSizes
 import app.pokihelp.core.designsystem.components.EmptySlot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,12 +124,13 @@ internal fun ComparePickContent(
     val set = a ?: b
     var query by rememberSaveable { mutableStateOf("") }
     val roster = remember(data, set?.id) { compareRoster(data, exclude = set?.id) }
+    val listed = remember(data) { data.species.count { it.inDex } } // the Dex's own number
     val shown = remember(roster, query) { filterRoster(roster, query) }
     LazyColumn(modifier.fillMaxSize().imePadding().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.md)) {
         item(key = "header") { Slots(a, b, onSwap, onOpen, Modifier.padding(bottom = Spacing.sm), onChange) }
         item(key = "search") {
             SectionLabel(COMPARE_WITH)
-            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
+            PixelSearchBar(query, { query = it }, dexSearchHint(DexTab.POKEMON, listed), onClear = { query = "" })
             Spacer(Modifier.height(Spacing.xs))
         }
         items(shown, key = { it.id }) { s ->
@@ -158,18 +163,16 @@ fun CompareContent(
     }
     @Composable
     fun Pane(modifier: Modifier, bottom: Dp, content: @Composable () -> Unit) =
-        Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = bottom), verticalArrangement = Arrangement.spacedBy(SECTION_GAP)) { content() }
+        Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = bottom), verticalArrangement = Arrangement.spacedBy(CompareSizes.section)) { content() }
     if (LocalWidthClass.current != WidthClass.Compact) {
         // The gap between the panes is as wide as the screen's own edge.
         Row(modifier.fillMaxSize().padding(horizontal = screenPadding()).padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(screenPadding())) {
             Pane(Modifier.weight(1f).fillMaxHeight(), Spacing.xl, numbers)
-            Box(Modifier.padding(bottom = Spacing.xl).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.padding(bottom = Spacing.xl).width(PixelLines.outline).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             Pane(Modifier.weight(1f).fillMaxHeight(), Spacing.xl, damage)
         }
     } else Pane(modifier.fillMaxSize().padding(horizontal = screenPadding()), Spacing.lg) { numbers(); damage() }
 }
-
-private val SECTION_GAP = 20.dp
 
 @Composable
 private fun Quiet(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,14 +185,13 @@ private fun Slots(a: Species?, b: Species?, onSwap: () -> Unit, onOpen: (String)
     Row(modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Slot(a, onOpen, Modifier.weight(1f), onChange?.let { { it(CompareSide.A) } })
         Column(Modifier.padding(top = Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PixelIconButton(PixelIcons.compare, SWAP_SIDES, onSwap)
+            PixelIconButton(PixelIcons.compare, SWAP_SIDES, onSwap, iconSize = Dense.glyph)
             Text(SWAP_SIDES, Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         Slot(b, onOpen, Modifier.weight(1f), onChange?.let { { it(CompareSide.B) } })
     }
 
 private const val SWAP_SIDES = "Swap sides"
-private val SLOT_SPRITE = 56.dp
 
 @Composable
 private fun Slot(s: Species?, onOpen: (String) -> Unit, modifier: Modifier, onChange: (() -> Unit)?) {
@@ -198,7 +200,7 @@ private fun Slot(s: Species?, onOpen: (String) -> Unit, modifier: Modifier, onCh
     if (s == null) return Column(
         modifier.clearAndSetSemantics { contentDescription = "Empty side. Choose a Pokémon below." }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        EmptySlot(SLOT_SPRITE, plus = false)
+        EmptySlot(Sprites.hero, plus = false)
         Text(COMPARE_PICK_HINT, style = style, color = soft, textAlign = TextAlign.Center)
     }
     val name = displayName(s)
@@ -208,9 +210,9 @@ private fun Slot(s: Species?, onOpen: (String) -> Unit, modifier: Modifier, onCh
             Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open its page") { onOpen(s.id) }.semantics(mergeDescendants = true) { heading() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            SpriteSlot(s.spriteId, s.types.first(), SLOT_SPRITE, contentDescription = null)
+            SpriteSlot(s.spriteId, s.types.first(), Sprites.hero, contentDescription = null)
             Text(breakAfterHyphen(name), Modifier.realName(name), style = style, textAlign = TextAlign.Center)
-            Row(Modifier.heightIn(min = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { s.types.forEach { TypeIcon(it) } }
+            Row(Modifier.heightIn(min = Dense.glyph), horizontalArrangement = Arrangement.spacedBy(CompareSizes.gap), verticalAlignment = Alignment.CenterVertically) { s.types.forEach { TypeIcon(it) } }
         }
         if (onChange != null) PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Change $name")
     }
@@ -218,9 +220,9 @@ private fun Slot(s: Species?, onOpen: (String) -> Unit, modifier: Modifier, onCh
 
 /** "▲ Both weak to Ice", or a check when they share no weakness. */
 @Composable
-private fun SharedWeakness(s: MatchupSummary) = Row(Modifier.heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+private fun SharedWeakness(s: MatchupSummary) = Row(Modifier.heightIn(min = CompareSizes.tallLine), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
     val tone = if (s.shared.isEmpty()) StatusTone.GOOD else StatusTone.BAD
-    PixelGlyph(statusGlyph(tone) ?: Glyphs.problem, height = 12.dp, tint = statusInk(tone))
+    PixelGlyph(statusGlyph(tone) ?: Glyphs.problem, height = Spacing.md, tint = statusInk(tone))
     Text(sharedWeaknessText(s), style = MaterialTheme.pokiType.label)
 }
 
@@ -240,8 +242,8 @@ private fun BaseStats(a: Species, b: Species) = Column {
             PixelDivider(Modifier.padding(top = Spacing.xs))
             NumbersRow("Total", d.a, d.b, statSpoken(d, displayName(a), displayName(b)))
         } else Row(
-            Modifier.fillMaxWidth().heightIn(min = 24.dp).clearAndSetSemantics { contentDescription = statSpoken(d, displayName(a), displayName(b)) },
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().heightIn(min = CompareSizes.line).clearAndSetSemantics { contentDescription = statSpoken(d, displayName(a), displayName(b)) },
+            horizontalArrangement = Arrangement.spacedBy(CompareSizes.gap), verticalAlignment = Alignment.CenterVertically,
         ) {
             StatNumber(d.a, d.diff, Modifier.width(textDp(60)), left = true)
             TwoSidedBar(d.a, d.winner == CompareSide.A, toLeft = true, Modifier.weight(1f))
@@ -274,7 +276,7 @@ private fun StatNumber(value: Int, gain: Int, modifier: Modifier, left: Boolean)
 /** Two large numbers with what they are between them; the higher one in the ink. */
 @Composable
 private fun NumbersRow(label: String, a: Int, b: Int, spoken: String) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().heightIn(min = CompareSizes.tallLine).clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.CenterVertically,
 ) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     @Composable
@@ -309,15 +311,15 @@ private fun DamageTaken(table: MatchupTable, aName: String, bName: String) = Box
     val rows = remember(table) { differingRows(table) }
     // The type's name goes where the two words would not fit beside it (large text in a narrow window); its symbol says it then.
     val widest = remember(rows, badge, density) {
-        with(density) { (rows.flatMap { listOf(it.a to it.aAbility, it.b to it.bAbility) }.maxOfOrNull { (m, ability) -> measurer.measure(damageWord(m, ability != null), badge).size.width } ?: 0).toDp() } + BADGE_EXTRA
+        with(density) { (rows.flatMap { listOf(it.a to it.aAbility, it.b to it.bAbility) }.maxOfOrNull { (m, ability) -> measurer.measure(damageWord(m, ability != null), badge).size.width } ?: 0).toDp() } + CompareSizes.badgeExtra
     }
-    val typeWidth = TYPE_COLUMN * if (large) density.fontScale.coerceAtMost(1.3f) else 1f
+    val typeWidth = CompareSizes.typeColumn * if (large) density.fontScale.coerceAtMost(1.3f) else 1f
     val named = (maxWidth - typeWidth - Spacing.sm * 2) / 2 >= widest
     Column {
         SectionLabel("Damage taken")
         rows.forEach { r ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics {
+                Modifier.fillMaxWidth().heightIn(min = CompareSizes.tallLine).clearAndSetSemantics {
                     contentDescription = matchupSpoken(aName, r.type, r.a, r.aAbility) + ". " + matchupSpoken(bName, r.type, r.b, r.bAbility) + "."
                 },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
@@ -331,11 +333,6 @@ private fun DamageTaken(table: MatchupTable, aName: String, bName: String) = Box
         abilityFootnote(table, aName, bName)?.let { Quiet(it, Modifier.padding(top = Spacing.sm)) }
     }
 }
-
-private val TYPE_COLUMN = 108.dp
-
-/** A badge's mark, gap and padding beside its words. */
-private val BADGE_EXTRA = 36.dp
 
 /** "×4 Weak", "×0 Immune*"; normal damage is the plain "×1". */
 private fun damageWord(m: Double, ability: Boolean): String = matchupWord(m).let { (times, word) -> if (m == 1.0) times else "$times $word" } + if (ability) "*" else ""

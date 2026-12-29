@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
@@ -14,19 +17,16 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -122,23 +122,40 @@ class CollectionViewModelsTest {
         assertEquals(setOf("garchomp"), withTimeout(5_000) { BulkAddViewModel(data, store, SavedStateHandle()).tracked().ticked.first { it != null } })
     }
 
-    @Test fun newBuildIsWrittenOnItsFirstChangeOnly() = runBlocking<Unit> {
+    @Test fun aBuildIsWrittenOnSaveOnly() = runBlocking<Unit> {
         val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val scope = CoroutineScope(Dispatchers.Default)
         val vm = OwnedBuildViewModel(data, store, "garchompmega", null, scope, SavedStateHandle(), { 5L }, { "new" }).tracked()
         val ready = withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
         assertEquals("garchomp", ready.build.slot.speciesId) // a Mega page builds for its base
+        assertFalse(ready.changed)
+        vm.onSp(Stat.SPE, 32); vm.onItem("choicescarf")
+        assertTrue((vm.state.value as OwnedBuildState.Ready).changed)
         assertTrue(store.state.first().entries.isEmpty())
-        vm.onSp(Stat.SPE, 32)
+        val done = CompletableDeferred<Unit>()
+        vm.save { done.complete(Unit) }
+        withTimeout(5_000) { done.await() }
+        val b = store.state.first().entries.single().builds.single()
+        assertEquals("new", b.id); assertEquals(32, b.slot.sp.spe)
+        assertEquals("Choice Scarf", b.label) // an empty name takes the item's
+        assertFalse((vm.state.value as OwnedBuildState.Ready).changed); assertFalse(vm.saveFailed.value)
+        // Changing it back to what was saved leaves nothing to save.
+        vm.onSp(Stat.SPE, 0); vm.onSp(Stat.SPE, 32)
+        assertFalse((vm.state.value as OwnedBuildState.Ready).changed)
         vm.onLabel("x".repeat(40))
-        val saved = withTimeout(5_000) { store.state.first { s -> s.entries.firstOrNull()?.builds?.firstOrNull()?.label?.length == BUILD_LABEL_MAX } }
-        val b = saved.entries.single().builds.single()
-        assertEquals("new", b.id)
-        assertEquals(32, b.slot.sp.spe)
-        assertFalse(vm.saveFailed.value)
+        assertEquals(BUILD_LABEL_MAX, (vm.state.value as OwnedBuildState.Ready).build.label.length)
     }
 
-    @Test fun aNewBuildComesBackAsItselfAfterTheProcessIsKilled() = runBlocking<Unit> {
+    @Test fun aFailedSaveKeepsTheDraft() = runBlocking<Unit> {
+        val vm = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failWrites = 1), io = Dispatchers.Unconfined), "garchomp", null, CoroutineScope(Dispatchers.Default), SavedStateHandle(), { 5L }, { "new" }).tracked()
+        withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } }
+        vm.onSp(Stat.SPE, 32); vm.save { throw AssertionError("not saved") }
+        withTimeout(5_000) { vm.saveFailed.first { it } }
+        val s = vm.state.value as OwnedBuildState.Ready
+        assertTrue(s.changed); assertEquals(32, s.build.slot.sp.spe)
+    }
+
+    @Test fun anUnsavedBuildComesBackAsItselfAfterTheProcessIsKilled() = runBlocking<Unit> {
         val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val scope = CoroutineScope(Dispatchers.Default)
         val handle = SavedStateHandle() // outlives the process, like the route's buildId (still null)
@@ -146,15 +163,12 @@ class CollectionViewModelsTest {
         val first = OwnedBuildViewModel(data, store, "garchomp", null, scope, handle, { 5L }, { "id${n++}" }).tracked()
         withTimeout(5_000) { first.state.first { it is OwnedBuildState.Ready } }
         first.onSp(Stat.SPE, 32)
-        withTimeout(5_000) { store.state.first { s -> s.entries.firstOrNull()?.builds?.singleOrNull()?.slot?.sp?.spe == 32 } }
-        // A new screen after process death: the same build, not a blank one that would save as a second.
+        // A new screen after process death: the same draft, still unsaved, with the same id.
         val again = OwnedBuildViewModel(data, store, "garchomp", null, scope, handle, { 5L }, { "id${n++}" }).tracked()
         val ready = withTimeout(5_000) { again.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
-        assertEquals(32, ready.build.slot.sp.spe)
-        assertEquals(0, ready.index)
-        again.onSp(Stat.ATK, 32)
-        val builds = withTimeout(5_000) { store.state.first { s -> s.entries.single().builds.any { it.slot.sp.atk == 32 } } }.entries.single().builds
-        assertEquals(listOf("id0"), builds.map { it.id })
+        assertEquals(32, ready.build.slot.sp.spe); assertTrue(ready.changed); assertEquals(0, ready.index)
+        repeat(2) { val done = CompletableDeferred<Unit>(); again.save { done.complete(Unit) }; withTimeout(5_000) { done.await() } }
+        assertEquals(listOf("id0"), store.state.first().entries.single().builds.map { it.id }) // saved twice, one build
     }
 
     @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {

@@ -154,13 +154,13 @@ class DetailViewModelTest {
     @Test fun moveFilters() {
         val vm = vm()
         vm.onTab(DetailTab.MOVES)
-        vm.onMoveType("Dragon")
+        vm.onMoveTypes(setOf("Dragon"))
         vm.onMoveCategory("Physical")
         val shown = vm.state.value.shownMoves
         assertTrue(shown.isNotEmpty() && shown.all { it.type == "Dragon" && it.category == "Physical" })
         vm.onMoveCategory("Physical") // toggles off
         assertTrue(vm.state.value.shownMoves.any { it.id == "dracometeor" })
-        vm.onMoveType(null)
+        vm.onMoveTypes(emptySet())
         assertEquals(vm.state.value.moves, vm.state.value.shownMoves)
     }
 

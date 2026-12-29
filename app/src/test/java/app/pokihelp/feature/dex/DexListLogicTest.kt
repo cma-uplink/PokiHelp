@@ -1,16 +1,26 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.domain.parseQuery
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import app.pokihelp.RealData
 import app.pokihelp.TestData
 import app.pokihelp.core.data.Move
-import org.junit.Test
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.domain.parseQuery
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class DexListLogicTest {
     private val data = TestData.data()
+
+    /** The ability sheet and the ability page list the same Pokémon: only those that are legal now. */
+    @Test fun abilityHoldersAreLegalOnes() {
+        val real = app.pokihelp.RealData.data
+        real.abilities.forEach { a -> assertTrue(a.id, legalHolders(real, a.id).all { it.first.status == "legal" }) }
+        assertTrue("legalHolders(" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailMoves.kt").readText())
+    }
 
     @Test fun `species hides upcoming and sorts by number`() {
         assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe"), legalSpecies(data, DexFilters()).map { it.id })
@@ -150,6 +160,15 @@ class DexListLogicTest {
         assertEquals(vm.filters.value, restoreFilters(saveFilters(vm.filters.value)))
         // Text saved before the pop-ups had a place of their own.
         assertEquals("", restoreFilters(saveFilters(DexFilters()).replace(Regex(",\"picked\":\"[^\"]*\""), ""))?.picked)
+        // As 0.50 wrote it: no picked, reversed or itemCategory.
+        val old = """{"tab":"MOVES","query":"quake","sort":"SPEED","pokemonTypes":["Fire"],"moveTypes":["Ground"],"categories":["Physical"],"kinds":["CONTACT"],"ownedOnly":false,"favouritesOnly":true,"savedQueries":{"POKEMON":"gar spe>=90"},"column":"SPE","showForms":true}"""
+        assertEquals(
+            DexFilters(
+                DexTab.MOVES, "quake", sort = DexOrder.SPEED, column = DexColumn.SPE, showForms = true, pokemonTypes = listOf("Fire"), moveTypes = setOf("Ground"), categories = setOf("Physical"),
+                kinds = setOf(MoveKind.CONTACT), favouritesOnly = true, savedQueries = mapOf(DexTab.POKEMON to "gar spe>=90"),
+            ),
+            restoreFilters(old),
+        )
         vm.clearFilters(); assertEquals("gar" to "", vm.filters.value.let { it.query to it.picked })
         vm.onPicked("spe>=90"); vm.openSearch("type:fire"); assertEquals("", vm.filters.value.picked)
     }
@@ -183,6 +202,8 @@ class DexListLogicTest {
         assertEquals("18.2%", itemUsageText("lifeorb", smogon)); assertEquals("–", itemUsageText("choicescarf", smogon))
         assertEquals(null, itemCategoryNow(DexFilters(), ItemUsage())); assertEquals(app.pokihelp.feature.teams.page.ItemCategory.POPULAR, itemCategoryNow(DexFilters(), live))
         assertEquals(null, itemCategoryNow(DexFilters(query = "orb"), live))
+        // The move and ability pop-ups: a share from Smogon, a place from live data.
+        assertEquals(listOf("31%", "#4", null), listOf(NameOption("a", "A", share = 0.31), NameOption("a", "A", place = 3), NameOption("a", "A")).map { it.usageText })
         val held = holderCounts(data); data.abilities.forEach { assertEquals(it.id, legalHolders(data, it.id).size, held[it.id]) }
     }
 }
