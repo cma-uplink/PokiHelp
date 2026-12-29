@@ -58,9 +58,14 @@ Style   Any | Trick Room | Tailwind | Both | Hyper offense |
 Keep    [Mega Pinsir, locked] [+]
 ```
 
+- On an empty team "Make it better overall" reads **Build me a strong team** and needs no favourite: it is what Best 6 does today, with the player's own Pokémon first when they marked any. Fix and Tune are dimmed there.
+- Styles that a release cannot build yet are not shown.
 - A choice that cannot work now is dimmed and says why (tuning needs at least one Pokémon with moves).
 - Other pages open the same builder with the question filled in: "Fix" at a foe opens "Fix a weakness" with that foe; "Build a team around it" on a Pokémon's page opens "Build around a Pokémon".
 - "How much may I change?" is a hard limit. "Sets only" never swaps a Pokémon.
+- The style is a wish, not a permission. When it needs a protected Pokémon to go, or more changes than allowed, the builder says so before it searches and offers the two ways out: allow it, or keep the style the team has.
+- The number of top Pokémon is the app-wide setting, so the grade is the same everywhere. For Pokémon picked by hand there is no second grade: the page shows the team's normal grade and "beats 3 of your 4".
+- The main Pokémon is a mark on the team that the player can set and change. Without one it is the Mega. It no longer depends on the team's name.
 
 ## Locks
 
@@ -68,6 +73,7 @@ Keep    [Mega Pinsir, locked] [+]
 - A locked thing never changes, in any choice, on any path. This is tested for every kind of lock and every path.
 - When a lock costs the team something, the builder says so once, in one line, and respects it.
 - Locks are saved with the team. Moves can already be locked today; those locks carry over.
+- A lock on a move, item, ability, nature or points also keeps the Pokémon itself on the team, as a locked move does today. A lock on the Pokémon keeps the Pokémon and its Mega Stone; the rest of its set may still be tuned. "Lock the whole set" locks everything.
 - Two locks that cannot both hold (an item locked on two members, a move the Pokémon cannot learn) are named at once, before any search.
 
 ## Choices, never one answer
@@ -97,7 +103,7 @@ Swampert            Takes it safely
  ✓ Hits Rock Pokémon back with Water
  ✓ Wide Guard blocks Rock Slide for both of you
  ✓ Weak only to Grass, which Pinsir takes well: switch back and forth
- ! Slow: good in Trick Room, moves late in Tailwind
+ ! Slow: first in Trick Room; in Tailwind faster than foes without one
  [Add]
 
 ALSO GOOD
@@ -129,7 +135,7 @@ Added anyway, it counts as the player's choice: the builder locks it and builds 
 
 ## Building around a Pokémon
 
-The player goes step by step, can skip, go back, or tap **Finish it for me** at any point. Example: Mega Pinsir (Bug and Flying, base 105 Speed, Aerilate).
+The player goes step by step, can skip, go back, or tap **Finish it for me** at any point. Example: Mega Pinsir (Bug and Flying, base 105 Speed, Aerilate). The numbers are those after Mega Evolving; before it, Pinsir is pure Bug, slower, and its Normal moves stay Normal. The page says which form it means.
 
 1. **Its set and its job.** The player locks what must stay (Thrash, Quick Attack); the builder fills the rest. It shows what the Pokémon knocks out in one or two hits, and what walls it.
 2. **Its speed plan.** Tailwind, Trick Room, both, or neither, each with what it wins and loses against the real speeds of the meta. Trick Room can also be the answer to a foe that is faster, for example under its own Tailwind. When the foe is already slower, the plan says not to set it.
@@ -152,7 +158,7 @@ After every choice the plan is worked out again, so the next step already knows 
 
 - "Not for me" and "Show more" lead to different Pokémon, not the same idea again.
 - At the end: up to three teams that play differently, when three good ones exist. If not, the page says so.
-- The same question with the same answers gives the same result. Variety comes from the player's choices, not from chance.
+- Nothing is random: variety comes from the player's choices. The time limits stay, so a very slow phone may stop earlier; the page then says so and offers "Keep looking".
 
 ## Before anything changes
 
@@ -172,8 +178,8 @@ After every choice the plan is worked out again, so the next step already knows 
 
 ## Styles that need new work
 
-- **Tailwind and Trick Room in one team.** Picks know this style; the grade treats such a team as having no plan. It must judge each mode with the four Pokémon that would use it.
-- **Perish Song.** No style, role or team score for it exists. It needs trapping, stalling and turn counting: who sings, who keeps the foe in, how the team survives three turns. Only offered with Pokémon that can really do it in Champions.
+- **Tailwind and Trick Room in one team.** Picks know this style. The grade counts every speed source of such a team but does not judge each mode with the four Pokémon that would use it, and the game plan calls the team "Tailwind". Both need to change.
+- **Perish Song.** No style, role or team score for it exists. It needs trapping, stalling and turn counting: who sings, who keeps the foe in, how the team survives three turns. Rules, a role and a team style first; the battle simulation does not play it out. Only offered with Pokémon that can really do it: few learn the move, and Mega Gengar is the only one with Shadow Tag.
 
 ## What happens to the old tools
 
@@ -186,6 +192,19 @@ After every choice the plan is worked out again, so the next step already knows 
 
 No old button stays beside the new one. What they could do that the outline above does not name (own Pokémon only, leave out, skip the most used, proven cores, set check, "Why not this one?") moves into the builder: as limits in the pop-up, or as reasons in the choices. Old drafts of Step by step open in the new builder.
 
+## Singles
+
+The new builder works for Doubles and Singles. In Singles there is no partner, so redirection, Wide Guard and the like are not offered, and the battle uses three Pokémon.
+
+## Examples to judge it by
+
+Checked by reading the result as a player would, not only by the score:
+
+- Mega Pinsir with Thrash and Quick Attack locked. Swampert is among the first picks against Rock, and alternatives of other kinds are shown.
+- Mega Camerupt: Water 4× and Ground are its weak spots; Pelipper, Dragonite, a Grass type or Hisuian Decidueye come up as partners that switch back and forth with it.
+- Mega Meganium, Clawitzer, Grimmsnarl, Farigiraf, Heatran and Swampert: the only Trick Room setter and the screens stay.
+- A Pokémon that fits badly, chosen by hand, gets an honest "Risky" with both sides and is still added.
+
 ## Constraints
 
 - No new library. The time limits of the calculations and the calibration margin of 10 against tournament teams stay.
@@ -197,9 +216,11 @@ No old button stays beside the new one. What they could do that the outline abov
 
 Each part is its own release and leaves the app complete.
 
-1. **The shared plan and the button:** the plan and locks for everything, the pop-up, Improve and Only tune the sets on it; Improve, Check gaps, Fit and Optimize go.
-2. **Build around a Pokémon:** the steps with best pick, also good and my own; Best 6, Build around and Step by step go.
+1. **The shared plan and Improve:** the plan, all locks, the main Pokémon mark, the three-part choice (best pick, also good, my own, Not for me), and "Improve this team" with better overall, beat the meta, fix a weakness and only tune the sets. Improve team, Check gaps, Suggest a Pokémon, Fit whole team, Optimize vs meta, Fix and Find fixes go.
+2. **Build a team:** build me a strong team, and build around a Pokémon step by step. Best 6, Build around and Step by step go; until then they stay as they are on the Teams page, and nowhere else. The slot editor's own tools move to "Only tune the sets" for one Pokémon.
 3. **More styles:** both speed modes in one team, then Perish Song.
+
+"Only tune the sets" works for the whole team or for one Pokémon. In the slot editor it opens for that Pokémon, with the two things players do by hand kept inside: fill the empty parts with the most used set at once, and choose exact goals (survive this, outspeed that).
 
 ## Left to the builder
 
