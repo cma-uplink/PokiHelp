@@ -36,6 +36,10 @@ class MatchupDetailTest {
         assertEquals("2HKOs", koVerb(2, sure = true))
     }
 
+    @Test fun koWordsAreShort() {
+        assertEquals("56% OHKO", koLabel("56% chance to OHKO")); assertEquals("3 hits", koLabel("3HKO")); assertEquals("2HKO", koLabel("2HKO")); assertEquals("OHKO", koLabel("OHKO"))
+    }
+
     @Test fun verdictWording() {
         val pika = Duelist("Pikachu", "Thunderbolt", uses = 1, turns = 1, sure = true)
         val prim = Duelist("Primarina", "Moonblast", uses = 2, turns = 2, sure = true)
@@ -93,7 +97,7 @@ class MatchupDetailTest {
         assertEquals("Dragon", d.best.first().type)
         assertEquals("dragonite", d.calc!!.attacker.speciesId)
         // The rows' hits per view: moves for Strong against, types for Threatened by.
-        val attackers = MetaAttackers(listOf(MetaAttacker("dragonite", "Dragonite", "dragonite", "Dragon", 6, listOf("Dragon"))), "", "", "")
+        val attackers = MetaAttackers(listOf(MetaAttacker("dragonite", "Dragonite", "dragonite", "Dragon", 6, listOf(MetaHit("Dragon")))), "", "", "")
         assertEquals(listOf(MetaHit("Dragon")), metaRowHits(MetaView.THREATENED_BY, "dragonite", null, attackers))
         assertEquals(emptyList<MetaHit>(), metaRowHits(MetaView.STRONG_AGAINST, "dragonite", null, attackers))
     }

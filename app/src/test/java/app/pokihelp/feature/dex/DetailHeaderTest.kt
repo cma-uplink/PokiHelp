@@ -13,12 +13,6 @@ class DetailHeaderTest {
         assertEquals(HeroTitleFit(TitleStyle.TITLE, false, true), heroTitleFit(112f, 190f, 154f, 44f)) // 360 dp, Tatsugiri-Stretchy-Mega
     }
 
-    @Test fun formsTakeTheirOwnRowWhenShinyDoesNotFit() {
-        assertTrue(formsBesideShiny(379f, 2 * (52f + 8f) + 8f, 96f)) // Base / Mega at 411
-        assertTrue(formsBesideShiny(379f, 3 * (60f + 8f) + 8f, 96f)) // Base / Mega X / Mega Y
-        assertFalse(formsBesideShiny(328f, 4 * (64f + 8f) + 8f, 96f)) // Tatsugiri's four at 360
-    }
-
     /** JVM tests cannot see layout: the legal line must stay a flow so a narrow column wraps whole items, never letters. */
     @Test fun theLegalLineFlowsInANarrowColumn() {
         val src = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()

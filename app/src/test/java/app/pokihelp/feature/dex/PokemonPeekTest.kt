@@ -35,7 +35,8 @@ class PokemonPeekTest {
         assertEquals(4, r.rank)
         assertTrue(r.live)
         assertEquals(BATTLE_DATA_CREDIT, r.source)
-        assertEquals("#4 in Doubles", peekRankText(r))
+        assertEquals("Rank 4", peekRankText(r))
+        assertEquals("Rank 4 in Doubles", peekRankSpoken(r))
         assertFalse(peekRankText(r).contains("%")) // live data: a rank only, never a share
         assertFalse(r.source.contains("battles"))
     }
@@ -44,7 +45,8 @@ class PokemonPeekTest {
         val r = peekRank("garchomp", ShownUsage(format, live = false, updated = null), "Smogon", doubles = false)!!
         assertFalse(r.live)
         assertEquals("Smogon · M-D · ${monthText("2026-11")}", r.source)
-        assertEquals("#4 in Singles", peekRankText(r))
+        assertEquals("Rank 4 · 21.0%", peekRankText(r))
+        assertEquals("Rank 4 in Singles, on 21.0% of teams", peekRankSpoken(r))
     }
 
     @Test fun noRankWithoutRealNumbers() {

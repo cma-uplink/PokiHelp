@@ -96,7 +96,7 @@ class DetailTabMemoryTest {
         val v = vm(work = StandardTestDispatcher(testScheduler))
         advanceUntilIdle()
         val before = v.state.value.stats.first { it.stat == Stat.ATK }.value
-        for (sp in 1..32) v.onSp(sp)
+        for (sp in 1..32) v.onSp(Stat.ATK, sp)
         // The thumb follows each tick before the numbers behind it are worked out.
         assertEquals(32, v.state.value.inputs.sp.atk)
         assertEquals(before, v.state.value.stats.first { it.stat == Stat.ATK }.value)

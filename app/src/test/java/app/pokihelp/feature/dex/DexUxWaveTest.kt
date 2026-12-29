@@ -111,6 +111,15 @@ class DexUxWaveTest {
         assertEquals("garchomp", t.slots[0].speciesId)
         assertEquals(6, t.slots.size)
         assertNotNull(newMemberSlot(data, "garchomp"))
-        assertEquals("1 of 6 · goes in slot 2", addTeamDetail(data, Team("x", "X", slots = listOf(TeamSlot(speciesId = "incineroar")) + List(5) { TeamSlot() }), "garchomp"))
+    }
+
+    /** Teams it can go on first, the one opened last at the top; the others say why not. */
+    @Test fun theSheetSortsTeamsByRoomThenByLastOpened() {
+        fun team(id: String, vararg ids: String) = Team(id, id, slots = List(6) { TeamSlot(speciesId = ids.getOrNull(it)) })
+        val teams = listOf(team("has", "garchomp"), team("full", "incineroar", "rillaboom", "charizard", "sneasler", "kingambit", "pelipper"), team("a", "incineroar"), team("b"))
+        val rows = addRows(data, teams, "garchomp", listOf("full", "b"))
+        assertEquals(listOf("b", "a", "full", "has"), rows.map { it.team.id })
+        assertEquals(listOf("0 of 6 · goes in slot 1", "1 of 6 · goes in slot 2", "6 of 6 · full", "Already has Garchomp"), rows.map { it.detail })
+        assertEquals(listOf(0, 1, null, null), rows.map { it.slot })
     }
 }

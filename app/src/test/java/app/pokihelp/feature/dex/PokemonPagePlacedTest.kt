@@ -21,13 +21,13 @@ class PokemonPagePlacedTest {
     @Test fun everyPieceOfTheOldTabsIsStillPlaced() {
         val pieces = listOf(
             "STAT_BLOCK_HEAD", "totalSpoken(", "Stat Points", "SpSlider(", "spHelp(", "spSpent(",
-            "NatureGrid(", "NatureField(", "statMark(", "megaAbilityLines(", "onOpenAbility",
-            "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "usageSummary(", "TrendWord(",
+            "NatureGrid(", "NatureField(", "megaNotes.forEach", "onOpenAbility",
+            "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "::usageSummary", "rankMoveText(",
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
             "SectionLabel(\"Damage taken\")", "matchupHelp(", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Find counters", "Open counter finder",
             "usageNotes(", "notesInSourceLine(", "TOUR_NOTE",
-            "Moves not announced yet", "No moves in the data", "No moves match", "Clear a filter to see more moves.", "MoveListHeader(",
+            "Moves not announced yet", "No moves in the data", "No moves match", "\"Clear filters\"", "MoveListHeader(",
             "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "NotInChampionsTag(",
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
@@ -46,7 +46,7 @@ class PokemonPagePlacedTest {
     @Test fun thePagesSectionsAreNotCards() {
         val all = sources.joinToString("\n")
         for (gone in listOf("EyebrowCard(", "PixelCard(", "megaNotes.forEach { InfoCallout", "HonestyNote(note)", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
-        assertTrue("SectionLabel(\"Stat Points\")" in all && "SectionLabel(\"Ability\")" in all)
+        assertTrue("STAT_BLOCK_HEAD" in all && "SectionLabel(\"Ability\"" in all)
         assertEquals(2, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
         assertTrue("NatureField(" in all) // B10: the field names itself, "Nature" (no longer bare)
         assertTrue("InfoCallout(it)" in File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt").readText()) // its one remaining place

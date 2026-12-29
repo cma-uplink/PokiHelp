@@ -13,7 +13,7 @@ class CollectionRowsTest {
     @Test fun eachRowSaysItsBuilds() = assertEquals(listOf("No build", "1 build", "2 builds"), listOf(0, 1, 2).map(::buildsTrailing))
 
     @Test fun myPokemonKeepsEveryPart() {
-        for (piece in listOf("Add Pokémon", "Add from my teams", "Search ", "pokemonCount(", "buildsCount(", "No Pokémon yet", "Nothing found", "Progress",
-            "Usable Megas", "Missing picks", "Unmarked", "By type", "New build", "Open page", "Remove from My Pokémon")) assertTrue("CollectionScreen lost $piece", piece in collection)
+        for (piece in listOf("Add Pokémon", "Add from my teams", "Search ", "buildsCount(", "Mark the Pokémon you have.", "Nothing found", "Progress",
+            "Usable Megas", "Missing picks", "Mark all", "By type", "New build", "Open page", "Remove from My Pokémon")) assertTrue("CollectionScreen lost $piece", piece in collection)
     }
 }

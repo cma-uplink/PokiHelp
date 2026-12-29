@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -27,7 +26,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
-import app.pokihelp.core.designsystem.MaxContentWidth
 import kotlin.math.round
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,12 +88,16 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 /** The tabs that open a page beside their list on a wide window. */
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
-/** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
-internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER
-
-/** How wide the shell draws [route]: the whole width where a page or a pane may stand beside it, else one column of a page's usual width. */
-internal fun shellWidth(route: String?, widthClass: WidthClass, windowHeight: Dp): Modifier =
-    if (usesWholeWidth(route) && mayShowPageBeside(widthClass, windowHeight)) Modifier else Modifier.widthIn(max = MaxContentWidth)
+/**
+ * Whether [route] takes the window's whole width instead of [app.pokihelp.core.designsystem.MaxContentWidth]: the list tabs, Home, Calc with Vs the meta, the match log, the
+ * tracker and Settings where a page may stand beside the list, and My Pokémon where it has its two panes. The Pokémon page caps its own content.
+ */
+internal fun fillsWindow(route: String?, widthClass: WidthClass, windowHeight: Dp): Boolean = when {
+    route == Routes.POKEMON -> true
+    route == Routes.COLLECTION -> widthClass == WidthClass.Expanded
+    route == Routes.COMPARE -> widthClass != WidthClass.Compact // its numbers and its damage stand side by side
+    else -> (opensBeside(route) || route == Routes.HOME || route == Routes.CALC || route == Routes.MASS_CALC || route == Routes.MATCHES || route == Routes.TRACKER || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, windowHeight)
+}
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
@@ -104,8 +106,8 @@ val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
 val LocalWindowHeight = staticCompositionLocalOf { Dp.Infinity }
 
 /**
- * True inside the page shown beside a list (wave 3 item 3): that page drops its back arrow (the list is right there, and system
- * back still closes the page) and starts with its header collapsed, so its content shows at once.
+ * True inside the page shown beside a list: that page drops its back arrow (the list is right there, and system back still closes the
+ * page). The Pokémon page has its own wide header there.
  */
 val LocalPageBeside = staticCompositionLocalOf { false }
 

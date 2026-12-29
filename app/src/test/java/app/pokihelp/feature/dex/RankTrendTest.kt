@@ -46,16 +46,6 @@ class RankTrendTest {
     }
 
     @Test fun wordsAreRanksOnly() {
-        val t = rankTrend(snaps, "garchomp")!!
-        assertEquals("#15 on 18 Dec to #6 on 25 Dec · best #6", rankTrendLine(t))
-        assertEquals("Doubles ladder rank over 3 days: rank 15 on 18 Dec, rank 6 on 25 Dec, best rank 6", rankTrendSpoken(t, "Doubles"))
-        assertTrue('%' !in rankTrendLine(t))
-        assertEquals("ladder rank · live 26 Dec", rankTrendTag("live 26 Dec"))
-        assertEquals("ladder rank", rankTrendTag(""))
-    }
-
-    /** Smogon months may show a share, labelled as a share of all teams with its source. */
-    @Test fun smogonTrendIsLabelled() {
-        assertEquals("share of all teams · Smogon Nov 2026", usageTrendTag("Smogon Nov 2026"))
+        assertEquals("Doubles ladder rank over 3 days: rank 15 on 18 Dec, rank 6 on 25 Dec, best rank 6", rankTrendSpoken(rankTrend(snaps, "garchomp")!!, "Doubles"))
     }
 }

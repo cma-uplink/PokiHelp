@@ -101,19 +101,20 @@ internal fun Modifier.moveSpoken(name: String, type: String, category: String): 
  * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP, 0 none), for a one-line row that is narrow; all are still read aloud.
  * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
  * [typeSize]: the type symbol, 32dp where a whole list is moves (the Dex).
+ * [endRoom]: room kept free after the numbers, inside the row (a drag grip).
  * [under]: a small tag under the name, inside the row's 48dp (the Pokémon page's "Common"), so the row keeps its height.
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true, caption: String? = null, used: String? = null, under: (@Composable () -> Unit)? = null,
-    typeSize: Dp = Dense.glyph,
+    typeSize: Dp = Dense.glyph, endRoom: Dp = 0.dp,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Row(
         modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
+            .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp, end = endRoom),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         MoveTypeTile(type, Modifier.size(typeSlot(typeSize)), size = typeSize, nameOnLongPress = iconTips)

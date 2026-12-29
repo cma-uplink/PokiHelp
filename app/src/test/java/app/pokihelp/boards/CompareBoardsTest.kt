@@ -14,6 +14,7 @@ import app.pokihelp.feature.dex.SpriteViewerPage
 import app.pokihelp.FakeShiny
 import app.pokihelp.installFakeSprites
 import app.pokihelp.ui.BarTab
+import app.pokihelp.ui.Routes
 import org.junit.Test
 
 /** Compare and the picture viewer. */
@@ -25,7 +26,7 @@ class CompareBoardsTest(look: String) : BoardTest(look) {
 
     @Test @Board("D14-compare-choose") fun choose() = board { Compare(null) }
     @Test @Board("D15-compare-result") fun result() = board { Compare("rillaboom") }
-    @Test @Board("D15-compare-result-tablet") fun resultTablet() = board { DexSubPage("Compare", rail = true) { CompareScreen(data, "garchomp", "rillaboom") } }
+    @Test @Board("D15-compare-result-tablet") fun resultTablet() = board { DexSubPage("Compare", rail = true, route = Routes.COMPARE) { CompareScreen(data, "garchomp", "rillaboom") } }
 
     @Composable
     private fun Viewer(shiny: Boolean) = Box {

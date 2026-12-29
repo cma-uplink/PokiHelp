@@ -28,7 +28,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.threatSets
-import app.pokihelp.core.designsystem.components.ActionsInTopBar
+import app.pokihelp.core.designsystem.components.EndOfTopBar
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.StepButton
 import app.pokihelp.core.designsystem.components.TitleInTopBar
@@ -174,7 +174,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     if (lineOpen && rows is VsMetaRows.Done) {
         BackHandler { lineOpen = false }
         TitleInTopBar("Damage line")
-        ActionsInTopBar {
+        EndOfTopBar {
             StepButton(false, "Zoom out", { unit = (unit / WIDE_ZOOM).coerceAtLeast(ZOOM_FLOOR) })
             StepButton(true, "Zoom in", { unit = (unit * WIDE_ZOOM).coerceAtMost(WIDE_UNIT_MAX) }, enabled = unit < WIDE_UNIT_MAX)
             Spacer(Modifier.width(8.dp))

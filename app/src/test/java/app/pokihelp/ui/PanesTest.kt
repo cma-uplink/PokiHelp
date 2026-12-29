@@ -1,6 +1,5 @@
 package app.pokihelp.ui
 
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -11,7 +10,6 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.widthClassFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -43,9 +41,6 @@ class PanesTest {
         assertEquals(setOf(Routes.DEX, Routes.TEAMS, Routes.META), tabRoutes.filter(::opensBeside).toSet())
         assertFalse(opensBeside(Routes.POKEMON))
         assertFalse(opensBeside(null))
-        assertTrue(usesWholeWidth(Routes.CALC)) // its two panes
-        assertTrue(usesWholeWidth(Routes.HOME))
-        assertFalse(usesWholeWidth(Routes.KO_ODDS)) // a page of one column
     }
 
     private class Probe : ViewModel() { var cleared = false; override fun onCleared() { cleared = true } }
@@ -81,18 +76,29 @@ class PanesTest {
     }
 
     /** The shell hands the window height down and the list tabs' Scaffold follows the same gate; the side page drops its arrow. */
+    /** Two panes need the window's width; My Pokémon has its two on a wide window only, and an ordinary page keeps the reading width. */
+    @Test fun onlyPagesWithTwoPanesFillTheWindow() {
+        assertTrue(fillsWindow(Routes.COLLECTION, WidthClass.Expanded, 800.dp))
+        assertFalse(fillsWindow(Routes.COLLECTION, WidthClass.Medium, 800.dp))
+        assertTrue(fillsWindow(Routes.DEX, WidthClass.Medium, 800.dp)); assertTrue(fillsWindow(Routes.HOME, WidthClass.Expanded, 800.dp))
+        assertFalse(fillsWindow(Routes.DEX, WidthClass.Expanded, 360.dp)); assertFalse(fillsWindow(Routes.COUNTERS, WidthClass.Expanded, 800.dp))
+        assertTrue(fillsWindow(Routes.POKEMON, WidthClass.Compact, 800.dp))
+        listOf(Routes.CALC, Routes.MASS_CALC).forEach { // Calc and Vs the meta have two panes, but not on a phone or in a low window
+            assertTrue(it, fillsWindow(it, WidthClass.Expanded, 800.dp)); assertFalse(it, fillsWindow(it, WidthClass.Expanded, 400.dp)); assertFalse(it, fillsWindow(it, WidthClass.Compact, 800.dp))
+        }
+        assertFalse(fillsWindow(Routes.KO_ODDS, WidthClass.Expanded, 800.dp))
+        assertTrue(fillsWindow(Routes.COMPARE, WidthClass.Medium, 800.dp)); assertFalse(fillsWindow(Routes.COMPARE, WidthClass.Compact, 800.dp))
+        (Routes.SETTINGS_PAGES + listOf(Routes.TRACKER, Routes.MATCHES)).forEach { assertTrue(it, fillsWindow(it, WidthClass.Medium, 800.dp)) }
+    }
+
     @Test fun theShellAndPagesAreWired() {
         val shell = java.io.File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
         assertTrue("LocalWindowHeight provides maxHeight" in shell)
-        assertTrue("shellWidth(route, widthClass, LocalWindowHeight.current)" in shell)
-        // The whole width only for those pages, off a phone and in a window tall enough; every other page is one column.
-        assertEquals(Modifier, shellWidth(Routes.DEX, WidthClass.Expanded, 800.dp))
-        assertNotEquals(Modifier, shellWidth(Routes.DEX, WidthClass.Expanded, 400.dp))
-        assertNotEquals(Modifier, shellWidth(Routes.KO_ODDS, WidthClass.Expanded, 800.dp))
+        assertTrue("fillsWindow(route, widthClass, LocalWindowHeight.current)" in shell)
         val header = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
         assertEquals(1, Regex("PixelIcons.back").findAll(header).count()) // only in PageBackArrow
         assertTrue("LocalPageBeside.current" in header)
-        assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
+        assertTrue("LocalWideDetail provides (beside" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
         // The Dex row draws the open Pokémon itself, in the selection ink.
         assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())

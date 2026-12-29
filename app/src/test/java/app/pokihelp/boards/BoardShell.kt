@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelNavItem
@@ -23,7 +25,7 @@ import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.LocalWindowHeight
 import app.pokihelp.ui.MainTopBar
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.shellWidth
+import app.pokihelp.ui.fillsWindow
 
 internal val NAV = listOf(
     PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
@@ -56,7 +58,7 @@ internal fun InShell(route: String, tab: BarTab, rail: Boolean, page: @Composabl
     CompositionLocalProvider(LocalWidthClass provides widthClass, LocalWindowHeight provides height) {
         Row(Modifier.fillMaxSize()) {
             if (rail) PixelNavigationRail(NAV, tab.ordinal, {})
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box(shellWidth(route, widthClass, height).fillMaxSize()) { page() } }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Box((if (fillsWindow(route, widthClass, height)) Modifier else Modifier.widthIn(max = MaxContentWidth)).fillMaxSize()) { page() } }
         }
     }
 }
