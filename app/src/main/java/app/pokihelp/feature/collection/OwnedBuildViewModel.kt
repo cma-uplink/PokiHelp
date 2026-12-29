@@ -38,23 +38,32 @@ sealed interface OwnedBuildState {
 
 /**
  * One owned build (spec 6.6) as a draft: nothing is written until [save]. The draft is kept in [handle], so it is still there after
- * Android ends the app in the background. A new build ([buildId] null) gets its id once, so saving twice never makes two.
+ * Android ends the app in the background, and when new game data arrives ([onData]). A new build ([buildId] null) gets its id once, so
+ * saving twice never makes two.
  */
 class OwnedBuildViewModel(
-    private val data: GameData, private val store: CollectionStore, speciesId: String, buildId: String?, private val saveScope: CoroutineScope,
-    private val handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis, newId: () -> String = { UUID.randomUUID().toString() },
+    private var data: GameData, private val store: CollectionStore, private val speciesId: String, private val buildId: String?, private val saveScope: CoroutineScope,
+    private val handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis, private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel(), BuildActions {
     private val writer = CollectionWriter(store, clock)
-    private val edits = BuildEdits(data)
-    private val species = data.speciesById[speciesId]
-    private val key = species?.let(::ownedKey)
+    private val edits get() = BuildEdits(data)
+    private val key get() = data.speciesById[speciesId]?.let(::ownedKey)
     private val _state = MutableStateFlow<OwnedBuildState>(OwnedBuildState.Loading)
     val state: StateFlow<OwnedBuildState> = _state.asStateFlow()
     private val _saveFailed = MutableStateFlow(false)
     val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
     private var opened: OwnedBuild? = null
 
-    init {
+    init { load() }
+
+    /** New game data while the page is open: the draft stays, without what the new data no longer allows ([BuildEdits.fitted]). */
+    fun onData(new: GameData) {
+        if (new === data) return
+        data = new
+        load()
+    }
+
+    private fun load() {
         viewModelScope.launch {
             val s = store.state.first()
             val base = key?.let(data.speciesById::get)
@@ -72,7 +81,7 @@ class OwnedBuildViewModel(
 
     private fun ready(from: OwnedBuild, index: Int, draft: OwnedBuild?): OwnedBuildState.Ready {
         opened = from
-        val build = draft?.takeIf { it.id == from.id } ?: from
+        val build = draft?.takeIf { it.id == from.id }?.let { it.copy(slot = edits.fitted(it.slot)) } ?: from
         return OwnedBuildState.Ready(build, index, build != from)
     }
 
@@ -84,19 +93,26 @@ class OwnedBuildViewModel(
         handle[DRAFT] = json.encodeToString(OwnedBuild.serializer(), next)
     }
 
-    /** Writes the build under its Pokémon, an empty name filled in ([namedBuild]), then [onSaved]. Runs in the app's scope, so leaving never cuts a save. */
+    /** Writes the build under its Pokémon, then [onSaved], unless it was edited again meanwhile: that edit stays as a draft. Runs in the app's scope, so leaving never cuts a save. */
     fun save(onSaved: () -> Unit = {}) {
         val now = _state.value as? OwnedBuildState.Ready ?: return
-        val build = namedBuild(now.build, data)
+        val build = now.build
+        val under = key ?: return
         saveScope.launch {
-            val ok = writer.write { upsertBuild(it, key!!, build, writer.now) }
+            val ok = writer.write { upsertBuild(it, under, build, writer.now) }
             _saveFailed.value = !ok
-            if (!ok) return@launch
-            opened = build
-            handle.remove<String>(DRAFT)
-            _state.value = now.copy(build = build, changed = false)
-            withContext(Dispatchers.Main.immediate) { onSaved() }
+            if (ok) withContext(Dispatchers.Main.immediate) { saved(build, onSaved) }
         }
+    }
+
+    private fun saved(build: OwnedBuild, onSaved: () -> Unit) {
+        opened = build
+        val current = _state.value as? OwnedBuildState.Ready
+        val edited = current != null && current.build != build
+        if (current != null) _state.value = current.copy(changed = edited)
+        if (edited) return
+        handle.remove<String>(DRAFT)
+        onSaved()
     }
 
     private fun slot(f: (TeamSlot) -> TeamSlot) = change { it.copy(slot = f(it.slot)) }

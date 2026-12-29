@@ -32,8 +32,11 @@ class TabReselects {
 fun reselectsTab(current: String?, below: String?, tapped: String, tabRoutes: Set<String>): Boolean =
     current == tapped && !isPushedTabCopy(current, below, tabRoutes)
 
-/** Screens with their own bar at the bottom: the guided build and the battle tracker. The slot editor asks for the same with [HideBottomBar]. */
-private val NO_BOTTOM_BAR = setOf(Routes.GUIDED, Routes.TRACKER)
+/**
+ * Screens with their own bar at the bottom: the guided build, the battle tracker, and the two My Pokémon editors, whose draft a tap on
+ * a tab would leave without asking. The slot editor asks for the same with [HideBottomBar].
+ */
+private val NO_BOTTOM_BAR = setOf(Routes.GUIDED, Routes.TRACKER, Routes.OWNED_BUILD, Routes.COLLECTION_ADD)
 
 /** Whether [route] shows the bottom bar (or the rail): every tab, and every page opened from one but [NO_BOTTOM_BAR]. */
 internal fun showsTabs(route: String?): Boolean = route !in NO_BOTTOM_BAR

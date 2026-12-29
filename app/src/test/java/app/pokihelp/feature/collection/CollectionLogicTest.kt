@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.RealData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
@@ -38,12 +41,21 @@ class CollectionLogicTest {
         assertEquals(2, p.megas.size); assertTrue(p.megaTotal > p.megas.size) // Mega and Mega Z of all the Megas there are
     }
 
-    @Test fun aBuildReadsInTwoLinesAndGetsAName() {
+    /** What the app and its board show: legal Pokémon only, Megas included, a Pokémon and its Mega in one place. */
+    @Test fun missingPicksRankWhatCanBeBrought() {
+        val ids = listOf("charizardmegay", "charizard", "notamon", data.species.first { it.status != "legal" }.id, "rillaboom", "incineroar", "garchomp")
+        val format = MetaFixtures.format(*ids.mapIndexed { i, id -> UsageMon(id, i + 1, 0.0, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()) }.toTypedArray())
+        val usage = BestUsage(format, label = null, updated = "2026-12-26")
+        assertEquals(listOf("charizardmegay", "rillaboom", "incineroar"), missingPicks(data, usage, emptySet()).map { it.species.id })
+        assertEquals(listOf("incineroar", "garchomp"), missingPicks(data, usage, setOf("charizard", "rillaboom")).map { it.species.id })
+        assertEquals(emptyList<RankedThreat>(), missingPicks(data, null, emptySet()))
+    }
+
+    @Test fun aBuildReadsInTwoLinesAndHasAName() {
         assertEquals("Choice Scarf · Rough Skin · Jolly · 2 / 32 / 0 / 0 / 0 / 32", buildSetLine(data, chomp))
         assertEquals("Earthquake", buildMovesLine(data, chomp)); assertEquals("No moves", buildMovesLine(data, TeamSlot("garchomp")))
-        assertEquals("Choice Scarf", namedBuild(OwnedBuild("a", "", chomp), data).label)
-        assertEquals("Mine", namedBuild(OwnedBuild("a", "Mine", chomp), data).label)
-        assertEquals("", namedBuild(OwnedBuild("a", "", chomp.copy(item = null)), data).label)
+        assertEquals("Choice Scarf", buildName(data, OwnedBuild("a", "", chomp), 0)) // the item it holds now
+        assertEquals("Mine", buildName(data, OwnedBuild("a", "Mine", chomp), 0))
     }
 
     @Test fun shinyIsToggledOnTheEntry() {
@@ -105,8 +117,8 @@ class CollectionLogicTest {
         assertEquals(e, restoreBuild(gone, "garchomp", renamed, 0))
         assertEquals(e, restoreBuild(e, "garchomp", renamed, 0)) // already there
         assertEquals(emptyList<OwnedEntry>(), restoreBuild(emptyList(), "garchomp", renamed, 0)) // Pokémon removed meanwhile
-        assertEquals("Fast", buildName(renamed, 0))
-        assertEquals("Build 2", buildName(OwnedBuild("x", slot = chomp), 1))
+        assertEquals("Fast", buildName(data, renamed, 0))
+        assertEquals("Build 2", buildName(data, OwnedBuild("x", slot = chomp.copy(item = null)), 1))
     }
 
     @Test fun addFromTeamsSkipsBlankAndEqualBuilds() {

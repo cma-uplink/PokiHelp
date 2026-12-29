@@ -48,7 +48,7 @@ class BadgesAndMenusTest {
 
     @Test fun confirmSheetsPutTheDestructiveRowBelowKeep() {
         val root = "src/main/java/app/pokihelp/feature/"
-        listOf("collection/OwnedToggle.kt" to "SheetAction(\"Remove\"", "teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
+        listOf("teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
             val line = File(root + f).readLines().first { key in it }
             assertTrue("$f: $line", "destructive = true" in line)
         }
@@ -57,6 +57,7 @@ class BadgesAndMenusTest {
             val line = File(root + f).readLines().first { "ConfirmDialog(" in it && "\"Remove\"" in it }
             assertTrue("$f: $line", "delete = true" in line)
         }
+        assertTrue("RemoveDialog(" in File(root + "collection/OwnedToggle.kt").readText()) // the Pokémon page asks with My Pokémon's dialog
     }
 
     @Test fun badgeBandFollowsKindAndHits() {

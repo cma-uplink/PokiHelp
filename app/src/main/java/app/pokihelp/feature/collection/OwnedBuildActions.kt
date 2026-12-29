@@ -58,7 +58,7 @@ internal fun ownedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlo
     if (picking) BuildPickSheet(data, builds, { i ->
         picking = false
         onApply(builds[i].slot)
-        onMessage("Used your ${buildName(builds[i], i)}")
+        onMessage("Used your ${buildName(data, builds[i], i)}")
     }) { picking = false }
     return listOfNotNull(
         SheetAction("Save as my build", PixelIcons.plus, "Keep this set in My Pokémon") {
@@ -82,7 +82,7 @@ internal fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (I
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(buildName(b, i), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(buildName(data, b, i), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BuildLines(data, b)
                 }
                 PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)

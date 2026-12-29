@@ -305,10 +305,10 @@ internal fun EntryBody(data: GameData, species: Species, entry: OwnedEntry, acti
         Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // 40dp in the layout, as the buttons are drawn; their 48dp targets reach past it.
             Row(if (isLargeText()) Modifier else Modifier.drawnHeight(40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(buildName(b, i), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                PixelButton("Edit", { onLeave(); actions.onOpenBuild(species.id, b.id) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Edit ${buildName(b, i)}")
+                Text(buildName(data, b, i), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PixelButton("Edit", { onLeave(); actions.onOpenBuild(species.id, b.id) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Edit ${buildName(data, b, i)}")
                 // Closed first, so the message with Undo is in reach.
-                PixelButton("Delete", { onLeave(); actions.onDeleteBuild(species.id, b) }, style = PixelButtonStyle.Delete, icon = null, size = PixelButtonSize.Compact, spokenText = "Delete ${buildName(b, i)}")
+                PixelButton("Delete", { onLeave(); actions.onDeleteBuild(species.id, b) }, style = PixelButtonStyle.Delete, icon = null, size = PixelButtonSize.Compact, spokenText = "Delete ${buildName(data, b, i)}")
             }
             BuildLines(data, b)
         }

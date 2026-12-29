@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.feature.teams.rankedThreats
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
@@ -21,8 +24,12 @@ enum class OwnedSort(val label: String) { NAME("Name"), ADDED("Date added") }
 fun sortOwned(shown: List<Pair<Species, OwnedEntry>>, sort: OwnedSort): List<Pair<Species, OwnedEntry>> =
     if (sort == OwnedSort.ADDED) shown else shown.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { displayName(it.first) })
 
-/** The [n] most used Pokémon of [ranked] the user does not have; a Mega counts as had with its base form. */
-fun missingMostUsed(ranked: List<RankedThreat>, owned: Set<String>, n: Int = 3): List<RankedThreat> = ranked.filter { ownedKey(it.species) !in owned }.take(n)
+/** The [n] most used Pokémon of [ranked] the user does not have; a Mega counts as had with its base form, and the two take one place. */
+fun missingMostUsed(ranked: List<RankedThreat>, owned: Set<String>, n: Int = 3): List<RankedThreat> =
+    ranked.filter { ownedKey(it.species) !in owned }.distinctBy { ownedKey(it.species) }.take(n)
+
+/** "Missing picks": [missingMostUsed] of everything a player can bring ([calcRoster]: legal, Megas included) in the usage the app shows. */
+fun missingPicks(data: GameData, usage: BestUsage?, owned: Set<String>): List<RankedThreat> = missingMostUsed(rankedThreats(usage, calcRoster(data)), owned)
 
 /** "38%" of the collection, rounded down so 100% means all of it. */
 fun ownedPercent(p: CollectionProgress): Int = if (p.total == 0) 0 else p.owned * 100 / p.total
@@ -43,10 +50,6 @@ fun setOwnedShiny(entries: List<OwnedEntry>, key: String, on: Boolean): List<Own
 fun isBlankBuild(slot: TeamSlot): Boolean =
     slot.moves.all { it == null } && slot.item == null && slot.nature.isNeutral && slot.sp == Stats.ZERO
 
-/** [build] with a name to save: an empty one takes its item's name ("Choice Scarf"), when it holds one. */
-fun namedBuild(build: OwnedBuild, data: GameData): OwnedBuild =
-    if (build.label.isNotBlank()) build else build.copy(label = build.slot.item?.let { data.itemsById[it]?.name }.orEmpty().take(BUILD_LABEL_MAX))
-
 /** A build's set on one line: "Choice Scarf · Rough Skin · Jolly · 2 / 32 / 0 / 0 / 0 / 32". */
 fun buildSetLine(data: GameData, slot: TeamSlot): String = listOfNotNull(
     slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", slot.ability?.let { data.abilitiesById[it]?.name ?: it }, slot.nature.displayName,
@@ -56,8 +59,9 @@ fun buildSetLine(data: GameData, slot: TeamSlot): String = listOfNotNull(
 /** "Earthquake, Dragon Claw, Rock Slide, Protect"; "No moves". */
 fun buildMovesLine(data: GameData, slot: TeamSlot): String = slot.moves.filterNotNull().joinToString(", ") { data.movesById[it]?.name ?: it }.ifEmpty { "No moves" }
 
-/** "Scarf set", or "Build 2" for an unnamed build at [index]. */
-fun buildName(build: OwnedBuild, index: Int): String = build.label.ifBlank { "Build ${index + 1}" }
+/** "Scarf set"; an unnamed build at [index] goes by the item it holds now ("Choice Scarf"), else "Build 2". */
+fun buildName(data: GameData, build: OwnedBuild, index: Int): String =
+    build.label.ifBlank { build.slot.item?.let { data.itemsById[it]?.name } ?: "Build ${index + 1}" }
 
 /**
  * Puts [build] under [key] (replacing a build with its id, else appended), marking [key] owned when it isn't. Locks belong to

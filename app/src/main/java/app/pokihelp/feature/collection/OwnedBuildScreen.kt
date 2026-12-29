@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.runtime.LaunchedEffect
 import app.pokihelp.feature.teams.spOfTotal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -93,9 +94,10 @@ private enum class BuildSheet { ITEM, NATURE, MOVE }
 fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone: () -> Unit) {
     val container = LocalAppContainer.current
     val vm: OwnedBuildViewModel = viewModel(
-        key = "build-$speciesId-$buildId-${data.dataVersion}",
+        key = "build-$speciesId-$buildId", // not keyed by the data: new data keeps the draft (see onData)
         factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope, createSavedStateHandle()) } },
     )
+    LaunchedEffect(vm, data) { vm.onData(data) }
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     when (val s = state) {

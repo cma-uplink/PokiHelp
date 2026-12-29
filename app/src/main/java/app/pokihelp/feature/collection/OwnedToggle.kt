@@ -17,12 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.ownedKey
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -74,13 +69,5 @@ fun OwnedToggleButton(
             enabled = ready, boxed = false, feedback = if (entry == null) null else Feedback.Tap,
         )
     }
-    if (confirm && entry != null) RemoveSheet(name, entry.builds.size, { remove() }) { confirm = false }
+    if (confirm && entry != null) RemoveDialog(name, entry.builds.size, { confirm = false; remove() }) { confirm = false }
 }
-
-/** Spec 6.2's confirm: "Remove Garchomp and its 2 builds?" with Remove and Keep. */
-@Composable
-internal fun RemoveSheet(name: String, builds: Int, onRemove: () -> Unit, onDismiss: () -> Unit) = ActionSheet(
-    "Remove $name and its ${if (builds == 1) "build" else "$builds builds"}?",
-    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", null, destructive = true, onClick = onRemove), SheetAction("Keep", PixelIcons.check) {}),
-    onDismiss,
-)

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,9 +72,10 @@ import app.pokihelp.ui.LocalAppContainer
 fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val container = LocalAppContainer.current
     val vm: BulkAddViewModel = viewModel(
-        key = "bulkadd-${data.dataVersion}",
+        key = "bulkadd", // not keyed by the data: new data keeps the ticks (see onData)
         factory = viewModelFactory { initializer { BulkAddViewModel(data, container.collection, createSavedStateHandle()) } },
     )
+    LaunchedEffect(vm, data) { vm.onData(data) }
     val state by vm.state.collectAsStateWithLifecycle()
     val ticked by vm.ticked.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()

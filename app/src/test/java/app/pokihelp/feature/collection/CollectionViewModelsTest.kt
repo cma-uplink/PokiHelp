@@ -1,5 +1,7 @@
 package app.pokihelp.feature.collection
 
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.core.DataStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -137,7 +139,7 @@ class CollectionViewModelsTest {
         withTimeout(5_000) { done.await() }
         val b = store.state.first().entries.single().builds.single()
         assertEquals("new", b.id); assertEquals(32, b.slot.sp.spe)
-        assertEquals("Choice Scarf", b.label) // an empty name takes the item's
+        assertEquals("", b.label) // no name was given, so none is stored
         assertFalse((vm.state.value as OwnedBuildState.Ready).changed); assertFalse(vm.saveFailed.value)
         // Changing it back to what was saved leaves nothing to save.
         vm.onSp(Stat.SPE, 0); vm.onSp(Stat.SPE, 32)
@@ -169,6 +171,65 @@ class CollectionViewModelsTest {
         assertEquals(32, ready.build.slot.sp.spe); assertTrue(ready.changed); assertEquals(0, ready.index)
         repeat(2) { val done = CompletableDeferred<Unit>(); again.save { done.complete(Unit) }; withTimeout(5_000) { done.await() } }
         assertEquals(listOf("id0"), store.state.first().entries.single().builds.map { it.id }) // saved twice, one build
+    }
+
+    /** The data as an update could leave it: Garchomp without Rough Skin and Earthquake, no Choice Scarf, no Pelipper. */
+    private val newer = data.copy(
+        species = data.species.filter { it.id != "pelipper" }.map { s ->
+            if (s.id != "garchomp") s else s.copy(learnset = s.learnset - "earthquake", abilities = s.abilities.copy(slot0 = "sandveil", slot1 = null, hidden = null))
+        },
+        items = data.items.filter { it.id != "choicescarf" },
+    )
+
+    @Test fun newDataKeepsTheDraftWithoutWhatIsGone() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(OwnedEntry("garchomp", listOf(OwnedBuild("a", "Mine", chomp)))) }
+        val vm = OwnedBuildViewModel(data, store, "garchomp", "a", CoroutineScope(Dispatchers.Default), SavedStateHandle()).tracked()
+        withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } }
+        vm.onSp(Stat.SPE, 32); vm.onMove(1, "dragonclaw")
+        vm.onData(newer)
+        val s = withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready && it.build.slot.item == null } } as OwnedBuildState.Ready
+        assertTrue(s.changed); assertEquals("Mine", s.build.label); assertEquals(32, s.build.slot.sp.spe); assertEquals(Nature.JOLLY, s.build.slot.nature)
+        assertEquals("sandveil", s.build.slot.ability); assertEquals(listOf(null, "dragonclaw", null, null), s.build.slot.moves)
+        assertEquals("choicescarf", store.state.first().entries.single().builds.single().slot.item) // nothing is written unasked
+        vm.onData(newer.copy(species = newer.species.filter { it.id != "garchomp" }))
+        withTimeout(5_000) { vm.state.first { it == OwnedBuildState.Missing } }
+        vm.onData(newer) // back again: so is the draft
+        assertEquals(32, (withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready).build.slot.sp.spe)
+    }
+
+    @Test fun newDataKeepsTheTicks() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
+        val vm = BulkAddViewModel(data, store, SavedStateHandle()).tracked()
+        withTimeout(5_000) { vm.ticked.first { it != null } }
+        vm.tickAll(listOf("pelipper", "incineroar"))
+        vm.onData(newer)
+        assertEquals(setOf("garchomp", "incineroar"), vm.ticked.value)
+        assertTrue(vm.roster.none { it.id == "pelipper" })
+        vm.onData(newer.copy(species = newer.species.filter { it.id != "garchomp" }))
+        assertEquals(setOf("garchomp", "incineroar"), vm.ticked.value) // owned, so saving never removes it
+    }
+
+    /** An edit made while the save is still being written stays, as a draft. */
+    @Test fun anEditDuringASaveIsKept() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val memory = MemoryPrefsStore()
+        val slow = object : DataStore<Preferences> by memory {
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences { gate.await(); return memory.updateData(transform) }
+        }
+        val store = CollectionStore(slow, io = Dispatchers.Unconfined)
+        val vm = OwnedBuildViewModel(data, store, "garchomp", null, CoroutineScope(Dispatchers.Unconfined), SavedStateHandle(), { 5L }, { "new" }).tracked()
+        withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } }
+        vm.onSp(Stat.SPE, 32)
+        var left = false
+        vm.save { left = true }
+        vm.onItem("lifeorb")
+        gate.complete(Unit)
+        withTimeout(5_000) { store.state.first { it.entries.isNotEmpty() } }
+        val s = vm.state.value as OwnedBuildState.Ready
+        assertEquals("lifeorb", s.build.slot.item); assertTrue(s.changed); assertFalse(left)
+        assertEquals(null, store.state.first().entries.single().builds.single().slot.item)
     }
 
     @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {

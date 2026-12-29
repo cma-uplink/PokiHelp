@@ -1,6 +1,5 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.feature.teams.rankedThreats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.CollectionState
@@ -41,8 +40,7 @@ import kotlinx.coroutines.withContext
 
 const val COLLECTION_SAVE_FAILED = "Couldn't save My Pokémon. Try again."
 
-/** A snackbar line; [undo] adds an Undo action. */
-/** [kind] carries the outcome for the result blip; null leaves it to the wording (PixelSnackbarHost). */
+/** A snackbar line; [undo] adds an Undo action. [kind] carries the outcome for the result blip; null leaves it to the wording (PixelSnackbarHost). */
 data class CollectionMessage(val text: String, val kind: ResultKind? = null, val undo: (() -> Unit)? = null)
 
 /** Writes My Pokémon and reports failures; shared by the screens and the small hooks (toggle, editor actions). */
@@ -84,7 +82,7 @@ class CollectionViewModel(
 
     /** The most used Pokémon the user does not have; null while reading, empty with no usage numbers. */
     val missing: StateFlow<List<RankedThreat>?> = combine(store.state, usage) { c, u ->
-        missingMostUsed(rankedThreats(u, data.species), c.entries.mapTo(HashSet()) { it.speciesId })
+        missingPicks(data, u, c.ids)
     }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** "Strong picks you don't have": null while working; a failing brain shows none. */
@@ -110,7 +108,7 @@ class CollectionViewModel(
 
     fun deleteBuild(key: String, build: OwnedBuild) {
         var index = -1
-        write({ _messages.trySend(CollectionMessage("Deleted ${buildName(build, index)}", ResultKind.Neutral) { write { restoreBuild(it, key, build, index) } }) }) { list ->
+        write({ _messages.trySend(CollectionMessage("Deleted ${buildName(data, build, index)}", ResultKind.Neutral) { write { restoreBuild(it, key, build, index) } }) }) { list ->
             index = list.firstOrNull { it.speciesId == key }?.builds?.indexOfFirst { it.id == build.id } ?: -1
             deleteBuild(list, key, build.id)
         }
