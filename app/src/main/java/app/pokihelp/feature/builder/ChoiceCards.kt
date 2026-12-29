@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -141,7 +142,7 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
                     else Modifier.semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
                         .pixelClickable(role = Role.Button, onClickLabel = if (open) "Show less" else "Show why") { opened = !opened },
                 ).padding(vertical = Spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp), // the item stands 8dp out of the picture
             ) {
                 SpriteSlot(form.spriteId, form.types.first(), Sprites.row, contentDescription = null, itemId = p.set.item, itemMegaTypes = p.set.item?.let(megaTypes::get))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -158,7 +159,7 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
             }
             if (isLargeText()) PixelIconButton(PixelIcons.plus, "Add $name", onAdd, Modifier.padding(top = Spacing.xs))
             else PixelButton(
-                "Add", onAdd, Modifier.padding(top = 2.dp), style = if (best) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.plus,
+                "Add", onAdd, Modifier.offset(y = 2.dp), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.plus,
                 maxLines = 1, spokenText = "Add $name", tight = true, pad = 12.dp,
             )
         }
