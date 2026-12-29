@@ -52,8 +52,8 @@ class BuildEngine(val data: GameData, val builder: TeamBuilder)
 /** What couldn't be done: the step itself, or the finishing (an error, not "no team found"). */
 enum class BuildTrouble { STEP, FINISH }
 
-/** What a chip on the first step locks besides a move. */
-enum class LockPart(val label: String) { ITEM("Item"), ABILITY("Ability"), NATURE("Nature"), POINTS("Stat Points") }
+/** What the chips on the first step lock besides the moves. */
+internal val SET_PARTS = listOf(LockPart.ITEM, LockPart.ABILITY, LockPart.NATURE, LockPart.POINTS)
 
 /**
  * Building around a Pokémon. [main]: the form it is built around (null: still to choose). [view]: what the step says, null while it is worked
@@ -222,15 +222,7 @@ class BuildViewModel(
     /** Locks or frees the move in [place] of the main Pokémon. */
     fun keepMove(place: Int) = editMain { s -> if (s.moves.getOrNull(place) == null) s else s.copy(keep = if (place in s.keep) s.keep - place else s.keep + place) }
 
-    fun keepPart(part: LockPart) = editMain { s ->
-        val l = s.locks
-        s.copy(locks = when (part) {
-            LockPart.ITEM -> l.copy(item = !l.item)
-            LockPart.ABILITY -> l.copy(ability = !l.ability)
-            LockPart.NATURE -> l.copy(nature = !l.nature)
-            LockPart.POINTS -> l.copy(points = !l.points)
-        })
-    }
+    fun keepPart(part: LockPart) = editMain { s -> withLock(s, part, part !in lockedParts(s)) }
 
     /** The set as the player edited it, the main Pokémon first ([mainFirst]): what was changed by hand is locked, so nothing changes it back. */
     fun setsEdited(edited: List<TeamSlot>) {

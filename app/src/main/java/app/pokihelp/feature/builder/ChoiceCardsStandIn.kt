@@ -1,32 +1,7 @@
 package app.pokihelp.feature.builder
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonSize
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GuidedBuild
@@ -53,49 +28,11 @@ import app.pokihelp.core.domain.builder.builderStep
 import app.pokihelp.core.domain.builder.mainPlace
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.brainui.EngineLinkRow
-import app.pokihelp.feature.teams.brainui.MarkedLine
 
 /*
  * STAND-IN, deleted when the builder's parts are joined (plan, Task 6): the choice cards belong to Task 3 and the choice itself to Task 2. It
  * keeps their signatures so that the steps can be built, run and tested on their own.
  */
-
-enum class NotForMe { DISLIKE, NOT_OWNED, WRONG_STYLE }
-
-@Composable
-fun ChoiceCards(choice: BuilderChoice, data: GameData, onAdd: (BuilderPick) -> Unit, onNotForMe: (BuilderPick, NotForMe) -> Unit, onOwn: () -> Unit) = Column {
-    SectionLabel(choice.title)
-    choice.alreadyFine?.let { MarkedLine(it, StatusTone.GOOD) }
-    choice.best?.let { SectionLabel("Best pick"); StandInCard(it, data, onAdd, onNotForMe) }
-    var all by rememberSaveable(choice.title) { mutableStateOf(false) }
-    if (choice.alsoGood.isNotEmpty()) SectionLabel("Also good", Modifier.padding(top = 8.dp))
-    (if (all) choice.alsoGood else choice.alsoGood.take(BuilderChoice.SHOWN)).forEach { StandInCard(it, data, onAdd, onNotForMe) }
-    if (!all && choice.alsoGood.size > BuilderChoice.SHOWN) EngineLinkRow("Show more", null, { all = true }, open = false)
-    choice.shortBecause?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    EngineLinkRow("Choose my own Pokémon", null, onOwn)
-}
-
-@Composable
-private fun StandInCard(p: BuilderPick, data: GameData, onAdd: (BuilderPick) -> Unit, onNotForMe: (BuilderPick, NotForMe) -> Unit) = Column(Modifier.padding(vertical = 6.dp)) {
-    val form = battleSpecies(data, p.set) ?: return@Column
-    val name = displayName(form)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SpriteSlot(form.spriteId, form.types.first(), Sprites.row, contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.pokiType.cardTitle)
-            Text(p.kind.label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    p.good.forEach { MarkedLine(it.text, StatusTone.GOOD) }
-    p.catches.forEach { MarkedLine(it.text, StatusTone.WARN) }
-    p.betterWhen?.let { Text("Better when $it", style = MaterialTheme.pokiType.caption) }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelButton("Add", { onAdd(p) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Add $name", maxLines = 1)
-        PixelButton("Not for me", { onNotForMe(p, NotForMe.DISLIKE) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "$name is not for me", maxLines = 1)
-    }
-    PixelDivider()
-}
 
 /** The real steps and finish with a plain choice behind them. */
 internal class StandInBuilder(private val brain: DefaultTeamBrain) : TeamBuilder {

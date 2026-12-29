@@ -149,9 +149,8 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        LockPart.entries.forEach { p ->
-            val l = slot.locks
-            LockChip(p.label, when (p) { LockPart.ITEM -> l.item; LockPart.ABILITY -> l.ability; LockPart.NATURE -> l.nature; LockPart.POINTS -> l.points }) { act.onKeepPart(p) }
+        SET_PARTS.forEach { p ->
+            LockChip(p.label, p in lockedParts(slot)) { act.onKeepPart(p) }
         }
     }
     EngineLinkRow(EDIT_SET, null, act.onEditSet)
