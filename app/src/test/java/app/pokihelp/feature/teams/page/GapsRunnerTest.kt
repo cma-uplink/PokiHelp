@@ -33,7 +33,7 @@ class GapsRunnerTest {
     }
 
     private fun TestScope.runner(fake: Fake) =
-        GapsRunner(backgroundScope, StandardTestDispatcher(testScheduler), steps = fake::steps, clock = { testScheduler.currentTime * 1_000_000 })
+        GapsRunner(backgroundScope, StandardTestDispatcher(testScheduler), stepsOf = fake::steps, clock = { testScheduler.currentTime * 1_000_000 })
 
     @Test fun startsOnlyForATeamOfThreeOrMore() = runTest {
         val fake = Fake()
@@ -102,7 +102,7 @@ class GapsRunnerTest {
     @Test fun leavingTheTabStopsTheRun() = runTest {
         val fake = Fake()
         val scope = TestScope(StandardTestDispatcher(testScheduler))
-        val r = GapsRunner(scope, StandardTestDispatcher(testScheduler), steps = fake::steps)
+        val r = GapsRunner(scope, StandardTestDispatcher(testScheduler), stepsOf = fake::steps)
         r.update(GapRequest(brain, team(6), null))
         scope.cancel()
         advanceUntilIdle()

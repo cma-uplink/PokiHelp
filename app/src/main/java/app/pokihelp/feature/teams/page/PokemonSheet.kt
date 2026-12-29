@@ -84,6 +84,7 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.ReorderColumn
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatusMark
@@ -115,7 +116,6 @@ import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
@@ -328,7 +328,7 @@ internal fun ColumnScope.PokemonSheetContent(
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
     }
     proposal?.let { p ->
-        if (p.preview != null && data != null) FitPreviewSheet(p.preview, data, FIT_TEAM, brain, {
+        if (p.preview != null && data != null) FitPreviewSheet(p.preview, data, "Fit ${displayName(data, p.result.slot.speciesId.orEmpty())}", brain, {
             proposal = null
             // One Undo step, and only onto the team the proposal was made from.
             message = if (latestTeam != p.team) FIT_MOVED else {

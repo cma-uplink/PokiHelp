@@ -7,10 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.GoalState
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.SpreadGoal
@@ -19,8 +21,6 @@ import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.core.domain.pro.prep.optimizeTeam
-import app.pokihelp.core.data.Stats
-import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.calc.MaxDamageCard
 import app.pokihelp.feature.calc.VS_META_TITLE
 import app.pokihelp.feature.calc.VsMetaBody
@@ -30,7 +30,7 @@ import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.MAKE_SPREAD
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.OPTIMIZE_TEAM
-import app.pokihelp.feature.teams.page.OptimizePreviewBody
+import app.pokihelp.feature.teams.page.OptimizePreviewList
 import app.pokihelp.feature.teams.page.OptimizeSetupBody
 import app.pokihelp.feature.teams.page.autoRoles
 import app.pokihelp.feature.teams.page.makeSpreadSource
@@ -66,16 +66,16 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
         PickerDialogPreview(OPTIMIZE_TEAM, look.dark) {
             val team = OptimizeFixtures.ownerTeam
             val autos = autoRoles(OptimizeFixtures.data, team)
-            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, 20, {}, {}) {}
+            OptimizeSetupBody(OptimizeFixtures.data, team, autos, autos.keys.associateWith { RoleChoice.AUTO }, emptySet(), 20, {}, { _, _ -> }, {}) {}
         }
     }
 
     @Test fun teamPreviewBeats() = snap("optimize_team_beats") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, tableRows = 6)
     }
 
     @Test fun teamPreviewSurvives() = snap("optimize_team_survives") {
-        Body { OptimizePreviewBody(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6) }
+        OptimizePreviewList(OptimizeFixtures2.team, OptimizeFixtures.data, emptySet(), { _, _ -> }, 1, {}, tableRows = 6)
     }
 
     @Test fun makeSpread() = snap("optimize_makespread") {

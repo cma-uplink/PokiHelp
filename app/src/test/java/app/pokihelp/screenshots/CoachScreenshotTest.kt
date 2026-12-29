@@ -77,7 +77,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(CoachFixtures.flags, setCheckSource(CoachFixtures.brain), startOpen = true) {} } }
 
     @Test fun improveSetFixes() = snap("coach_improve_set_fixes") {
-        Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, null, { _, _ -> }, { _, _ -> }, {}, {}) }
+        Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, null, { _, _ -> }, { _, _ -> }, {}) }
     }
 
     @Test fun makeSpread() = snap("coach_make_spread") {

@@ -54,10 +54,10 @@ class ImproveScreenshotTest(look: Look) : ScreenshotTest(look) {
         Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { content() }
 
     @Test fun improveFound() = snap("improve_found") {
-        Body { ImproveBody(found, emptySet(), emptySet(), found.after, null, { _, _ -> }, { _, _ -> }, {}, {}) }
+        Body { ImproveBody(found, emptySet(), emptySet(), found.after, null, { _, _ -> }, { _, _ -> }, {}) }
     }
 
     @Test fun improvePlateau() = snap("improve_plateau") {
-        Body { ImproveBody(top.copy(timedOut = true), emptySet(), emptySet(), top.after, null, { _, _ -> }, { _, _ -> }, {}, {}) }
+        Body { ImproveBody(top.copy(timedOut = true), emptySet(), emptySet(), top.after, null, { _, _ -> }, { _, _ -> }, {}) }
     }
 }

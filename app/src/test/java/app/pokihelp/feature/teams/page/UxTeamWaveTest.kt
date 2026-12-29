@@ -210,26 +210,15 @@ class UxTeamWaveTest {
         // Folded: the gaps whose only answer is a fix above. The rest: best fix first, unsearched last.
         assertEquals(listOf("weak:Ice", "fakeout", "weak:Dragon", "redirect"), shown.map { it.key })
         assertEquals(listOf(tinkaton, raichu), shown[1].fixes) // best first within a gap
-        assertEquals(ice, bestFix(shown))
-        assertNull(bestFix(listOf(TeamGap("x", "x", 1.0, listOf(fix("a", 0.0))))))
-        assertEquals(listOf("Weak to Fairy", "Raichu"), alsoFixes(tinkaton, report, report.gaps[0]))
-        assertEquals("Also fixes: Weak to Fairy, Raichu", alsoFixesLine(alsoFixes(tinkaton, report, report.gaps[0])))
+        assertEquals(listOf("Open to Fairy", "One answer to Raichu"), alsoFixes(tinkaton, report, report.gaps[0]))
+        assertEquals("Also fixes: Open to Fairy, One answer to Raichu", alsoFixesLine(alsoFixes(tinkaton, report, report.gaps[0])))
         assertNull(alsoFixesLine(alsoFixes(raichu, report, report.gaps[0])))
-        assertEquals("→ 101 pts", newScoreText(report.before, tinkaton))
-        assertEquals("→ 92 pts", newScoreText(88.4, fix("x", 3.7)))
-        assertEquals("Score 72 → 78 · Grade B → A", beforeAfter(72.0, fix("x", 6.0, grade = Grade.A), 6, Grade.B))
-        assertEquals("Score 72 → 78", beforeAfter(72.0, fix("x", 6.0), 5, null)) // no grade before six
-        assertEquals("Score 90 → 92", beforeAfter(90.0, fix("x", 2.0, grade = Grade.S), 6, Grade.S)) // same grade: not repeated
         assertNull(shownWhy(tinkaton)) // only restates the gap's title
         assertEquals("Dragon: 3\u00A0weak now (was 4)", shownWhy(mime))
-        assertEquals("Raichu", gapShortName(TeamGap("threat:raichu", "No answer to Raichu", 1.0, emptyList())))
-        assertEquals("No redirection", gapShortName(TeamGap("redirect", "No redirection", 1.0, emptyList())))
-        // One gold at a time: the best fix's Apply, or Check again when no fix is.
+        // One gold at a time: only the open row has one, its Apply.
         val gaps = source("GapsSheet.kt")
-        assertTrue(gaps.contains("if (best) PixelButtonStyle.Primary else PixelButtonStyle.Secondary"))
-        assertTrue(gaps.contains("CheckAgainRow(onAgain, gold = best == null)"))
-        // The footer is never cut short.
-        assertFalse(gaps.substringAfter("// The footer wraps").substringBefore("\n        }").contains("maxLines"))
+        assertEquals(1, Regex("EngineApply\\(").findAll(gaps).count())
+        assertFalse(gaps.contains("PixelButton("))
     }
 
     @Test fun theCompactStripCarriesUndo() {

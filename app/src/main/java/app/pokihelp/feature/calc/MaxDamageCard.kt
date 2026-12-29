@@ -38,6 +38,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelCheckbox
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -194,7 +195,7 @@ internal fun KeepMovesRow(keep: Boolean, onKeep: (Boolean) -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(keep, role = Role.Checkbox, onValueChange = onKeep),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        app.pokihelp.feature.teams.page.Tick(keep)
+        PixelCheckbox(keep, null)
         FitText(KEEP_MY_MOVES, MaterialTheme.pokiType.body, Modifier.weight(1f))
     }
 }

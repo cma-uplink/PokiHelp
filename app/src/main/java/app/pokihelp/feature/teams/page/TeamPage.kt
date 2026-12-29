@@ -151,6 +151,7 @@ fun TeamPage(
     onJump: (TeamTab) -> Unit = onTab, // a link on a tab (a Threats row, a Summary headline) opens another tab
     jumpedFrom: TeamTab? = null, // the tab that link came from: system Back returns there before it leaves the page
     onJumpBack: () -> Unit = {},
+    cores: Boolean = true, // real tournament teams to take a proven core from
 ) {
     BackHandler(enabled = jumpedFrom != null, onBack = onJumpBack)
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
@@ -193,6 +194,23 @@ fun TeamPage(
             onRemoved(message) { undoSlot(team.slots[i], was, now, ::put) }
         }
     }
+    // Several slots changed by an engine: only what it changed goes onto the team as it is now, and Undo takes back only that.
+    val onSlots: SlotsApply = apply@{ message, from, to ->
+        val d = data ?: return@apply false
+        val change = slotsChange(from, to)
+        val next = applySlots(d, team.slots, change) ?: return@apply false
+        actions.onReplaceTeam(team.copy(slots = next))
+        onRemoved(message) {
+            if (change.was.all { (i, s) -> team.slots.getOrNull(i) == s }) null // the bar's Undo was quicker
+            else undoSlots(d, team.slots, change)?.let { actions.onReplaceTeam(team.copy(slots = it)); null } ?: SLOTS_CHANGED_SINCE
+        }
+        true
+    }
+    val optimize = rememberTeamOptimizeRun() // above the tabs, so its preview can stand in the page's place
+    val fitAll = rememberWholeFitRun()
+    var details by rememberSaveable { mutableStateOf(false) } // the score details, a page of their own (B13)
+    val plan = optimize.preview?.takeIf { data != null && sheet == null && tab == TeamTab.SUMMARY }
+    val detail = analysis?.summary?.takeIf { details && sheet == null && it.score != null }
     var speedLine by rememberSaveable { mutableStateOf(false) } // the Speed line on a page of its own (T8b)
     val fullLine = analysis?.speed?.takeIf { speedLine && it.members.isNotEmpty() }
     var foeSet by remember { mutableStateOf<Foe?>(null) } // the Damage tab's foe set, open as a full page
@@ -201,7 +219,7 @@ fun TeamPage(
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
-    if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null && fullLine == null) Column(modifier.fillMaxSize()) {
+    if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null && fullLine == null && plan == null && detail == null) Column(modifier.fillMaxSize()) {
         // A page of its own on a wide window has the six in its bar; scrolled away, the six take the name's place at 32dp (T2a).
         val strip: @Composable (StripPlace, Modifier) -> Unit = { place, m -> TeamStrip(state.slots, state.rules, state.megaTypes, place, { edit(it, null) }, actions::onSwap, m) }
         val inBar = compact && !wide
@@ -224,7 +242,7 @@ fun TeamPage(
         val tabMotion = rememberTabMotion(tab.ordinal)
         val swipe = Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
         val open: @Composable () -> Unit = {
-            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches, { foeSet = it }, wide, { sheet = PageSheet.IMPROVE }, onSlot, { speedLine = true }) { speedSwitches = it }
+            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches, { foeSet = it }, wide, { sheet = PageSheet.IMPROVE }, onSlot, onSlots, optimize, { details = true }, { speedLine = true }) { speedSwitches = it }
         }
         CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
@@ -235,7 +253,7 @@ fun TeamPage(
                     onAdd = { edit(0, null) },
                     onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
                     onBestSix = { nav.onOpenTool(Routes.bestSix()) },
-                    onCore = if (data != null) { { sheet = PageSheet.CORES } } else null,
+                    onCore = if (data != null && cores) { { sheet = PageSheet.CORES } } else null,
                 )
                 else open()
             }
@@ -244,6 +262,22 @@ fun TeamPage(
 
     if (fullLine != null && sheet != PageSheet.POKEMON) CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
         SpeedLinePage(fullLine, speedSwitches, { speedSwitches = it }, { edit(it, null) }) { speedLine = false }
+    }
+    val judge = analysis?.input?.brain
+    if (plan != null && data != null) OptimizePage(plan, data, judge?.let { b -> { t -> b.score(t).total } }, { chosen ->
+        optimize.preview = null
+        if (!onSlots(optimizedLine(chosen.size), plan.original, plan.team(chosen))) optimize.message = TEAM_CHANGED
+    }) { optimize.preview = null }
+    else if (detail != null) ScoreDetailsPage(
+        detail.score!!, detail.threats, detail.todo.size, analysis?.let { metaTeamNames(it, data) }.orEmpty(),
+        onFit = if (judge == null || data == null || !fitAllShown(state.team.slots)) null else ({ details = false; fitAll.start(judge, state.team.slots) { team.slots } }),
+        onTab = { details = false; if (it != tab) onJump(it) }, onBack = { details = false }, sources = summarySources(analysis?.threats?.foes, detail.threats),
+    ) {
+        val foes = analysis?.threats?.foes ?: analysis?.input?.foes
+        if (data != null && foes != null) FoesChip(data, foes, judge?.context?.metaTeams.orEmpty(), choices)
+    }
+    if (fitAll.open && data != null && judge != null) WholeFitSheet(fitAll, data, judge, { fitAll.start(judge, state.team.slots) { team.slots } }) { chosen ->
+        fitAll.accept(chosen, { team.slots }) { fitted -> onSlots(fitAll.message ?: FIT_ALL, team.slots, fitted) }
     }
     // The foe's set from the Damage tab: a page in the team page's place, like the slot editor (the owner, 2026-12-26).
     foeSet?.let { f -> if (data != null) FoeSetPage(analysis?.damage?.foe?.takeIf { it.key == f.key } ?: f, data, state, mostUsed, damage.onFoeSet) { foeSet = null } }
@@ -293,9 +327,9 @@ fun TeamPage(
         PageSheet.NOTES -> TeamNotesSheet(state.team.note, actions::onNote, close)
         PageSheet.RENAME -> RenameDialog(state.team.name, { actions.onRename(it); close() }, close)
         PageSheet.FOLDER -> MoveToFolderSheet(menu.folders.current, menu.folders.counts, { menu.onMoveToFolder(it); close() }, close)
-        // The whole team in one edit, so one Undo takes every applied change back.
+        // Every change at once, so one Undo takes them all back.
         PageSheet.IMPROVE -> if (brain == null || data == null) LaunchedEffect(Unit) { close() }
-        else ImproveSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }, close)
+        else ImproveSheet(brain, data, state.team.slots, state.team.name, { next -> onSlots(improvedLine(state.team.slots, next), state.team.slots, next) }, close)
         // "Build around a Pokémon" from the empty team: the usual picker, then Best 6 built around the pick.
         PageSheet.AROUND -> if (data == null) LaunchedEffect(Unit) { close() }
         else PokemonPicker(state.roster, owned, data, state.team.slots, 0, brain, picker, { id -> close(); nav.onOpenTool(Routes.bestSix(id)) }, close)
@@ -305,6 +339,10 @@ fun TeamPage(
         null -> {}
     }
 }
+
+/** What the message bar says after Optimize and after Improve team. */
+internal fun optimizedLine(n: Int): String = if (n == 1) "Optimized 1 Pokémon" else "Optimized $n Pokémon"
+internal fun improvedLine(from: List<TeamSlot>, to: List<TeamSlot>): String = slotsChange(from, to).now.size.let { if (it == 1) "Changed 1 Pokémon" else "Changed $it Pokémon" }
 
 private fun teamTitle(name: String) = name.trim().ifEmpty { "Untitled team" }
 
@@ -377,7 +415,7 @@ internal fun TeamBar(name: String?, onBack: () -> Unit, onRename: (() -> Unit)? 
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
-    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, onImprove: () -> Unit, onSlot: SlotChange, onSpeedLine: () -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
+    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, onImprove: () -> Unit, onSlot: SlotChange, onSlots: SlotsApply, optimize: TeamOptimizeRun, onDetails: () -> Unit, onSpeedLine: () -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
     // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22), Damage beside "Against". Each tab puts the source line at its end.
@@ -397,7 +435,7 @@ private fun OpenTab(
         (analysis == null || !analysis.has(tab)) && tab == TeamTab.SUMMARY -> SummarySkeleton()
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, onImprove, onSlot) { againstShort(false) }
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, onImprove, onSlot, onSlots, optimize, onDetails) { againstShort(false) }
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, { onEdit(it, null) }, nav.onOpenWeakness)
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain as? DefaultTeamBrain

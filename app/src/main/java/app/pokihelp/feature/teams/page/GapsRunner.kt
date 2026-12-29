@@ -30,6 +30,11 @@ internal data class GapRequest(val brain: TeamBrain, val slots: List<TeamSlot>, 
 
 /** Check gaps' two steps for one team: its gaps and own fixes, then the swaps. */
 internal interface GapSteps {
+    /** Told how many of the gaps' searches are done, from the working thread. */
+    var onStep: (done: Int, of: Int) -> Unit
+        get() = { _, _ -> }
+        set(_) {}
+
     fun own(checkCancel: () -> Unit): GapReport
     fun swaps(budgetMs: Long, checkCancel: () -> Unit): GapReport
 }
@@ -38,8 +43,9 @@ internal interface GapSteps {
 internal fun gapSteps(r: GapRequest): GapSteps {
     val check = GapCheck.of(r.brain, r.slots, r.anchor)
     return object : GapSteps {
-        override fun own(checkCancel: () -> Unit) = check.own(GAP_BUDGET_MS, checkCancel)
-        override fun swaps(budgetMs: Long, checkCancel: () -> Unit) = check.swaps(budgetMs, checkCancel)
+        override var onStep: (done: Int, of: Int) -> Unit = { _, _ -> }
+        override fun own(checkCancel: () -> Unit) = check.own(GAP_BUDGET_MS, onStep, checkCancel)
+        override fun swaps(budgetMs: Long, checkCancel: () -> Unit) = check.swaps(budgetMs, onStep, checkCancel)
     }
 }
 
@@ -61,11 +67,14 @@ internal class GapsRunner(
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val debounceMs: Long = GAP_PREWARM_DEBOUNCE_MS,
-    private val steps: (GapRequest) -> GapSteps = ::gapSteps,
+    private val stepsOf: (GapRequest) -> GapSteps = ::gapSteps,
     private val clock: () -> Long = System::nanoTime,
 ) {
     private val ui = MutableStateFlow<GapsUi>(GapsUi.Idle)
     val state: StateFlow<GapsUi> = ui.asStateFlow()
+    private val done = MutableStateFlow<Pair<Int, Int>?>(null)
+    /** How many of the gaps' searches are done, and of how many ("11 of 20"); null before the first gap is known. */
+    val steps: StateFlow<Pair<Int, Int>?> = done.asStateFlow()
 
     /** The team being checked; null when none is. */
     var request: GapRequest? = null
@@ -109,7 +118,9 @@ internal class GapsRunner(
         ui.value = shown?.copy(running = true) ?: GapsUi.Working
         ui.value = try {
             val start = clock()
-            val check = steps(r)
+            done.value = null
+            val check = stepsOf(r)
+            check.onStep = { n, of -> if (of > 0) done.value = n to of }
             val own = withContext(dispatcher) { check.own { ensureActive() } }
             if (!own.searching) GapsUi.Done(own, running = false)
             else {

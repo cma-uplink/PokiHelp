@@ -10,7 +10,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.page.GAPS_NO_FIX
-import app.pokihelp.feature.teams.page.GAPS_OUT_OF_TIME_FIXES
+import app.pokihelp.feature.teams.page.GAPS_OUT_OF_TIME
 import app.pokihelp.feature.teams.page.gapLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -130,7 +130,7 @@ class CheckGapsTest {
         r.gaps.forEach { g ->
             assertEquals(g.title, GapStage.OWN, g.stage)
             assertNull(g.title, g.why)
-            assertEquals(g.title, GAPS_OUT_OF_TIME_FIXES, gapLine(g, running = false))
+            assertEquals(g.title, GAPS_OUT_OF_TIME, gapLine(g, running = false))
             assertTrue(g.title, gapLine(g, running = false) != GAPS_NO_FIX)
         }
     }
