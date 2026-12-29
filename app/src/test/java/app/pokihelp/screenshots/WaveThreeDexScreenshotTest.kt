@@ -47,7 +47,7 @@ class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
             PeekBody(
                 PeekCard(
                     "garchomp", "garchomp", "Garchomp", listOf("Dragon", "Ground"), Stats(108, 130, 95, 80, 85, 102),
-                    neutralSpeed = 122, maxSpeed = 169, maxSp = 32, rank = PeekRank(4, doubles = true, live = false, source = "Smogon Nov 2026"),
+                    neutralSpeed = 154, maxSpeed = 169, maxSp = 32, rank = PeekRank(4, doubles = true, live = false, source = "Smogon Nov 2026"),
                 ),
                 onOpenPage = {}, onAddToTeam = {}, onCompare = {},
             )
