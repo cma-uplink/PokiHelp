@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -56,6 +57,7 @@ fun PixelFilterChip(
     spoken: String? = null, // what TalkBack says in place of the label
     listOpen: Boolean = false, // with [opensList]: the list stands open under the chip, so the arrow points up
     onRemove: (() -> Unit)? = null, // a removable chip: a tap anywhere on it takes it away, and a small cross says so
+    pad: Dp = CHIP_PAD, // less in a grid of equal chips, whose words stand in the middle
 ) {
     val c = MaterialTheme.colorScheme
     val pick = MaterialTheme.selection
@@ -68,7 +70,7 @@ fun PixelFilterChip(
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(start = CHIP_PAD, end = if (onRemove != null) 14.dp else CHIP_PAD, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.

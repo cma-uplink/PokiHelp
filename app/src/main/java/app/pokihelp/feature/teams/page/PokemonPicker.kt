@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.dex.rememberShownUsage
 import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
@@ -93,11 +94,9 @@ import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.MAX_POKEMON_TYPES
 import app.pokihelp.feature.dex.NameFilterSheet
-import app.pokihelp.feature.dex.rememberPopularIds
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.FilterGroup
 import app.pokihelp.feature.dex.addFilter
-import app.pokihelp.feature.dex.clearFilterGroup
 import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
@@ -341,16 +340,8 @@ internal fun PokemonPicker(
             }) { if (sheet == PickerSheet.FORMS) sheet = null }
         }
         PickerSheet.TYPE -> TypePickerSheet(types, MAX_POKEMON_TYPES) { typeNames = it.toList(); sheet = null }
-        PickerSheet.MOVE -> NameFilterSheet(
-            "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add, { sheet = null },
-            parsed.filters.filter(FilterGroup.MOVE::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.MOVE, data) },
-            rememberPopularIds(data, abilities = false),
-        )
-        PickerSheet.ABILITY -> NameFilterSheet(
-            "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", add, { sheet = null },
-            parsed.filters.filter(FilterGroup.ABILITY::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.ABILITY, data) },
-            rememberPopularIds(data, abilities = true),
-        )
+        PickerSheet.MOVE -> NameFilterSheet(FilterGroup.MOVE, data, rememberShownUsage(data), add, { sheet = null }, moveOn, { query = removeToken(query, it) })
+        PickerSheet.ABILITY -> NameFilterSheet(FilterGroup.ABILITY, data, rememberShownUsage(data), add, { sheet = null }, abilityOn, { query = removeToken(query, it) })
         null -> {}
     }
 }

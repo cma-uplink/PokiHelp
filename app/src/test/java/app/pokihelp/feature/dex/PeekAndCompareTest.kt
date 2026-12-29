@@ -116,6 +116,19 @@ class PeekAndCompareTest {
         assertTrue(compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
     }
 
+    /** "Change" empties one side and brings the search back; both sides can be empty. */
+    @Test fun changeEmptiesASideAndTheSearchComesBack() {
+        show { CompareScreen(RealData.data, "garchomp", null) }
+        compose.onNode(hasClickAction() and hasContentDescription("Change", substring = true)).performClick()
+        compose.waitForIdle()
+        assertEquals(2, compose.onAllNodes(hasContentDescription("Empty side", substring = true)).fetchSemanticsNodes().size)
+        compose.onNode(hasSetTextAction()).performTextInput("dragonite")
+        compose.waitForIdle()
+        compose.onNode(hasClickAction() and hasText("Dragonite")).performClick()
+        compose.waitForIdle()
+        assertEquals(1, compose.onAllNodes(hasContentDescription("Empty side", substring = true)).fetchSemanticsNodes().size)
+    }
+
     /** Wave 3 follow-up: a list row is one TalkBack node that reads the name first, then the number and the types. */
     @Test fun aListRowReadsItsNameFirst() {
         show { PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), "garchomp", onClick = {}) }

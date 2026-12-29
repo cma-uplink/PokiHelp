@@ -1,14 +1,12 @@
 package app.pokihelp.screenshots
 
+import androidx.compose.ui.test.hasClickAction
 import android.app.Application
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import app.pokihelp.FakeShiny
 import app.pokihelp.RealData
-import app.pokihelp.core.designsystem.components.PICKER_DIALOG_TAG
 import app.pokihelp.core.designsystem.components.SHOW_SHINY
 import app.pokihelp.core.domain.Sprites
 import app.pokihelp.feature.dex.PeekRank
@@ -60,7 +58,7 @@ class PeekShinyScreenshotTest(look: Look) : ScreenshotTest(look) {
         compose.onNodeWithContentDescription("Garchomp").performClick()
         compose.waitForIdle()
         capture("peek_big_normal")
-        compose.onNode(hasContentDescription(SHOW_SHINY) and hasAnyAncestor(hasTestTag(PICKER_DIALOG_TAG))).performClick()
+        compose.onNode(hasContentDescription("Shiny") and hasClickAction()).performClick()
         capture("peek_big_shiny")
     }
 

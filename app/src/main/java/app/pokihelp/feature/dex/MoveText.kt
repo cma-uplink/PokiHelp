@@ -29,6 +29,22 @@ fun targetLabel(target: String): String = when (target) {
     else -> target
 }
 
+/** [targetLabel] in a word or two, for the narrow column of the move page's facts. */
+fun targetShort(target: String): String = when (target) {
+    "normal", "adjacentFoe", "any" -> "One foe"
+    "adjacentAlly" -> "Ally"
+    "adjacentAllyOrSelf" -> "Self or ally"
+    "allAdjacent" -> "All others"
+    "allAdjacentFoes" -> "Both foes"
+    "randomNormal" -> "Random foe"
+    "self" -> "Self"
+    "allies", "allySide" -> "Own side"
+    "allyTeam" -> "Own team"
+    "foeSide" -> "Foes’ side"
+    "all" -> "Field"
+    else -> targetLabel(target)
+}
+
 /** Handoff §4: a spread move does ×0.75 in Doubles when it hits more than one target. */
 fun spreadNote(target: String): String? = when (target) {
     "allAdjacent" -> "Spread move: in Doubles it hits every Pokémon next to the user, its ally too, at 75% power."

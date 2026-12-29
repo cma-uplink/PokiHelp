@@ -1,5 +1,15 @@
 package app.pokihelp.debug
 
+import app.pokihelp.core.designsystem.components.TwoSidedBar
+import app.pokihelp.core.designsystem.components.PickLine
+import app.pokihelp.core.designsystem.components.FilterSwitchRow
+import app.pokihelp.core.designsystem.components.TypeChoiceGrid
+import app.pokihelp.core.designsystem.components.FilterValueRow
+import app.pokihelp.core.designsystem.components.NameCaptionRow
+import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.MoveRowHeads
+import app.pokihelp.core.designsystem.components.DexRow
+import app.pokihelp.core.designsystem.components.DexRowHeads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +32,7 @@ internal val SMALL_PARTS = listOf(
     GalleryPart("small-2-marks", "Marks, steps, grid squares") { MarksPart() },
     GalleryPart("small-3-tables", "Tables, lines, pinned bar") { TablesPart() },
     GalleryPart("small-4-bars", "Top bar, bottom bar, action bar", bleed = true) { BarsPart() },
+    GalleryPart("small-5-dex", "Dex rows, filter rows, choice grid") { DexParts() },
 )
 
 @Composable
@@ -76,6 +87,45 @@ private fun MarksPart() = Stack {
     Note("Turn order line")
     Line(6.dp) { listOf(FieldIcons.trickRoom).forEach { FieldIcon(it) }; Text("Trick Room", style = MaterialTheme.pokiType.body) }
     Note("Field icon")
+}
+
+@Composable
+private fun DexParts() = Stack {
+    Column {
+        DexRowHeads("Speed")
+        DexRow("Sneasler", listOf("Fighting", "Poison"), null, number = 903, value = "120", owned = true, onClick = {})
+        DexRow("Garchomp", listOf("Dragon", "Ground"), null, number = 445, value = "102", tag = "+1 form", chosen = true, onClick = {}, divider = false)
+    }
+    Note("Dex row, and the one open beside the list")
+    Column {
+        DexRowHeads("BST", stats = listOf("HP", "Atk", "Def", "SpA", "SpD", "Spe"))
+        DexRow("Garchomp", listOf("Dragon", "Ground"), null, stats = listOf(108, 130, 95, 80, 85, 102), value = "600", onClick = {}, divider = false)
+    }
+    Note("Pro mode")
+    Column {
+        MoveRowHeads(28.dp)
+        MoveRow("Flare Blitz", "Fire", "Physical", 120, 100, 16, onClick = {}, typeSize = 28.dp)
+    }
+    Note("Move row with its heads")
+    NameCaptionRow("Intimidate", "Lowers the Attack of the opponents", {}, arrow = true, divider = false) { Text("24", style = MaterialTheme.pokiType.numberDense) }
+    Note("Name and caption row")
+    var open by remember { mutableStateOf(true) }
+    var on by remember { mutableStateOf(true) }
+    var types by remember { mutableStateOf(setOf("Fire")) }
+    Column {
+        FilterValueRow("Type", null, {}, types = listOf("Fire")); PixelDivider()
+        FilterValueRow("Stat", "Speed at least 100", {}); PixelDivider()
+        FilterValueRow("Move", null, {}); PixelDivider()
+        FilterValueRow("Type", "${types.size} picked", { open = !open }, open = open)
+        if (open) TypeChoiceGrid(types, { types = if (it in types) types - it else types + it })
+        PixelDivider()
+        FilterSwitchRow("Owned only", on, { on = it })
+    }
+    Note("Filter rows: another picker, in place, switch")
+    Line { PickLine("Low to high", !on, { on = false }, Modifier.weight(1f)); PickLine("High to low", on, { on = true }, Modifier.weight(1f)) }
+    Note("Lines of a short list")
+    Line { TwoSidedBar(102, true, true, Modifier.weight(1f)); TwoSidedBar(80, false, false, Modifier.weight(1f)) }
+    Note("Two-sided stat bar")
 }
 
 @Composable

@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
@@ -329,8 +333,12 @@ private fun SpeciesLine(species: Species) {
 @Composable
 internal fun MoveSheet(move: Move, data: GameData, species: Species, action: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
     val learners = remember(move.id, data) { moveLearners(data, move.id) }
+    val container = LocalAppContainer.current
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    val shown = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false) // passive: what is already there
     val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    PixelBottomSheet(onDismiss) { MoveSheetContent(move, learners, onOpen = null, notes = notes, onClose = onDismiss, action = action) }
+    val rows = remember(learners, shown) { byShare(learners, move.id, realUsage(shown)) { it.moves } }
+    PixelBottomSheet(onDismiss, title = move.name, half = true) { MoveSheetContent(move, rows, onOpen = null, notes = notes, action = action, best = shown) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

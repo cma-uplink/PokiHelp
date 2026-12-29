@@ -110,6 +110,7 @@ fun SpriteSlot(
     style: SpriteStyle = SpriteStyle.Pixel,
     bobUp: (() -> Boolean)? = null,
     uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
+    framed: Boolean = true, // false where the caller draws the frame itself (the picture viewer, whose picture moves inside it)
     peekable: Boolean = true, // false where a long press already means something (a drag, a long-click action)
     tapRetries: Boolean = true, // false where a tap means something else: no retry gesture and no retry glyph
     onPicture: ((SlotPicture) -> Unit)? = null, // told what became of the picture asked for
@@ -178,10 +179,10 @@ fun SpriteSlot(
     val frame: @Composable (Modifier) -> Unit = { outer -> Box(
         outer.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
             .then(if (pulse == null) Modifier else Modifier.graphicsLayer { alpha = pulse() })
-            .pixelSurface(
+            .then(if (!framed) Modifier else Modifier.pixelSurface(
                 shape = shape, fill = if (blank) MaterialTheme.pokiColors.track else containerColor ?: spriteFrameFill(primaryType, dark),
                 borderColor = if (blank) c.outlineVariant else c.outline, depth = SlabDepth.Raised, ramp = SlabRamp(if (blank) c.outlineVariant else t.chip),
-            ).clip(shape),
+            ).clip(shape)),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val quiet: @Composable () -> Unit = {
@@ -269,12 +270,12 @@ private const val ITEM_SHIFT = 0.1f
  * A slot with no Pokémon in it: the raised fill with a step, and a green plus. The caller makes it a button and says what it adds.
  */
 @Composable
-fun EmptySlot(size: Dp, modifier: Modifier = Modifier) {
+fun EmptySlot(size: Dp, modifier: Modifier = Modifier, plus: Boolean = true) {
     val x = MaterialTheme.pokiColors
     Box(
         modifier.size(size).pixelSurface(spriteFrameShape(size), x.raisedFill, MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(x.slabStep)),
         contentAlignment = Alignment.Center,
-    ) { PixelIcon(PixelIcons.plus, null) }
+    ) { if (plus) PixelIcon(PixelIcons.plus, null) }
 }
 
 /** How long a loading sprite shows the pixel shimmer before the quiet silhouette (UI audit A9: about a second at most). */

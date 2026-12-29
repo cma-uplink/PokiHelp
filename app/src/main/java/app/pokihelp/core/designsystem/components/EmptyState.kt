@@ -42,10 +42,10 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
  * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
- * takes no taps; pro mode hides it. A null body draws no body line.
+ * takes no taps; pro mode hides it. A null title or body draws no such line.
  */
 @Composable
-fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
+fun EmptyState(pose: BittoPose, title: String?, body: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
 /**
@@ -80,10 +80,10 @@ private fun BittoArt(pose: BittoPose) {
 private val EMPTY_BODY_WIDTH = 280.dp
 
 @Composable
-private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String?, action: (@Composable () -> Unit)?) {
+private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String?, body: String?, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         art()
-        Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
+        if (title != null) Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
         if (body != null) Text(
             body, Modifier.widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,

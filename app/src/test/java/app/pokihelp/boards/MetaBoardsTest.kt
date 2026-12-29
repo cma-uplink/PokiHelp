@@ -61,7 +61,6 @@ import app.pokihelp.ui.LocalPageBeside
 import app.pokihelp.ui.Routes
 import app.pokihelp.ui.SubTopBar
 import app.pokihelp.ui.paneLayoutFor
-import app.pokihelp.ui.titleIconFor
 import org.junit.Test
 
 /** The 25 boards of the Meta tab, on the bundled Smogon file, the bundled tournaments and a live list made from the file's ranks. */
@@ -139,7 +138,7 @@ class MetaBoardsTest(look: String) : BoardTest(look) {
 
     @Composable
     private fun Tournament() = Column(Modifier.fillMaxSize()) {
-        SubTopBar(event.name, titleIconFor(Routes.TOURNAMENT), tournamentHelp(event, 0)) {}
+        SubTopBar(event.name, tournamentHelp(event, 0)) {}
         Box(Modifier.weight(1f)) { TournamentContent(event, data, null, true, {}, {}, {}, {}) }
     }
     @Test @Board("M5-tournament") fun tournament() = board { Tournament() }

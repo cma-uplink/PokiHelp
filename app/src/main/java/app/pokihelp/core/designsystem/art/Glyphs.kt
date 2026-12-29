@@ -486,12 +486,21 @@ object Glyphs {
         )
     }
 
+    /** Filters: three sliders with their knobs. */
+    val sliders by lazy {
+        g(
+            "sliders",
+            "..........##....", "################", "################", "..........##....", "................", "....##..........", "################",
+            "################", "....##..........", "................", "..........##....", "################", "################", "..........##....",
+        )
+    }
+
     /** Every glyph, for the debug gallery and the tests. */
     val all: List<Glyph> by lazy {
         listOf(
             check, watch, problem, clear, plus, minus, equal, arrowRight, raise, lower, moveUp, moveDown, chevronDown, chevronRight, chevronUp, external,
             grip, lock, unlock, note, person, folder, gear, pencil, picture, printer, qr, trash, undo, ban, copy, star, retry,
-            back, search, close, help,
+            back, search, close, help, sliders,
         )
     }
 }

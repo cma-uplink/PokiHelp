@@ -1,5 +1,7 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.feature.dex.DexFilters
+import app.pokihelp.feature.dex.DexSortDialog
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.FilterOption
@@ -8,12 +10,6 @@ import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.FieldPanel
 import app.pokihelp.feature.calc.previewCalcState
-import app.pokihelp.feature.dex.COLUMN_SHEET_TITLE
-import app.pokihelp.feature.dex.DexColumn
-import app.pokihelp.feature.dex.DexOrder
-import app.pokihelp.feature.dex.PickGroup
-import app.pokihelp.feature.dex.PickSheet
-import app.pokihelp.feature.dex.SORT_ORDER_LABEL
 import app.pokihelp.feature.tracker.FieldSheet
 import app.pokihelp.feature.tracker.TrackerRead
 import org.junit.Test
@@ -23,16 +19,8 @@ class CompactPanelsScreenshotTest(look: Look) : ScreenshotTest(look) {
     /** The Calc tab's open Field section on its own. */
     @Test fun calcField() = snap("calc_field") { FieldPanel(previewCalcState.inputs, object : CalcActions {}, initiallyOpen = true) }
 
-    /** The Pokédex list's Sort sheet: the order and the right column, one line each. */
-    @Test fun dexSort() = snapScreen("dex_sort") {
-        PickSheet(
-            listOf(
-                PickGroup(SORT_ORDER_LABEL, DexOrder.entries.map { it to it.spoken }, { it == DexOrder.NUMBER }) {},
-                PickGroup(COLUMN_SHEET_TITLE, DexColumn.entries.map { it to it.spoken }, { it == DexColumn.BST }) {},
-            ),
-            {}, title = "Sort",
-        )
-    }
+    /** The Pokédex list's Sort pop-up: what to sort by, and which way round. */
+    @Test fun dexSort() = snapScreen("dex_sort") { DexSortDialog(DexFilters(), {}, {}, {}) }
 
     /** A row's "+N ▾" pop-up in the middle of the screen: every Type, two picked, "Clear" and "Done". */
     @Test fun filterOptions() = snap("filter_options") {
