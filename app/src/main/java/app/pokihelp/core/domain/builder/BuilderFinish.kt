@@ -54,7 +54,7 @@ fun builderFinish(brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit
 private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel: () -> Unit, val onProgress: (BuilderProgress) -> Unit) {
     val start = withMain(b, r).let { s -> s.indices.fold(s) { acc, i -> acc.toMutableList().also { it[i] = filledSet(b, acc, i) } } }
     val kept = start.filter { it.speciesId != null }
-    val at = if (r.main == null && r.task != BuilderTask.AROUND) null else mainPlace(b, start, r.main)
+    val at = if (r.main == null && r.task != BuilderTask.AROUND) null else centrePlace(b, start, r.main)
     val main = at?.let { b.member(start[it]) }
     /** The searched teams may share this many: the ones the player chose are on all of them. */
     val shared = maxOf(BEST_KINDS_SHARED, kept.size)

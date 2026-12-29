@@ -25,7 +25,7 @@ import app.pokihelp.core.domain.builder.OwnVerdict
 import app.pokihelp.core.domain.builder.TeamBuilder
 import app.pokihelp.core.domain.builder.builderFinish
 import app.pokihelp.core.domain.builder.builderStep
-import app.pokihelp.core.domain.builder.mainPlace
+import app.pokihelp.core.domain.builder.centrePlace
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
 
@@ -45,7 +45,7 @@ internal class StandInBuilder(private val brain: DefaultTeamBrain) : TeamBuilder
     override fun choose(request: BuilderRequest, place: Int?, cancel: () -> Unit): BuilderChoice {
         val slots = request.slots
         val at = place ?: slots.indexOfFirst { it.speciesId == null }
-        val main = mainPlace(brain, slots, request.main) ?: return BuilderChoice("", null, emptyList())
+        val main = centrePlace(brain, slots, request.main) ?: return BuilderChoice("", null, emptyList())
         val order = listOf(slots[main]) + slots.filterIndexed { i, s -> i != main && s.speciesId != null }
         val type = (request.problem as? BuilderProblem.Type)?.type
         val lanes = if (type != null) listOf(GuidedLane.SWITCH_IN to HelpKind.SAFE, GuidedLane.PULL_AWAY to HelpKind.BLOCKS) else listOf(GuidedLane.FILL to HelpKind.FILLS)

@@ -54,14 +54,14 @@ fun builderStep(
     brain: DefaultTeamBrain, r: BuilderRequest, step: BuildStep, choose: (BuilderRequest, Int?, () -> Unit) -> BuilderChoice, cancel: () -> Unit = {},
 ): StepView {
     val slots = withMain(brain, r)
-    val at = mainPlace(brain, slots, r.main) ?: return StepView(step, slots)
+    val at = centrePlace(brain, slots, r.main) ?: return StepView(step, slots)
     val main = brain.member(slots[at]) ?: return StepView(step, slots)
     val view = Steps(brain, r.copy(slots = slots), main, choose, cancel).view(step)
     return if (main.isMega) view.copy(formNote = NUMBERS_AFTER_MEGA) else view
 }
 
 /** The place of the Pokémon the team is built around: [main]'s, else the Mega's, else the first filled one. */
-internal fun mainPlace(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): Int? {
+internal fun centrePlace(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): Int? {
     val id = main?.let { anchorTarget(brain.data, it)?.speciesId }
     val at = if (id == null) -1 else slots.indexOfFirst { it.speciesId == id }
     if (at >= 0) return at
@@ -77,7 +77,7 @@ internal fun withMain(brain: DefaultTeamBrain, r: BuilderRequest): List<TeamSlot
         val free = six.indexOfFirst { it.speciesId == null }
         if (free >= 0) six[free] = TeamSlot(target.speciesId, item = target.megaStone)
     }
-    val at = mainPlace(brain, six, r.main) ?: return six
+    val at = centrePlace(brain, six, r.main) ?: return six
     six[at] = filledSet(brain, six, at)
     return six
 }
@@ -113,7 +113,7 @@ private class Steps(
         val cover = g.cover(main)
         fun named(key: String, hits: List<app.pokihelp.core.domain.brain.AnchorHit>, how: String) {
             if (hits.isEmpty()) return
-            val shown = names(hits.map { "${it.foe.name} (${it.move.name})" })
+            val shown = nameList(hits.map { "${it.foe.name} (${it.move.name})" })
             add(Reason(key, "Knocks out ${hits.size} of $top in $how: $shown", tone = Tone.GOOD))
         }
         named("set:one", cover.ohko, "one hit")
@@ -121,7 +121,7 @@ private class Steps(
         val walls = cover.walls
         add(
             if (walls.isEmpty()) Reason("set:walls", "Nothing in $top walls it", tone = Tone.GOOD)
-            else Reason("set:walls", "Hardly hurts ${names(walls.map { h -> "${h.foe.name} (${if (h.percent <= 0.0) "immune" else "${h.percent.roundToInt()}% at best"})" })}", tone = Tone.WARN),
+            else Reason("set:walls", "Hardly hurts ${nameList(walls.map { h -> "${h.foe.name} (${if (h.percent <= 0.0) "immune" else "${h.percent.roundToInt()}% at best"})" })}", tone = Tone.WARN),
         )
         val changed = main.damaging.filter { typedMoveName(main.ability, it) != it.name }
         if (changed.isNotEmpty()) add(
@@ -157,7 +157,7 @@ private class Steps(
         val twSetters = th.filter { Role.TAILWIND in it.roles && liveMove(b, it, "tailwind") }
         val trSetters = th.filter { Role.TRICK_ROOM in it.roles && liveMove(b, it, "trickroom") }
         val quick = main.damaging.firstOrNull { effectivePriority(it, main.ability, 100.0, Terrain.NONE) > 0 && it.id != "fakeout" }
-        fun moves(l: List<Member>) = names(l.map { it.name })
+        fun moves(l: List<Member>) = nameList(l.map { it.name })
         val n = th.size
         val tailwind = SpeedChoice(
             BuilderStyle.TAILWIND, SpeedPlan.TAILWIND,
@@ -236,15 +236,15 @@ private class Steps(
         if (stoppers.isEmpty()) add(Reason("stop:none", "No Pokémon in $top brings a move it is weak to", tone = Tone.GOOD))
         val under = if (plan() == SpeedPlan.TRICK_ROOM) SpeedPlan.TRICK_ROOM else SpeedPlan.NONE
         val beaten = beatenBy(g, main, under, b.threats.size).map { it.foe.name }
-        if (beaten.isNotEmpty()) add(Reason("stop:beaten", "One against one${if (under == SpeedPlan.TRICK_ROOM) " under Trick Room" else ""} it loses to ${names(beaten)}", tone = Tone.WARN))
+        if (beaten.isNotEmpty()) add(Reason("stop:beaten", "One against one${if (under == SpeedPlan.TRICK_ROOM) " under Trick Room" else ""} it loses to ${nameList(beaten)}", tone = Tone.WARN))
         if (main.physical && !main.support) {
             val drop = main.attackerIntimidatedLower()
             val cats = b.threats.filter { Role.INTIMIDATE in it.roles }.map { it.name }
-            if (drop && cats.isNotEmpty()) add(Reason("stop:intimidate", "Intimidate from ${names(cats)} weakens its hits", tone = Tone.WARN))
+            if (drop && cats.isNotEmpty()) add(Reason("stop:intimidate", "Intimidate from ${nameList(cats)} weakens its hits", tone = Tone.WARN))
         }
         val quick = main.damaging.firstOrNull { effectivePriority(it, main.ability, 100.0, Terrain.NONE) > 0 }
         val guards = b.threats.filter { it.ability in PRIORITY_BLOCKERS || it.ability == "psychicsurge" }.map { m -> "${m.name} (${m.ability?.let { b.data.abilitiesById[it]?.name } ?: ""})" }
-        if (quick != null && guards.isNotEmpty()) add(Reason("stop:priority", "${quick.name} fails beside ${names(guards)}", tone = Tone.WARN))
+        if (quick != null && guards.isNotEmpty()) add(Reason("stop:priority", "${quick.name} fails beside ${nameList(guards)}", tone = Tone.WARN))
     }
 
     private fun Member.attackerIntimidatedLower(): Boolean = (attackerIntimidated.boosts[Stat.ATK] ?: 0) < 0
@@ -261,7 +261,7 @@ private class Steps(
     private fun help(): StepView {
         val open = open()
         val lines = stoppers.map { s ->
-            if (s in open) Reason("help:open:${s.type}", "${s.type} is still open: ${names(s.foes)}", tone = Tone.WARN)
+            if (s in open) Reason("help:open:${s.type}", "${s.type} is still open: ${nameList(s.foes)}", tone = Tone.WARN)
             else {
                 val by = others.minByOrNull { it.takesFrom(s.type) }
                 val how = by?.let { m -> m.takesFrom(s.type).let { x -> if (x == 0.0) "${m.name} is immune" else if (x < 1.0) "${m.name} resists it" else null } } ?: "a partner takes or blocks it"
@@ -323,7 +323,7 @@ private class Steps(
         val jobs = jobsOf(listOf(m))
         // Both sides, always: a pick without a catch of its own names the top Pokémon it loses to.
         val lost = if (bad.isEmpty()) beatenBy(g, m, if (plan() == SpeedPlan.TRICK_ROOM) SpeedPlan.TRICK_ROOM else SpeedPlan.NONE, b.threats.size).map { it.foe.name } else emptyList()
-        val beaten = if (lost.isEmpty()) emptyList() else listOf(Reason("pick:beaten", "One against one it loses to ${names(lost)}", tone = Tone.WARN))
+        val beaten = if (lost.isEmpty()) emptyList() else listOf(Reason("pick:beaten", "One against one it loses to ${nameList(lost)}", tone = Tone.WARN))
         val cost = if (p.gain < 0) listOf(Reason("pick:cost", "The team's score drops by ${oneDecimal(-p.gain)}", tone = Tone.WARN)) else emptyList()
         return BuilderPick(
             m.slot.speciesId!!, at, s, if (jobs.any { it.blocks }) HelpKind.BLOCKS else HelpKind.FILLS,
@@ -391,11 +391,9 @@ internal fun stoppersOf(g: GuidedBuild, main: Member): List<Stopper> = g.weakSpo
     .map { s -> Stopper(s.type, s.multiplier, s.hits.map { it.threat.member.name }, s.hits.map { "${typedMoveName(it.threat.member.ability, it.attack)}: ${it.low.toInt()} to ${it.top.toInt()}%" }) }
 
 /** "A, B, C and 4 more". */
-internal fun names(all: List<String>): String = if (all.size <= NAMED + 1) inWords(all) else all.take(NAMED).joinToString(", ") + " and ${all.size - NAMED} more"
+internal fun nameList(all: List<String>): String = if (all.size <= NAMED + 1) inWords(all) else all.take(NAMED).joinToString(", ") + " and ${all.size - NAMED} more"
 
 private fun orWords(l: List<String>) = if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString(", ") + " or " + l.last()
-
-internal fun oneDecimal(x: Double): String = ((x * 10).roundToInt() / 10.0).toString()
 
 /** The brain's short knock-out words written out: "beats it: OHKO with Earthquake" becomes "beats it: knocks it out in one hit with Earthquake". */
 internal fun plain(r: Reason): Reason {
