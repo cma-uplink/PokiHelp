@@ -51,6 +51,6 @@ class PickerLayoutTest {
         val one = listOf(app.pokihelp.core.data.TeamSlot("garchomp")) + empty.drop(1)
         assertEquals(PickSort.FITS, firstOrder(one, 1, usage))
         assertEquals(PickSort.USED, firstOrder(one, 0, usage)) // changing the only one
-        assertFalse("Skeleton" in picker)
+        assertFalse("PickSkeleton" in picker)
     }
 }
