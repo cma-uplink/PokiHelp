@@ -70,6 +70,7 @@ class BuildViewModelTest {
             }
             return BuilderChoice("Who?", picks.firstOrNull(), picks.drop(1))
         }
+        override var ownedIds = emptySet<String>()
         override fun step(request: BuilderRequest, step: BuildStep, cancel: () -> Unit): StepView {
             synchronized(asked) { asked += step to request }
             wait(cancel)
@@ -335,6 +336,30 @@ class BuildViewModelTest {
         vm.setLimits(false, emptySet())
         vm.ready()
         assertEquals(false to emptySet<String>(), fake.asked.last().second.let { it.ownedOnly to it.exclude })
+    }
+
+    @Test fun onlyOwnedTakesOutWhatIsNotMine() = runBlocking {
+        val vm = vm("pinsirmega")
+        val (a, b) = PARTNERS
+        vm.add(vm.at(BuildStep.HELP).view!!.choices[0].best!!)
+        vm.add(vm.ready().view!!.choices[0].best!!)
+        assertEquals(listOf("pinsir", a, b), vm.ready().slots.mapNotNull { it.speciesId })
+        fake.ownedIds = setOf(b)
+        vm.setLimits(true, emptySet())
+        assertEquals("the main Pokémon stays, owned or not", listOf("pinsir", b), vm.ready().slots.mapNotNull { it.speciesId })
+        assertTrue(fake.asked.last().second.ownedOnly)
+    }
+
+    @Test fun onlyOwnedIsRememberedForTheNextTeam() = runBlocking {
+        var stored = false
+        fun page(around: String?) = BuildViewModel(engines, store, around, search = newSearch(), ownedFirst = { stored }, onOwnedOnly = { stored = it }).also { made += it }
+        val first = page("pinsirmega")
+        assertFalse(first.ready().ownedOnly)
+        first.setLimits(true, emptySet())
+        first.ready()
+        assertTrue("the next one starts with it", page("pinsirmega").ready().ownedOnly)
+        first.startOver()
+        assertTrue("so does starting over", first.ui.value.ownedOnly)
     }
 
     @Test fun aStrongTeamNeedsNoPokemon() = runBlocking {

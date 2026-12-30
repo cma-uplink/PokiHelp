@@ -138,6 +138,8 @@ data class BuilderProgress(val share: Float, val trying: String? = null)
  * the change limit, or removes the main Pokémon or the only speed setter: [LockGuard] holds for all of them.
  */
 interface TeamBuilder {
+    /** The species the player marked as theirs. */
+    val ownedIds: Set<String> get() = emptySet()
     fun check(request: BuilderRequest): BuilderCheck
     /** BETTER, META, FIX and TUNE on a team with at least one Pokémon. */
     fun improve(request: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): BuilderResult

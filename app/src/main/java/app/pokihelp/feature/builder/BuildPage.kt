@@ -65,6 +65,7 @@ import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
@@ -116,8 +117,8 @@ internal val BuildHelp = HelpTopic(
         "Build me a strong team needs no Pokémon: it shows up to three teams that play differently.",
         "Finish it for me works at any step: it keeps what you chose and fills the rest. It goes on when you leave the page, and a message says when it is done.",
         "Locked things never change. Tap a move, the item, the ability, the nature or the Stat Points on the first step to lock them.",
-        "Not for me leaves a Pokémon out of this team. Choose my own Pokémon takes any and says what fits and what doesn't.",
-        "More limits uses only your own Pokémon or leaves some out.",
+        "Not for me leaves a Pokémon out of this team. Pick any Pokémon by hand takes every Pokémon, owned or not, and says what fits.",
+        "Only ones I own uses nothing but the Pokémon you marked as yours. It stays on for your next team until you turn it off. Partners you don't own leave the team when you turn it on.",
         "Tap a partner in the row of six to take it out.",
     ),
     lesson = LESSON_BUILD,
@@ -138,6 +139,7 @@ fun BuildPage(data: GameData, around: String?, onOpenTeam: (String) -> Unit, nav
                 val engines = container.repository.data.filterNotNull().flatMapLatest { d -> container.builderHub.builders(d).map { BuildEngine(d, it) } }
                 BuildViewModel(
                     engines, container.teams, around?.takeIf { it in data.speciesById }, drafts = container.buildDrafts, saved = createSavedStateHandle(), search = container.buildSearch,
+                    ownedFirst = { container.preferences.buildOwnedOnly.first() }, onOwnedOnly = { on -> container.appScope.launch { container.preferences.setBuildOwnedOnly(on) } },
                     styles = { main -> container.repository.data.filterNotNull().flatMapLatest { container.builderHub.styles(it, main = main) } },
                     onDislike = { team, species -> container.appScope.launch { container.blocks.update { b -> species.fold(b) { all, id -> withBlock(all, Block(BlockKind.POKEMON, id, team)) } } } },
                 )
@@ -209,7 +211,7 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
             }
             if (ui.starting) SpeciesChoice(data, usage(), act.onMain, Modifier.weight(1f), side = screenPadding()) {
                 if (ui.trouble != null) EngineFailed("No team was built. Your choices are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm))
-                BuildLimits(ui, data, act, style = true)
+                BuildLimits(ui, data, act)
                 Text("Who is your team about?", Modifier.padding(vertical = Spacing.sm).semantics { heading() }, style = MaterialTheme.pokiType.title)
             } else {
                 val scroll = rememberScrollState()

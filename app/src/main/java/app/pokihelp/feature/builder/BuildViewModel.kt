@@ -103,7 +103,8 @@ internal fun buildRequest(data: GameData?, ui: BuildUi) = BuilderRequest(
  * the main thread, and its answer counts only for the team it was asked about. Every change goes to [drafts], so the build comes back after
  * leaving the page or the end of the process; [saved] remembers which Pokémon this page is about after a change. The finishing belongs to
  * [search], so it goes on without the page. [styles]: what can be built around a main Pokémon. [onDislike]: a saved team's id and the
- * Pokémon that are never to be suggested for it.
+ * Pokémon that are never to be suggested for it. [ownedFirst]: whether a new build starts with only the player's own Pokémon, as the last
+ * one was set; [onOwnedOnly] keeps that choice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BuildViewModel(
@@ -111,6 +112,7 @@ class BuildViewModel(
     private val newId: () -> String = { UUID.randomUUID().toString() }, private val drafts: BuildDrafts? = null, private val saved: SavedStateHandle? = null,
     private val search: BuildSearch = BuildSearch(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)), styles: (main: String?) -> Flow<List<BuilderStyle>> = { flowOf(BuilderStyle.entries) },
     private val onDislike: (teamId: String, species: Set<String>) -> Unit = { _, _ -> },
+    private val ownedFirst: suspend () -> Boolean = { false }, private val onOwnedOnly: (Boolean) -> Unit = {},
 ) : ViewModel() {
     private val engine = engines.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val _ui = MutableStateFlow(BuildUi(loading = true))
@@ -156,8 +158,10 @@ class BuildViewModel(
             return
         }
         val draft = drafts?.read()
+        val mineOnly = ownedFirst()
         if (_ui.value.main != null) return // one was chosen while the draft was read
-        if (draft != null && (mine == null || draft.main == mine)) resume(draft) else if (mine != null) start(mine) else _ui.update { BuildUi(styles = it.styles) }
+        if (draft != null && (mine == null || draft.main == mine)) resume(draft)
+        else { _ui.update { BuildUi(styles = it.styles, ownedOnly = mineOnly, loading = mine != null) }; if (mine != null) start(mine) }
         if (saved?.get<Boolean>(FINISHING) == true) finish() // the process ended while it ran
     }
 
@@ -171,7 +175,7 @@ class BuildViewModel(
     private suspend fun start(id: String) {
         val data = engine.filterNotNull().first().data
         val t = anchorTarget(data, id)
-        if (t == null) { _ui.update { BuildUi(styles = it.styles) }; return }
+        if (t == null) { _ui.update { BuildUi(styles = it.styles, ownedOnly = it.ownedOnly) }; return }
         saved?.set(MAIN, id)
         val first = TeamSlot(t.speciesId, item = t.megaStone, locks = SlotLocks(pokemon = true))
         // The limits set on the first page hold for the steps too.
@@ -201,7 +205,7 @@ class BuildViewModel(
         job?.cancel(); ownJob?.cancel()
         search.forget(_ui.value.main)
         saved?.set(MAIN, "")
-        _ui.update { BuildUi(styles = it.styles) }
+        _ui.update { BuildUi(styles = it.styles, ownedOnly = it.ownedOnly) }
         drafts?.save(null)
     }
 
@@ -280,12 +284,21 @@ class BuildViewModel(
     fun notForMe(pick: BuilderPick, why: NotForMe) = change(taken = false) {
         it.copy(
             exclude = it.exclude + pick.speciesId, disliked = if (why == NotForMe.DISLIKE) it.disliked + pick.speciesId else it.disliked,
-            ownedOnly = it.ownedOnly || why == NotForMe.NOT_OWNED,
-        )
+        ).ownedOnly(it.ownedOnly || why == NotForMe.NOT_OWNED)
+    }
+
+    /** Turned on, partners the player does not own leave the team; the main Pokémon and those added by hand (locked) stay. */
+    private fun BuildUi.ownedOnly(on: Boolean): BuildUi {
+        if (on == ownedOnly) return this
+        onOwnedOnly(on)
+        val mine = engine.value?.builder?.ownedIds.orEmpty()
+        if (!on || mine.isEmpty()) return copy(ownedOnly = on)
+        val main = mainAt(this)
+        return copy(ownedOnly = true, slots = slots.mapIndexed { i, s -> if (i == main || s.speciesId == null || s.speciesId in mine || s.locks.pokemon) s else TeamSlot() })
     }
 
     /** Which Pokémon may be used at all. One that is allowed again is liked again. */
-    fun setLimits(ownedOnly: Boolean, exclude: Set<String>) = change(taken = false) { it.copy(ownedOnly = ownedOnly, exclude = exclude, disliked = it.disliked intersect exclude) }
+    fun setLimits(ownedOnly: Boolean, exclude: Set<String>) = change(taken = false) { it.copy(exclude = exclude, disliked = it.disliked intersect exclude).ownedOnly(ownedOnly) }
 
     fun setStyle(style: BuilderStyle) { if (_ui.value.style != style) change(taken = _ui.value.main != null) { it.copy(style = style) } }
 
@@ -326,7 +339,7 @@ class BuildViewModel(
     /** The six places with the main Pokémon's first, for the set editor. */
     fun mainFirst(s: BuildUi = _ui.value): List<Int> = mainAt(s).coerceAtLeast(0).let { at -> listOf(at) + s.slots.indices.filter { it != at } }
 
-    /** "Choose my own": what the builder thinks of [speciesId] here. */
+    /** "Pick any Pokémon by hand": what the builder thinks of [speciesId] here. */
     fun own(speciesId: String) {
         val s = _ui.value
         if (s.progress != null) return

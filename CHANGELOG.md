@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.63.0
+
+### 2026-12-30
+
+### Fixed
+
+- Building a team from your own Pokémon: "Only ones I own" was hidden under "More limits" and off by default. Now it stands on every step that can still add a Pokémon, and the app remembers your choice for the next team.
+- Turning on "Only ones I own" halfway takes out the suggested partners you don't own. Your main Pokémon and the ones you picked by hand stay.
+- "Choose my own Pokémon" sounded like your own collection, but it lets you pick any Pokémon. It is now called "Pick any Pokémon by hand".
+
 ## 0.62.0
 
 ### 2026-12-30

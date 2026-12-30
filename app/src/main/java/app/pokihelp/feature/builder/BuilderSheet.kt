@@ -47,6 +47,8 @@ import app.pokihelp.feature.teams.brainui.MarkedLine
 import app.pokihelp.feature.teams.PickRow
 
 internal const val BUILDER_TITLE = "What do you want to do?"
+/** The switch for "only the Pokémon marked as mine". */
+internal const val ONLY_OWNED = "Only ones I own"
 internal const val STRONG_TEAM = "Build me a strong team"
 internal const val NEEDS_POKEMON = "Needs a Pokémon on the team"
 internal const val NEEDS_MOVES = "Needs a Pokémon with moves"
@@ -187,6 +189,7 @@ private fun Limits(r: BuilderRequest, data: GameData, styles: List<BuilderStyle>
             "Keep", single = false,
         )
     }
+    if (r.task != BuilderTask.TUNE) PoolFrom(r.ownedOnly, width) { onChange(r.copy(ownedOnly = it)) }
     FoldRow(moreWords(r, data), more) { more = !more }
     if (more) {
         if (filled.isNotEmpty() && r.task != BuilderTask.AROUND) line(
@@ -195,33 +198,30 @@ private fun Limits(r: BuilderRequest, data: GameData, styles: List<BuilderStyle>
                 filled.map { s -> FilterOption(slotName(data, s), r.main == s.speciesId, { onChange(r.copy(main = s.speciesId)) }) },
             "Main Pokémon, never swapped out",
         )
-        PoolLimits(r, data, width, onChange) { onPick(Picking.LEAVE_OUT) }
+        PoolLeaveOut(r.exclude, data, width, { onChange(r.copy(exclude = it)) }) { onPick(Picking.LEAVE_OUT) }
     }
 }
 
-/** Which Pokémon a search may use: any or only the player's own, and the ones left out. [width]: the column their labels share with the lines above. */
+/** Which Pokémon a search may use: any, or only the player's own. Always in sight, never behind a fold. [width]: the column its label shares with the other lines. */
 @Composable
-internal fun PoolLimits(r: BuilderRequest, data: GameData, width: Dp, onChange: (BuilderRequest) -> Unit, onLeaveOut: () -> Unit) {
-    CompactFilterRow(
-        "From",
-        listOf(
-            FilterOption("Any Pokémon", !r.ownedOnly, { onChange(r.copy(ownedOnly = false)) }),
-            FilterOption("Only my own", r.ownedOnly, { onChange(r.copy(ownedOnly = true)) }),
-        ),
-        labelWidth = width, single = true, title = "Which Pokémon it may use",
-    )
-    CompactFilterRow(
-        "Leave out",
-        r.exclude.map { id -> FilterOption(speciesName(data, id), true, { onChange(r.copy(exclude = r.exclude - id)) }, spoken = "${speciesName(data, id)}, allow again") } +
-            FilterOption("Choose…", false, onLeaveOut, spoken = "Choose a Pokémon to leave out", role = Role.Button),
-        labelWidth = width, single = false, title = "Left out this time",
-    )
-}
+internal fun PoolFrom(ownedOnly: Boolean, width: Dp, onChange: (Boolean) -> Unit) = CompactFilterRow(
+    "From", listOf(FilterOption("Any Pokémon", !ownedOnly, { onChange(false) }), FilterOption(ONLY_OWNED, ownedOnly, { onChange(true) })),
+    labelWidth = width, single = true, title = "Which Pokémon it may use",
+)
 
-/** What stands behind the fold, so a limit that is set is never hidden: "More limits: main Swampert, only my own". */
+/** The Pokémon left out this time. */
+@Composable
+internal fun PoolLeaveOut(out: Set<String>, data: GameData, width: Dp, onChange: (Set<String>) -> Unit, onLeaveOut: () -> Unit) = CompactFilterRow(
+    "Leave out",
+    out.map { id -> FilterOption(speciesName(data, id), true, { onChange(out - id) }, spoken = "${speciesName(data, id)}, allow again") } +
+        FilterOption("Choose…", false, onLeaveOut, spoken = "Choose a Pokémon to leave out", role = Role.Button),
+    labelWidth = width, single = false, title = "Left out this time",
+)
+
+/** What stands behind the fold, so a limit that is set is never hidden: "More limits: main Swampert, 2 left out". */
 internal fun moreWords(r: BuilderRequest, data: GameData): String {
     val set = listOfNotNull(
-        r.main?.let { "main ${speciesName(data, it)}" }, "only my own".takeIf { r.ownedOnly }, r.exclude.size.takeIf { it > 0 }?.let { "$it left out" },
+        r.main?.let { "main ${speciesName(data, it)}" }, r.exclude.size.takeIf { it > 0 }?.let { "$it left out" },
     )
     return if (set.isEmpty()) "More limits" else "More limits: " + set.joinToString(", ")
 }

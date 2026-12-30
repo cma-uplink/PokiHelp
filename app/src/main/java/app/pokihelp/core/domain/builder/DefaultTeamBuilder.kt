@@ -30,6 +30,8 @@ class DefaultTeamBuilder(
     private val finishes: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> FinishedTeams = ::builderFinish,
     private val fits: (DefaultTeamBrain, BuilderRequest, List<TeamSlot>) -> Boolean = { b, r, slots -> LockGuard.of(b.data, r, b.ownedIds).allows(sixPlaces(slots)) },
 ) : TeamBuilder {
+    override val ownedIds: Set<String> get() = brain.ownedIds
+
     override fun check(request: BuilderRequest): BuilderCheck = checks(brain, request)
 
     override fun improve(request: BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit): BuilderResult {

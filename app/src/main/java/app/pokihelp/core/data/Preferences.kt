@@ -112,6 +112,7 @@ class Preferences(
     private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
     private val teamFoeCountKey = intPreferencesKey("team_foe_count")
     private val learnFromGamesKey = booleanPreferencesKey("learn_from_games")
+    private val buildOwnedOnlyKey = booleanPreferencesKey("build_owned_only")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -187,6 +188,10 @@ class Preferences(
     /** Whether logged games raise the weight of the foes the user loses to (LearnedWeights); on by default. */
     val learnFromGames: Flow<Boolean> = data.map { it[learnFromGamesKey] ?: true }.distinctUntilChanged()
     suspend fun setLearnFromGames(v: Boolean) = edit { it[learnFromGamesKey] = v }
+
+    /** Building a team starts with only the player's own Pokémon, as it was last set there. */
+    val buildOwnedOnly: Flow<Boolean> = data.map { it[buildOwnedOnlyKey] ?: false }.distinctUntilChanged()
+    suspend fun setBuildOwnedOnly(v: Boolean) = edit { it[buildOwnedOnlyKey] = v }
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')

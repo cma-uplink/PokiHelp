@@ -64,8 +64,6 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
     private fun limits() = BuildUi(styles = styles, style = BuilderStyle.TAILWIND, ownedOnly = true, exclude = setOf("incineroar"), disliked = setOf("incineroar"))
     @Test fun chooseLimits() {
         show { BuildContent(limits(), data) }
-        compose.onNode(hasText("More limits", substring = true) and hasClickAction()).performClick()
-        compose.waitForIdle()
         snapNow("build_choose_limits")
     }
     @Test fun strongTeam() = shot("build_strong") { BuildUi(finished = teams, styles = styles) }
