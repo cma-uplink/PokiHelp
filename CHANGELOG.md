@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.65.0
+
+### 2026-12-30
+
+### New
+
+- Two battle tracks, Knight's charge and Final duel. Final duel is the app's music from now on. Every other track can be chosen under Settings, Sounds and music.
+- Smooth: a new sound for every tap, switch and message, a soft breath of air without a click. The older sounds can still be chosen.
+
+### Better
+
+- Sound effects are off until you turn them on under Settings, Sounds and music. The music has its own switch and stays on.
+- Every sound effect is much quieter and starts softly, also the older ones.
+- The music is quieter, all tracks are equally loud, and sudden loud moments are gone.
+
 ## 0.64.0
 
 ### 2026-12-30

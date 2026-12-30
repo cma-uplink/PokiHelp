@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.audio.AudioChoices
 import app.pokihelp.core.audio.MusicTrack
 import app.pokihelp.core.audio.MusicZone
+import app.pokihelp.core.audio.SMOOTH
 import app.pokihelp.core.audio.SOUND_PICKS
 import app.pokihelp.core.audio.SoundEvent
 import app.pokihelp.core.audio.VOLUME_MAX
@@ -53,16 +54,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 const val SOUNDS_TITLE = "Sounds and music"
-/** The soft sound is the last of each effect. */
-private val PICK_LABELS = (1 until SOUND_PICKS).map(Int::toString) + "Soft"
+private val PICK_LABELS = (1..SOUND_PICKS).map { when (it) { SMOOTH -> "Smooth"; SMOOTH - 1 -> "Soft"; else -> "$it" } }
 /** A slider at rest this long lets its sound be heard. */
 private const val HEAR_AFTER_MS = 300L
 
 /** What the row in Settings says. */
 internal fun soundsLine(on: Boolean, c: AudioChoices): String = when {
     !on -> "Off"
-    c.music -> "Sounds and music are on"
-    else -> "Sounds are on, music is off"
+    c.music && c.sounds -> "Sounds and music are on"
+    c.music -> "Music is on, sounds are off"
+    c.sounds -> "Sounds are on, music is off"
+    else -> "Off"
 }
 
 /** A zone's row: how many tracks, or Silent. */
@@ -89,7 +91,7 @@ fun SoundsScreen(onBack: () -> Unit) {
     SoundsPage(on, choices, act, onBack)
 }
 
-/** The main switch and volume, the music by part of the app, then each effect: a line that opens to its five sounds and its volume. */
+/** The main switch and volume, the music by part of the app, then each effect: a line that opens to its six sounds and its volume. */
 @Composable
 internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack: () -> Unit, startOpen: String? = null) {
     var open by rememberSaveable { mutableStateOf(startOpen) } // one at a time
@@ -97,7 +99,7 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
     SettingsPage(SOUNDS_TITLE, onBack) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
             item("main") {
-                SwitchSettingRow(SOUNDS_TITLE, "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v) act.onHear(SoundEvent.ToggleOn, c) }
+                SwitchSettingRow(SOUNDS_TITLE, "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v && c.sounds) act.onHear(SoundEvent.ToggleOn, c) }
                 if (on) { VolumeRow("Volume", "Volume of everything", c.volume) { v -> act.onChange { it.copy(volume = v) } }; PixelDivider() }
             }
             if (!on) return@LazyColumn
@@ -113,8 +115,11 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
             if (c.music) items(MusicZone.entries, key = { it.name }) { z ->
                 FoldLine(z.label, open == z.name, { act.onTry(null); toggle(z.name) }, state = tracksLine(c.tracks(z).size), caption = z.where, edge = settingsEdge()) { ZoneTracks(z, c, act) }
             }
-            item("effects") { SectionLabel("Sound effects", Modifier.padding(top = 16.dp)) }
-            items(SoundEvent.entries, key = { it.file }) { e ->
+            item("effects") {
+                SectionLabel("Sound effects", Modifier.padding(top = 16.dp))
+                SwitchSettingRow("Sound effects", "Soft sounds when you tap, switch or pick", c.sounds) { v -> act.onChange { it.copy(sounds = v) }; if (v) act.onHear(SoundEvent.ToggleOn, c) }
+            }
+            if (c.sounds) items(SoundEvent.entries, key = { it.file }) { e ->
                 val now = c.effect(e)
                 FoldLine(
                     e.label, open == e.file, { toggle(e.file) }, caption = if (!now.on) "Off" else soundName(now.pick) + " · ${now.volume * 100 / VOLUME_MAX}%", edge = settingsEdge(),
@@ -128,7 +133,7 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
     }
 }
 
-private fun soundName(pick: Int) = if (pick == SOUND_PICKS) "Soft" else "Sound $pick"
+private fun soundName(pick: Int) = if (pick >= SMOOTH - 1) PICK_LABELS[pick - 1] else "Sound $pick"
 
 /** A volume from 0 to 100%, in steps of ten. */
 @Composable
@@ -142,7 +147,7 @@ private fun VolumeRow(label: String, spoken: String, value: Int, onChange: (Int)
     Text(percent, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {}, style = t.body, textAlign = TextAlign.End)
 }
 
-/** The five sounds of [e] and its volume. Picking one plays it, also the one that is chosen already. */
+/** The six sounds of [e] and its volume. Picking one plays it, also the one that is chosen already. */
 @Composable
 private fun EffectSounds(e: SoundEvent, c: AudioChoices, act: SoundsActions) {
     val now = c.effect(e)

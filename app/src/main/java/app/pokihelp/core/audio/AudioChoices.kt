@@ -6,30 +6,34 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** How many sounds each effect can be set to: pixel 1 to 4, and 5, which the page calls Soft. */
-const val SOUND_PICKS = 5
+/** How many sounds each effect can be set to: pixel 1 to 4, 5, which the page calls Soft, and [SMOOTH]. */
+const val SOUND_PICKS = 6
+/** The quietest sound of every effect, a breath of air without a click: what the app has until the user takes another. */
+const val SMOOTH = 6
 /** Every volume is a whole number from 0 to this. */
 const val VOLUME_MAX = 10
 
 /** The sound effects, as the page lists them. [file] starts the names of its files; [pick] is the sound it has until the user takes another. */
-enum class SoundEvent(val label: String, val file: String, val pick: Int, val feedback: Feedback, val on: Boolean = true) {
-    Tap("Tap", "tap", 1, Feedback.Tap),
-    Select("Select", "select", 4, Feedback.Select),
-    Step("Step", "step", 2, Feedback.Step),
-    ToggleOn("Switch on", "toggle_on", 3, Feedback.ToggleOn),
-    ToggleOff("Switch off", "toggle_off", 1, Feedback.ToggleOff),
-    LongPress("Long press", "long_press", 2, Feedback.LongPress),
-    Success("Done", "success", 4, Feedback.Success),
-    Error("Error", "error", 2, Feedback.Reject),
-    SearchDone("Team found", "search_done", 1, Feedback.SearchDone, on = false),
-    GoalReached("Goals met", "goal_reached", 2, Feedback.GoalReached),
-    QuizRight("Right answer", "quiz_right", 2, Feedback.QuizRight);
+enum class SoundEvent(val label: String, val file: String, val feedback: Feedback, val on: Boolean = true, val pick: Int = SMOOTH) {
+    Tap("Tap", "tap", Feedback.Tap),
+    Select("Select", "select", Feedback.Select),
+    Step("Step", "step", Feedback.Step),
+    ToggleOn("Switch on", "toggle_on", Feedback.ToggleOn),
+    ToggleOff("Switch off", "toggle_off", Feedback.ToggleOff),
+    LongPress("Long press", "long_press", Feedback.LongPress),
+    Success("Done", "success", Feedback.Success),
+    Error("Error", "error", Feedback.Reject),
+    SearchDone("Team found", "search_done", Feedback.SearchDone, on = false),
+    GoalReached("Goals met", "goal_reached", Feedback.GoalReached),
+    QuizRight("Right answer", "quiz_right", Feedback.QuizRight);
 
     fun asset(pick: Int) = "$AUDIO_DIR/${file}_$pick.wav"
 }
 
 /** The music. [repeats]: how often a short track plays before the quiet after it. */
 enum class MusicTrack(val label: String, val file: String, val repeats: Int = 1) {
+    BattleKnight("Knight's charge", "battle_knight"),
+    BattleDuel("Final duel", "battle_duel"),
     Calm("Calm", "calm"),
     NightCamp("Night camp", "night_camp"),
     BattleChillShort("Chill loop", "battle_chill_test2", repeats = 4),
@@ -41,21 +45,21 @@ enum class MusicTrack(val label: String, val file: String, val repeats: Int = 1)
     val asset get() = "$AUDIO_DIR/music_$file.ogg"
 }
 
-/** The parts of the app with music of their own. The first of [tracks] is the one that plays first there. */
-enum class MusicZone(val label: String, val where: String, val tracks: List<MusicTrack>) {
-    Town("Town", "Home, Dex, Settings", listOf(MusicTrack.Calm, MusicTrack.NightCamp)),
-    Workshop("Workshop", "Teams, Calc, Meta", listOf(MusicTrack.BattleChillShort, MusicTrack.BattleChill, MusicTrack.TrainingDay)),
-    Battle("Battle", "Battle prep, matches, quiz", listOf(MusicTrack.BattleTense, MusicTrack.RivalSteps)),
+/** The parts of the app that can have music of their own. [tracks]: what plays there until the user chooses, the first of them first. */
+enum class MusicZone(val label: String, val where: String, val tracks: List<MusicTrack> = listOf(MusicTrack.BattleDuel)) {
+    Town("Town", "Home, Dex, Settings"),
+    Workshop("Workshop", "Teams, Calc, Meta"),
+    Battle("Battle", "Battle prep, matches, quiz"),
 }
 
 /** What the user set for one effect. */
 @Serializable
 data class EffectChoice(val on: Boolean, val pick: Int, val volume: Int = DEFAULT_EFFECT_VOLUME)
 
-/** Everything the Sounds and music page sets, but its main switch. [effects] and [zones] hold only what differs from the app's own, by enum name. */
+/** Everything the Sounds and music page sets, but its main switch. [sounds]: the switch of all effects, off until the user wants them. [effects] and [zones] hold only what differs from the app's own, by enum name. */
 @Serializable
 data class AudioChoices(
-    val volume: Int = 8, val effects: Map<String, EffectChoice> = emptyMap(),
+    val volume: Int = 8, val sounds: Boolean = false, val effects: Map<String, EffectChoice> = emptyMap(),
     val music: Boolean = true, val musicVolume: Int = 3, val everywhere: Boolean = false, val zones: Map<String, List<String>> = emptyMap(),
 ) {
     fun effect(e: SoundEvent): EffectChoice = effects[e.name]?.let { it.copy(pick = it.pick.coerceIn(1, SOUND_PICKS), volume = it.volume.coerceIn(0, VOLUME_MAX)) } ?: EffectChoice(e.on, e.pick)
@@ -73,7 +77,7 @@ data class AudioChoices(
     fun playlist(z: MusicZone): List<MusicTrack> = if (everywhere) MusicTrack.entries.filter { t -> MusicZone.entries.any { t in tracks(it) } } else tracks(z)
 
     /** 0 to 1, for the player. */
-    fun effectGain(e: SoundEvent): Float = effect(e).let { if (it.on) gain(it.volume) else 0f }
+    fun effectGain(e: SoundEvent): Float = effect(e).let { if (sounds && it.on) gain(it.volume) else 0f }
     fun musicGain(): Float = if (music) gain(musicVolume) else 0f
     private fun gain(own: Int) = volume.coerceIn(0, VOLUME_MAX) * own.coerceIn(0, VOLUME_MAX) / (VOLUME_MAX * VOLUME_MAX).toFloat()
 }
