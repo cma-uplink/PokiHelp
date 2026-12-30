@@ -17,8 +17,8 @@ import app.pokihelp.feature.teams.battleSpecies
  * The brain's own top N as the optimizer's foes: the same sets the team score duels (live first, Smogon fallback, as the brain read
  * them). Used when the caller has no list of its own (the Calc has its own).
  */
-internal fun brainMetaThreats(b: DefaultTeamBrain): List<ThreatSet> =
-    b.allThreats.take(b.context.topN).mapIndexed { i, s ->
+internal fun brainMetaThreats(b: DefaultTeamBrain, top: Int = b.context.topN): List<ThreatSet> =
+    b.allThreats.take(top).mapIndexed { i, s ->
         val label = battleSpecies(b.data, s)?.let(::displayName) ?: s.speciesId.orEmpty()
         ThreatSet(UsageMon(s.speciesId.orEmpty(), i + 1, 0.0, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()), s, label)
     }

@@ -79,6 +79,10 @@ data class MetaSetup(
     val keep: Set<String>? = null,
     /** Moves the chooser never brings in (the user's "Don't suggest" list); one the set has already may stay. */
     val bannedMoves: Set<String> = emptySet(),
+    /** The item it holds stays, whatever it does for the counts. */
+    val keepItem: Boolean = false,
+    /** Its nature stays (the user locked it). */
+    val keepNature: Boolean = false,
 )
 
 /**
@@ -324,8 +328,8 @@ private fun optimizeCore(
     fun usable(id: String?) = id == null || (id in data.itemsById && id !in data.notInChampionsItems && id !in s.bannedItems && data.species.none { it.megaItem == id })
     // An item whose job isn't damage or bulk (Air Balloon, White Herb, Focus Sash, Iron Ball…) was picked for a reason the counts
     // can't see: it stays.
-    val kept = s.me.item?.takeIf { locked == null && usable(it) && it !in SCORED_ITEMS }
-    if (kept != null) notes += "Item stays ${data.itemsById[kept]?.name ?: kept}: its effect isn't counted here"
+    val kept = s.me.item?.takeIf { locked == null && usable(it) && (s.keepItem || it !in SCORED_ITEMS) }
+    if (kept != null && kept !in SCORED_ITEMS) notes += "Item stays ${data.itemsById[kept]?.name ?: kept}: its effect isn't counted here"
     val items: List<String?> = if (locked != null) listOf(locked) else if (kept != null) listOf(kept) else {
         val current = s.me.item?.takeIf { usable(it) && (choiceOk || it !in CHOICE_ITEMS) }
         if (!choiceOk && s.me.item in CHOICE_ITEMS) notes += "Choice items left out: it runs ${statusMoves.first().name}"
@@ -568,7 +572,7 @@ private fun optimizeCore(
     val best = HashMap<SpreadRole, Cand>()
     fun offer(role: SpreadRole, c: Cand) {
         // The attacking roles raise the stat they attack with; Balanced never gives up an OHKO, a KO or a KO race the spread has now.
-        if ((role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && primary != null && c.nature.plus != primary) return
+        if (!s.keepNature && (role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && primary != null && c.nature.plus != primary) return
         if (role == SpreadRole.BALANCED && (c.score.races < nowScore.races || c.score.ohko < nowScore.ohko || c.score.beaten < nowScore.beaten)) return
         // Hyper offense puts every point it can in the stat it attacks with (after the Speed it keeps).
         if (role == SpreadRole.OFFENSE && primary != null && c.sp[primary] < minOf(per, total - c.sp.spe - fixed)) return
@@ -582,7 +586,7 @@ private fun optimizeCore(
         if (cur == null || k > 0 || k == 0 && prefer(role, c, cur) > 0) best[role] = c
     }
 
-    val natures = CHAMPIONS_NATURES.filter { nat ->
+    val natures = if (s.keepNature) listOf(me0.nature) else CHAMPIONS_NATURES.filter { nat ->
         val m = nat.minus
         // Never lower a stat its moves attack with; supports may lower either attacking stat.
         (m == null || m !in used || used.isEmpty())

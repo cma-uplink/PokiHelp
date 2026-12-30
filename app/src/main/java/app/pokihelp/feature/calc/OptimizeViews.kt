@@ -99,8 +99,8 @@ internal fun myUsageMon(data: GameData, side: Side, format: UsageFormat?): app.p
     return format?.pokemon?.firstOrNull { it.id == side.speciesId } ?: format?.pokemon?.firstOrNull { it.id == team && it.base == null }
 }
 
-/** "Close Combat → Knock Off: adds an OHKO on Gholdengo, Kingambit"; a dropped move "Swords Dance → —: …". */
-fun moveChangeLine(c: MoveChange): String = "${c.from ?: "—"} → ${c.to ?: "—"}: ${c.reason}"
+/** "Close Combat → Knock Off: adds an OHKO on Gholdengo, Kingambit"; a move for an empty place "Knock Off: …"; a dropped move "Swords Dance: dropped …". */
+fun moveChangeLine(c: MoveChange): String = "${listOfNotNull(c.from, c.to).joinToString(" → ")}: ${c.reason}"
 
 /** How Optimize vs meta reads Speed for the calc attacker, and the words for it. */
 fun vsMetaSpeed(inputs: CalcInputs): Pair<MetaSpeed, String> {
