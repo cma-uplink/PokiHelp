@@ -334,7 +334,7 @@ internal fun SectionRows(section: SettingsSection, state: SettingsState, actions
             if (state.lastCrash != null) LinkSettingRow(LAST_CRASH_TITLE, state.lastCrash) { actions.onOpen(SettingsDetail.LastCrash) }
             LinkSettingRow("Terms", "Plain-language terms of use") { actions.onOpen(SettingsDetail.Terms) }
             LinkSettingRow("Privacy", "What the app sends, and to whom") { actions.onOpen(SettingsDetail.Privacy) }
-            LinkSettingRow(CREDITS_TITLE, "Data, icons and fonts") { actions.onOpen(SettingsDetail.Credits) }
+            LinkSettingRow(CREDITS_TITLE, "Data, icons, sounds and fonts") { actions.onOpen(SettingsDetail.Credits) }
         }
     }
 }
