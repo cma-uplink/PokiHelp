@@ -68,10 +68,10 @@ private fun buildWords(p: MetaPlan) = "${p.nature.displayName} · ${spreadText(p
 
 /**
  * One tap makes the set for a style against the whole Top N ([top]): the best moves, or the ones it has, with the nature and Stat Points
- * that go with them. The set is shown first; [onSet] gets it when the user takes it.
+ * that go with them. The set is shown first; [onSet] gets it when the user takes it. [judgeTeam] false: there is no team, so no team score.
  */
 @Composable
-internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, top: Int, onSet: (TeamSlot) -> Unit, start: SpreadStart = SpreadStart()) {
+internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, top: Int, onSet: (TeamSlot) -> Unit, start: SpreadStart = SpreadStart(), judgeTeam: Boolean = true) {
     var style by rememberSaveable(index) { mutableIntStateOf(SET_STYLES.indexOf(start.style)) }
     var keepMoves by rememberSaveable(index) { mutableStateOf(start.keepMoves) }
     val ask = StyleAsk(b, slots, index, style, keepMoves, top)
@@ -82,7 +82,7 @@ internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int
     }
     // The one judge of a team, asked after the set stands there: a style may cost the team something, and then it says so.
     val scores by produceState<Pair<TeamSlot, Pair<Double, Double>>?>(null, made) {
-        val set = made?.second?.takeIf { it.changed } ?: return@produceState
+        val set = made?.second?.takeIf { it.changed && judgeTeam } ?: return@produceState
         value = withContext(Dispatchers.Default) {
             try {
                 set.slot to (b.score(slots) { ensureActive() }.total to b.score(slots.toMutableList().also { it[index] = set.slot }) { ensureActive() }.total)

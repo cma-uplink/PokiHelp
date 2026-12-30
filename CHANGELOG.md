@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.58.0
+
+### 2026-12-30
+
+### New
+
+- "Style and goals" on a Pokémon's page, under "Try a spread". Choose a style, or select all of the top 10 to 50 to survive, outspeed or KO, without a team. The stat bars show the new spread, and one tap adds the whole set to a team.
+
+### Better
+
+- "Style and goals" never gives up the only move of one of the Pokémon's own types. It may replace one only when another move of that type stays.
+
 ## 0.57.0
 
 ### 2026-12-30

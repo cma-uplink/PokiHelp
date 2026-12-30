@@ -76,11 +76,11 @@ internal fun newMemberSlot(data: GameData, speciesId: String): TeamSlot? {
 /**
  * [speciesId] put in [team]'s first empty slot. Refused when no team can hold it (an upcoming or battle-only form), when the team
  * already has one with its number (Species Clause), or when all six slots are taken. A Mega's stone is left off when another
- * member already holds it (Item Clause).
+ * member already holds it (Item Clause). [set]: the set it comes with, for the same Pokémon; null: a blank one.
  */
-internal fun addToTeam(data: GameData, team: Team, speciesId: String): AddOutcome {
+internal fun addToTeam(data: GameData, team: Team, speciesId: String, set: TeamSlot? = null): AddOutcome {
     val label = teamLabel(team.name)
-    val slot = newMemberSlot(data, speciesId) ?: return AddOutcome.Refused("${displayName(data, speciesId)} can't go on a team yet.")
+    val slot = newMemberSlot(data, speciesId)?.let { set ?: it } ?: return AddOutcome.Refused("${displayName(data, speciesId)} can't go on a team yet.")
     val species = data.speciesById.getValue(slot.speciesId!!)
     val name = displayName(species)
     if (team.slots.any { s -> s.speciesId?.let(data.speciesById::get)?.num == species.num }) return AddOutcome.Refused("$label already has $name.")
@@ -92,8 +92,8 @@ internal fun addToTeam(data: GameData, team: Team, speciesId: String): AddOutcom
 }
 
 /** A new team named like the Teams list names one ("Team 3") with [speciesId] in its first slot; null when no team can hold it. */
-internal fun newTeamWith(data: GameData, speciesId: String, existing: List<Team>, id: String): Team? {
-    val slot = newMemberSlot(data, speciesId) ?: return null
+internal fun newTeamWith(data: GameData, speciesId: String, existing: List<Team>, id: String, set: TeamSlot? = null): Team? {
+    val slot = newMemberSlot(data, speciesId)?.let { set ?: it } ?: return null
     val blank = Team(id, newTeamName(existing.map(Team::name)))
     return blank.copy(slots = blank.slots.mapIndexed { j, s -> if (j == 0) slot else s })
 }
@@ -124,10 +124,10 @@ data class AddedToTeam(val message: String, val teamId: String, val slot: Int)
 
 /**
  * "Add to team" (Pokémon page and peek card): "New team", then every team as [addRows] orders them (an unsaved edit counts). A pick
- * goes through the app's team edit bus, so an open team editor takes it too; [onAdded] says the result, [onMessage] what went wrong.
+ * goes through the app's team edit bus, so an open team editor takes it too; [set] is the set it is added with; [onAdded] says the result, [onMessage] what went wrong.
  */
 @Composable
-fun AddToTeamSheet(data: GameData, speciesId: String, onMessage: (String) -> Unit, onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, onDismiss: () -> Unit) {
+fun AddToTeamSheet(data: GameData, speciesId: String, onMessage: (String) -> Unit, onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, set: TeamSlot? = null, onDismiss: () -> Unit) {
     val container = LocalAppContainer.current
     val teamsFlow = remember(container) {
         combine(container.teams.teams, container.teamSaver.pending) { s, pending -> s.copy(teams = s.teams.map { pending[it.id] ?: it }) }
@@ -143,7 +143,7 @@ fun AddToTeamSheet(data: GameData, speciesId: String, onMessage: (String) -> Uni
                 onDismiss()
                 // The list could not be read: never write over it.
                 if (state?.error != false) { onMessage(ADD_FAILED); return@fresh }
-                val team = newTeamWith(data, speciesId, teams, UUID.randomUUID().toString()) ?: run { onMessage("$name can't go on a team yet."); return@fresh }
+                val team = newTeamWith(data, speciesId, teams, UUID.randomUUID().toString(), set) ?: run { onMessage("$name can't go on a team yet."); return@fresh }
                 // The app's scope: choosing closes the sheet first, and the write must outlive it.
                 container.appScope.launch {
                     val ok = try { container.teams.update { listOf(team) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
@@ -152,7 +152,7 @@ fun AddToTeamSheet(data: GameData, speciesId: String, onMessage: (String) -> Uni
             },
             onTeam = { team ->
                 onDismiss()
-                when (val out = addToTeam(data, team, speciesId)) {
+                when (val out = addToTeam(data, team, speciesId, set)) {
                     is AddOutcome.Added -> { container.teamEdits.apply(out.team); onAdded(AddedToTeam(out.message, out.team.id, out.slot)) }
                     is AddOutcome.Refused -> onMessage(out.message)
                 }

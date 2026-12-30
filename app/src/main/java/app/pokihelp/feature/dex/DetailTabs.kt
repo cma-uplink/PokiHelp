@@ -65,7 +65,7 @@ internal fun spreadSummary(spent: Int, maxTotal: Int, nature: Nature?): String =
  * with the Mega's first, and the way to a team built around this Pokémon.
  */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, startSpread: Boolean = false, onOpenAbility: (String) -> Unit) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, startSpread: Boolean = false, goals: SpreadGoals? = null, onOpenAbility: (String) -> Unit) {
     var natureOpen by rememberSaveable { mutableStateOf(false) }
     var spreadOpen by rememberSaveable { mutableStateOf(startSpread) }
     val nature = state.inputs.picked ?: state.nature
@@ -79,6 +79,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
             if (spreadOpen) {
                 SpTiles(state.inputs.sp, state.maxSpPerStat, state.maxSpTotal, actions::onSp)
                 NatureField(nature ?: Nature.SERIOUS, { natureOpen = true }, Modifier.padding(top = 8.dp, bottom = 12.dp))
+                goals?.let { SpreadGoalsRows(it) }
             }
         }
         PixelDivider()

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Stats
 import java.io.IOException
 
 /** Everything the detail screen can ask for. Default bodies let previews pass `object : DetailActions {}`. */
@@ -36,6 +37,8 @@ interface DetailActions {
     fun onTab(tab: DetailTab) {}
     fun onSp(stat: Stat, value: Int) {}
     fun onNature(n: Nature) {}
+    /** A whole spread at once ("Style and goals"). */
+    fun onSpread(sp: Stats, n: Nature) {}
     fun onMoveTypes(types: Set<String>) {}
     fun onMoveCategory(category: String) {}
     fun onMoveKind(kind: MoveKind) {}
@@ -187,6 +190,8 @@ class DetailViewModel(
     override fun onSp(stat: Stat, value: Int) = edit { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onNature(n: Nature) = edit { it.copy(plus = n.plus, minus = n.minus, picked = n) }
+
+    override fun onSpread(sp: Stats, n: Nature) = edit { it.copy(sp = sp, plus = n.plus, minus = n.minus, picked = n) }
 
     override fun onMoveTypes(types: Set<String>) = edit { it.copy(moveTypes = types) }
     override fun onMoveCategory(category: String) = edit {

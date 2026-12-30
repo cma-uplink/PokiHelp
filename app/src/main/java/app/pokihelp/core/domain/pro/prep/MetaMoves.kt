@@ -15,6 +15,8 @@ import app.pokihelp.core.domain.brain.NEVER_SUGGESTED
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.misplacedMove
+import app.pokihelp.core.domain.brain.RECHARGE_MOVES
+import app.pokihelp.core.domain.brain.SELF_KO_MOVES
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
@@ -85,7 +87,8 @@ private fun plusNature(st: Stat): Nature = Nature.entries.first { it.plus == st 
  * [META_KO_CHANCE], doubles spread moves ×1.2), never two of one type. Hyper offense fills every free place with attacks; Balanced
  * also counts a KO on a foe that can OHKO it first at half (it may not live to land it: S1) and keeps live status moves; Defensive
  * and Stall take a recovery move and status first; Support takes speed control, Fake Out, screens, redirection and disruption,
- * keeping one attack. Deterministic.
+ * keeping one attack. Every same-type attack type the set has stays covered (owner 2026-12-30): no count of KOs
+ * is worth the only one. Deterministic.
  */
 internal fun chooseMetaMoves(
     data: GameData, s: MetaSetup, me0: Side, foes: List<MoveFoe>, role: SpreadRole, checkCancel: () -> Unit = {},
@@ -185,6 +188,21 @@ internal fun chooseMetaMoves(
         } else chosen += best
     }
 
+    // --- The only same-type attack of a type never leaves; one of two of a type may -------------------------------------------------
+    fun typeOf(m: Move) = AbilityEffects.typeAfterAbility(ability, m)
+    fun attack(m: Move) = calcSupports(m) && m.id != "fakeout"
+    fun steady(m: Move) = m.id !in FIRST_TURN_MOVES && m.id !in RECHARGE_MOVES && m.id !in SELF_KO_MOVES // it can attack turn after turn
+    val same = now.mapNotNull(data.movesById::get).filter { attack(it) && typeOf(it) in form.types }.sortedByDescending(::steady)
+    val sameTypes = same.mapTo(HashSet(), ::typeOf)
+    for (old in same) {
+        if (chosen.any { attack(it) && typeOf(it) == typeOf(old) && (steady(it) || !steady(old)) }) continue
+        // Its place comes from what the set needs least: a new attack without the bonus, then a new same-type one, then an old one without it.
+        val at = chosen.indices.filter { attack(chosen[it]) && typeOf(chosen[it]) !in sameTypes }.minWithOrNull(
+            compareBy({ i -> if (chosen[i].id in now) 2 else if (typeOf(chosen[i]) in form.types) 1 else 0 }, { i -> tiersOf(chosen[i]).count { t -> t > 0 } }),
+        ) ?: continue
+        chosen[at] = old
+    }
+
     // --- In place order, with a reason for each change and what it gives up -----------------------------------------------------
     val newIds = chosen.map { it.id }
     val added = newIds.filter { it !in now }.toMutableList()
@@ -206,7 +224,7 @@ internal fun chooseMetaMoves(
             val two = foes.indices.filter { tiersOf(m)[it] == 2 && better(2, bestTier(without, it)) && better(2, bestTier(oldSet, it)) }.map { foes[it].name }
             listOfNotNull(
                 oh.takeIf { it.isNotEmpty() }?.let { "adds an OHKO on ${names(it)}" },
-                two.takeIf { it.isNotEmpty() }?.let { "a 2HKO on ${names(it)}" },
+                two.takeIf { it.isNotEmpty() }?.let { (if (oh.isEmpty()) "adds " else "") + "a 2HKO on ${names(it)}" },
             ).joinToString("; ").ifEmpty { if (spreadBonus(m) > 1.0) "hits both foes" else "same-type damage on the top foes" }
         } else jobWord(m)
         val used = share[m.id]?.takeIf { it >= 0.05 }?.let { " (on ${Math.round(it * 100)}% of sets)" }.orEmpty()

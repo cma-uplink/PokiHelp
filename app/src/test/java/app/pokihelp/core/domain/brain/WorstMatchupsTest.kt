@@ -119,7 +119,7 @@ class WorstMatchupsTest {
         var late = false
         assertEquals(null, search.fix(m, budgetMs = 1, onTimeOut = { late = true }))
         assertTrue(late)
-        assertEquals(fixFor(brain, owner, m)?.line, search.fix(m)?.line)
+        assertEquals(FixSearch(brain, owner).fix(m, budgetMs = 120_000)?.line, search.fix(m, budgetMs = 120_000)?.line) // no clock: both look at everything
     }
 
     /** "Next fix" leaves out the changes it has shown: every answer is a new one, none better than the one before. */
