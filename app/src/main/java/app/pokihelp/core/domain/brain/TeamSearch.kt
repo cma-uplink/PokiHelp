@@ -331,7 +331,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         return ids.flatMap { id ->
             val num = data.speciesById.getValue(id).num
-            usageRows(id).map { (u, stone) -> Form(id, num, u, stone, points.getValue(id), why[id]) }
+            // A Pokémon people bring only as its Mega comes only with its stone.
+            usageRows(id).filter { (_, stone) -> stone != null || c.only != null || !brain.megaOnly(id) }.map { (u, stone) -> Form(id, num, u, stone, points.getValue(id), why[id]) }
         }
     }
 
@@ -374,6 +375,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         var v = crowdedJobs(ms.map(::limitedJobs), ms.filter { it.slot in fixed }.map(::limitedJobs))
         if (plan.fakeOuts > 1 && ms.count { Role.FAKE_OUT in it.roles } <= plan.fakeOuts) v = v and FAKE_OUT_JOB.inv()
         val weathers = ms.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability]?.takeIf { f -> f.weather } }
+        if (plan.weather != null && ms.any { m -> m.slot !in fixed && m.ownWeather != null && m.ownWeather != plan.weather }) v = v or R_WEATHER
         if (plan.weather != null && (weathers.any { it != plan.weather } || ms.any { it.ability in WEATHER_NEGATE })) v = v or R_WEATHER
         val tr = ms.filter { Role.TRICK_ROOM in it.roles }
         when (plan.speed) {
@@ -402,9 +404,11 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         // Its own Psychic Terrain stops its partners' priority attacks on grounded foes: no Fake Out or Sucker Punch beside Psychic Surge.
         if (ms.any { it.ability == PSYCHIC_SURGE } && ms.any { m -> m.slot !in fixed && m.moves.any { it.priority > 0 && it.category != "Status" } } ||
             ms.any { it.ability == PSYCHIC_SURGE && it.slot !in fixed } && ms.any { m -> m.moves.any { it.priority > 0 && it.category != "Status" } }) v = v or R_FIT
-        // The anchor and locked members are the user's call: only the partners the search picks must fit.
+        // The anchor and locked members are the user's call: only the partners the search picks must fit. The plan's own weather may still
+        // be on its way: [needs] asks for its setter.
+        fun misfit(f: PickFit) = f.notes.any { it.key in CLASH_KEYS && !(it.key == NO_WEATHER && plan.weather != null) }
         if (ms.size >= 2 && ms.indices.any { i -> ms[i].slot !in fixed && 
-                ms.filterIndexed { j, _ -> j != i }.let { rest -> pickFit(data, rest, ms[i], if (plan.speed == TeamStyle.BOTH) SpeedPlan.DUAL else pickPlan(rest)) }.clashes }) v = v or R_FIT
+                ms.filterIndexed { j, _ -> j != i }.let { rest -> misfit(pickFit(data, rest, ms[i], if (plan.speed == TeamStyle.BOTH) SpeedPlan.DUAL else pickPlan(rest))) } }) v = v or R_FIT
         return v
     }
 

@@ -11,7 +11,7 @@ import app.pokihelp.core.domain.damage.Weather
  * to the real teams that won events; the part now plays the same six the Meta check plays.
  *
  * A member's cells against [foes] follow the same rules as its cells against the threats ([cellsOn]): the reversed ones for a slow
- * member under its team's Trick Room, the drawback lifted when a teammate removes it, its speed weather when a teammate sets it.
+ * member under its team's Trick Room, the drawback lifted when a teammate removes it, its own weather when a teammate sets it.
  * Duels come from the brain's shared [DuelCache]; the rows are cached per build here.
  */
 class MetaProof(private val data: GameData, private val doubles: Boolean, private val duels: DuelCache, val foes: List<Member>) {
@@ -25,7 +25,7 @@ class MetaProof(private val data: GameData, private val doubles: Boolean, privat
     /** [m]'s cells against every foe on [team] (Trick Room set when [trickRoom]). */
     fun cellsOn(m: Member, team: List<Member>, trickRoom: Boolean): DoubleArray {
         val hampered = m.drawback?.inDuels == true && !drawbackLifted(m, team, doubles)
-        val weather = if (teamSetsSpeedWeather(m, team)) m.speedWeather else null
+        val weather = ownWeatherOn(m, team)
         val key = Key(m.slot, hampered, weather)
         val r = synchronized(rows) { rows[key] } ?: run {
             val cells = arrayTogether(foes.size) { duels.cells(data, m, foes[it], doubles, hamper = hampered, weather = weather) }

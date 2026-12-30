@@ -103,7 +103,7 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
  * 85 under Trick Room)" or "…: priority". Speeds within [SPEED_MARGIN] are no sure order: null then, as without a KO.
  */
 internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean, weather: app.pokihelp.core.domain.damage.Weather? = null): String? {
-    val d = duel(b.data, m, th, b.doubles, teamWeather = weather)
+    val d = duel(b.data, m, th, b.doubles, teamWeather = weather, charging = true)
     val mine = d.mine ?: return null
     val uses = mine.uses?.takeIf { it <= DUEL_LINE_HITS } ?: return null
     val theirs = d.theirs

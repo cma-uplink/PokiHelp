@@ -289,7 +289,7 @@ internal class Chooser(
     fun on(s: TeamSlot) = slots.mapIndexed { i, o -> if (i == place) s else o }
 
     private fun allowed(s: Species): Boolean =
-        s.num !in taken && s.id !in r.exclude && s.id !in b.bans.pokemon && (!r.ownedOnly || s.id in b.ownedIds)
+        (b.played(s.id) || s.id in b.ownedIds || s.id in partners) && s.num !in taken && s.id !in r.exclude && s.id !in b.bans.pokemon && (!r.ownedOnly || s.id in b.ownedIds)
 
     /** The species worth a look: the used ones, the main Pokémon's partners, and the best of the rest by a look at types and stats. */
     private fun species(wide: Boolean): List<Species> {
@@ -428,6 +428,9 @@ internal class Chooser(
 
     private fun candidate(s: TeamSlot, owned: Boolean): Cand? {
         val m = b.member(s) ?: return null
+        // Beside another Mega, a Pokémon people play only as its Mega and that is weak without it: Scrafty without its stone. A strong one
+        // (Swampert) may come, and says so among its catches.
+        if (!owned && !m.isMega && m.species.baseStats.total < PLAIN_STATS && b.megaOnly(m.id)) return null
         val read = reader.read(m)
         val gain = b.estimate(on(s)).total - before
         val hint = when (plans.hint) {
@@ -460,7 +463,9 @@ internal class Chooser(
 
     private fun useful(c: Cand, best: Cand): Boolean =
         (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
-            c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST)
+            c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST) &&
+            // Hardly anyone plays it: it has to make the team better, not only fill a job.
+            (c.owned || !ranked || c.gain > 0.0 || c.slot.speciesId.let { b.usageRank(it!!) != null || it in partners })
 
     /** Whether [scored] already make a real choice, or as many were scored as a late choice may take. */
     private fun enough(scored: List<Cand>): Boolean {

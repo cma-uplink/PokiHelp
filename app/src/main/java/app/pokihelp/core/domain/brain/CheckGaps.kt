@@ -309,7 +309,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
         fun wins(o: Option): Boolean = winsCache.getOrPut(Triple(k, o.slot, o.next)) {
             tick()
             val m = bare(o.next) ?: return@getOrPut false
-            if (m.speedWeather != null || m.drawback != null) return@getOrPut true // its duels depend on its teammates
+            if (m.ownWeather != null || m.drawback != null) return@getOrPut true // its duels depend on its teammates
             beats(weighted(foeCells(data, m, threat, b.doubles), threat)[if (m.slow && with(o.slot, o.next).any { "trickroom" in it.moves }) 1 else 0])
         }
         fun best(options: List<Option>): List<GapFix> {

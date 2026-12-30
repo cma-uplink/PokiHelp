@@ -16,10 +16,12 @@ import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TeamSearch
 import app.pokihelp.core.domain.brain.TeamStyle
 import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.brain.idleWeather
 import app.pokihelp.core.domain.brain.pickFit
 import app.pokihelp.core.domain.brain.pickPlan
 import app.pokihelp.core.domain.brain.styleLabel
 import app.pokihelp.core.domain.brain.stylesOf
+import app.pokihelp.core.domain.brain.teamSetsOwnWeather
 import app.pokihelp.core.domain.brain.weatherClash
 import app.pokihelp.core.domain.brain.worstMatchups
 import app.pokihelp.core.domain.displayName
@@ -175,12 +177,15 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         val ms = b.membersOf(t)
         val mine = kept.mapNotNullTo(HashSet()) { it.speciesId }
         val misfits = ms.indices.count { i -> ms[i].id !in mine && pickFit(b.data, ms.filterIndexed { j, _ -> j != i }, ms[i]).clashes }
+        val idle = ms.count { it.id !in mine && idleWeather(it, ms) != null }
+        // Archaludon on a team without rain is half a Pokémon.
+        val unset = main != null && main.ownWeather != null && !teamSetsOwnWeather(main, ms)
         val weather = main != null && weatherClash(b, listOf(main.slot) + t.filter { it.speciesId != main.id }, main)
         // A slow main Pokémon with nobody to set Trick Room, or a fast one on a team that wants to be slow.
         val plan = pickPlan(ms)
         val speed = main != null && r.style == BuilderStyle.ANY && (if (main.planSpeed <= SLOW_BASE_SPEED) plan != SpeedPlan.TRICK_ROOM && plan != SpeedPlan.DUAL
         else main.planSpeed >= app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST && plan == SpeedPlan.TRICK_ROOM)
-        return misfits + (if (weather) 1 else 0) + (if (speed) 1 else 0)
+        return misfits + idle + (if (unset) 1 else 0) + (if (weather) 1 else 0) + (if (speed) 1 else 0)
     }
 
     // ---------------------------------------------------------------- the finished teams

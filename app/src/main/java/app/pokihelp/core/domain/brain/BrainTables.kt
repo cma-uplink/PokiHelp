@@ -57,7 +57,7 @@ val FIELD_USER_ABILITIES: Map<String, Pair<FieldKind, Double>> = mapOf(
     "surgesurfer" to (FieldKind.ELECTRIC to 1.0),
 )
 val FIELD_USER_MOVES: Map<String, List<Pair<FieldKind, Double>>> = mapOf(
-    "solarbeam" to listOf(FieldKind.SUN to 0.5),
+    "solarbeam" to listOf(FieldKind.SUN to 0.5), "solarblade" to listOf(FieldKind.SUN to 0.5), "electroshot" to listOf(FieldKind.RAIN to 0.5),
     "weatherball" to listOf(FieldKind.SUN to 0.5, FieldKind.RAIN to 0.5, FieldKind.SAND to 0.5, FieldKind.SNOW to 0.5),
     "hurricane" to listOf(FieldKind.RAIN to 0.5), "thunder" to listOf(FieldKind.RAIN to 0.5),
     "blizzard" to listOf(FieldKind.SNOW to 0.5), "auroraveil" to listOf(FieldKind.SNOW to 0.5),

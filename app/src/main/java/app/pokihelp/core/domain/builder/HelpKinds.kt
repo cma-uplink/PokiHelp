@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.brain.INTIMIDATE_PUNISHERS
 import app.pokihelp.core.domain.brain.Job
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.NEVER_SUGGESTED
+import app.pokihelp.core.domain.brain.NO_WEATHER
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Role
@@ -27,6 +28,7 @@ import app.pokihelp.core.domain.brain.SwitchSafety
 import app.pokihelp.core.domain.brain.SwitchThreat
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.brain.WEATHER_CHARGE_MOVES
 import app.pokihelp.core.domain.brain.WeakHit
 import app.pokihelp.core.domain.brain.activeDrawback
 import app.pokihelp.core.domain.brain.answerOf
@@ -34,12 +36,15 @@ import app.pokihelp.core.domain.brain.beatsLine
 import app.pokihelp.core.domain.brain.crowdedJobLine
 import app.pokihelp.core.domain.brain.duel
 import app.pokihelp.core.domain.brain.duelWeather
+import app.pokihelp.core.domain.brain.idleWeather
 import app.pokihelp.core.domain.brain.immunityName
 import app.pokihelp.core.domain.brain.jobsOf
 import app.pokihelp.core.domain.brain.liveMove
+import app.pokihelp.core.domain.brain.ownWeatherOn
 import app.pokihelp.core.domain.brain.pickFit
 import app.pokihelp.core.domain.brain.switchInModel
 import app.pokihelp.core.domain.brain.switchTerrain
+import app.pokihelp.core.domain.brain.teamSetsOwnWeather
 import app.pokihelp.core.domain.brain.weatherClash
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
@@ -150,7 +155,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
 
     /** The duel in the calc, with Slow Start or Truant holding [m] back unless the team lifts it. */
     private fun duelOf(m: Member, foe: Member) = duels.getOrPut(m.slot to foe.slot) {
-        duel(data, m, foe, b.doubles, hamperA = activeDrawback(m, others + m, b.doubles)?.inDuels == true)
+        duel(data, m, foe, b.doubles, hamperA = activeDrawback(m, others + m, b.doubles)?.inDuels == true, teamWeather = ownWeatherOn(m, others + m), charging = true)
     }
 
     /** [m] wins one on one against [foe] in the calc under the team's Speed mode, or null; never on a move the field stops. */
@@ -158,7 +163,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
 
     private fun winOf(m: Member, foe: Member): Win? {
         val tr = trickRoom(m)
-        beatsLine(b, m, foe, tr) ?: return null // its rules: 3 hits at most, a sure order, a move that lands
+        beatsLine(b, m, foe, tr, ownWeatherOn(m, others + m)) ?: return null // its rules: 3 hits at most, a sure order, a move that lands
         val d = duelOf(m, foe)
         val mine = d.mine?.takeIf { !shaky(it) } ?: return null
         val uses = mine.uses ?: return null
@@ -260,6 +265,13 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
         val n = b.threats.size
         val now = b.threats.count { it.speed < who.speed }
         val new = jobs(m)
+        // The weather the main Pokémon is made for comes first: rain for Swift Swim or Electro Shot.
+        val made = who.ownWeather
+        if (made != null && made in m.sets && !teamSetsOwnWeather(who, others)) {
+            val move = who.moves.firstOrNull { WEATHER_CHARGE_MOVES[it.id] == made }?.name
+            val what = if (who.speedWeather != null) "${who.name} is twice as fast" else "${who.name}'s $move needs no charge turn"
+            return (if (FIELD_SETTER_ABILITIES[m.ability] == made) 3.0 else 1.0) to Reason("mode:weather", "Sets ${made.label}: $what", 0.0, Tone.GOOD)
+        }
         if (Job.TAILWIND in new && others.none { Role.TRICK_ROOM in it.roles }) {
             val then = b.threats.count { it.speed < who.speed * 2 }
             if (then > now) return (then - now).toDouble() / n to Reason("mode:tailwind", "Sets Tailwind: ${who.name} moves before $then of the top $n instead of $now", 0.0, Tone.GOOD)
@@ -328,7 +340,9 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
             add(Catch(if (h.hits == 1 && !alone) Weight.REAL else Weight.MINOR, "catch:open:${h.type}",
                 "${attackOf(h)} knocks it out in ${hits(h.hits ?: 2)}" + if (alone) "" else ", and nobody on your team takes that well yet", minOf(3.0, open.distinctBy { it.threat }.sumOf { it.threat.weight })))
         }
-        pickFit(data, others, m, plan).let { f -> if (f.clashes) f.notes.firstOrNull { it.tone != Tone.GOOD }?.let { add(Catch(Weight.REAL, "catch:${it.key}", fitText(m, it), 6.0)) } }
+        pickFit(data, others, m, plan).let { f -> if (f.clashes) f.notes.firstOrNull { it.tone != Tone.GOOD }?.let { add(Catch(if (it.key == NO_WEATHER) Weight.HEAVY else Weight.REAL, "catch:${it.key}", fitText(m, it), 6.0)) } }
+        idleWeather(m, others)?.let { add(Catch(Weight.REAL, "catch:idle", "Its ${it.label} helps none of your other Pokémon yet", 4.0)) }
+        if (!m.isMega && b.megaOnly(m.id)) add(Catch(Weight.REAL, "catch:megaonly", "Players bring it as its Mega, and this team already has one".takeIf { others.any { it.isMega } } ?: "Players bring it as its Mega", 2.0))
         main?.takeIf { weatherClash(b, listOf(it.slot, m.slot), it) }?.let { who -> add(Catch(Weight.REAL, "catch:weather", weatherText(m, who), 6.0)) }
         crowdedJobLine(others, m)?.let { add(Catch(Weight.REAL, "catch:crowded", "$it on your team: one is enough", 4.0)) }
         if (m.isMega && others.any { it.isMega }) add(Catch(Weight.HEAVY, "catch:mega", "A second Mega: only one can Mega Evolve in a battle", 8.0))
@@ -406,6 +420,8 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
             if (w.danger != null && !wins && !w.key.startsWith("block:wideguard") && !w.key.startsWith("block:weather") && !taken.add(w.danger.foe.slot to w.danger.attack.id)) return
             add(w.key, w.line)
         }
+        // The weather the main Pokémon needs is why this one comes.
+        mode?.takeIf { it.key == "mode:weather" }?.let { out["mode"] = it }
         val order = ways.sortedByDescending { it.strength * (it.danger?.weight ?: 1.0) }
         val mainWays = order.filter { it.kind == kind }.distinctBy { it.key }
         mainWays.firstOrNull()?.let(::way)

@@ -100,9 +100,9 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercaseChar() }
     }
 
-    /** The weather [m] and [foe] duel in when a weather speed ability's own team sets it (Chlorophyll beside Mega Charizard Y), else null. */
+    /** The weather [m] and [foe] duel in when a team sets the one its own Pokémon is made for (Chlorophyll beside Mega Charizard Y), else null. */
     private fun teamWeather(myTeam: List<Member>, theirTeam: List<Member>, m: Member, foe: Member) =
-        m.speedWeather?.takeIf { teamSetsSpeedWeather(m, myTeam) } ?: foe.speedWeather?.takeIf { teamSetsSpeedWeather(foe, theirTeam) }
+        ownWeatherOn(m, myTeam) ?: ownWeatherOn(foe, theirTeam)
 
     /** True when [m]'s Fake Out makes one of [opp] flinch on its own terms (no foes: it may). */
     private fun flinches(m: Member, opp: List<Member>) = opp.isEmpty() || fakeOutTargets(listOf(m), opp).isNotEmpty()

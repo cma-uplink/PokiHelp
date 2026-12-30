@@ -62,7 +62,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             val species = data.speciesById[e.candidate.speciesId] ?: return@mapNotNull null
             if (species.num in nums || species.id in brain.bans.pokemon || only != null && species.id !in only) return@mapNotNull null
             val m = brain.member(e.candidate.slot) ?: return@mapNotNull null
-            if (!keep(m)) return@mapNotNull null
+            if (!keep(m) || !e.candidate.owned && !m.isMega && brain.megaOnly(species.id)) return@mapNotNull null
             val gain = brain.scorer.rank(others + m) - beforeFast
             // A shortlist estimate only (the item it loses and its Trick Room duels are left out): pass 2 scores the real set.
             val ball = if (ballFits(m)) gain + speedFitRank(plan, m, m.planSpeed / 2) + weatherFitRank(data, others, m) else null
