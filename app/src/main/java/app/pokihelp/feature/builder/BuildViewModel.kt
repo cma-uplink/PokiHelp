@@ -485,11 +485,12 @@ class BuildViewModel(
             val ok = try {
                 store.update { teams -> listOf(Team(id, freeTeamName(name, teams.map { it.name }), slots, main = request(s).main)) + teams }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            // Before the team counts as saved: who leaves the page then must not lose them.
+            if (ok && s.disliked.isNotEmpty()) onDislike(id, s.disliked)
             saving = false
             _ui.update { if (it.result == slots) it.copy(saveFailed = !ok, savedId = if (ok) id else null) else it }
             if (ok) {
                 if (s.main != null) { changed = true; drafts?.save(null) }
-                if (s.disliked.isNotEmpty()) onDislike(id, s.disliked)
                 onSaved(id)
             }
         }
