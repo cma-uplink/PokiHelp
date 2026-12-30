@@ -39,7 +39,7 @@ import org.junit.Test
 /** Batch 1: what Android draws for the app: the launch picture and the home-screen widget, from the real drawable and RemoteViews. */
 class LaunchBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("H9a-launch") fun launch() = board {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Image(painterResource(R.drawable.splash_orb), null) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Image(painterResource(R.drawable.splash_crest), null) }
     }
 
     private val rows = listOf(Triple("sneasler", "Fighting", 3), Triple("rillaboom", "Grass", -1), Triple("kingambit", "Dark", 4), Triple("incineroar", "Fire", -2), Triple("pelipper", "Water", 1))

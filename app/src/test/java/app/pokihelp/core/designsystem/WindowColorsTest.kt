@@ -29,7 +29,7 @@ class WindowColorsTest {
         val v31 = File(res, "values-v31/themes.xml").readText()
         assertTrue(v31.contains("<item name=\"android:windowBackground\">@color/window_background</item>"))
         assertTrue(v31.contains("<item name=\"android:windowSplashScreenBackground\">@color/window_background</item>"))
-        assertTrue(v31.contains("<item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/splash_orb</item>"))
+        assertTrue(v31.contains("<item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/splash_crest</item>"))
         // Night outranks -v31 in resource matching: a night theme file would hide the splash attributes in dark mode.
         assertFalse(File(res, "values-night/themes.xml").exists())
     }
@@ -37,6 +37,6 @@ class WindowColorsTest {
     @Test fun preAndroid12SplashIsThePageWithTheOrbCentred() {
         val xml = File(res, "drawable/splash_background.xml").readText()
         assertTrue(xml.contains("<item android:drawable=\"@color/window_background\" />"))
-        assertTrue(xml.contains("<item android:drawable=\"@drawable/splash_orb\" android:gravity=\"center\" />"))
+        assertTrue(xml.contains("<item android:drawable=\"@drawable/splash_crest\" android:gravity=\"center\" />"))
     }
 }

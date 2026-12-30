@@ -134,12 +134,12 @@ class ArtPreviewTest {
 
     /** The launcher foreground on its background with the 66dp safe circle in red, x4. */
     @Test fun launcherSheet() {
-        val red = 0xFFFF0000.toInt(); val bg = DataOrbIcon.BACKGROUND
+        val red = 0xFFFF0000.toInt(); val bg = CrestIcon.BACKGROUND
         val n = IconXml.ICON_VIEWPORT; val o = IconXml.FG_ORIGIN
         val fg = IconXml.cells(IconXml.FG)
         val canvas = Array(n) { y ->
             IntArray(n) { x ->
-                val safe = kotlin.math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) in 32.5..33.5 // 1dp a cell
+                val safe = kotlin.math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) * IconXml.ICON_DP / IconXml.ICON_VIEWPORT in 32.5..33.5
                 fg.getOrNull(y - o)?.getOrNull(x - o)?.takeIf { it != 0 } ?: if (safe) red else bg
             }
         }

@@ -10,7 +10,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiLightColors
-import app.pokihelp.core.designsystem.art.DataOrbIcon
+import app.pokihelp.core.designsystem.art.CrestIcon
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.pixels
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -197,9 +197,9 @@ class ShareCardLayoutTest {
             assertEquals(p.r.w / p.w, p.r.h / p.h)
             assertEquals(p.w * p.h, p.argb.size)
         }
-        // The Data orb by itself, without the icon's ground, at one px a cell.
-        val orb = pixels.single { it.argb === DataOrbIcon.ball }
-        assertEquals(DataOrbIcon.SIZE, orb.r.w)
+        // The crest by itself, without the icon's ground, at one px a cell.
+        val orb = pixels.single { it.argb === CrestIcon.mark }
+        assertEquals(CrestIcon.SIZE, orb.r.w)
         assertEquals(0, orb.argb[0] ushr 24)
         assertEquals(1, Sprites.integerScale(Sprites.GEN5_PX, l.panels.first().sprite.w))
     }

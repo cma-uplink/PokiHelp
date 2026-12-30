@@ -8,7 +8,7 @@ import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiDarkExtended
 import app.pokihelp.core.designsystem.PokiLightColors
 import app.pokihelp.core.designsystem.PokiLightExtended
-import app.pokihelp.core.designsystem.art.DataOrbIcon
+import app.pokihelp.core.designsystem.art.CrestIcon
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiTypeColors
@@ -165,7 +165,7 @@ internal class CardPen(val dark: Boolean, val measure: CardMeasure) {
         return Foot(n, legal, ORB + 9 + (if (n.isEmpty()) 0 else n.size * CardText.Cap.lineHeight + 9) + legal.size * CardText.Legal.lineHeight)
     }
 
-    /** The foot of the page: a line, the [code] with [cell] px a module, the Data orb with "Made with", the [notes] and the legal line. Returns the code's place. */
+    /** The foot of the page: a line, the [code] with [cell] px a module, the crest with "Made with", the [notes] and the legal line. Returns the code's place. */
     fun footer(notes: List<String>, code: QrCode? = null, cell: Int = 0): CardRect? {
         val qrSide = if (code == null) 0 else cell * (code.size + 2 * s.QR_QUIET)
         val bottom = s.HEIGHT - s.EDGE
@@ -176,8 +176,8 @@ internal class CardPen(val dark: Boolean, val measure: CardMeasure) {
         val x = if (qr == null) left else qr.right + 12 * s.U
         var y = bottom - foot.height
         // 16 dp, not the design's 20: at one px a cell the icon's pixels stay whole.
-        ops += CardOp.Pixels(CardRect(x, y + (ORB - DataOrbIcon.SIZE) / 2, DataOrbIcon.SIZE, DataOrbIcon.SIZE), DataOrbIcon.SIZE, DataOrbIcon.SIZE, DataOrbIcon.ball)
-        text(s.FOOTER, x + DataOrbIcon.SIZE + 6 * s.U, y + (ORB - CardText.Label.lineHeight) / 2, CardText.Label, pal.text)
+        ops += CardOp.Pixels(CardRect(x, y + (ORB - CrestIcon.SIZE) / 2, CrestIcon.SIZE, CrestIcon.SIZE), CrestIcon.SIZE, CrestIcon.SIZE, CrestIcon.mark)
+        text(s.FOOTER, x + CrestIcon.SIZE + 6 * s.U, y + (ORB - CardText.Label.lineHeight) / 2, CardText.Label, pal.text)
         y += ORB + 9
         for (t in foot.notes) { text(t, x, y, CardText.Cap, pal.muted); y += CardText.Cap.lineHeight }
         if (foot.notes.isNotEmpty()) y += 9
