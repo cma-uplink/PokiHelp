@@ -139,7 +139,7 @@ fun BuildPage(data: GameData, around: String?, onOpenTeam: (String) -> Unit, nav
                 val engines = container.repository.data.filterNotNull().flatMapLatest { d -> container.builderHub.builders(d).map { BuildEngine(d, it) } }
                 BuildViewModel(
                     engines, container.teams, around?.takeIf { it in data.speciesById }, drafts = container.buildDrafts, saved = createSavedStateHandle(), search = container.buildSearch,
-                    ownedFirst = { container.preferences.buildOwnedOnly.first() }, onOwnedOnly = { on -> container.appScope.launch { container.preferences.setBuildOwnedOnly(on) } },
+                    workAhead = true, ownedFirst = { container.preferences.buildOwnedOnly.first() }, onOwnedOnly = { on -> container.appScope.launch { container.preferences.setBuildOwnedOnly(on) } },
                     styles = { main -> container.repository.data.filterNotNull().flatMapLatest { container.builderHub.styles(it, main = main) } },
                     onDislike = { team, species -> container.appScope.launch { container.blocks.update { b -> species.fold(b) { all, id -> withBlock(all, Block(BlockKind.POKEMON, id, team)) } } } },
                 )

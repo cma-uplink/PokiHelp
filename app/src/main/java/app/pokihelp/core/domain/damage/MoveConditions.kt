@@ -138,9 +138,9 @@ internal fun moveBpMod(
     // Knock Off: ×1.5 while the target holds an item it can lose (not the Mega Stone it uses). Sticky Hold still takes the bonus.
     move.id == "knockoff" && defItem != null && defender.itemRemovable -> 6144
     move.id == "mistyexplosion" && groundedAtk && field.terrain == Terrain.MISTY -> 6144
-    move.id in setOf("solarbeam", "solarblade") && attacker.ability != "megasol" &&
-        field.weather in setOf(Weather.RAIN, Weather.SAND, Weather.SNOW) -> 2048
-    move.id in setOf("collisioncourse", "electrodrift") && effectiveness >= 2 -> 5461
+    (move.id == "solarbeam" || move.id == "solarblade") && attacker.ability != "megasol" &&
+        (field.weather == Weather.RAIN || field.weather == Weather.SAND || field.weather == Weather.SNOW) -> 2048
+    (move.id == "collisioncourse" || move.id == "electrodrift") && effectiveness >= 2 -> 5461
     else -> null
 }
 
@@ -169,6 +169,7 @@ internal fun afterHit(defender: Battler, move: Move, attackerAbility: String?): 
         defender.ability == "watercompaction" && cap(move.type) == "Water" -> def + 2
         else -> def
     }.coerceIn(-6, 6)
+    if (item == defender.item && newDef == def) return defender
     return defender.copy(item = item, boosts = defender.boosts + (Stat.DEF to newDef))
 }
 

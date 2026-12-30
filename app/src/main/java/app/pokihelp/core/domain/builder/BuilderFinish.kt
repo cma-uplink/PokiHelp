@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.data.TEAM_SIZE
@@ -186,12 +187,20 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
 
     private fun finished(teams: List<List<TeamSlot>>): FinishedTeams {
         val end = System.nanoTime() + SETS_BUDGET_MS * 1_000_000
-        val done = teams.mapIndexed { n, t ->
-            finishSets(b, t, cancel, { System.nanoTime() > end }) { i, of ->
-                val at = SEARCH_PART + (1 - SEARCH_PART) * (n + (i - 1f) / of) / teams.size
-                onProgress(BuilderProgress(at, t.filter { it.speciesId != null }.getOrNull(i - 1)?.speciesId?.let { "Finishing ${displayName(b.data, it)}" }))
+        // The teams have nothing to do with each other, so their sets are finished side by side; the bar counts the members of all of them.
+        val begun = java.util.concurrent.atomic.AtomicInteger()
+        val bar = Any()
+        val done = teams.readTogether(cancel) { t ->
+            runCatching {
+                val sets = finishSets(b, t, cancel, { System.nanoTime() > end }) { i, _ ->
+                    synchronized(bar) {
+                        val at = SEARCH_PART + (1 - SEARCH_PART) * begun.getAndIncrement() / (teams.size * TEAM_SIZE)
+                        onProgress(BuilderProgress(at, t.filter { it.speciesId != null }.getOrNull(i - 1)?.speciesId?.let { "Finishing ${displayName(b.data, it)}" }))
+                    }
+                }
+                sets to b.score(sets, cancel)
             }
-        }.map { it to b.score(it, cancel) }.sortedByDescending { it.second.total }
+        }.map { it.getOrThrow() }.sortedByDescending { it.second.total }
         val first = done.first().first
         val wished = wish()
         val out = done.mapIndexed { i, (slots, score) ->

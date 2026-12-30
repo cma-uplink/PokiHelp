@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.arrayTogether
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.Weather
@@ -27,7 +28,7 @@ class MetaProof(private val data: GameData, private val doubles: Boolean, privat
         val weather = if (teamSetsSpeedWeather(m, team)) m.speedWeather else null
         val key = Key(m.slot, hampered, weather)
         val r = synchronized(rows) { rows[key] } ?: run {
-            val cells = Array(foes.size) { duels.cells(data, m, foes[it], doubles, hamper = hampered, weather = weather) }
+            val cells = arrayTogether(foes.size) { duels.cells(data, m, foes[it], doubles, hamper = hampered, weather = weather) }
             Rows(DoubleArray(foes.size) { cells[it][0] }, DoubleArray(foes.size) { cells[it][1] }).also { synchronized(rows) { rows.putIfAbsent(key, it) } }
         }
         return if (trickRoom && m.slow) r.trickRoom else r.normal

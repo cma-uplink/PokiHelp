@@ -4,6 +4,11 @@
 
 ### 2026-12-30
 
+### Better
+
+- Building a team is much faster. The app remembers every hit it has worked out, uses more of your phone's processor, and finishes its three teams side by side.
+- While you read one step, the app already works out the next one.
+
 ### Fixed
 
 - Building a team from your own Pokémon: "Only ones I own" was hidden under "More limits" and off by default. Now it stands on every step that can still add a Pokémon, and the app remembers your choice for the next team.

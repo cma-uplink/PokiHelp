@@ -78,6 +78,10 @@ class Member(
     /** The builds of [foeSets] for the shared duel cache; null with one set. */
     internal var setsKey: SetsKey? = null
         private set
+    /** Its numbers in [HitCache]. */
+    @Volatile internal var hitId: HitCache.Id? = null
+    @Volatile internal var hitIdIntimidated: HitCache.Id? = null
+    @Volatile internal var targetId: HitCache.Id? = null
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
     val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]
     val id: String get() = species.id

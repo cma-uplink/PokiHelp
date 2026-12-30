@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.CORES
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
@@ -164,8 +166,15 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             cache[key]?.let { hits++; return it }
             checkCancel()
             evaluated++
-            val ms = team.map { it.m }
-            return (evaluator.eval(ms, false).score - ruleCost(ms) + extra(ms)).also { cache[key] = it }
+            return (ready.remove(key) ?: worth(team)).also { cache[key] = it }
+        }
+        private fun worth(team: List<Cand>): Double { val ms = team.map { it.m }; return evaluator.eval(ms, false).score - ruleCost(ms) + extra(ms) }
+        private val ready = HashMap<String, Double>()
+        /** Works out [teams] side by side for the [score] calls that follow: the same scores and the same count, only sooner. */
+        fun prepare(teams: List<List<Cand>>) {
+            val open = teams.associateBy(::teamKey).filterKeys { it !in cache && it !in ready }.toList().take((tuning.maxEvals - evaluated).coerceAtLeast(0))
+            val stop = { _: List<Double> -> System.nanoTime() > deadline }
+            open.readTogether(checkCancel, stop = stop) { worth(it.second) }.forEachIndexed { i, v -> ready[open[i].first] = v }
         }
     }
 
@@ -468,12 +477,13 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         // The leaders again with the full score; they go by that, ahead of the rest.
         val full = ArrayList<Pair<Pair<List<Cand>, Plan>, Double>>()
         val evals = HashMap<List<Cand>, TeamEval>()
-        for (q in varied(quick)) {
-            checkCancel()
-            if (full.isNotEmpty() && System.nanoTime() > end) break
+        val leaders = varied(quick)
+        val read = leaders.readTogether(checkCancel, CORES, stop = { it.isNotEmpty() && System.nanoTime() > end }) { q ->
             val ms = q.first.map { it.m }
-            full += q to evaluator.eval(ms, true).also { evals[q.first] = it }.score - ruleCost(ms) + extra(ms, q.second, true)
+            val e = evaluator.eval(ms, true)
+            e to e.score - ruleCost(ms) + extra(ms, q.second, true)
         }
+        read.forEachIndexed { i, (e, v) -> evals[leaders[i].first] = e; full += leaders[i] to v }
         val first = full.sortedByDescending { it.second }.map { it.first }
         val ranked = first + quick.filter { q -> full.none { it.first === q } }
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
@@ -609,8 +619,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             while (beams.first().size < TEAM_SIZE) {
                 if (run.out()) break
                 val next = HashMap<String, Pair<List<Cand>, Double>>()
-                for (team in beams) for (k in options(team, run.tuning.expand)) {
-                    val t = team + k
+                val grown = beams.flatMap { team -> options(team, run.tuning.expand).map { team + it } }
+                run.prepare(grown)
+                for (t in grown) {
                     val key = teamKey(t)
                     if (key !in next) next[key] = t to run.score(t)
                 }
@@ -640,9 +651,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 for (i in team.indices) {
                     if (team[i].fixed) continue
                     val rest = team.filterIndexed { j, _ -> j != i }
-                    for (k in options(rest, run.tuning.localTries, setOf(team[i].num))) {
-                        val t = rest.toMutableList().also { it.add(i, k) }
-                        if (!swapsOk(t)) continue
+                    val tries = options(rest, run.tuning.localTries, setOf(team[i].num)).map { k -> rest.toMutableList().also { it.add(i, k) } }.filter(::swapsOk)
+                    run.prepare(tries)
+                    for (t in tries) {
                         val v = run.score(t)
                         if (v > best + 1e-9 && (swap == null || v > swap.second)) swap = t to v
                         if (run.out()) break

@@ -44,5 +44,6 @@ internal class SetsKey(private val slots: List<TeamSlot>) {
     override fun equals(other: Any?): Boolean = this === other || other is SetsKey && hash == other.hash && slots == other.slots
 }
 
-/** About 400 builds (a Best 6 pool with its variants) against 50 foes, plus weather and drawback cells: a few MB at most. */
-internal const val DUEL_CACHE = 60_000
+/** One "Finish it for me" works out about 80,000, and the same again must find them: about 150 bytes each, so some 15 MB when full. The hits behind them
+ * ([HitCache]) are kept too, so one that was dropped is cheap to work out again. */
+internal const val DUEL_CACHE = 90_000

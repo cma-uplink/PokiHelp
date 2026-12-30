@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.CORES
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.domain.brain.attackFor
 import app.pokihelp.core.domain.brain.unboostedMove
 import app.pokihelp.core.domain.brain.FAKE_OUT
@@ -256,19 +258,6 @@ internal fun focusOf(b: DefaultTeamBrain, others: List<Member>, main: Member?, r
             Focus(title, types.firstOrNull(), dangers, if (open.isEmpty()) also else emptyList(), alreadyFine = fine)
         }
     }
-}
-
-private val CORES = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
-
-/** [work] on every element over the processor's cores, in order. [cancel] is asked between the rounds, on this thread only; [stop] ends it early. */
-internal fun <T, R> List<T>.readTogether(cancel: () -> Unit, round: Int = 2 * CORES, stop: (List<R>) -> Boolean = { false }, work: (T) -> R): List<R> {
-    val out = ArrayList<R>(size)
-    for (part in chunked(round)) {
-        cancel()
-        if (stop(out)) break
-        if (part.size == 1) out += work(part[0]) else part.parallelStream().map { listOf(work(it)) }.toArray().forEach { @Suppress("UNCHECKED_CAST") out.addAll(it as List<R>) }
-    }
-    return out
 }
 
 /** One candidate with its quick value and, for the leaders, its full score. */

@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.arrayTogether
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
@@ -178,17 +179,17 @@ class DefaultTeamBrain(
         // A drawback that changes duels (Slow Start, Truant): the cells are its duels with it on, as on its own; the lifted ones
         // are kept for a team whose partner removes it.
         val hampered = m.drawback?.inDuels == true
-        val cells = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered) }
+        val cells = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered) }
         m.cells = DoubleArray(threats.size) { cells[it][0] }
         m.cellsTr = DoubleArray(threats.size) { cells[it][1] }
         if (hampered) {
-            val free = Array(threats.size) { duels.cells(data, m, threats[it], doubles) }
+            val free = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles) }
             m.liftedCells = DoubleArray(threats.size) { free[it][0] }
             m.liftedCellsTr = DoubleArray(threats.size) { free[it][1] }
         }
         // A weather speed ability: its duels in that weather too, read when a teammate sets it.
         m.speedWeather?.let { w ->
-            val inWeather = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered, weather = w) }
+            val inWeather = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered, weather = w) }
             m.weatherCells = DoubleArray(threats.size) { inWeather[it][0] }
             m.weatherCellsTr = DoubleArray(threats.size) { inWeather[it][1] }
         }

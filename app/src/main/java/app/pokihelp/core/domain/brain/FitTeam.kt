@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.CORES
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -334,10 +336,11 @@ private class FitSearch(
         var top: TeamSlot? = null
         var topTeam = curTeam
         var topAim = curAim + FIT_MIN_GAIN
-        for (o in options.map(hold).distinct()) {
-            if (o == cur || !allowed.containsAll(rules.problems(o)) || !noNewProblem(data, cur, o)) continue
-            tick()
-            val v = quick(o)
+        val open = options.map(hold).distinct().filter { o -> o != cur && allowed.containsAll(rules.problems(o)) && noNewProblem(data, cur, o) }
+        // The estimates don't depend on each other; the best is then picked in the options' own order.
+        val values = open.readTogether(::tick, CORES) { quick(it) }
+        for ((n, o) in open.withIndex()) {
+            val v = values[n]
             if (v < curTeam - 1e-9) continue
             val aim = v + quality(o)
             weighed[o] = aim
