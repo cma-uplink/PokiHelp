@@ -1,6 +1,6 @@
 """Draws the mascot, Fourteen, the knight with the 14 on his shield, in every pose, and writes the app's pictures of him.
 
-    python knight.py            writes app/src/main/assets/bitto/<pose>_<grid>.png (one strip of frames each)
+    python knight.py            writes app/src/main/assets/mascot/<pose>_<grid>.png (one strip of frames each)
     python knight.py sheet OUT  also writes a contact sheet of every pose, light and dark
 
 One rig draws both sizes: 96 x 96 pixels for empty states and 64 x 64 for the corner spot, whose head, sword and shield are drawn
@@ -432,7 +432,7 @@ def indexed(im):
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__)); assets = os.path.join(here, '..', '..', 'app', 'src', 'main', 'assets', 'bitto')
+    here = os.path.dirname(os.path.abspath(__file__)); assets = os.path.join(here, '..', '..', 'app', 'src', 'main', 'assets', 'mascot')
     os.makedirs(assets, exist_ok=True); all_ = poses(); strips = {}
     for name, fr in all_.items():
         for grid in (96, 64):

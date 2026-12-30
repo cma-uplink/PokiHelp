@@ -16,7 +16,7 @@ class BittoTest {
     /** One strip per pose and grid, with exactly the frames the pose plays, and nothing else in the folder. */
     @Test fun everyPoseHasItsStrips() {
         val expected = grids.flatMap { g -> BittoPose.entries.map { Bitto.asset(it, g) } }
-        assertEquals(expected.toSet(), File(BittoStrips.dir, "bitto").listFiles()!!.map { "bitto/${it.name}" }.toSet())
+        assertEquals(expected.toSet(), File(BittoStrips.dir, "mascot").listFiles()!!.map { "mascot/${it.name}" }.toSet())
         for (g in grids) for (pose in BittoPose.entries) {
             val img = ImageIO.read(File(BittoStrips.dir, Bitto.asset(pose, g)))
             assertEquals("$pose $g", g * pose.frames to g, img.width to img.height)
@@ -34,7 +34,7 @@ class BittoTest {
 
     /** The strips stay small: they ship in every download. */
     @Test fun stripsStaySmall() {
-        val bytes = File(BittoStrips.dir, "bitto").listFiles()!!.sumOf { it.length() }
+        val bytes = File(BittoStrips.dir, "mascot").listFiles()!!.sumOf { it.length() }
         assertTrue("$bytes bytes", bytes < 160_000)
     }
 

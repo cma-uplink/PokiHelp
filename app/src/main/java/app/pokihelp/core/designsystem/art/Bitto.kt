@@ -30,7 +30,7 @@ enum class BittoPose(val frames: Int) {
 
 /**
  * The mascot, Fourteen: a knight whose shield carries the 14 and whose cape, sword and eyes are 1s and 0s, as pixels. tools/mascot/knight.py
- * draws every pose and loop frame and writes one strip of frames per pose to assets/bitto, in two grids: [GRID] for empty states and
+ * draws every pose and loop frame and writes one strip of frames per pose to assets/mascot, in two grids: [GRID] for empty states and
  * the simpler [GRID_SMALL] for the corner spot. (The type keeps the mascot's first code name so the screens that show it did not change.)
  */
 object Bitto {
@@ -44,7 +44,7 @@ object Bitto {
     private val bitmaps = ConcurrentHashMap<String, List<ImageBitmap>>()
 
     /** The strip of [pose]'s frames, side by side, each [grid] pixels square. */
-    internal fun asset(pose: BittoPose, grid: Int): String = "bitto/${pose.name.lowercase()}_$grid.png"
+    internal fun asset(pose: BittoPose, grid: Int): String = "mascot/${pose.name.lowercase()}_$grid.png"
 
     /** The grid that stands largest in a [targetDp] box; the finer one when both come out the same. */
     internal fun gridFor(targetDp: Float, density: Float): Int =
