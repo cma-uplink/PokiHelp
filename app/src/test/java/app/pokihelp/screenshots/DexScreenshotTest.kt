@@ -1,7 +1,10 @@
 package app.pokihelp.screenshots
 
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.parseCodeFile
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.dex.CodesTab
+import app.pokihelp.feature.dex.DexTab
 import app.pokihelp.feature.dex.DetailActions
 import app.pokihelp.feature.dex.DetailContent
 import app.pokihelp.feature.dex.DetailTab
@@ -15,6 +18,11 @@ import org.junit.Test
 /** The Dex list and each tab of the Pokémon page, from the dex preview data. */
 class DexScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun dexList() = snap("dex_list") { DexContent(previewDetailData, DexFilters(), {}, {}, {}, {}, {}, {}, {}) }
+
+    @Test fun dexCodes() = snap("dex_codes") {
+        val file = parseCodeFile(java.io.File("src/test/resources/codes-sample.json").readText())
+        DexContent(previewDetailData, DexFilters(DexTab.CODES), {}, {}, {}, {}, {}, {}, {}, codes = { pad, columns, grid -> CodesTab(file, java.time.LocalDate.of(2026, 12, 30), {}, pad, columns, grid) })
+    }
 
     @Test fun pokemonStats() = detail(DetailTab.STATS)
     /** The bars with points and a nature: green, orange and red parts. */

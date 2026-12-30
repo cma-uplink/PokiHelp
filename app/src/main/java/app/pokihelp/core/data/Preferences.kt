@@ -63,7 +63,7 @@ internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"), boolea
 
 class Preferences(
     private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default,
-    /** The four alert switches live in a file of their own that Auto Backup leaves out (res/xml backup rules), so a restore on a new phone starts with them off. */
+    /** The five alert switches live in a file of their own that Auto Backup leaves out (res/xml backup rules), so a restore on a new phone starts with them off. */
     alerts: DataStore<Prefs>? = null,
 ) {
     private val alertStore = alerts ?: store
@@ -108,6 +108,7 @@ class Preferences(
     private val notifyRegulationKey = booleanPreferencesKey("notify_regulation")
     private val notifyWatchlistKey = booleanPreferencesKey("notify_watchlist")
     private val notifyTeamsKey = booleanPreferencesKey("notify_teams")
+    private val notifyCodesKey = booleanPreferencesKey("notify_codes")
     private val notifyAskedKey = booleanPreferencesKey("notify_asked")
     private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
     private val teamFoeCountKey = intPreferencesKey("team_foe_count")
@@ -237,11 +238,12 @@ class Preferences(
     suspend fun setUpdateLater(now: Long, versionCode: Int) = edit { it[updateLastPromptKey] = now; it[updateLaterCodeKey] = versionCode }
     suspend fun setUpdateSkipped(versionCode: Int) = edit { it[updateSkippedKey] = versionCode }
 
-    /** The four alert switches (Settings > Alerts); off by default and kept out of backups. */
+    /** The five alert switches (Settings > Alerts); off by default and kept out of backups. */
     val notifyUpdate: Flow<Boolean> = alertData.map { it[notifyUpdateKey] ?: false }.distinctUntilChanged()
     val notifyRegulation: Flow<Boolean> = alertData.map { it[notifyRegulationKey] ?: false }.distinctUntilChanged()
     val notifyWatchlist: Flow<Boolean> = alertData.map { it[notifyWatchlistKey] ?: false }.distinctUntilChanged()
     val notifyTeams: Flow<Boolean> = alertData.map { it[notifyTeamsKey] ?: false }.distinctUntilChanged()
+    val notifyCodes: Flow<Boolean> = alertData.map { it[notifyCodesKey] ?: false }.distinctUntilChanged()
     /** The notification permission was asked for at "Update now" (once; never again after a denial). Kept with the alerts, out of backups. */
     suspend fun notifyAsked(): Boolean = alertData.first()[notifyAskedKey] ?: false
     suspend fun setNotifyAsked() = editAlert { it[notifyAskedKey] = true }
@@ -258,8 +260,9 @@ class Preferences(
     suspend fun setNotifyRegulation(v: Boolean) = editAlert { it[notifyRegulationKey] = v }
     suspend fun setNotifyWatchlist(v: Boolean) = editAlert { it[notifyWatchlistKey] = v }
     suspend fun setNotifyTeams(v: Boolean) = editAlert { it[notifyTeamsKey] = v }
+    suspend fun setNotifyCodes(v: Boolean) = editAlert { it[notifyCodesKey] = v }
     /** Whether any alert switch is on: the background job exists only then (or while a widget is placed). */
-    suspend fun anyNotifyOn(): Boolean = alertData.first().let { p -> listOf(notifyUpdateKey, notifyRegulationKey, notifyWatchlistKey, notifyTeamsKey).any { p[it] == true } }
+    suspend fun anyNotifyOn(): Boolean = alertData.first().let { p -> listOf(notifyUpdateKey, notifyRegulationKey, notifyWatchlistKey, notifyTeamsKey, notifyCodesKey).any { p[it] == true } }
 
     /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
     suspend fun markFirstRunDoneForUpgrade() {

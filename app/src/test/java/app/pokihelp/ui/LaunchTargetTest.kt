@@ -72,8 +72,8 @@ class LaunchTargetTest {
     }
 
     @Test fun channelsAndIdsAreFixed() {
-        assertEquals(listOf(7101, 7102, 7103, 7104), NotifyKind.entries.map { it.notificationId })
-        assertEquals(listOf("app_update", "regulation", "watchlist", "team_alerts"), NotifyKind.entries.map { it.channelId })
+        assertEquals(listOf(7101, 7102, 7103, 7104, 7107), NotifyKind.entries.map { it.notificationId })
+        assertEquals(listOf("app_update", "regulation", "watchlist", "team_alerts", "gift_codes"), NotifyKind.entries.map { it.channelId })
         assertNotEquals(NotifyKind.UPDATE.channelId, NotifyKind.TEAMS.channelId)
     }
     @Test fun widgetPokemonTapsRouteAndBadSpeciesAreRejected() {
@@ -90,12 +90,14 @@ class LaunchTargetTest {
     }
 
     // Item 17b: the widget's date line opens Data status, on its own action and request code.
+    @Test fun theNewCodeAlertOpensTheCodes() = assertEquals(LaunchTarget.Codes, at(LaunchTarget.actionOf(LaunchTarget.Codes)))
+
     @Test fun widgetDateLineOpensDataStatus() {
         assertEquals(LaunchTarget.DataStatus, at(LaunchTarget.ACTION_DATA_STATUS))
         assertEquals(LaunchTarget.DataStatus, at(LaunchTarget.actionOf(LaunchTarget.DataStatus)))
         assertEquals(LaunchTarget.ACTION_DATA_STATUS, app.pokihelp.widget.WidgetLinks.ACTION_DATA_STATUS)
         assertNull(at(LaunchTarget.ACTION_DATA_STATUS, flags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
-        val codes = listOf(null, LaunchTarget.UpdateDialog(), LaunchTarget.Regulation, LaunchTarget.Meta, LaunchTarget.Pokemon("a"), LaunchTarget.DataStatus).map(::requestCodeOf)
+        val codes = listOf(null, LaunchTarget.UpdateDialog(), LaunchTarget.Regulation, LaunchTarget.Meta, LaunchTarget.Pokemon("a"), LaunchTarget.DataStatus, LaunchTarget.Codes).map(::requestCodeOf)
         assertEquals(codes.size, codes.toSet().size)
     }
 }

@@ -57,6 +57,12 @@ class MetaAssetsTest {
         }
     }
 
+    @Test fun codesDecode() {
+        val f = parseCodeFile(File("src/main/assets/meta/codes.json").readText())
+        assertEquals(emptyList<String>(), codeProblems(f))
+        assertTrue(f.codes.any { it.code == "10M1NTRNR" })
+    }
+
     @Test fun effectsDecodeAndEveryIdIsInTheData() {
         val f = parseEffectFile(File("src/main/assets/meta/effects.json").readText())
         assertEquals(emptyList<String>(), effectProblems(f))

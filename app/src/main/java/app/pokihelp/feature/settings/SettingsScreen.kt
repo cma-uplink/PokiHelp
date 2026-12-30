@@ -153,6 +153,7 @@ fun SettingsScreen(
     val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
     val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
     val notifyTeams by vm.prefs.notifyTeams.collectAsStateWithLifecycle(false)
+    val notifyCodes by vm.prefs.notifyCodes.collectAsStateWithLifecycle(false)
     val usage by container.meta.usage.collectAsStateWithLifecycle()
     val doubles = format == BattleFormat.DOUBLES
     val dataStatus by produceState("", usage, doubles) { value = dataStatusLine(container.meta.liveCacheInfo(doubles), usage, doubles, System.currentTimeMillis()) }
@@ -161,7 +162,7 @@ fun SettingsScreen(
     var feedback by rememberSaveable { mutableStateOf(false) }
     val openIssue = rememberIssueOpener(vm::say) // here, not in the sheet: the sheet closes before the link opens
     val on = setOfNotNull(
-        NotifyKind.UPDATE.takeIf { notifyUpdate }, NotifyKind.REGULATION.takeIf { notifyRegulation }, NotifyKind.WATCHLIST.takeIf { notifyWatchlist }, NotifyKind.TEAMS.takeIf { notifyTeams },
+        NotifyKind.UPDATE.takeIf { notifyUpdate }, NotifyKind.REGULATION.takeIf { notifyRegulation }, NotifyKind.WATCHLIST.takeIf { notifyWatchlist }, NotifyKind.TEAMS.takeIf { notifyTeams }, NotifyKind.CODES.takeIf { notifyCodes },
     )
     SettingsLayout(
         SettingsState(
@@ -204,6 +205,7 @@ private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
         NotifyKind.REGULATION -> vm.setNotifyRegulation(on)
         NotifyKind.WATCHLIST -> vm.setNotifyWatchlist(on)
         NotifyKind.TEAMS -> vm.setNotifyTeams(on)
+        NotifyKind.CODES -> vm.setNotifyCodes(on)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val kind = asking?.let { n -> NotifyKind.entries.firstOrNull { it.name == n } }
@@ -360,6 +362,7 @@ private fun AlertRows(s: SettingsState, a: SettingsActions) {
     @Composable fun row(kind: NotifyKind, title: String, caption: String) = SwitchSettingRow(title, caption, kind in s.notify) { a.onNotify(kind, it) }
     if (s.updaterEnabled) row(NotifyKind.UPDATE, "New version", "When a new ${AppIdentity.APP_NAME} is out") // debug builds have no updater to announce
     row(NotifyKind.REGULATION, "New regulation", "When a new regulation starts")
+    row(NotifyKind.CODES, "New codes", "When there is a new Mystery Gift code")
     row(NotifyKind.WATCHLIST, "Watchlist", "Big rank moves, plus a Monday summary")
     row(NotifyKind.TEAMS, "Team alerts", "A new top threat a team can't answer")
 }

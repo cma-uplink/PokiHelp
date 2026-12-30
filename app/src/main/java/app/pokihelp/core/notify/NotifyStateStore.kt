@@ -14,6 +14,7 @@ data class NotifyState(
     val lastNotifiedUpdate: Int? = null, val lastRegulation: String? = null,
     val weeklySentWeek: String? = null, val watchSent: Map<String, String> = emptyMap(), // "id:up|down" -> yyyy-MM-dd
     val teams: Map<String, TeamThreatMemory> = emptyMap(),
+    val codes: Set<String>? = null, // every gift code seen so far; null before the first run
 ) {
     /** Drops the memory of teams that are no longer saved. */
     fun pruneTeams(existing: Set<String>): NotifyState = copy(teams = teams.filterKeys { it in existing })
@@ -28,6 +29,7 @@ fun NotifyState.without(kind: NotifyKind): NotifyState = when (kind) {
     NotifyKind.REGULATION -> copy(lastRegulation = null)
     NotifyKind.WATCHLIST -> copy(weeklySentWeek = null, watchSent = emptyMap())
     NotifyKind.TEAMS -> copy(teams = emptyMap())
+    NotifyKind.CODES -> copy(codes = null)
 }
 
 private const val SEP = '\t'
@@ -37,6 +39,7 @@ private const val LIST = ','
 fun formatNotifyState(s: NotifyState): String = buildList {
     s.lastNotifiedUpdate?.let { add("update$SEP$it") }
     s.lastRegulation?.let { add("regulation$SEP$it") }
+    s.codes?.let { add("codes$SEP${it.sorted().joinToString("$LIST")}") }
     s.weeklySentWeek?.let { add("week$SEP$it") }
     s.watchSent.toSortedMap().forEach { (k, d) -> add("watch$SEP$k$SEP$d") }
     s.teams.toSortedMap().forEach { (id, m) -> add("team$SEP$id$SEP${if (m.live) 1 else 0}$SEP${m.top.joinToString("$LIST")}$SEP${m.unanswered.joinToString("$LIST")}") }
@@ -52,6 +55,7 @@ fun parseNotifyState(text: String?): NotifyState {
         when (f[0]) {
             "update" -> if (f.size == 2) f[1].toIntOrNull()?.let { state = state.copy(lastNotifiedUpdate = it) }
             "regulation" -> if (f.size == 2 && f[1].isNotBlank()) state = state.copy(lastRegulation = f[1])
+            "codes" -> if (f.size == 2) state = state.copy(codes = f[1].split(LIST).filter { it.isNotBlank() }.toSet())
             "week" -> if (f.size == 2 && f[1].matches(Regex("\\d{4}-W\\d{2}"))) state = state.copy(weeklySentWeek = f[1])
             "watch" -> if (f.size == 3 && f[1].isNotBlank() && runCatching { LocalDate.parse(f[2]) }.isSuccess) watch[f[1]] = f[2]
             "team" -> if (f.size == 5 && f[1].isNotBlank() && f[2] in setOf("0", "1"))

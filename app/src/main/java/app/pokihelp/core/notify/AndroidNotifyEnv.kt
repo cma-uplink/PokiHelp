@@ -6,6 +6,7 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.feature.meta.liveHeaderText
@@ -33,7 +34,7 @@ class AndroidNotifyEnv(private val context: Context, private val container: AppC
 
     override fun now(): ZonedDateTime = ZonedDateTime.now()
     override suspend fun switches() = container.preferences.let {
-        NotifySwitches(it.notifyUpdate.first(), it.notifyRegulation.first(), it.notifyWatchlist.first(), it.notifyTeams.first())
+        NotifySwitches(it.notifyUpdate.first(), it.notifyRegulation.first(), it.notifyWatchlist.first(), it.notifyTeams.first(), it.notifyCodes.first())
     }
     override fun canNotify() = Notifier.canNotify(context)
     override suspend fun readState() = store.read()
@@ -54,6 +55,12 @@ class AndroidNotifyEnv(private val context: Context, private val container: AppC
         container.meta.load()
         container.meta.checkForUpdate() // its own 6 h throttle
         return container.meta.regulations.value
+    }
+
+    override suspend fun codeFile(): CodeFile? {
+        container.meta.load()
+        container.meta.refreshCodes()
+        return container.meta.codes.value
     }
 
     override suspend fun doubles(): Boolean = container.preferences.format.first() == BattleFormat.DOUBLES

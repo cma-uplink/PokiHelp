@@ -28,6 +28,12 @@ class TabSqueezeTest {
         for (width in 360..420) assertEquals("$width $words", 0, plan(width.toFloat(), words).hidden)
     }
 
+    /** The Dex's five: all on the row from 360 dp up at normal text size. */
+    @Test fun theDexTabsAllShowAtNormalText() {
+        val words = app.pokihelp.feature.dex.DexTab.entries.map { AppFonts.roboto(it.label, LabelSp, 1f) }
+        for (width in 360..420) assertEquals("$width $words", 0, plan(width.toFloat(), words).hidden)
+    }
+
     @Test fun fourTabsAllShowOnASmallPhone() {
         for (tabs in listOf(listOf("Pokémon", "Moves", "Abilities", "Items"), listOf("Usage", "Movers", "Teams", "Watchlist"))) {
             val p = plan(320f, tabs.map { AppFonts.roboto(it, LabelSp, ChromeMaxFontScale) })

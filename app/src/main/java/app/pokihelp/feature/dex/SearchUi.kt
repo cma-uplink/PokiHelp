@@ -189,12 +189,23 @@ private val ITEMS_HELP = HelpTopic(
     ),
 )
 
+private val CODES_HELP = HelpTopic(
+    "Codes",
+    listOf(
+        CODES_HOW,
+        "The hour a code ends is not listed, so don't wait for its last day.",
+        "Only codes that every player can use are here. A code printed on a card works for one person only.",
+        "Settings, Alerts, New codes tells you when there is a new one.",
+    ),
+)
+
 /** What the "?" explains on each tab. */
 internal fun dexHelp(tab: DexTab): HelpTopic = when (tab) {
     DexTab.POKEMON -> DEX_HELP
     DexTab.MOVES -> MOVES_HELP
     DexTab.ABILITIES -> ABILITIES_HELP
     DexTab.ITEMS -> ITEMS_HELP
+    DexTab.CODES -> CODES_HELP
 }
 
 /** The filters of one kind that are on, as chips a tap removes, over the pop-up that adds another. */

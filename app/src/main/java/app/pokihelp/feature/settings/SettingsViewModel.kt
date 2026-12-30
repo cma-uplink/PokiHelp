@@ -58,6 +58,7 @@ class SettingsViewModel(
     fun setNotifyRegulation(v: Boolean) = saveAlert(NotifyKind.REGULATION, v) { prefs.setNotifyRegulation(v) }
     fun setNotifyWatchlist(v: Boolean) = saveAlert(NotifyKind.WATCHLIST, v) { prefs.setNotifyWatchlist(v) }
     fun setNotifyTeams(v: Boolean) = saveAlert(NotifyKind.TEAMS, v) { prefs.setNotifyTeams(v) }
+    fun setNotifyCodes(v: Boolean) = saveAlert(NotifyKind.CODES, v) { prefs.setNotifyCodes(v) }
     fun downloadPicturesNow() = downloadPictures()
     fun stopPictures() = stopDownloads()
     /** A one-off snackbar line from the screen (Report a problem with no browser). */

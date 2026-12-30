@@ -50,7 +50,7 @@ class DexControlsTest {
     /** Abilities and Items have no filters, so what is set for moves is neither counted nor cleared there. */
     @Test fun onlyTheTabsOwnFiltersCount() {
         val f = DexFilters(moveTypes = setOf("Ground"), categories = setOf("Physical"), kinds = setOf(MoveKind.SPREAD), pokemonTypes = listOf("Fire"))
-        assertEquals(listOf(1, 3, 0, 0), DexTab.entries.map { tabFilterCount(emptyList(), f.copy(tab = it)) })
+        assertEquals(listOf(1, 3, 0, 0, 0), DexTab.entries.map { tabFilterCount(emptyList(), f.copy(tab = it)) })
     }
 
     @Test fun everyTabHasItsOwnHelp() = assertEquals(DexTab.entries.size, DexTab.entries.map { dexHelp(it).title }.toSet().size)

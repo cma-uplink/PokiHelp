@@ -30,6 +30,7 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.dex.CODE_SITES
 
 const val CREDITS_TITLE = "Credits"
 internal const val SOFTWARE_ROW = "Software licences"
@@ -42,7 +43,7 @@ internal fun dataCredits(notices: List<Notice>): List<Credit> = listOf(
     Credit("Pokémon Champions Battle Data", "Rankings and sets", "$BATTLE_DATA_CREDIT.", site = BATTLE_DATA_SITE),
     Credit("Smogon", "Usage file", "The monthly usage statistics: every percentage in the app is from this file.", site = "https://www.smogon.com/stats/"),
     Credit("Limitless", "Tournament teams", "Results and team lists of tournaments held on Limitless.", site = "https://play.limitlesstcg.com/"),
-) + notices.filter { it.artifacts.isEmpty() }.map { Credit("Pokémon Showdown", "Sprites, item icons and game data", "$SPRITE_CREDIT ${it.name}: ${licenseName(it.license)}.", it.license, it.url) }
+) + CODE_SITES.map { (name, url) -> Credit(name, "Gift codes", "One of the pages the Mystery Gift codes are checked against.", site = url) } + notices.filter { it.artifacts.isEmpty() }.map { Credit("Pokémon Showdown", "Sprites, item icons and game data", "$SPRITE_CREDIT ${it.name}: ${licenseName(it.license)}.", it.license, it.url) }
 
 internal val artCredits = listOf(
     Credit("${AppIdentity.APP_NAME} Pixel", "14bit", "The pixel letters, drawn for ${AppIdentity.APP_NAME}. All other text uses the fonts of your phone."),
