@@ -287,7 +287,7 @@ class AppContainer(context: Context) {
     val updates by lazy {
         UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope, cachedRelease = updateChecker::cachedNewer)
     }
-    /** The in-app updater (spec 2). It clears cacheDir/updates of earlier runs before its first download. */
+    /** The in-app updater (spec 2). It keeps only a finished, newer download of an earlier launch in cacheDir/updates. */
     val apkUpdater by lazy {
         ApkUpdater(
             client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),

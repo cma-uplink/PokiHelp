@@ -1,6 +1,8 @@
 package app.pokihelp.feature.update
 
 import android.Manifest
+import android.content.Context
+import android.net.ConnectivityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -29,8 +31,10 @@ import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.data.update.canInstallUpdates
 import app.pokihelp.core.data.update.installPermissionIntent
 import app.pokihelp.core.data.update.isTrustedReleaseUrl
+import app.pokihelp.core.data.update.mayGetReady
 import app.pokihelp.core.data.update.shouldShowUpdateDialog
 import app.pokihelp.core.notify.Notifier
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -70,13 +74,16 @@ class UpdateDialogRequests(
     }
 }
 
+/** Wi-Fi or another network that does not count the data. */
+private fun onFreeNetwork(context: Context): Boolean = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == false
+
 @Composable
 fun rememberUpdateDialogRequests(): UpdateDialogRequests = rememberSaveable(saver = UpdateDialogRequests.Saver) { UpdateDialogRequests() }
 
 /**
  * Hosts the update dialog above the app. The caller composes it only after first run; [dataReady] is true once the game data
  * has loaded, and only then may the dialog open on its own (when [shouldShowUpdateDialog] says so, once per launch).
- * Closing before a download counts as Later (3 days); after, it only hides the dialog and the download carries on.
+ * Closing counts as Later (3 days), except while it downloads or installs: then it only hides the dialog and the work carries on.
  * The download's progress is never read here: the dialog's progress part reads it, so a tick redraws only that part.
  */
 @Composable
@@ -131,6 +138,12 @@ fun UpdateDialogHost(
     LaunchedEffect(dataReady, available, answers) {
         val a = answers ?: return@LaunchedEffect // not loaded yet: a skipped version must never flash up
         if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect
+        // On Wi-Fi the update downloads by itself, so the pop-up comes once and only asks for the restart. On mobile data it asks first.
+        available?.takeIf { mayGetReady(it, BuildConfig.VERSION_CODE, a.skippedCode) }?.let { r ->
+            updater.startQuietly(r, fetch = onFreeNetwork(context))
+            updater.state.first { it !is UpdateRun.Downloading }
+            if (requests.shownThisLaunch) return@LaunchedEffect // opened by hand meanwhile
+        }
         if (shouldShowUpdateDialog(System.currentTimeMillis(), a.lastPrompt, a.skippedCode, available, BuildConfig.VERSION_CODE, a.laterCode)) requests.show()
     }
     LaunchedEffect(update) {
@@ -145,6 +158,7 @@ fun UpdateDialogHost(
     val r = requests.release ?: latest ?: return
     if (!requests.open) return
     LaunchedEffect(notice) { notice.stop() } // the pop-up shows the progress itself
+    LaunchedEffect(updater) { updater.watched() }
     // The last fallback, and only ever this repo's own release page.
     fun openPage() {
         if (!isTrustedReleaseUrl(r.pageUrl)) return

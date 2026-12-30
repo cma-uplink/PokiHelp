@@ -29,6 +29,9 @@ class UpdateDialogPlacedTest {
         assertTrue("answers ?: return@LaunchedEffect" in auto)
         assertTrue("if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect" in auto)
         assertTrue("shouldShowUpdateDialog(" in auto)
+        // The quiet download comes first, only on a network that does not count data, and an opened pop-up is not opened twice.
+        assertTrue(auto.indexOf("startQuietly(r, fetch = onFreeNetwork(context))") in 0 until auto.indexOf("shouldShowUpdateDialog("))
+        assertTrue("if (requests.shownThisLaunch) return@LaunchedEffect // opened by hand" in auto)
         assertTrue("rememberSaveable(saver = UpdateDialogRequests.Saver)" in host)
     }
 

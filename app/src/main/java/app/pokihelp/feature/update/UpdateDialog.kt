@@ -61,8 +61,8 @@ class UpdateDialogActions(
 )
 
 /**
- * The update pop-up: one title that says where the update stands, one line under it, and its buttons. The offer also shows the first
- * notes. Back or a tap outside is [UpdateDialogActions.onLater] before a download starts and [UpdateDialogActions.onHide] after.
+ * The update pop-up: one title that says where the update stands, one line under it, and its buttons. The offer and the ready update also show
+ * the first notes. Back or a tap outside is [UpdateDialogActions.onHide] while it downloads or installs, else [UpdateDialogActions.onLater].
  * [state] is read lazily: while a download runs only the progress part reads it, so the rest of the dialog stays still.
  */
 @Composable
@@ -104,12 +104,15 @@ internal fun ColumnScope.UpdateDialogBody(release: AppRelease, settled: UpdateDi
         // Only reached through [settledState], which never lets a download through.
         is UpdateDialogState.Downloading -> Unit
         UpdateDialogState.NeedsPermission -> TwoButtons { m ->
-            PixelButton("Later", actions.onHide, m, style = PixelButtonStyle.Secondary)
+            PixelButton("Later", actions.onLater, m, style = PixelButtonStyle.Secondary, spokenText = "Later, ask again in 3 days")
             PixelButton(gold!!, actions.onAllow, m, spokenText = "Allow updates in Android settings")
         }
-        UpdateDialogState.Ready -> TwoButtons { m ->
-            PixelButton("Later", actions.onHide, m, style = PixelButtonStyle.Secondary)
-            PixelButton(gold!!, actions.onInstall, m)
+        UpdateDialogState.Ready -> {
+            FirstNotes(release)
+            TwoButtons { m ->
+                PixelButton("Later", actions.onLater, m, style = PixelButtonStyle.Secondary, spokenText = "Later, ask again in 3 days")
+                PixelButton(gold!!, actions.onInstall, m)
+            }
         }
         UpdateDialogState.Installing -> {
             PixelProgressBar(null, Modifier.padding(top = 4.dp))

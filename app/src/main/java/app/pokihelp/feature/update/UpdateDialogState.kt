@@ -72,10 +72,10 @@ fun updateTitle(version: String, settled: UpdateDialogState?): String = when (se
 }
 
 /**
- * Whether closing the dialog in [state] counts as "Later" (no automatic dialog for 3 days). Once a download has started,
- * closing only hides the dialog: the download carries on and the Home card opens it again.
+ * Whether closing the dialog in [state] counts as "Later" (no automatic dialog for 3 days). While it downloads or installs,
+ * closing only hides the dialog: the work carries on and the Home card opens it again.
  */
-fun closeRecordsLater(state: UpdateDialogState): Boolean = state == UpdateDialogState.Offer || state is UpdateDialogState.Failed
+fun closeRecordsLater(state: UpdateDialogState): Boolean = settledState(state) != null && state != UpdateDialogState.Installing
 
 internal const val RELEASE_PAGE = "Release page"
 

@@ -9,16 +9,13 @@ import org.junit.Test
 class IconXmlTest {
     private val res = File("src/main/res")
 
-    /** Farthest corner of any cell that [take] accepts from the ball's middle, in cells. */
+    /** Farthest corner of any cell that [take] accepts from the crest's middle, in cells. */
     private fun farthest(take: (x: Int, y: Int) -> Boolean): Double {
-        val c = DataOrbIcon.SIZE / 2.0
+        val c = CrestIcon.SIZE / 2.0
         var far = 0.0
-        for (y in 0 until DataOrbIcon.SIZE) for (x in 0 until DataOrbIcon.SIZE) if (take(x, y)) for (dx in 0..1) for (dy in 0..1) far = maxOf(far, hypot(x + dx - c, y + dy - c))
+        for (y in 0 until CrestIcon.SIZE) for (x in 0 until CrestIcon.SIZE) if (take(x, y)) for (dx in 0..1) for (dy in 0..1) far = maxOf(far, hypot(x + dx - c, y + dy - c))
         return far
     }
-
-    /** An ink cell well inside the ball belongs to a digit, not to the edge. */
-    private fun digit(x: Int, y: Int) = IconXml.FG[y][x] == 'o' && x in 12..36 && y in 10..37
 
     /** The icon, splash and status mark can never drift from their grids. */
     @Test fun checkedInIconMatchesTheGenerator() {
@@ -35,57 +32,37 @@ class IconXmlTest {
 
     @Test fun generatedFilesNameTheirSourceAndTheRegenCommand() {
         val icon = listOf(IconXml.foreground(), IconXml.background(), IconXml.monochrome(), IconXml.splash())
-        for (xml in icon) assertEquals(IconXml.header("the Data orb icon"), xml.lines()[1].removePrefix("<!-- ").removeSuffix(" -->"))
-        assertTrue("from the Data orb mark" in IconXml.statusMark().lines()[1])
+        for (xml in icon) assertEquals(IconXml.header("the crest icon"), xml.lines()[1].removePrefix("<!-- ").removeSuffix(" -->"))
+        assertTrue("from the shield mark" in IconXml.statusMark().lines()[1])
         assertTrue(IconXml.header("x").contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
     }
 
-    /** The ball takes 48 of the 72dp a launcher shows, as the picture of H9b draws it: all of it lies inside the 66dp circle no mask cuts. */
-    @Test fun ballStandsInsideTheSafeCircle() {
+    /** All of the crest lies inside the 66dp circle no mask cuts, the swords' ends included. */
+    @Test fun crestStandsInsideTheSafeCircle() {
         val dp = IconXml.ICON_DP / IconXml.ICON_VIEWPORT.toDouble()
-        assertEquals(48.0, DataOrbIcon.SIZE * dp, 0.01)
+        assertEquals(54.0, CrestIcon.SIZE * dp, 0.01)
         val far = farthest { x, y -> IconXml.FG[y][x] != '.' } * dp
-        assertTrue("farthest corner is ${far}dp from the centre", far in 20.0..33.0)
+        assertTrue("farthest corner is ${far}dp from the centre", far in 25.0..34.0)
     }
 
-    /** Never a Poke Ball: no seam runs far across the ball, none comes near its middle, and no colour is red. */
-    @Test fun neverReadsAsAPokeBall() {
-        for ((y, row) in IconXml.FG.withIndex()) {
-            val ball = row.trim('.').length
-            if (ball < 10) continue
-            val longest = row.split(Regex("[^${DataOrbIcon.SEAMS}]")).maxOf { it.length }
-            assertTrue("row $y has a seam $longest cells long across a $ball-cell ball", longest * 4 < ball)
-            row.forEachIndexed { x, c -> if (c in DataOrbIcon.SEAMS) assertTrue("seam at ($x, $y)", hypot(x + 0.5 - 24, y + 0.5 - 24) > 12) }
-        }
-        for ((key, argb) in DataOrbIcon.PALETTE) {
-            val red = argb shr 16 and 0xFF; val green = argb shr 8 and 0xFF
-            assertTrue("'$key' is red", red - green < 90)
-        }
+    /** The left and the right half have one outline, so the crest stands straight. */
+    @Test fun crestIsSymmetric() {
+        for ((y, row) in IconXml.FG.withIndex()) assertEquals("row $y", row.map { it == '.' }, row.reversed().map { it == '.' })
     }
 
-    /** The themed layer is one shape: the ball with exactly its digits and the seams' dark green cut out. */
-    @Test fun themedIconIsTheBallWithSeamsAndDigitsCutOut() {
-        for (y in 0 until DataOrbIcon.SIZE) for (x in 0 until DataOrbIcon.SIZE) {
-            val c = IconXml.FG[y][x]
-            assertEquals("cell ($x, $y)", if (c == '.' || c == 's' || digit(x, y)) '.' else 'M', IconXml.MONO[y][x])
+    /** The themed layer is one colour with the number cut out. */
+    @Test fun themedIconHasTheNumberCutOut() {
+        for (y in 0 until CrestIcon.SIZE) for (x in 0 until CrestIcon.SIZE) {
+            if (IconXml.FG[y][x] == '.' || IconXml.FG[y][x] in CrestIcon.DIGITS) assertEquals("cell ($x, $y)", '.', IconXml.MONO[y][x])
         }
         assertEquals(1, IconXml.monochrome().lines().count { "fillColor" in it })
     }
 
     @Test fun iconGridsAreWhole() {
-        assertTrue(listOf(IconXml.FG, IconXml.MONO).all { g -> g.size == DataOrbIcon.SIZE && g.all { it.length == DataOrbIcon.SIZE } })
-        assertTrue(IconXml.FG.all { row -> row.all { it == '.' || it in DataOrbIcon.PALETTE } })
-        assertTrue(IconXml.FG.sumOf { row -> row.count { it in DataOrbIcon.GOLD } } > 1000)
-        assertTrue("android:fillColor=\"#1A1D40\"" in IconXml.background())
-    }
-
-    /** The share cards' copy is the ball on its background: the background at a corner, the light gold on the ball. */
-    @Test fun shareCardPictureIsTheVisibleIcon() {
-        val px = DataOrbIcon.pixels
-        assertEquals(DataOrbIcon.SIZE * DataOrbIcon.SIZE, px.size)
-        assertEquals(DataOrbIcon.BACKGROUND, px[0])
-        val (x, y) = IconXml.FG.withIndex().firstNotNullOf { (y, row) -> row.indexOf('i').takeIf { it >= 0 }?.let { it to y } }
-        assertEquals(DataOrbIcon.PALETTE.getValue('i'), px[y * DataOrbIcon.SIZE + x])
+        assertTrue(listOf(IconXml.FG, IconXml.MONO).all { g -> g.size == CrestIcon.SIZE && g.all { it.length == CrestIcon.SIZE } })
+        assertTrue(IconXml.FG.all { row -> row.all { it == '.' || it in CrestIcon.PALETTE } })
+        assertTrue(CrestIcon.CODE.size == CrestIcon.GROUND && CrestIcon.CODE.all { row -> row.length == CrestIcon.GROUND && row.all { it == '.' || it in CrestIcon.CODE_PALETTE } })
+        assertTrue("android:fillColor=\"#14202E\"" in IconXml.background())
     }
 
     @Test fun manifestUsesTheAdaptiveIcon() {
@@ -100,14 +77,14 @@ class IconXmlTest {
         }
     }
 
-    /** H9a: the splash is the app icon's own ball, with its seams and digits. */
-    @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_orb.xml" to IconXml.splash()))
+    /** H9a: the splash is the app icon's own crest. */
+    @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_crest.xml" to IconXml.splash()))
 
     /** 128dp in the middle of the 288dp canvas, inside the 192dp circle, whole and alone. */
-    @Test fun splashOrbIsCentredInsideItsCircle() {
+    @Test fun splashCrestIsCentredInsideItsCircle() {
         val dp = IconXml.SPLASH_DP / IconXml.SPLASH_VIEWPORT.toDouble()
-        assertEquals(128.0, DataOrbIcon.SIZE * dp, 0.01)
-        assertEquals(IconXml.SPLASH_VIEWPORT, 2 * IconXml.SPLASH_ORIGIN + DataOrbIcon.SIZE)
+        assertEquals(128.0, CrestIcon.SIZE * dp, 0.01)
+        assertEquals(IconXml.SPLASH_VIEWPORT, 2 * IconXml.SPLASH_ORIGIN + CrestIcon.SIZE)
         assertTrue(farthest { x, y -> IconXml.FG[y][x] != '.' } * dp <= 96.0)
     }
 

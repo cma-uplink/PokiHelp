@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.61.0
+
+### 2026-12-30
+
+### New
+
+- New app icon: a pixel shield with two swords and the number 14, over rows of 1s and 0s. The start screen, the alerts and shared pictures use it too.
+
+### Better
+
+- On Wi-Fi an update now downloads by itself while the app is open. The pop-up comes when it is ready, with what is new and "Restart & update". On mobile data the app still asks before it downloads.
+- A finished download stays for the next time you open the app, so "Later" does not download it again.
+
 ## 0.60.0
 
 ### 2026-12-30

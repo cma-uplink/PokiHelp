@@ -67,12 +67,12 @@ class UpdateDialogStateTest {
         assertEquals("Release page", goldAction(UpdateDialogState.Failed("x", canRetry = false)))
     }
 
-    @Test fun closingRecordsLaterOnlyBeforeTheDownloadStarts() {
+    @Test fun closingRecordsLaterUnlessItIsWorking() {
         assertEquals(true, closeRecordsLater(UpdateDialogState.Offer))
         assertEquals(true, closeRecordsLater(UpdateDialogState.Failed("x", true)))
         assertEquals(false, closeRecordsLater(UpdateDialogState.Downloading(5, "5%", "")))
-        assertEquals(false, closeRecordsLater(UpdateDialogState.NeedsPermission))
-        assertEquals(false, closeRecordsLater(UpdateDialogState.Ready))
+        assertEquals(true, closeRecordsLater(UpdateDialogState.NeedsPermission))
+        assertEquals(true, closeRecordsLater(UpdateDialogState.Ready))
         assertEquals(false, closeRecordsLater(UpdateDialogState.Installing))
     }
 

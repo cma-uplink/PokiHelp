@@ -134,7 +134,7 @@ interface ApkPlatform {
 /**
  * Downloads, verifies and installs an update. Lives in the container, so closing the dialog doesn't stop a download.
  * Downloads stream into [dir] (cacheDir/updates) and restart from zero on retry: GitHub's signed download links expire,
- * so a resume would often fail anyway. A failed, cancelled or rejected download leaves no file behind. Each run writes
+ * so a resume would often fail anyway. A finished download stays for the next launch. A failed, cancelled or rejected download leaves no file behind. Each run writes
  * into its own `run-<n>` folder, so a cancelled run that is still closing can never delete the next run's files.
  * An install that hears nothing back within [installTimeoutMs] (and shows no confirm screen) fails, so it never hangs.
  */
@@ -165,12 +165,41 @@ class ApkUpdater(
     private var installing: UpdateRun.Ready? = null
     private var timeout: Job? = null
 
-    /** Files from an earlier run (an update that finished, or a run the system ended) go before the first download. */
-    private val cleaned = scope.async(io) { runCatching { dir.deleteRecursively() } }
+    /** The run nobody asked for: when it fails it goes back to Idle and says nothing. */
+    @Volatile private var quiet = false
+    /** False: only a file that is already here may be used, nothing is downloaded. */
+    @Volatile private var fetch = true
+
+    /**
+     * What an earlier launch left: a finished download newer than this app stays, to be used without downloading again. The rest (an
+     * update that is installed by now, a run the system ended) goes.
+     */
+    private val earlier = scope.async(io) {
+        runCatching {
+            val files = dir.walkTopDown().filter { it.isFile }.toList()
+            val keep = files.filter { f -> f.extension == "apk" && (platform.inspect(f)?.versionCode ?: -1) > currentVersionCode }
+            files.filterNot { it in keep }.forEach { it.delete() }
+            keep
+        }.getOrDefault(emptyList())
+    }
 
     /** Starts downloading [release]. Ignored while a download or install runs, or when this release is already ready. */
-    fun start(release: AppRelease) {
+    fun start(release: AppRelease) = begin(release, quiet = false, fetch = true)
+
+    /**
+     * Gets [release] ready without anyone asking (0.61.0): a file an earlier launch finished, or with [fetch] (Wi-Fi) a download. Only from
+     * Idle, and a failure leaves Idle, so the pop-up then offers the update as before.
+     */
+    fun startQuietly(release: AppRelease, fetch: Boolean) = begin(release, quiet = true, fetch = fetch)
+
+    /** Someone is watching now: a quiet run says so when it fails. */
+    fun watched() { quiet = false }
+
+    private fun begin(release: AppRelease, quiet: Boolean, fetch: Boolean) {
         synchronized(lock) {
+            if (quiet && _state.value != UpdateRun.Idle) return
+            this.quiet = quiet
+            this.fetch = fetch
             when (val s = _state.value) {
                 is UpdateRun.Downloading, UpdateRun.Installing, UpdateRun.Installed -> return
                 is UpdateRun.Ready -> if (s.release.versionCode == release.versionCode) return else drop(s.file)
@@ -188,6 +217,7 @@ class ApkUpdater(
             val gen = ++generation
             val url = release.apkUrl?.takeIf { isTrustedApkUrl(it, "v${release.versionName}", testBase) }
             _state.value = when {
+                quiet && (url == null || release.sha256 == null) -> UpdateRun.Idle
                 url == null -> UpdateRun.Failed(UpdateFailure.NoDownload)
                 release.sha256 == null -> UpdateRun.Failed(UpdateFailure.NoChecksum)
                 else -> UpdateRun.Downloading(0, if (release.apkSize > 0) release.apkSize else -1)
@@ -329,12 +359,17 @@ class ApkUpdater(
     }
 
     private fun set(gen: Int, s: UpdateRun) {
-        synchronized(lock) { if (gen == generation) _state.value = s }
+        synchronized(lock) { if (gen == generation) _state.value = if (quiet && s is UpdateRun.Failed) UpdateRun.Idle else s }
     }
 
     private suspend fun download(gen: Int, url: String, release: AppRelease) {
-        cleaned.await()
         val name = "${AppIdentity.APP_NAME}-${release.versionName}.apk"
+        val here = earlier.await().firstOrNull { it.name == name && it.exists() }
+        if (here != null && runCatching { verifyFile(here, release) }.getOrDefault(UpdateFailure.Damaged) == null) {
+            synchronized(lock) { if (gen == generation) _state.value = UpdateRun.Ready(here, release) }
+            return
+        }
+        if (!fetch) return set(gen, UpdateRun.Idle)
         val runDir = File(dir, "$RUN_PREFIX$gen")
         val part = File(runDir, "$name.part")
         val apk = File(runDir, name)
@@ -343,7 +378,7 @@ class ApkUpdater(
         var c: Call? = null
         try {
             dir.mkdirs()
-            dir.listFiles()?.forEach { if (it != runDir) it.deleteRecursively() } // one update at a time: older runs go
+            dir.listFiles()?.forEach { it.deleteRecursively() } // one update at a time: older runs go
             runDir.mkdirs()
             if (release.apkSize > 0 && freeBytes(dir) in 1 until release.apkSize + SPACE_MARGIN) throw Stop(UpdateFailure.Storage)
             val newCall = client.newCall(Request.Builder().url(url).build())

@@ -329,6 +329,46 @@ class ApkUpdaterTest {
         assertEquals(listOf(ready.file), files())
     }
 
+    // ---- 0.61.0: the update that gets ready by itself ----
+
+    @Test fun aQuietDownloadIsReadyWithoutAnyoneAsking() {
+        val u = updater()
+        u.startQuietly(release(), fetch = true)
+        assertTrue(u.settle() is UpdateRun.Ready)
+    }
+
+    @Test fun aQuietFailureSaysNothingUnlessSomeoneWatches() {
+        val u = updater(client = client(code = 500))
+        u.startQuietly(release(), fetch = true)
+        assertEquals(UpdateRun.Idle, u.settle())
+        u.start(release())
+        assertEquals("asked for: it says why", UpdateRun.Failed(UpdateFailure.Network), u.settle())
+        val watched = updater(client = client(slow = true, bytes = ByteArray(apk.size)))
+        watched.startQuietly(release(), fetch = true)
+        watched.watched()
+        assertEquals(UpdateRun.Failed(UpdateFailure.HashMismatch), watched.settle())
+    }
+
+    @Test fun onMobileDataNothingIsDownloadedQuietly() {
+        val u = updater(client = OkHttpClient.Builder().addInterceptor(Interceptor { error("no call may go out") }).build())
+        u.startQuietly(release(), fetch = false)
+        assertEquals(UpdateRun.Idle, u.settle())
+    }
+
+    @Test fun aFinishedDownloadIsThereAtTheNextLaunchWithoutDownloading() {
+        updater().run { start(release()); settle() }
+        val next = updater(client = OkHttpClient.Builder().addInterceptor(Interceptor { error("no call may go out") }).build())
+        next.startQuietly(release(), fetch = false)
+        val ready = next.settle() as UpdateRun.Ready
+        assertEquals(listOf(ready.file), files())
+    }
+
+    @Test fun anInstalledUpdateLeavesNoFileBehind() {
+        updater().run { start(release()); settle() }
+        ApkUpdater(client(), dir, currentVersionCode = 1800, platform = FakePlatform(), scope = scope, testBase = null)
+        waitForNoFiles()
+    }
+
     @Test fun downloadsGoOnlyToGitHubHosts() {
         for (ok in listOf(
             "https://github.com/cma-uplink/PokiHelp/releases/download/v0.18.0/W.apk",
