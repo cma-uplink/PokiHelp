@@ -23,7 +23,7 @@ import app.pokihelp.feature.teams.brainui.spreadText
 import kotlin.math.roundToInt
 
 /** What "Make spread" calls its parts. */
-internal const val SPREAD_GOALS_MAX = 3 // what makeSpread reads
+internal const val GOALS_IN_LINES = 4 // more goals than this are told as one line per kind
 
 /** The goal rows, in order (T19). */
 internal enum class GoalRow(val label: String) { SURVIVE("Survive"), MOVE_BEFORE("Move before"), HIT_BACK("Hit back"), KO("KO") }
@@ -42,9 +42,32 @@ internal fun goalRowValue(row: GoalRow, goals: List<SpreadGoal>, name: (String) 
     return when (mine.size) { 0 -> null; 1 -> name(mine[0].threatId); else -> "${mine.size} goals" }
 }
 
-/** [goals] with [g] put in or taken out; a goal over the limit is not taken. */
+/** [goals] with [g] put in or taken out. */
 internal fun toggleGoal(goals: List<SpreadGoal>, g: SpreadGoal): List<SpreadGoal> =
-    if (g in goals) goals - g else if (goals.size < SPREAD_GOALS_MAX) goals + g else goals
+    if (g in goals) goals - g else goals + g
+
+/** "Select all" and "Clear" of a goal list: every goal of [shown] put in behind the ones picked before, or all of them taken out. */
+internal fun toggleAll(goals: List<SpreadGoal>, shown: List<SpreadGoal>): List<SpreadGoal> =
+    if (goals.containsAll(shown)) goals - shown.toSet() else (goals + shown).distinct()
+
+/** One kind of goal in a long result: "KOs 31 of 50 (OHKO 12)" and the foes it misses, the most used first. */
+internal data class GoalKindLine(val text: String, val missed: String?, val allMet: Boolean)
+
+/** A long result, one line per kind of goal in the order of the rows. */
+internal fun goalKindLines(m: MadeSpread, name: (String) -> String): List<GoalKindLine> = GoalRow.entries.mapNotNull { row ->
+    val mine = m.results.filter { goalRow(it.goal) == row }.ifEmpty { return@mapNotNull null }
+    val met = mine.filter { it.met }
+    val word = when (row) { GoalRow.SURVIVE -> "Survives"; GoalRow.MOVE_BEFORE -> "Moves before"; GoalRow.HIT_BACK -> "Lives and hits back at"; GoalRow.KO -> "KOs" }
+    val once = if (row == GoalRow.KO) " (OHKO ${met.count { (it.goal as SpreadGoal.Ko).hits == 1 }})" else ""
+    GoalKindLine("$word ${met.size} of ${mine.size}$once", namesLine("Not", mine.filter { !it.met }.map { name(it.goal.threatId) }), met.size == mine.size)
+}
+
+/** "Not Heatran, Kingambit, Garchomp, Incineroar +8"; null without names. */
+internal fun namesLine(lead: String, names: List<String>): String? {
+    val all = names.distinct().ifEmpty { return null }
+    return "$lead ${all.take(NAMES_SHOWN).joinToString(", ")}" + if (all.size > NAMES_SHOWN) " +${all.size - NAMES_SHOWN}" else ""
+}
+private const val NAMES_SHOWN = 4
 
 /** A goal as one line of the result: "Survives Garchomp’s Dragon Claw". The words stay the same when it is missed; the mark says so. */
 internal fun goalLine(g: SpreadGoal, name: (String) -> String, move: (String) -> String): String = when (g) {

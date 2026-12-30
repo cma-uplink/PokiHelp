@@ -16,7 +16,7 @@ import app.pokihelp.core.designsystem.components.SheetAction
 internal const val TUNE_FOR_TEAM = "Tune it for your team"
 internal const val FILL_EMPTY_PARTS = "Fill the empty parts"
 internal const val BACK_TO_MOST_USED = "Back to the most used set"
-internal const val EXACT_GOALS = "Set exact goals"
+internal const val EXACT_GOALS = "Style and goals"
 
 /** The ways to tune one set; a null one can't be done now. [onTeam]: the builder on this Pokémon alone. */
 internal class TuneWays(val onTeam: (() -> Unit)? = null, val onFill: (() -> Unit)? = null, val onMostUsed: (() -> Unit)? = null, val onGoals: (() -> Unit)? = null) {
@@ -30,7 +30,7 @@ internal fun tuneRows(ways: TuneWays): List<SheetAction> {
     return listOfNotNull(
         team, fill,
         ways.onMostUsed?.let { SheetAction(BACK_TO_MOST_USED, Glyphs.undo.icon, "Moves, item, ability and nature", onClick = it) },
-        ways.onGoals?.let { SheetAction(EXACT_GOALS, PixelIcons.calc, "Outspeed, survive or knock out the Pokémon you pick", onClick = it) },
+        ways.onGoals?.let { SheetAction(EXACT_GOALS, PixelIcons.calc, "Beat most of the top foes at once, or pick who to outspeed, survive or KO", onClick = it) },
     )
 }
 
@@ -38,7 +38,7 @@ internal fun tuneRows(ways: TuneWays): List<SheetAction> {
 @Composable
 internal fun TuneSetSheet(ways: TuneWays, onDismiss: () -> Unit) = ActionSheet(TUNE_SET, tuneRows(ways), onDismiss)
 
-/** The exact goals on a sheet of their own: [content] is the goal rows with their one Apply. */
+/** The styles and the exact goals on a sheet of their own. */
 @Composable
 internal fun GoalsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) = PixelBottomSheet(onDismiss, title = EXACT_GOALS) {
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }

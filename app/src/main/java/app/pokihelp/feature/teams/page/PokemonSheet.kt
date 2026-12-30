@@ -453,7 +453,10 @@ private fun SlotEditorContent(
         }
         if (tuning) TuneSetSheet(ways) { tuning = false }
         if (goalsOpen) GoalsSheet({ goalsOpen = false }) {
-            MakeSpreadPart(brain, data, slots, index, onApply = { sp -> goalsOpen = false; saying("Spread applied") { actions.onApplySlot(index, slot.copy(sp = sp)) } }, start = start.make)
+            MakeSpreadPart(
+                brain, data, slots, index, onApply = { sp -> goalsOpen = false; saying("Spread applied") { actions.onApplySlot(index, slot.copy(sp = sp)) } },
+                onSet = { set -> goalsOpen = false; saying("Set changed") { actions.onApplySlot(index, set) } }, start = start.make,
+            )
         }
         moving?.let { m ->
             ItemMoveDialog(

@@ -38,12 +38,26 @@ class SpreadGoalLogicTest {
         assertEquals("Rillaboom", goalRowValue(GoalRow.HIT_BACK, listOf(back), names::getValue))
     }
 
-    @Test fun aGoalOverTheLimitIsNotTaken() {
+    @Test fun goalsGoInAndOutWithoutALimit() {
         assertEquals(listOf(survive), toggleGoal(emptyList(), survive))
         assertEquals(emptyList<SpreadGoal>(), toggleGoal(listOf(survive), survive))
-        val full = listOf(survive, before, back)
-        assertEquals(full, toggleGoal(full, two))
-        assertEquals(listOf(survive, back), toggleGoal(full, before)) // one comes out even when it is full
+        val three = listOf(survive, before, back)
+        assertEquals(three + two, toggleGoal(three, two))
+        assertEquals(listOf(survive, back), toggleGoal(three, before))
+    }
+
+    @Test fun selectAllKeepsWhatWasPickedFirstAndClearsOnlyItsOwnList() {
+        assertEquals(listOf(before, survive, two), toggleAll(listOf(before, survive), listOf(survive, two)))
+        assertEquals(listOf(before), toggleAll(listOf(before, survive, two), listOf(survive, two)))
+    }
+
+    @Test fun aLongResultHasOneLinePerKind() {
+        val made = app.pokihelp.core.domain.brain.MadeSpread(app.pokihelp.core.data.Stats.ZERO, listOf(
+            app.pokihelp.core.domain.brain.GoalResult(ko, true, ""), app.pokihelp.core.domain.brain.GoalResult(SpreadGoal.Ko("garchomp", "earthquake", 1), false, ""),
+            app.pokihelp.core.domain.brain.GoalResult(survive, true, ""),
+        ), "")
+        assertEquals(listOf(GoalKindLine("Survives 1 of 1", null, true), GoalKindLine("KOs 1 of 2 (OHKO 0)", "Not Garchomp", false)), goalKindLines(made, names::getValue))
+        assertEquals("Not A, B, C, D +2", namesLine("Not", listOf("A", "B", "C", "D", "E", "F")))
     }
 
     @Test fun theResultLinesUseTheBoardsWords() {

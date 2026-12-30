@@ -6,6 +6,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.feature.calc.firstTrue
 import kotlin.math.roundToInt
 
 /** How an Outspeed goal reads Speed: plain, under the team's own Tailwind (×2), or under Trick Room (move before = be slower). */
@@ -183,9 +184,15 @@ private fun legalTotal(b: DefaultTeamBrain, sp: Stats, keep: Stat? = null): Stat
     return s
 }
 
+/** Up to this many goals every subset is tried; more go to [mostGoals]. */
+private const val FEW_GOALS = 3
+
+/** Missed goals of a long list that are asked for a near miss, the most used first. */
+private const val HINTS_MAX = 5
+
 /**
- * The cheapest legal spread for slot [i] that meets [goals] (up to 3, the first matters most), nature kept: each goal's least SP read off
- * the calc (HP traded against Def or Sp. Def for survive goals), the smallest total wins. When the goals can't all fit, the largest set
+ * The cheapest legal spread for slot [i] that meets [goals] (any number, the first matters most), nature kept: each goal's least SP read
+ * off the calc (HP traded against Def or Sp. Def for survive goals), the smallest total wins. When the goals can't all fit, the largest set
  * of them that fits is kept, earlier goals first, and the rest say why. The SP left over go to useful stats: the attacking stat its
  * moves use (attackers only), then HP, then the defences; never Speed.
  */
@@ -194,21 +201,20 @@ fun makeSpread(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, goals: List<Sp
     val me = b.member(slot) ?: return null
     val max = b.data.rules.maxSpPerStat
     val total = b.data.rules.maxSpTotal
-    val wanted = goals.take(3)
-    var best: Pair<List<SpreadGoal>, Stats>? = null
-    // Largest subsets first, earlier goals first: the first that fits is the answer.
-    val subsets = (wanted.size downTo 0).flatMap { k -> combinations(wanted.indices.toList(), k) }
-    for (sub in subsets) {
-        val sp = cheapest(b, slot, me, sub.map { wanted[it] }, max, total) ?: continue
-        best = sub.map { wanted[it] } to sp
-        break
+    val wanted = goals.distinct()
+    val many = if (wanted.size > FEW_GOALS) mostGoals(b, slot, me, wanted, max, total) else null
+    val (met, base) = if (many != null) many.met to many.sp else {
+        // Largest subsets first, earlier goals first: the first that fits is the answer.
+        (wanted.size downTo 0).asSequence().flatMap { k -> combinations(wanted.indices.toList(), k).asSequence() }
+            .firstNotNullOfOrNull { sub -> sub.map { wanted[it] }.let { g -> cheapest(b, slot, me, g, max, total)?.let { g to it } } }
+            ?: (emptyList<SpreadGoal>() to Stats.ZERO)
     }
-    val (met, base) = best ?: (emptyList<SpreadGoal>() to Stats.ZERO)
     val (sp, rest) = fillRest(b, me, base, max, total, speedMode(wanted))
     val final = withSp(b, slot, sp) ?: return null
-    val results = wanted.map { g -> result(b, final, g, g in met || cheapest(b, slot, me, listOf(g), max, total) != null, slot) }
-        .map { r -> if (r.met) r else r.copy(hint = missHint(b, team, i, team[i].copy(sp = sp), final, r.goal)) }
-    return MadeSpread(sp, results, rest, total - base.total, base)
+    val results = wanted.map { g -> result(b, final, g, g in met || (many?.alone?.get(g) ?: (cheapest(b, slot, me, listOf(g), max, total) != null)), slot) }
+    var hints = 0
+    val told = results.map { r -> if (r.met || hints++ >= HINTS_MAX) r else r.copy(hint = missHint(b, team, i, team[i].copy(sp = sp), final, r.goal)) }
+    return MadeSpread(sp, told, rest, total - base.total, base)
 }
 
 private fun speedMode(goals: List<SpreadGoal>): SpeedMode? = goals.filterIsInstance<SpreadGoal.Outspeed>().firstOrNull()?.mode
@@ -217,6 +223,96 @@ private fun speedMode(goals: List<SpreadGoal>): SpeedMode? = goals.filterIsInsta
 private fun expand(g: SpreadGoal): List<SpreadGoal> = when (g) {
     is SpreadGoal.LiveThenKo -> listOfNotNull(SpreadGoal.Survive(g.threatId, g.moveId).takeIf { g.foeFirst }, SpreadGoal.Ko(g.threatId, g.myMoveId, 1))
     else -> listOf(g)
+}
+
+/** A goal no number of points meets. */
+private const val NEVER = Int.MAX_VALUE / 4
+
+/** A goal kept counts this much; its place in the list only settles ties (earlier wins). */
+private const val GOAL_WEIGHT = 100_000
+
+/** [mostGoals]' answer: the goals [met] by [sp], and for each simple goal whether some spread meets it [alone]. */
+private class Most(val met: List<SpreadGoal>, val sp: Stats, val alone: Map<SpreadGoal, Boolean>)
+
+/** What one simple goal needs: points in one stat, or for a survive goal the points in its defence for each HP value. */
+private class Need(val goal: SpreadGoal, val stat: Stat, val weight: Int, val byHp: IntArray)
+
+/**
+ * The spread that meets the most of [goals], however many ("Select all"), then the one with the fewest points. Every goal's need is
+ * read off the calc once; then all attack, Speed and bulk splits that change something are compared, so the count is the best there is.
+ * Hit-back and two-hit goals tie several stats together: each set of them (the first [FEW_GOALS]) is tried as a floor for the rest.
+ */
+private fun mostGoals(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals: List<SpreadGoal>, max: Int, total: Int): Most {
+    val members = HashMap<Stats, Member?>()
+    fun member(sp: Stats) = members.getOrPut(sp) { withSp(b, slot, sp) }
+    val zero = Stats.ZERO
+    fun flat(v: Int?) = IntArray(max + 1) { v ?: NEVER }
+    val tied = goals.filter { it is SpreadGoal.LiveThenKo || it is SpreadGoal.TwoHits }.take(FEW_GOALS)
+    val needs = goals.mapIndexedNotNull { place, g ->
+        val th = threat(b, g.threatId) ?: return@mapIndexedNotNull null
+        val weight = GOAL_WEIGHT + goals.size - place
+        when (g) {
+            is SpreadGoal.Outspeed -> Need(g, Stat.SPE, weight, flat(when (g.mode) {
+                SpeedMode.TRICK_ROOM -> 0.takeIf { (member(zero)?.speed ?: NEVER) < th.speed }
+                SpeedMode.TAILWIND -> firstTrue(0, max) { (member(zero.copy(spe = it))?.speed ?: 0) * 2 > th.speed }
+                SpeedMode.PLAIN -> firstTrue(0, max) { (member(zero.copy(spe = it))?.speed ?: 0) > th.speed }
+            }))
+            is SpreadGoal.Ko -> b.data.movesById[g.moveId]?.let { move ->
+                val stat = if (move.category == "Physical") Stat.ATK else Stat.SPA
+                Need(g, stat, weight, flat(firstTrue(0, max) { v -> member(zero.with(stat, v))?.let { hitPercent(b, it, th, move).first * g.hits >= 100.0 } == true }))
+            }
+            is SpreadGoal.Survive -> b.data.movesById[g.moveId]?.let { move ->
+                val stat = if (move.category == "Physical") Stat.DEF else Stat.SPD
+                // More HP never needs more defence, so the need only walks down.
+                val byHp = IntArray(max + 1) { NEVER }
+                var v = max
+                for (hp in 0..max) {
+                    fun lives(d: Int) = member(zero.copy(hp = hp).with(stat, d))?.let { hitPercent(b, th, it, move).second < 100.0 } == true
+                    if (!lives(v)) continue
+                    while (v > 0 && lives(v - 1)) v--
+                    byHp[hp] = v
+                }
+                Need(g, stat, weight, byHp)
+            }
+            else -> null
+        }
+    }
+    // A Trick Room goal wants no Speed at all.
+    val slow = goals.any { it is SpreadGoal.Outspeed && it.mode == SpeedMode.TRICK_ROOM }
+    var bestScore = -1
+    var best = emptyList<SpreadGoal>() to zero
+    val floors = (tied.size downTo 0).flatMap { k -> combinations(tied.indices.toList(), k) }.map { sub -> sub.map { tied[it] } }
+    for (kept in floors) {
+        val floor = if (kept.isEmpty()) zero else cheapest(b, slot, me, kept, max, total) ?: continue
+        if (slow && floor.spe > 0) continue
+        val sure = kept.sumOf { GOAL_WEIGHT + goals.size - goals.indexOf(it) }
+        fun gained(stat: Stat, v: Int, hp: Int = 0) = needs.sumOf { if (it.stat == stat && it.byHp[hp] <= v) it.weight else 0 }
+        // The best bulk within each budget, the fewest points on a tie.
+        val budget = total
+        val bulkScore = IntArray(budget + 1) { -1 }
+        val bulk = arrayOfNulls<Stats>(budget + 1)
+        for (hp in floor.hp..max) {
+            val def = IntArray(max + 1) { gained(Stat.DEF, it, hp) }
+            val spd = IntArray(max + 1) { gained(Stat.SPD, it, hp) }
+            for (d in floor.def..max) for (p in floor.spd..max) {
+                val sum = hp + d + p
+                if (sum <= budget && def[d] + spd[p] > bulkScore[sum]) { bulkScore[sum] = def[d] + spd[p]; bulk[sum] = Stats(hp, 0, d, 0, p, 0) }
+            }
+        }
+        for (s in 1..budget) if (bulkScore[s - 1] >= bulkScore[s]) { bulkScore[s] = bulkScore[s - 1]; bulk[s] = bulk[s - 1] }
+        fun values(stat: Stat) = (listOf(floor[stat]) + needs.filter { it.stat == stat && it.byHp[0] in floor[stat]..max }.map { it.byHp[0] }).distinct().sorted().map { it to gained(stat, it) }
+        val speeds = if (slow) listOf(0 to gained(Stat.SPE, 0)) else values(Stat.SPE)
+        for ((atk, a) in values(Stat.ATK)) for ((spa, c) in values(Stat.SPA)) for ((spe, f) in speeds) {
+            val left = total - atk - spa - spe
+            if (left < 0 || bulkScore[left] < 0) continue
+            val score = sure + a + c + f + bulkScore[left]
+            val sp = bulk[left]!!.copy(atk = atk, spa = spa, spe = spe)
+            if (score < bestScore || score == bestScore && sp.total >= best.second.total) continue
+            bestScore = score
+            best = kept + needs.filter { it.byHp[sp.hp] <= sp[it.stat] }.map { it.goal } to sp
+        }
+    }
+    return Most(best.first, best.second, needs.associate { n -> n.goal to n.byHp.indices.any { it + n.byHp[it] <= total } })
 }
 
 /** The least-SP spread meeting every goal in [goals0], or null when none fits the rules. */

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.55.0
+
+### 2026-12-29
+
+### New
+
+- One tap makes a set for a style. Open "Tune this set", then "Style and goals", and choose Hyper offense, Balanced or Defensive. The app looks for the best moves, nature and Stat Points against the whole top 10 to 50. Turn on "Keep my moves" to change only the nature and Stat Points.
+- You see the new set before you use it: how many Pokémon it KOs before and after, why each move changed, what it gives up, and who it still can't KO. Locked moves and the item always stay.
+- "Select all" in the goal lists. Pick as many Pokémon as you like to survive, outspeed or KO; the app finds the spread that meets the most of them and names the ones it misses. The limit of 3 goals is gone.
+
 ## 0.54.0
 
 ### 2026-12-29

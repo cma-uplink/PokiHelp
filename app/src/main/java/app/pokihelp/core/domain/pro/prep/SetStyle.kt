@@ -1,0 +1,44 @@
+package app.pokihelp.core.domain.pro.prep
+
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.brainMetaThreats
+
+/** The styles one set can be made for with one tap. */
+val SET_STYLES = listOf(SpreadRole.OFFENSE, SpreadRole.BALANCED, SpreadRole.DEFENSIVE)
+
+/**
+ * One set made for a style against the whole Top N. [before] and [after]: the set as it was and as it is made, counted the same way.
+ * [slot]: the made set. [loses]: what it does worse than before, [missed]: the foes it still can't KO in two hits, most used first.
+ */
+data class SetStyle(val before: MetaPlan, val after: MetaPlan, val slot: TeamSlot, val changed: Boolean, val loses: String?, val missed: List<String>)
+
+/**
+ * Slot [index] of [team] made for [role] against the brain's first [top] foes: nature and Stat Points, and new moves too unless
+ * [keepMoves]. Locked moves, a locked nature and the item it holds always stay; new moves keep the set's Protect and job moves. Null for
+ * an empty slot, a set without an attack, or when there are no foes to count. CPU work: call it off the main thread.
+ */
+fun styleSet(b: DefaultTeamBrain, team: List<TeamSlot>, index: Int, role: SpreadRole, keepMoves: Boolean, top: Int, checkCancel: () -> Unit = {}): SetStyle? {
+    val slot = team.getOrNull(index)?.takeIf { it.speciesId != null } ?: return null
+    val foes = brainMetaThreats(b, top).ifEmpty { return null }
+    val keep = keptMoves(b.data, slot.moves.filterNotNull(), b.doubles) + slot.keep.mapNotNull { slot.moves.getOrNull(it) }
+    val setup = metaSetupFor(b.data, team, index, doubles = b.doubles, chooseMoves = !keepMoves, usage = b.builds.usageOf(slot), bans = b.bans)
+        ?.copy(keep = keep, keepItem = slot.item != null, keepNature = slot.locks.nature) ?: return null
+    if (keepMoves && setup.me.moveId == null) return null
+    val r = optimizeVsMeta(b.data, setup, foes, setOf(role), checkCancel) ?: return null
+    val after = r.plans[role] ?: return null
+    // A Mega's plan names its stone, which the slot already holds; a locked move keeps its own place.
+    val made = keepPlaces(slot, applyPlan(slot, after))
+    return SetStyle(
+        r.now, after, made, made != slot, listOfNotNull(losesLine(r.now, after, after.moveCost), after.moveCost).joinToString(" · ").ifEmpty { null },
+        after.rows.filter { it.myTier == 0 }.map { it.name },
+    )
+}
+
+/** [made] with every locked move of [from] back in its place. */
+private fun keepPlaces(from: TeamSlot, made: TeamSlot): TeamSlot {
+    val locked = from.keep.filter { from.moves.getOrNull(it) != null }
+    if (locked.isEmpty()) return made
+    val rest = ArrayDeque(made.moves.filter { it != null && locked.none { p -> from.moves[p] == it } })
+    return made.copy(moves = List(from.moves.size) { p -> if (p in locked) from.moves[p] else rest.removeFirstOrNull() })
+}

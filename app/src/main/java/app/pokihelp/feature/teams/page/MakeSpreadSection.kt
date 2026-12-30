@@ -82,6 +82,7 @@ import app.pokihelp.core.domain.brain.threat
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.domain.brain.tradeHit
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.pro.prep.SpreadRole
 import app.pokihelp.feature.calc.BadgeLine
 import app.pokihelp.feature.calc.SmallSwitch
 import app.pokihelp.feature.calc.tradeQuestion
@@ -96,28 +97,32 @@ import kotlinx.coroutines.withContext
 internal const val APPLY_SPREAD = "Apply spread"
 internal const val PICK_A_GOAL = "Pick a goal first"
 internal const val ADD_AS_GOAL = "Add as goal"
+internal const val SELECT_ALL = "Select all"
 internal const val SPREAD_FAILED = "No spread could be worked out for these goals. Change or remove one."
 private const val ANSWER_FAILED = "This can't be worked out right now. Try another Pokémon."
 private const val REMOVE_GOAL = "Remove goal"
-private const val MORE_GOALS = "KO goals and foes"
+private const val OR_GOALS = "Or pick exact goals"
 private const val READING_THREATS = "Reading the top foes…"
 
 /** The question that stands open under the goal rows. */
 internal enum class SpreadAsk { HIT_BACK, TWO_HITS }
 
 /** What stands open when the part is first drawn, for the boards. */
-internal data class SpreadStart(val goals: List<SpreadGoal> = emptyList(), val ask: SpreadAsk? = null, val list: GoalRow? = null, val foe: Int = 0, val second: Int = 1)
+internal data class SpreadStart(
+    val goals: List<SpreadGoal> = emptyList(), val ask: SpreadAsk? = null, val list: GoalRow? = null, val foe: Int = 0, val second: Int = 1,
+    val style: SpreadRole? = null, val keepMoves: Boolean = false,
+)
 
 /** The goals and foes of one slot, read once per team, slot and Top N. */
 internal class SpreadChoices(val options: List<GoalOption>, val foes: List<SpreadFoe>)
 
 /**
- * The exact goals (T19): the goal rows and the result counted at once. [onApply] gets the new Stat Points, one Undo step. The goals survive a
- * rotation.
+ * The styles against the whole Top N, then the exact goals (T19): the goal rows and the result counted at once. [onSet] gets the set a style
+ * made, [onApply] the goals' new Stat Points; each is one Undo step. What is picked survives a rotation.
  */
 @Composable
 internal fun MakeSpreadPart(
-    brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, index: Int, onApply: (Stats) -> Unit, start: SpreadStart = SpreadStart(),
+    brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, index: Int, onApply: (Stats) -> Unit, onSet: (TeamSlot) -> Unit = {}, start: SpreadStart = SpreadStart(),
 ) {
     val b = brain as? DefaultTeamBrain
     if (b == null) {
@@ -140,17 +145,14 @@ internal fun MakeSpreadPart(
         value = if (goals.isEmpty()) null else withContext(Dispatchers.Default) { asked to guarded { makeSpread(b, slots, index, goals) } }
     }
     val now = counted?.first == asked
-    MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, counted?.second.takeIf { goals.isNotEmpty() }, onApply, start, counting = !now, failed = now && counted?.second == null)
-    var more by rememberSaveable(index) { mutableStateOf(false) }
-    PixelDivider()
-    LeadRow(MORE_GOALS, { more = !more }, open = more)
-    if (more) {
-        GoalSelect(GoalRow.KO, b.data, choices, goals, { goals = it }, start = null)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(makeSpreadSource(b, count), Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TopCountButton(count, onCount)
-        }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(makeSpreadSource(b, count), Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TopCountButton(count, onCount)
     }
+    SetStylePart(b, slots, index, count, onSet, start)
+    PixelDivider()
+    SectionLabel(OR_GOALS, Modifier.padding(top = 8.dp, bottom = 4.dp))
+    MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, counted?.second.takeIf { goals.isNotEmpty() }, onApply, start, counting = !now, failed = now && counted?.second == null)
 }
 
 /** What a spread was counted for: an answer to anything else is an old one and can't be applied. */
@@ -175,7 +177,7 @@ private fun GoalSelect(
         SelectRow(row.label, value ?: "None", onOpen ?: { open = true }, Modifier.weight(1f), labelShown = false, empty = value == null)
     }
     if (open && onOpen == null) PickerDialog(row.label, { open = false }) {
-        GoalListBody(row, choices, goals, { onGoals(toggleGoal(goals, it)) }, onTwoHits?.let { two -> { open = false; two() } }) { open = false }
+        GoalListBody(row, choices, goals, onGoals, onTwoHits?.let { two -> { open = false; two() } }) { open = false }
     }
 }
 
@@ -192,6 +194,7 @@ internal fun MakeSpreadBody(
     GoalSelect(GoalRow.SURVIVE, b.data, choices, goals, onGoals, start.list, onTwoHits = { ask = SpreadAsk.TWO_HITS })
     GoalSelect(GoalRow.MOVE_BEFORE, b.data, choices, goals, onGoals, start.list)
     GoalSelect(GoalRow.HIT_BACK, b.data, choices, goals, onGoals, start.list) { ask = if (ask == SpreadAsk.HIT_BACK) null else SpreadAsk.HIT_BACK }
+    GoalSelect(GoalRow.KO, b.data, choices, goals, onGoals, start.list)
     ask?.let { q ->
         SpreadQuestion(q, b, slots, index, choices, goals, start) { g -> onGoals(toggleGoal(goals, g)); ask = null }
     }
@@ -212,7 +215,17 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
         // The lines are 24 high, so they are one target together, never one each.
         Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide the numbers" else "Show the numbers") { open = !open }.semantics { stateDescription = if (open) "Expanded" else "Collapsed" }) {
             Text(madeSpreadLine(made), Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = t.body, fontWeight = FontWeight.SemiBold)
-            made.results.forEach { r ->
+            val many = made.results.size > GOALS_IN_LINES
+            if (many) goalKindLines(made, name).forEach { k ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LineMark(if (k.allMet) StatusTone.GOOD else StatusTone.WARN, Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(k.text, style = t.body)
+                        k.missed?.let { Text(it, style = t.caption, color = soft) }
+                    }
+                }
+            }
+            if (!many || open) made.results.forEach { r ->
                 val line = goalLine(r.goal, name) { id -> data.movesById[id]?.name ?: id }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) { contentDescription = "$line: " + if (r.met) "met" else "not met" },
@@ -229,8 +242,8 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
         }
         nearestMiss(made)?.let { Text(it, Modifier.padding(start = 20.dp, top = 4.dp), style = t.caption, color = soft) }
         Column(Modifier.padding(vertical = 6.dp)) {
-            SpreadLine("New", made.sp, FontWeight.SemiBold)
-            SpreadLine("Now", current, FontWeight.Normal)
+            SpreadLine("New", spreadText(made.sp), FontWeight.SemiBold)
+            SpreadLine("Now", spreadText(current), FontWeight.Normal)
         }
         val same = made.sp == current
         PixelButton(
@@ -241,11 +254,11 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
 }
 
 @Composable
-private fun SpreadLine(label: String, sp: Stats, weight: FontWeight) = Row(
+internal fun SpreadLine(label: String, words: String, weight: FontWeight) = Row(
     Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(label, Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(spreadText(sp).ifEmpty { "No Stat Points" }, Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = weight)
+    Text(words, Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = weight)
 }
 
 /**
@@ -307,10 +320,9 @@ private fun SpreadQuestion(
         Text(a.line, Modifier.padding(top = 6.dp), style = t.body, color = soft)
         a.note?.let { Text(it, Modifier.padding(top = 4.dp), style = t.caption, color = soft) }
         val added = a.goal in goals
-        val full = !added && goals.size >= SPREAD_GOALS_MAX
         PixelButton(
             if (added) REMOVE_GOAL else ADD_AS_GOAL, { onAdd(a.goal) }, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), style = PixelButtonStyle.Secondary,
-            enabled = !full && now, disabledReason = "Remove a goal first: $SPREAD_GOALS_MAX at most".takeIf { full },
+            enabled = now,
         )
     }
     val close = { picking = 0 }
@@ -355,11 +367,12 @@ private fun spokenGoal(o: GoalOption): String = when (o.state) {
 }
 
 /**
- * One goal row's list (T19a): how many goals are picked over all rows, the search, then every top foe with its attack and what it does now.
- * Picked ones first, then by usage. At the limit the rest is dimmed; a goal no spread can meet can't be picked and says why.
+ * One goal row's list (T19a): how many are picked, "Select all", the search, then every top foe with its attack and what it does now.
+ * Picked ones first, then by usage. A goal no spread can meet can't be picked by hand and says why; "Select all" takes it along, so the
+ * result counts against every foe shown.
  */
 @Composable
-internal fun ColumnScope.GoalListBody(row: GoalRow, choices: SpreadChoices?, goals: List<SpreadGoal>, onToggle: (SpreadGoal) -> Unit, onTwoHits: (() -> Unit)?, onDone: () -> Unit) {
+internal fun ColumnScope.GoalListBody(row: GoalRow, choices: SpreadChoices?, goals: List<SpreadGoal>, onGoals: (List<SpreadGoal>) -> Unit, onTwoHits: (() -> Unit)?, onDone: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     var query by rememberSaveable { mutableStateOf("") }
@@ -368,21 +381,22 @@ internal fun ColumnScope.GoalListBody(row: GoalRow, choices: SpreadChoices?, goa
     val opened = remember { goals }
     val ordered = remember(choices, row) { goalList(all, choices?.foes.orEmpty().map { it.id }, opened) }
     val shown = remember(ordered, query) { ordered.filter { query.isBlank() || it.chip.contains(query.trim(), ignoreCase = true) || it.detail.contains(query.trim(), ignoreCase = true) } }
-    val full = goals.size >= SPREAD_GOALS_MAX
+    val picked = all.count { it.goal in goals }
+    val every = shown.isNotEmpty() && shown.all { it.goal in goals }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Pick up to $SPREAD_GOALS_MAX", Modifier.weight(1f), style = t.body)
-            Text("${goals.size} of $SPREAD_GOALS_MAX", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = t.body, color = soft)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("$picked of ${all.size} picked", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = t.body)
+            TextLink(if (every) "Clear all" else SELECT_ALL, { onGoals(toggleAll(goals, shown.map { it.goal })) }, enabled = shown.isNotEmpty())
         }
         PixelSearchBar(query, { query = it }, "Search ${all.size} Pokémon")
     }
     LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp)) {
         items(shown, key = { goalKey(it.goal) }) { o ->
             val on = o.goal in goals
-            val can = on || !full && o.state != GoalState.NO
+            val can = on || o.state != GoalState.NO
             Column {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (can) 1f else DIMMED).toggleable(on, enabled = can, role = Role.Checkbox) { onToggle(o.goal) }
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (can) 1f else DIMMED).toggleable(on, enabled = can, role = Role.Checkbox) { onGoals(toggleGoal(goals, o.goal)) }
                         .semantics { contentDescription = spokenGoal(o) },
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
