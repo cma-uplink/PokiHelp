@@ -70,20 +70,17 @@ fun statBarSegments(zero: Int, withSp: Int, now: Int, max: Int = 255): List<BarS
     return out
 }
 
-/** The colour of a stretch of a stat bar: the stat in value, Stat Points green, a nature's gain amber, its loss a faint red. */
+/** The colour of a stretch of a stat bar: the stat in value, Stat Points green, a nature's gain orange, its loss red. */
 @Composable
 internal fun statSegmentColor(kind: BarSegmentKind): Color {
     val p = MaterialTheme.pokiColors
     return when (kind) {
         BarSegmentKind.BASE -> p.value
-        BarSegmentKind.SP -> p.success
-        BarSegmentKind.NATURE_UP -> p.warning // the same amber as the raised number beside it
-        BarSegmentKind.NATURE_DOWN -> MaterialTheme.colorScheme.error.copy(alpha = LOSS_ALPHA)
+        BarSegmentKind.SP -> p.barGain
+        BarSegmentKind.NATURE_UP -> p.barNature
+        BarSegmentKind.NATURE_DOWN -> MaterialTheme.colorScheme.error
     }
 }
-
-/** A nature's loss is drawn faint: it is what the stat would have had, not part of it. */
-internal const val LOSS_ALPHA = 0.45f
 
 /**
  * A stat bar with its parts in flat colours ([statSegmentColor]). [baseColor], when given, paints the base part instead of value

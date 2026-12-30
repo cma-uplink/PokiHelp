@@ -8,6 +8,7 @@ import app.pokihelp.feature.pro.percentText
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.designsystem.components.BarSegment
+import app.pokihelp.core.designsystem.components.FULL_BASE_STAT
 import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Ability
@@ -482,4 +483,13 @@ fun buildDetail(
     )
 }
 
-fun StatRow.segments(max: Int = 255): List<BarSegment> = statBarSegments(zeroSp, withSp, value, max)
+/**
+ * The stat table's bar with a spread: the base stat as long as without one, then what the Stat Points and the nature add or take away.
+ * One Stat Point is one point of the level-50 value, as is one of the base stat, so all share the base stat's scale. A stat that would
+ * run past the end makes its own bar's scale longer, so what was added still shows.
+ */
+fun StatRow.segments(max: Int = FULL_BASE_STAT): List<BarSegment> {
+    val extra = zeroSp - base // what level 50 adds to every base stat
+    val now = (value - extra).coerceAtLeast(0)
+    return statBarSegments(base, withSp - extra, now, maxOf(max, withSp - extra, now))
+}

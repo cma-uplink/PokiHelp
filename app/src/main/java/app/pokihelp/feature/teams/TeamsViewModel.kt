@@ -2,7 +2,9 @@ package app.pokihelp.feature.teams
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.SavedResults
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsState
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.gradeView
 import java.time.Instant
@@ -27,6 +30,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -96,6 +100,9 @@ class TeamsViewModel(
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     /** The team brain for the format in Settings; null (tests, previews) leaves the cards without a grade. */
     brains: Flow<TeamBrain>? = null,
+    /** Each team's last score, shown until the brain has worked out the one for now; null shows none. */
+    saved: SavedResults<TeamScore>? = null,
+    format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
 ) : ViewModel() {
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -105,17 +112,24 @@ class TeamsViewModel(
 
     /**
      * Each team's grade tile and warning word, by id, worked out one team after the other off the main thread (as Home does); a team
-     * whose six didn't change keeps its grade until the brain (the format) changes. Empty teams have none.
+     * whose six didn't change keeps its grade until the brain (the format) changes. Until a team's turn comes its [saved] one shows.
+     * Empty teams have none.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val glances: StateFlow<Map<String, TeamGlance>> = (brains?.let { b ->
         var cache: Pair<TeamBrain, MutableMap<List<TeamSlot>, TeamGlance?>>? = null
-        combine(store.teams, b) { t, brain -> t.teams to brain }.transformLatest { (list, brain) ->
+        // Null until the first brain is there: the saved grades don't wait for it.
+        val brainNow = b.map<TeamBrain, TeamBrain?> { it }.onStart { emit(null) }
+        combine(store.teams, brainNow, format.catch { emit(BattleFormat.DOUBLES) }) { t, brain, f -> Triple(t.teams, brain, f == BattleFormat.DOUBLES) }.transformLatest { (list, brain, doubles) ->
+            fun glance(s: TeamScore, slots: List<TeamSlot>) = TeamGlance(gradeView(s), teamWarning(s, slots, data))
+            val before = list.filter { t -> t.slots.any { it.speciesId != null } }
+                .mapNotNull { t -> saved?.get(t.id, t.slots, doubles)?.let { t.id to glance(it, t.slots) } }.toMap()
+            if (brain == null) { emit(before); return@transformLatest }
             val known = cache?.takeIf { it.first === brain }?.second ?: HashMap<List<TeamSlot>, TeamGlance?>().also { cache = brain to it }
-            fun shown() = list.mapNotNull { t -> known[t.slots]?.let { t.id to it } }.toMap()
+            fun shown() = list.mapNotNull { t -> (if (t.slots in known) known[t.slots] else before[t.id])?.let { t.id to it } }.toMap()
             emit(shown())
             list.filter { t -> t.slots.any { it.speciesId != null } && t.slots !in known }.forEach { t ->
-                known[t.slots] = try { brain.score(t.slots).let { TeamGlance(gradeView(it), teamWarning(it, t.slots, data)) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                known[t.slots] = try { brain.score(t.slots).let { saved?.put(t.id, t.slots, brain.context.doubles, it); glance(it, t.slots) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 emit(shown())
             }
         }.flowOn(work).catch { }

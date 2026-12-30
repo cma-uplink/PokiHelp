@@ -281,4 +281,23 @@ class DetailLogicTest {
         assertEquals(122, brave.getValue(Stat.SPE).withSp)
         assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_DOWN), brave.getValue(Stat.SPE).segments().map { it.kind })
     }
+
+    // Owner 2026-12-30: the bar itself must grow with the points and turn red for a loss, not only the number.
+    @Test fun theStatBarGrowsWithPointsAndShowsTheNature() {
+        val g = sp("garchomp")
+        val rows = statRows(g, Stats(0, 0, 0, 0, 0, 20), Nature.BRAVE.plus, Nature.BRAVE.minus, 32).associateBy { it.stat }
+        fun ends(r: StatRow) = r.segments().map { Triple(it.kind, Math.round(it.from * 200), Math.round(it.to * 200)) }
+        val spd = rows.getValue(Stat.SPD)
+        assertEquals(listOf(Triple(BarSegmentKind.BASE, 0, 85)), ends(spd)) // untouched: as long as the plain base bar
+        // Speed 102 with 20 points is 142 at level 50, and 127 with the nature: 15 lost.
+        assertEquals(listOf(Triple(BarSegmentKind.BASE, 0, 102), Triple(BarSegmentKind.SP, 102, 107), Triple(BarSegmentKind.NATURE_DOWN, 107, 122)), ends(rows.getValue(Stat.SPE)))
+        assertEquals(listOf(Triple(BarSegmentKind.BASE, 0, 130), Triple(BarSegmentKind.NATURE_UP, 130, 145)), ends(rows.getValue(Stat.ATK)))
+    }
+
+    @Test fun pointsStillShowOnABarThatIsFull() {
+        val full = StatRow(Stat.HP, value = 362, zeroSp = 330, base = 255, withSp = 362).segments()
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.SP), full.map { it.kind })
+        assertEquals(255f / 287, full[0].to, 1e-4f)
+        assertEquals(1f, full[1].to, 1e-4f)
+    }
 }

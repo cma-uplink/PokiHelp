@@ -24,7 +24,7 @@ fun spHelp(maxPerStat: Int, maxTotal: Int): HelpTopic {
             "Champions' version of EVs.",
             "Each Pokémon has $maxTotal SP to spend, up to $maxPerStat in one stat.",
             "At level 50, HP = base + SP + 75, and every other stat = (base + SP + 20) × nature (+10%, neutral or −10%).",
-            "Green is the stat your nature raises, red the one it lowers.",
+            "On the bars, green is your Stat Points, orange what the nature adds and red what it takes away.",
             "This preview isn't saved.",
         ),
         "Base 100 Speed and $maxPerStat SP: 100 + $maxPerStat + 20 = $raw at level 50, or ${raw * 110 / 100} with a nature that raises Speed.",

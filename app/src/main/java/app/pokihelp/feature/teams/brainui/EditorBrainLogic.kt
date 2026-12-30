@@ -71,6 +71,7 @@ fun gainText(gain: Double): String = (if (gain < 0) "−" else "+") + pointsText
 /** The grade card's mascot. Before a grade (fewer than 6) only a weak spot counts: C has no reaction of its own. */
 fun gradeCardCue(grade: Grade?, bigWeakness: Boolean): MascotCue = gradeCue(grade ?: Grade.C, bigWeakness)
 
+@kotlinx.serialization.Serializable
 data class GradeView(val square: String, val headline: String, val spoken: String, val tone: StatusTone)
 
 /** Spec 8.1: "Grade B · 68 of 100"; fewer than 6 shows "4/6" and how many are still needed. */

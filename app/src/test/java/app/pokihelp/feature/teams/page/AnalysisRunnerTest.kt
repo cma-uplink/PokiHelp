@@ -159,4 +159,35 @@ class AnalysisRunnerTest {
         assertEquals(TeamTab.entries.size, runs)
         assertEquals(listOf("garchomp"), again!!.speed.names())
     }
+
+    private val brain = app.pokihelp.core.domain.brain.StubTeamBrain(app.pokihelp.core.domain.brain.BrainContext(RealData.data, true, emptyList(), emptyList()))
+    private fun score(total: Double) = app.pokihelp.core.domain.brain.TeamScore(total, emptyList(), null, 1)
+
+    /** Every grade the Summary showed, in order, for inputs that start as [first]; [kept] gets what was saved. */
+    private fun TestScope.grades(first: AnalysisInput, kept: MutableList<Double>, then: (MutableStateFlow<AnalysisInput>) -> Unit = {}): List<Double?> {
+        val r = AnalysisRunner(
+            StandardTestDispatcher(testScheduler), 100, savedScore = { i -> score(70.0).takeIf { i.slots.first().speciesId == "garchomp" } }, keepScore = { _, s -> kept += s.total },
+        ) { tab, i, _, _ -> if (tab == TeamTab.SUMMARY) SummaryPart(i.brain?.let { score(80.0) }, emptyList(), emptyList(), i.brainPending) else part(tab, i) }
+        val seen = mutableListOf<Double?>()
+        val inputs = MutableStateFlow(first)
+        backgroundScope.launch { r.run(inputs, MutableStateFlow(TeamTab.SUMMARY)).collect { if (it.summary != null) seen += it.summary?.score?.total } }
+        settle(); then(inputs); settle()
+        return seen.fold(emptyList()) { l, x -> if (l.isNotEmpty() && l.last() == x) l else l + x }
+    }
+
+    @Test fun theSavedGradeShowsUntilTheBrainHasTheNewOne() = runTest {
+        val kept = mutableListOf<Double>()
+        val waiting = input("garchomp").copy(brainPending = true)
+        assertEquals(listOf(70.0, 80.0), grades(waiting, kept) { it.value = waiting.copy(brain = brain, brainPending = false) })
+        assertEquals(listOf(80.0), kept) // the saved one is never saved again
+    }
+
+    @Test fun theSavedGradeComesFirstAlsoWhenTheBrainIsThereAlready() = runTest {
+        assertEquals(listOf(70.0, 80.0), grades(input("garchomp").copy(brain = brain), mutableListOf()))
+    }
+
+    @Test fun aTeamWithoutASavedGradeWaitsAndAFailedBrainShowsNone() = runTest {
+        assertEquals(listOf(null, 80.0), grades(input("weavile").copy(brainPending = true), mutableListOf()) { it.value = input("weavile").copy(brain = brain) })
+        assertEquals(listOf(70.0, null), grades(input("garchomp").copy(brainPending = true), mutableListOf()) { it.value = input("garchomp") })
+    }
 }

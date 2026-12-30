@@ -45,8 +45,6 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.TYPE_ICON_32
-import app.pokihelp.core.designsystem.components.BarSegment
-import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -56,6 +54,7 @@ import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.designsystem.components.drawnHeight
 import app.pokihelp.core.designsystem.components.sectionLineHeight
 import app.pokihelp.core.designsystem.components.tightNumberCell
@@ -166,7 +165,7 @@ private val STAT_PAIRS = listOf(Stat.HP to Stat.SPA, Stat.ATK to Stat.SPD, Stat.
 
 /**
  * The six stats in two columns, 48 each: name, base stat, the Stat Points spent, the level-50 value (green when the nature raises it, red
- * when it lowers it) and a bar of the base part and the points. A tap opens that stat's slider in place under its row.
+ * when it lowers it) and a bar of the base part, the points and what the nature adds or takes away. A tap opens that stat's slider in place under its row.
  * [canRaise] given: the slot editor's grid, 44 each, the open stat's name in ink, and − and + beside its slider (+ is dimmed when it is false).
  */
 @Composable
@@ -210,8 +209,7 @@ private fun StatPointsCell(s: Stat, base: Int, points: Int, now: Int, withSp: In
             if (points > 0) Text("+$points", style = t.caption, color = soft, maxLines = 1, softWrap = false)
             Text("$now", Modifier.widthIn(min = 28.dp), style = t.numberDense, fontWeight = FontWeight.SemiBold, color = colour, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
         }
-        fun part(v: Int) = (v.toFloat() / FULL_STAT_AT_50).coerceIn(0f, 1f)
-        StatBar(listOf(BarSegment(BarSegmentKind.BASE, 0f, part(minOf(zero, now))), BarSegment(BarSegmentKind.SP, part(minOf(zero, now)), part(maxOf(now, minOf(zero, now))))), height = 4.dp)
+        StatBar(statBarSegments(zero, withSp, now, maxOf(FULL_STAT_AT_50, withSp, now)), height = 4.dp)
     }
 }
 
@@ -222,5 +220,5 @@ private fun Modifier.reachStart(room: Dp) = layout { m, k ->
     layout(k.maxWidth, p.height) { p.placeRelative(-out, 0) }
 }
 
-/** The level-50 value that fills a bar; the few above it are full too. */
+/** The level-50 value that fills a bar; one above it has a longer scale of its own. */
 private const val FULL_STAT_AT_50 = 220

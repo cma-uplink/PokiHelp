@@ -156,7 +156,7 @@ fun TeamsScreen(
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { TeamsViewModel(data, container.teams, container.teamSaver, brains = container.brainHub.brains(data)) }
+            initializer { TeamsViewModel(data, container.teams, container.teamSaver, brains = container.brainHub.brains(data), saved = container.savedResults.scores, format = container.preferences.format) }
         },
     )
     val state by vm.teams.collectAsStateWithLifecycle()

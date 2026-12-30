@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.57.0
+
+### 2026-12-30
+
+### Better
+
+- Team grades show at once when you open the app. Your phone keeps the last grade of each team, for Home, the Teams list and the team page, and checks it again in the background. If the meta data changed, the grade updates by itself. A team you changed is still worked out fresh.
+- Credits is shorter: all software licences now stand behind one line, "Software licences".
+
+### Fixed
+
+- Stat bars grow again when you add Stat Points: green for the points, orange for what the nature adds, red for what it takes away. On the Pokémon page and in the team's set editor.
+
 ## 0.56.0
 
 ### 2026-12-29

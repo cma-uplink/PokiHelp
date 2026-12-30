@@ -32,6 +32,7 @@ import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.pokiType
 
 const val CREDITS_TITLE = "Credits"
+internal const val SOFTWARE_ROW = "Software licences"
 
 /** One row of the credits: who, what for or which licence, the words under it, and where its licence and its site are. */
 internal data class Credit(val name: String, val caption: String, val text: String, val license: String? = null, val site: String? = null)
@@ -62,27 +63,34 @@ fun CreditsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 internal fun CreditsPage(notices: List<Notice>, onBack: () -> Unit, modifier: Modifier = Modifier, startOpen: String? = null) {
     var open by rememberSaveable { mutableStateOf(startOpen) } // one at a time
+    var softwareOpen by rememberSaveable { mutableStateOf(startOpen == SOFTWARE_ROW) }
     var licence by rememberSaveable { mutableStateOf<String?>(null) }
     val uri = LocalUriHandler.current
+    val row: @Composable (Credit) -> Unit = { c ->
+        FoldLine(c.name, open == c.name, { open = c.name.takeIf { it != open } }, caption = c.caption, edge = settingsEdge()) {
+            Text(c.text, style = MaterialTheme.pokiType.caption)
+            // The whole text is in the app; terms that are not ours to copy open on their own page.
+            if (c.license != null) {
+                val terms = licenseTermsUrl(c.license)
+                TextLink("Open the licence", { if (terms == null) licence = c.license else runCatching { uri.openUri(terms) } }, atEnd = false, icon = if (terms == null) Glyphs.note else Glyphs.external)
+            }
+            if (c.site != null) TextLink("Open the site", { runCatching { uri.openUri(c.site) } }, atEnd = false, icon = Glyphs.external)
+        }
+    }
     fun LazyListScope.group(title: String, icon: IconMeaning, first: Boolean, credits: List<Credit>) {
         item(key = title) { SectionLabel(title, Modifier.padding(top = if (first) 4.dp else 16.dp), icon = icon) }
-        items(credits, key = { "$title-${it.name}" }) { c ->
-            FoldLine(c.name, open == c.name, { open = c.name.takeIf { it != open } }, caption = c.caption, edge = settingsEdge()) {
-                Text(c.text, style = MaterialTheme.pokiType.caption)
-                // The whole text is in the app; terms that are not ours to copy open on their own page.
-                if (c.license != null) {
-                    val terms = licenseTermsUrl(c.license)
-                    TextLink("Open the licence", { if (terms == null) licence = c.license else runCatching { uri.openUri(terms) } }, atEnd = false, icon = if (terms == null) Glyphs.note else Glyphs.external)
-                }
-                if (c.site != null) TextLink("Open the site", { runCatching { uri.openUri(c.site) } }, atEnd = false, icon = Glyphs.external)
-            }
-        }
+        items(credits, key = { "$title-${it.name}" }) { row(it) }
     }
     SettingsPage(CREDITS_TITLE, onBack, modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
             group("Data", IconMeaning.GameData, true, dataCredits(notices))
             group("Fonts and icons", IconMeaning.Appearance, false, artCredits)
-            group("Software", IconMeaning.App, false, softwareCredits(notices))
+            val software = softwareCredits(notices)
+            group("Software", IconMeaning.App, false, emptyList())
+            item(key = SOFTWARE_ROW) {
+                // Every library with its licence, behind one line: the licences ask for it, few people read it.
+                FoldLine(SOFTWARE_ROW, softwareOpen, { softwareOpen = !softwareOpen }, caption = "${software.size} libraries", edge = settingsEdge()) { software.forEach { row(it) } }
+            }
             item(key = "legal") {
                 Column(Modifier.padding(top = 12.dp)) {
                     Text(disclaimer(AppIdentity.APP_NAME), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)

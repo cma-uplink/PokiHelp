@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.feature.teams.Matchup
+import kotlinx.serialization.Serializable
 
 /** Champions VGC: bring 6, pick 4, lead 2 in Doubles; pick 3, lead 1 in Singles. Not in the data, so fixed here. */
 const val PICK_DOUBLES = 4
@@ -61,6 +62,7 @@ enum class Tone { GOOD, WARN, BAD, INFO }
  * One explainable line. [key] is stable for the same fact ("weak:Ground", "role:fakeout", "threat:kingambit"), so two
  * scores can be compared line by line. [points]: this line's effect on the score (0 for INFO).
  */
+@Serializable
 data class Reason(val key: String, val text: String, val points: Double = 0.0, val tone: Tone = Tone.INFO)
 
 enum class Part(val label: String) {
@@ -71,11 +73,13 @@ enum class Part(val label: String) {
     PAIR_PLAY("Pair play"),
 }
 
+@Serializable
 data class PartScore(val part: Part, val points: Double, val max: Double, val reasons: List<Reason>)
 
 enum class Grade(val label: String, val min: Double) { S("S", 85.0), A("A", 75.0), B("B", 65.0), C("C", 50.0), D("D", 0.0) }
 
 /** [grade] is null until all six slots are filled. [total] is 0..100. */
+@Serializable
 data class TeamScore(val total: Double, val parts: List<PartScore>, val grade: Grade?, val filled: Int)
 
 enum class Role(val label: String) {

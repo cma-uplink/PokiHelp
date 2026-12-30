@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.SavedResults
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
@@ -75,7 +76,7 @@ sealed interface HomeTeams {
 
 /**
  * Everything under the update card. [glances] fill in per team as they are worked out; an edited team has none until its new one is
- * ready. [battle] and [pickUp]: the battle to go on with over the team card, the last calc (or Pokémon) under it. [metaLoading]: the
+ * ready, any other shows its last one until then. [battle] and [pickUp]: the battle to go on with over the team card, the last calc (or Pokémon) under it. [metaLoading]: the
  * usage and tournament data have not been read yet, so [meta] null does not mean there is none.
  */
 data class HomePage(
@@ -108,6 +109,8 @@ class HomeSources(
     val liveThreats: suspend (doubles: Boolean) -> TopThreats? = { null },
     /** MetaRepository.liveMovers: rank changes from the phone's own snapshots (local files only, never a request). */
     val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
+    /** Each team's last glance, shown until the one for now is worked out; null shows none. */
+    val saved: SavedResults<TeamGlance>? = null,
 )
 
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
@@ -181,9 +184,16 @@ class HomeViewModel(
         val context = currentCoroutineContext()
         i.teams.filterNot(cache.done::containsKey).forEach { t ->
             cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage, i.label, i.updated)
+                .also { if (it.grade != null) from.saved?.put(t.id, t.slots, i.doubles, it) }
             emit(cache.done.toMap())
         }
     }.catch { }
+
+    /** [glances], with each team's saved one in the place of one still being worked out. Never waits for the brain or the usage data. */
+    private val shownGlances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, glances.onStart { emit(glanceCache.done.toMap()) }, doubles) { t, now, d ->
+        val saved = from.saved ?: return@combine now
+        now + (t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS).filterNot(now::containsKey).mapNotNull { x -> saved.get(x.id, x.slots, d)?.let { x to it } }
+    }.distinctUntilChanged()
 
     /** The last live movers read, by format and live day: [shown] emits on every set merge, and the snapshot file only changes with the day. */
     @Volatile private var moversRead: Pair<Pair<Boolean, String?>, LiveMovers?>? = null
@@ -212,7 +222,7 @@ class HomeViewModel(
 
     /** Null until the teams and the pick-up row are known; coming back to Home starts from what it showed last, so nothing jumps. */
     val page: StateFlow<HomePage?> = combine(
-        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) },
+        teams, pickUps, shownGlances,
         belowTheFold(meta.map { it to false }) { page.value?.meta.let { it to (it == null && page.value?.metaLoading != false) } }, belowTheFold(season) { page.value?.season },
     ) { t, (battle, last), g, (m, loading), s -> HomePage(t, last, g, m, s, battle, loading) }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

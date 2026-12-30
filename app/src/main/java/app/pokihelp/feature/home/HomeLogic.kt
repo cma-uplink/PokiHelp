@@ -81,12 +81,14 @@ fun homeGreetedBy(cue: MascotCue, spotShown: Boolean): Boolean = spotShown && cu
 fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
 
 /** Something on a team to look at, and the [route] of the screen that fixes it. */
+@kotlinx.serialization.Serializable
 data class Attention(val text: String, val route: String)
 
 /** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
 /** [source]: where the threats it checked come from ("Top 6 · Smogon, Nov 2026"); null when there were none to check. */
 /** [sourceUrl]: set when the threats are live ladder data, so [source] carries their credit and links to their site. */
 /** [top]: how many threats were checked; [liveDate]: "22 Dec 2026" when they are live ladder data; [usageLabel]: the usage source's name (null: the sample order). */
+@kotlinx.serialization.Serializable
 data class TeamGlance(
     val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null,
     val top: Int = 0, val liveDate: String? = null, val usageLabel: String? = null,
