@@ -90,11 +90,11 @@ class ArtPreviewTest {
     }
 
     /**
-     * Every pose and loop frame of Jushi at 6x (the big slot on the check phone): one pose per row, the light page on the left and
-     * the dark page (charcoal outline) on the right. Written to build/art-preview/jushi-poses.png.
+     * Every pose and loop frame of the mascot at 2x (the big slot on the check phone): one pose per row, the light page on the left and
+     * the dark page (charcoal outline) on the right. Written to build/art-preview/mascot-poses.png.
      */
     @Test fun bittoSheets() {
-        val k = 6; val cell = Bitto.GRID * k; val pad = 12; val label = 110; val cols = BittoPose.entries.maxOf { it.frames }
+        val k = 2; val cell = Bitto.GRID * k; val pad = 12; val label = 110; val cols = BittoPose.entries.maxOf { it.frames }
         val half = label + cols * (cell + pad) + pad
         val img = BufferedImage(half * 2, BittoPose.entries.size * (cell + pad) + pad, BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics()
@@ -108,7 +108,7 @@ class ArtPreviewTest {
                 val top = pad + row * (cell + pad)
                 g.color = Color(ink, true); g.drawString(pose.name, left + pad, top + cell / 2)
                 for (f in 0 until pose.frames) {
-                    val px = Bitto.pixels(pose, f, dark = name == "dark")
+                    val px = BittoStrips.pixels(pose, f, dark = name == "dark")
                     val x0 = left + label + f * (cell + pad)
                     for (i in px.indices) if (px[i] != 0) { g.color = Color(px[i], true); g.fillRect(x0 + i % Bitto.GRID * k, top + i / Bitto.GRID * k, k, k) }
                 }
@@ -116,16 +116,16 @@ class ArtPreviewTest {
         }
         g.dispose()
         ArtPreview.dir.mkdirs()
-        assertTrue(ImageIO.write(img, "png", File(ArtPreview.dir, "jushi-poses.png")))
+        assertTrue(ImageIO.write(img, "png", File(ArtPreview.dir, "mascot-poses.png")))
     }
 
-    /** The update dialog's walk: the four Walking frames and the pose it ends on, at 3x (the small slot), light page then dark. */
+    /** The update dialog's walk: the four Walking frames and the pose it ends on, at 2x (the small slot), light page then dark. */
     @Test fun walkSheet() {
         val shown = (0 until BittoPose.Walking.frames).map { BittoPose.Walking to it } + (BittoPose.Celebrating to 0)
         val cells = themes.flatMap { (name, bg, _) ->
             shown.map { (p, f) ->
-                val flat = Bitto.pixels(p, f, dark = name == "dark")
-                val px: Pixels = Array(Bitto.GRID) { y -> IntArray(Bitto.GRID) { x -> flat[y * Bitto.GRID + x] } }.scaled(3)
+                val flat = BittoStrips.pixels(p, f, Bitto.GRID_SMALL, dark = name == "dark")
+                val px: Pixels = Array(Bitto.GRID_SMALL) { y -> IntArray(Bitto.GRID_SMALL) { x -> flat[y * Bitto.GRID_SMALL + x] } }.scaled(2)
                 "$name ${p.name} f$f" to Array(px.size + 16) { y -> IntArray(px[0].size + 16) { x -> px.getOrNull(y - 8)?.getOrNull(x - 8)?.takeIf { it != 0 } ?: bg } }
             }
         }

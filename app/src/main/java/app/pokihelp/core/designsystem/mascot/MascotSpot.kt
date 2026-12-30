@@ -212,7 +212,7 @@ private fun MascotArt(state: MascotState, mood: BittoPose, size: Dp, setting: Ma
 
 private const val MASCOT_HOP_DP = 4
 
-/** Three 3-pixel stars circling over the hood; [step] moves each one a place round the ring. */
+/** Three 3-pixel stars circling over the helm; [step] moves each one a place round the ring. */
 private fun DrawScope.drawStars(step: Int, color: Color) {
     val px = (size.minDimension / 32f).roundToInt().coerceAtLeast(1).toFloat()
     val ring = listOf(Offset(10f, 3f), Offset(16f, 1f), Offset(22f, 3f), Offset(16f, 6f))

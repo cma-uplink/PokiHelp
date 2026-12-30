@@ -82,7 +82,7 @@ class MascotRulesTest {
 
     @Test fun requiredLinesArePresent() {
         assertTrue("Coin flip. Brace for it." in MascotLines.all.getValue(MascotMoment.CALC_COIN_FLIP))
-        // Jushi is a shield guardian: no line still talks about the old lantern.
+        // Fourteen is a knight: no line still talks about the old lantern.
         assertTrue(MascotLines.all.values.flatten().none { "lantern" in it.lowercase() || "light up" in it.lowercase() })
         assertTrue("Your team's sturdy. Nice." in MascotLines.all.getValue(MascotMoment.GRADE_PROUD))
         assertTrue("That one stings. Next one." in MascotLines.all.getValue(MascotMoment.LOSS))

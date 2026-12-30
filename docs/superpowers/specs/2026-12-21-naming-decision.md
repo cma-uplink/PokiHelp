@@ -5,7 +5,7 @@
 
 ```
 APP_NAME=Wardeko
-MASCOT_NAME=Jushi
+MASCOT_NAME=Fourteen
 MASCOT_CONCEPT=jushi
 ICON_CONCEPT=lantern-glow
 ```
