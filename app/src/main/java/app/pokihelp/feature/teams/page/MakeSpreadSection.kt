@@ -248,7 +248,7 @@ internal fun MadeSpreadResult(data: GameData, made: MadeSpread, name: (String) -
         val same = made.sp == current
         PixelButton(
             APPLY_SPREAD, { onApply(made.sp) }, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), style = PixelButtonStyle.Secondary,
-            enabled = !same && !counting, disabledReason = "The spread already meets these goals".takeIf { same && !counting },
+            enabled = !same && !counting, disabledReason = (if (made.results.all { it.met }) "The spread already meets these goals" else "This spread already meets the most of them").takeIf { same && !counting },
         )
     }
 }

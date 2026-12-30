@@ -133,7 +133,7 @@ class AnchorBestSixTest {
     @Test fun fewOwnedAllMakeTheTeamAndTheSearchFillsTheRest() {
         val owned = listOf("incineroar", "pelipper").map { OwnedEntry(it) }
         val fresh = BrainFixtures.fresh(owned = owned)
-        val best = fresh.bestSix(BestSixOptions(ownedOnly = true, anchor = "regigigas"))
+        val best = fresh.bestSix(BestSixOptions(ownedOnly = true, anchor = "regigigas", budgetMs = 60_000)) // counted, so not on the clock
         val ids = best.slots.map { it.speciesId }
         assertEquals(6, ids.filterNotNull().distinct().size)
         assertTrue(ids.toString(), "incineroar" in ids && "pelipper" in ids && ids[0] == "regigigas")
