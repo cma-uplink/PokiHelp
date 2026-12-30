@@ -224,7 +224,7 @@ internal fun chooseMetaMoves(
             val two = foes.indices.filter { tiersOf(m)[it] == 2 && better(2, bestTier(without, it)) && better(2, bestTier(oldSet, it)) }.map { foes[it].name }
             listOfNotNull(
                 oh.takeIf { it.isNotEmpty() }?.let { "adds an OHKO on ${names(it)}" },
-                two.takeIf { it.isNotEmpty() }?.let { "a 2HKO on ${names(it)}" },
+                two.takeIf { it.isNotEmpty() }?.let { (if (oh.isEmpty()) "adds " else "") + "a 2HKO on ${names(it)}" },
             ).joinToString("; ").ifEmpty { if (spreadBonus(m) > 1.0) "hits both foes" else "same-type damage on the top foes" }
         } else jobWord(m)
         val used = share[m.id]?.takeIf { it >= 0.05 }?.let { " (on ${Math.round(it * 100)}% of sets)" }.orEmpty()
