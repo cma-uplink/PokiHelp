@@ -7,6 +7,7 @@ import app.pokihelp.feature.dex.DetailContent
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DexContent
 import app.pokihelp.feature.dex.DexFilters
+import app.pokihelp.feature.dex.SpreadGoals
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.previewDetailState
 import org.junit.Test
@@ -18,7 +19,7 @@ class DexScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun pokemonStats() = detail(DetailTab.STATS)
     /** The bars with points and a nature: green, orange and red parts. */
     @Test fun pokemonStatsSpread() = snap("pokemon_stats_spread") {
-        DetailContent(previewDetailState(sp = Stats(14, 32, 0, 0, 0, 20), plus = Stat.ATK, minus = Stat.SPA), previewDetailData, object : DetailActions {}, {}, {}, {}, startSpread = true)
+        DetailContent(previewDetailState(sp = Stats(14, 32, 0, 0, 0, 20), plus = Stat.ATK, minus = Stat.SPA), previewDetailData, object : DetailActions {}, {}, {}, {}, startSpread = true, goals = SpreadGoals({}, "Earthquake, Dragon Claw, Rock Slide, Protect · Life Orb"))
     }
     @Test fun pokemonUsage() = detail(DetailTab.USAGE)
     @Test fun pokemonMatchups() = detail(DetailTab.MATCHUPS)

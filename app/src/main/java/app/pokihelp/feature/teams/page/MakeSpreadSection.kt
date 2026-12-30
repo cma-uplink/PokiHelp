@@ -126,6 +126,7 @@ internal class SpreadChoices(val options: List<GoalOption>, val foes: List<Sprea
 @Composable
 internal fun MakeSpreadPart(
     brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, index: Int, onApply: (Stats) -> Unit, onSet: (TeamSlot) -> Unit = {}, start: SpreadStart = SpreadStart(),
+    judgeTeam: Boolean = true,
 ) {
     val b = brain as? DefaultTeamBrain
     if (b == null) {
@@ -162,7 +163,7 @@ internal fun MakeSpreadPart(
         Text(makeSpreadSource(b, count), Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TopCountButton(count, onCount)
     }
-    SetStylePart(b, slots, index, count, onSet, start)
+    SetStylePart(b, slots, index, count, onSet, start, judgeTeam)
     PixelDivider()
     SectionLabel(OR_GOALS, Modifier.padding(top = 8.dp, bottom = 4.dp))
     MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, counted?.second.takeIf { goals.isNotEmpty() }, onApply, start, counting = !now, failed = now && counted?.second == null)

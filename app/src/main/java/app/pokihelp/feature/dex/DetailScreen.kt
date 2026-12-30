@@ -69,6 +69,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.platform.LocalDensity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.components.SavedDataLine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -136,6 +138,13 @@ fun DetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.messages.collect { onMessage(it) } }
     var comparePicker by rememberSaveable { mutableStateOf(false) }
+    val shownId = state.species.id
+    var goalsOpen by rememberSaveable(shownId) { mutableStateOf(false) }
+    var addingSet by rememberSaveable(shownId) { mutableStateOf(false) }
+    var made by rememberSaveable(shownId, stateSaver = madeSetSaver) { mutableStateOf<TeamSlot?>(null) } // the set "Style and goals" made for this form
+    // The page's points and nature are the set's, also when they were changed by hand since.
+    val madeNow = made?.copy(sp = state.inputs.sp, nature = state.inputs.picked ?: state.nature ?: Nature.SERIOUS)
+    val canHold = remember(data, shownId) { newMemberSlot(data, shownId) != null }
     DetailContent(
         state, data, vm, onBack,
         onOpenInCalc = {
@@ -150,7 +159,14 @@ fun DetailScreen(
         // Only a Pokémon a team can hold (legal, not a battle-only forme); a Mega passes its own id and the brain maps it.
         onBuildAround = onBuildAround?.takeIf { canBuildAround(state.species) }?.let { open -> { open(state.species.id) } },
         onOpenMatchup = onOpenMatchup, onAdded = onAdded,
+        goals = if (canHold) SpreadGoals({ goalsOpen = true }, madeNow?.let { setWords(data, it) }) { addingSet = true } else null,
     )
+    if (goalsOpen) DexGoalsSheet(data, shownId, madeNow, state.inputs.sp, state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { set ->
+        goalsOpen = false
+        made = set
+        vm.onSpread(set.sp, set.nature)
+    }) { goalsOpen = false }
+    if (addingSet && madeNow != null) AddToTeamSheet(data, shownId, onMessage, onAdded, set = madeNow) { addingSet = false }
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
         SpeciesPickerSheet(roster, { comparePicker = false; onCompare(state.species.id, it) }, { comparePicker = false })
@@ -181,6 +197,7 @@ fun DetailContent(
     onOpenMatchup: ((CalcInputs) -> Unit)? = null,
     onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) },
     startSpread: Boolean = false, // "Try a spread" stands open (the guide)
+    goals: SpreadGoals? = null, // "Style and goals" under "Try a spread"; null hides it
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -245,7 +262,7 @@ fun DetailContent(
         // The two tabs that read the live list say how old it is while there is no network.
         if (state.inputs.tab == DetailTab.USAGE || state.inputs.tab == DetailTab.MATCHUPS) item(contentType = "offline") { SideInsets(tabItem) { SavedDataLine(Modifier.padding(horizontal = detailPad())) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround, startSpread) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround, startSpread, goals) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem.tourSpot(TourSpot.PokemonUsage)) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
             DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem.tourSpot(TourSpot.PokemonMatchups)) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets, matchupHost) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
