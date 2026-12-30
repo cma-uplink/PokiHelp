@@ -53,7 +53,7 @@ fun GuideAskBody(where: Boolean, onStart: () -> Unit, onNo: () -> Unit, onLater:
         Text(if (where) WHERE_TITLE else ASK_TITLE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     }
     Text(
-        if (where) "Tap the gear at the top of Home to open Settings, then tap $GUIDE_TITLE. It is under All tools too."
+        if (where) "Tap the gear at the top of Home to open Settings. $GUIDE_TITLE is near the bottom, under About. All tools has it too."
         else "The guide shows you the real pages, one part at a time. You can stop whenever you like.",
         Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
