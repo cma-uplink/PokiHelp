@@ -46,6 +46,9 @@ import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 
+/** Gates the prep tools (Vs the meta and KO odds). */
+const val PREP_READY = true
+
 /** Where a prep screen starts: the set (team slot, else the calc's attacker) and the last calc for its defender and field. */
 data class PrepStart(val set: PrepSet, val calc: CalcInputs)
 

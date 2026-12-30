@@ -92,6 +92,8 @@ interface CalcActions {
     fun onPasteSet(side: CalcSide, text: String) {}
     /** A saved team member picked under "From your teams" (item 30): [set] as built by calcTeamPicks. */
     fun onTeamSet(side: CalcSide, set: Side) {}
+    /** A set "Style and goals" made for [side]. */
+    fun onGoalsSet(side: CalcSide, set: Side) {}
     fun onPartner(role: Partner, id: String?) {}
     fun onMessage(text: String) {}
     /** The calc as one shareable line; null in previews. */

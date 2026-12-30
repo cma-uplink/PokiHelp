@@ -18,7 +18,6 @@ class RoutesTest {
         assertEquals("matchfinder", Routes.matchFinder(emptyList()))
         assertEquals("matchfinder?types=Ground,Ice&mode=resist&team=t1", Routes.matchFinder(listOf("Ground", "Ice"), "resist", "t1"))
         assertEquals("matchfinder?types=Fire", Routes.matchFinder(listOf("Fire")))
-        assertEquals("matchfinder?advanced=1", Routes.matchFinder(emptyList(), advanced = true)) // the Dex "By matchup" entry
         assertEquals("planner", Routes.planner())
         assertEquals("planner?team=t1&meta=2", Routes.planner("t1", 2))
         assertEquals("planner?meta=0", Routes.planner(meta = 0))
@@ -31,8 +30,6 @@ class RoutesTest {
         assertEquals("pro", Routes.PRO)
         assertEquals("tournament/sample-cup", Routes.tournament("sample-cup"))
         assertEquals("tournament/sample-cup?team=2", Routes.tournament("sample-cup", 2)) // opens on the third team
-        assertEquals("optimizer", Routes.optimizer())
-        assertEquals("optimizer?team=t1&slot=2", Routes.optimizer("t1", 2))
         assertEquals("masscalc?slot=0", Routes.massCalc(slot = 0))
         assertEquals("tracker", Routes.tracker())
         assertEquals("tracker?team=t1", Routes.tracker("t1"))
@@ -42,7 +39,7 @@ class RoutesTest {
         assertEquals("drills?mode=SPEED", Routes.drills("SPEED"))
         assertEquals("teamsheet/t1", Routes.teamSheet("t1"))
         // Every pattern's path matches its builder's.
-        listOf(Routes.OPTIMIZER to Routes.optimizer(), Routes.MASS_CALC to Routes.massCalc(), Routes.TRACKER to Routes.tracker(), 
+        listOf(Routes.MASS_CALC to Routes.massCalc(), Routes.TRACKER to Routes.tracker(),
             Routes.MATCHES to Routes.matches(), Routes.MATCH_STATS to Routes.matchStats(), Routes.DRILLS to Routes.drills(), Routes.KO_ODDS to Routes.KO_ODDS,
             Routes.SEASONS to Routes.SEASONS).forEach { (pattern, built) -> assertEquals(pattern.substringBefore('?'), built) }
     }

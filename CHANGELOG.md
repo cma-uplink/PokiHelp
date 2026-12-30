@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.60.0
+
+### 2026-12-30
+
+### Better
+
+- All tools has 12 tools instead of 18. The Spread optimizer is gone: "Style and goals" does its job, now also in Calc for your attacker or defender. Vs the meta and KO odds open from Calc, and season goals from the match log. Search still finds them all.
+- Counters and Find by matchup are one page. Choose "One Pokémon" for who beats it, or "By type" for who resists, is immune to or hits the types you pick.
+
 ## 0.59.0
 
 ### 2026-12-30

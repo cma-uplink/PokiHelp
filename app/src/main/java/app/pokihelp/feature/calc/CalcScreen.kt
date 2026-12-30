@@ -73,6 +73,9 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.SlotUsageLookup
 import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.dex.LoneGoalsSheet
+import app.pokihelp.feature.dex.calcGoalsStart
+import app.pokihelp.feature.dex.calcSideWithGoals
 import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.promode.PRO_MODE_READY
@@ -168,6 +171,7 @@ fun CalcScreen(
             override fun onApplyBuild(side: CalcSide, plan: SpPlan) = once("Spread applied") { vm.onApplyBuild(side, plan) }
             override fun onApplyWay(ways: OtherWays, way: OtherWay) = once("${way.change.label} applied") { vm.onApplyWay(ways, way) }
             override fun onApplyDamageBuild(build: DamageBuild) = once("Spread applied") { vm.onApplyDamageBuild(build) }
+            override fun onGoalsSet(side: CalcSide, set: Side) = once("Set changed") { vm.onTeamSet(side, set) }
             override fun onClearHistory() = vm.clearHistory { cleared ->
                 appScope.launch {
                     val r = snackbar.showSnackbar("Recent calcs cleared", actionLabel = "Undo", duration = SnackbarDuration.Long)
@@ -187,6 +191,14 @@ fun CalcScreen(
         val lookup = SlotUsageLookup(usageNow, doubles, data);
         { s: Species -> lookup(calcBaseForm(data, s).id) ?: lookup(s.id) }
     }
+    var goalsFor by rememberSaveable { mutableStateOf<CalcSide?>(null) }
+    goalsFor?.let { side ->
+        val now = state?.inputs?.let { if (side == CalcSide.ATTACKER) it.attacker else it.defender }
+        if (now != null) LoneGoalsSheet(data, "Starts from the set in the calc", "Now", { b -> calcGoalsStart(b, now) }, { set ->
+            goalsFor = null
+            calcSideWithGoals(data, set, now)?.let { undoable.onGoalsSet(side, it) }
+        }, { goalsFor = null }, now)
+    }
     Column(modifier.fillMaxSize()) {
       if (PRO_MODE_READY) ProSwitchBar(Routes.CALC, onProGo) // P11
       state?.let {
@@ -194,7 +206,7 @@ fun CalcScreen(
             // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
             it, undoable, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             onOpenTool = onOpenTool, prepReady = PREP_READY,
-            onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
+            onGoals = { goalsFor = it },
             teamPicks = teamPicks, scrollToTop = scrollToTop,
             slotUsage = slotUsage, foeCount = foeCount, onFoeCount = { n -> appScope.launch { container.preferences.setTeamFoeCount(n) } },
             onRenameSaved = { row, name -> vm.renameSaved(row.id, name) },
@@ -239,8 +251,8 @@ fun CalcContent(
     initialTool: CalcTool = CalcTool.DAMAGE,
     initialSide: CalcSide? = null,               // whose set stands open; none at first
     onOpenTool: (String) -> Unit = {},           // a pro tool's route
-    prepReady: Boolean = PREP_READY,             // the prep tools (Optimize SP, Vs the meta, KO odds) show in the Pro tools sheet
-    onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
+    prepReady: Boolean = PREP_READY,             // the prep tools (Style and goals, Vs the meta, KO odds) show in the Pro tools sheet
+    onGoals: ((CalcSide) -> Unit)? = null,       // "Style and goals" for one side's Pokémon; null hides it
     teamPicks: Map<CalcSide, List<Pair<TeamPick, Side>>> = emptyMap(), // the Pokémon pickers' "From your teams" (item 30)
     scrollToTop: Flow<Unit> = emptyFlow(),       // item 24: the Calc tab tapped again
     foeCount: Int = TEAM_FOE_COUNT_DEFAULT,       // Optimize vs meta's Top N (the team page's saved choice)
@@ -299,7 +311,7 @@ fun CalcContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (tool) {
-                    CalcTool.REVERSE -> ReverseTab(state, actions, openSet, entry, card, startHits, onOpenOptimizer, slotUsage, openAtStart)
+                    CalcTool.REVERSE -> ReverseTab(state, actions, openSet, entry, card, startHits, onGoals, slotUsage, openAtStart)
                     CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card, onRenameSaved, { open(CalcTool.DAMAGE) })
                     CalcTool.DAMAGE -> {
                         // What the calc doesn't count sits behind the top bar's "?", after the tool's and Compare's topics.
@@ -349,7 +361,7 @@ fun CalcContent(
             }
         }
     } }
-    if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
+    if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) { onGoals?.invoke(CalcSide.ATTACKER) } }) { proOpen = false }
     when (picker) {
         Picker.ATTACKER, Picker.DEFENDER -> {
             val side = if (picker == Picker.ATTACKER) CalcSide.ATTACKER else CalcSide.DEFENDER

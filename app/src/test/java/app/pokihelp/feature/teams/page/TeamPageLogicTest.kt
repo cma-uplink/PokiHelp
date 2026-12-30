@@ -103,7 +103,7 @@ class TeamPageLogicTest {
         tools.forEach { it.onClick() }
         assertEquals(6, routes.distinct().size)
         assertTrue("compare opens with this team", "teamcompare?a=t1" in routes)
-        assertEquals(listOf("Optimize SP", "Vs the meta", "Remove"), slotMenu("t1", 2, {}, {}).map { it.label })
+        assertEquals(listOf("Vs the meta", "Remove"), slotMenu("t1", 2, {}, {}).map { it.label })
     }
 
     /** The other half of section 7: each piece the old editor held is still placed by the page, not only defined somewhere. */

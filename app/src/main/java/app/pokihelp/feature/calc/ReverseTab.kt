@@ -46,6 +46,7 @@ import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.teams.page.EXACT_GOALS
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.teams.page.NatureChange
 
@@ -65,7 +66,7 @@ fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String
 @Composable
 internal fun ReverseTab(
     state: CalcUiState, actions: CalcActions, openSet: CalcSide?, entry: EntryActions, modifier: Modifier = Modifier, startHits: Int = 1,
-    onOpenOptimizer: (() -> Unit)? = null, slotUsage: (Species) -> SlotUsage? = { null }, openAtStart: Set<CalcPart> = emptySet(),
+    onGoals: ((CalcSide) -> Unit)? = null, slotUsage: (Species) -> SlotUsage? = { null }, openAtStart: Set<CalcPart> = emptySet(),
 ) {
     var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
     var hits by rememberSaveable { mutableIntStateOf(startHits) }
@@ -100,7 +101,7 @@ internal fun ReverseTab(
                 More("Can it survive two attackers?", CalcPart.BothHits in openAtStart) { BothHitsPart(state, actions, myTailwind) { myTailwind = it } }
             }
         }
-        onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Optimizer), spokenText = "Open Spread optimizer") }
+        onGoals?.let { open -> PixelButton(EXACT_GOALS, { open(if (goal == ReverseGoal.SURVIVE) CalcSide.DEFENDER else CalcSide.ATTACKER) }, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Optimizer)) }
     }
 }
 

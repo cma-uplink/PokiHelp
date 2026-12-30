@@ -47,14 +47,14 @@ internal fun proToolRows(prepReady: Boolean): List<ProToolRow> = buildList {
     add(ProToolRow("Stat tiers", "Compare Speed and other stats", IconMeaning.StatTiers, ProToolTarget.STAT_TIERS))
     add(ProToolRow("Counters", "Who beats this set", IconMeaning.Counters, ProToolTarget.COUNTERS))
     if (prepReady) {
-        add(ProToolRow("Optimize SP", "Find a spread for goals", IconMeaning.Optimizer, ProToolTarget.OPTIMIZER))
+        add(ProToolRow("Style and goals", "A set for your attacker", IconMeaning.Optimizer, ProToolTarget.OPTIMIZER))
         add(ProToolRow("Vs the meta", "Test against the top 20", IconMeaning.VsMeta, ProToolTarget.VS_META))
         add(ProToolRow("KO odds", "Add hits over two turns", IconMeaning.KoOdds, ProToolTarget.KO_ODDS))
     }
 }
 
 private fun proToolsSpoken(prepReady: Boolean) =
-    if (prepReady) "Pro tools: stat tiers, counters, optimize, vs the meta, KO odds" else "Pro tools: stat tiers, counters"
+    if (prepReady) "Pro tools: stat tiers, counters, style and goals, vs the meta, KO odds" else "Pro tools: stat tiers, counters"
 
 /** The three tabs and Pro tools (C1), 48dp high; with large text Pro tools is its picture alone. */
 @Composable
@@ -93,11 +93,11 @@ internal fun ProToolsSheet(prepReady: Boolean, onPick: (ProToolTarget) -> Unit, 
 
 /** Routing keeps today's paths (Q26 a). */
 internal fun routeProTool(
-    target: ProToolTarget, onSpeedTiers: () -> Unit, onCounters: () -> Unit, onOpenTool: (String) -> Unit,
+    target: ProToolTarget, onSpeedTiers: () -> Unit, onCounters: () -> Unit, onOpenTool: (String) -> Unit, onGoals: () -> Unit,
 ) = when (target) {
     ProToolTarget.STAT_TIERS -> onSpeedTiers()
     ProToolTarget.COUNTERS -> onCounters()
-    ProToolTarget.OPTIMIZER -> onOpenTool(Routes.optimizer())
+    ProToolTarget.OPTIMIZER -> onGoals()
     ProToolTarget.VS_META -> onOpenTool(Routes.massCalc())
     ProToolTarget.KO_ODDS -> onOpenTool(Routes.KO_ODDS)
 }

@@ -71,9 +71,9 @@ class BestEnabledMoveTest {
         assertTrue(set.fromUsage)
     }
 
-    // Final review M5: the Optimizer starts from the same prepSetFromCalc (rememberPrepStart, no usage format), so its slot now
+    // Final review M5: Vs the meta starts from prepSetFromCalc (rememberPrepStart, no usage format), so its slot now
     // carries the calc attacker's own set moves, the calc's move first, where it used to hold only that one move.
-    @Test fun theOptimizerStartCarriesTheCalcAttackersOwnSet() {
+    @Test fun theStartCarriesTheCalcAttackersOwnSet() {
         val slot = TeamSlot("garchomp", "roughskin", "lifeorb", app.pokihelp.core.domain.Nature.JOLLY, app.pokihelp.core.data.Stats(0, 32, 0, 0, 2, 32), listOf("dragonclaw", "earthquake", "stoneedge", "protect"))
         val side = app.pokihelp.feature.calc.calcAttackerFromSlot(data, slot)!!.copy(moveId = "earthquake")
         val set = prepSetFromCalc(data, defaultInputs(data).copy(attacker = side))

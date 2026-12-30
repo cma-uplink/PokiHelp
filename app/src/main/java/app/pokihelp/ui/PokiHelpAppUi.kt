@@ -244,7 +244,6 @@ import app.pokihelp.feature.meta.TournamentScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.prep.KoOddsScreen
 import app.pokihelp.feature.prep.MassCalcScreen
-import app.pokihelp.feature.prep.OptimizerScreen
 import app.pokihelp.feature.pro.ProHubScreen
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.ranked.MatchEditScreen
@@ -267,6 +266,7 @@ import app.pokihelp.feature.settings.SettingsViewModel
 import app.pokihelp.feature.settings.rememberIssueOpener
 import app.pokihelp.feature.speed.SpeedScreen
 import app.pokihelp.feature.teams.CounterScreen
+import app.pokihelp.feature.teams.CountersPage
 import app.pokihelp.feature.teams.IncomingTeamHost
 import app.pokihelp.feature.teams.RemovedTeam
 import app.pokihelp.feature.teams.TeamEditorScreen
@@ -388,9 +388,9 @@ object Routes {
     val BUILD_PAGES = setOf(BUILD, BEST_SIX, GUIDED)
     const val WEAKNESS = "team/{id}/weakness/{type}"
     fun weakness(id: String, type: String) = "team/$id/weakness/$type"
-    const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}&advanced={advanced}"
-    fun matchFinder(types: List<String>, mode: String? = null, team: String? = null, advanced: Boolean = false): String = query(
-        "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team, "advanced" to if (advanced) "1" else null,
+    const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}"
+    fun matchFinder(types: List<String>, mode: String? = null, team: String? = null): String = query(
+        "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team,
     )
     const val PLANNER = "planner?team={team}&meta={meta}&foe={foe}"
     /** [foe]: a Meta library team ([app.pokihelp.feature.meta.foeKey]) loaded as their team. */
@@ -411,8 +411,6 @@ object Routes {
     const val TOURNAMENT = "tournament/{id}?team={team}"
     /** [team]: the place in the tournament's list of the team that stands open; null opens the first one. */
     fun tournament(id: String, team: Int? = null) = query("tournament/$id", "team" to team?.toString())
-    const val OPTIMIZER = "optimizer?team={team}&slot={slot}"
-    fun optimizer(team: String? = null, slot: Int? = null) = query("optimizer", "team" to team, "slot" to slot?.toString())
     const val MASS_CALC = "masscalc?team={team}&slot={slot}"
     fun massCalc(team: String? = null, slot: Int? = null) = query("masscalc", "team" to team, "slot" to slot?.toString())
     const val KO_ODDS = "koodds"
@@ -836,7 +834,7 @@ fun PokiHelpAppUi(
                             Routes.COLLECTION_ADD -> "Add Pokémon"
                             in Routes.BUILD_PAGES -> topBarTitle.current ?: BUILD_TITLE
                             Routes.WEAKNESS -> topBarTitle.current ?: "Weakness"
-                            Routes.MATCH_FINDER -> "Find by matchup"
+                            Routes.MATCH_FINDER -> "Counters"
                             Routes.PLANNER -> "Battle plan"
                             Routes.META_CHECK -> "Meta check"
                             Routes.TEAM_COMPARE -> "Compare teams"
@@ -845,7 +843,6 @@ fun PokiHelpAppUi(
                             Routes.PRO -> "All tools"
                             Routes.GUIDE -> GUIDE_TITLE
                             Routes.TOURNAMENT -> topBarTitle.current ?: "Tournament" // the event's name, once the page knows it
-                            Routes.OPTIMIZER -> "Optimize SP"
                             Routes.MASS_CALC -> topBarTitle.current ?: "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
                             Routes.RULES -> "Rules guide"
@@ -921,7 +918,7 @@ fun PokiHelpAppUi(
                                     PokemonBeside("dex", entry, data ?: NO_DATA) { openPokemon ->
                                         DexScreen(data, onOpenPokemon = openPokemon, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
                                             onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
+                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) },
                                             onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
                                             onOpenMove = { id -> open(entry, Routes.move(id)) },
                                             scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
@@ -994,6 +991,9 @@ fun PokiHelpAppUi(
                             } }
                             SettingsDetail.entries.forEach { page -> composable(settingsRoute(page)) { Dissolving { settingsPage(page, goBack) } } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
+                            val oneCounter: @Composable (NavBackStackEntry, GameData, String?, String?) -> Unit = { entry, d, threat, team ->
+                                CounterScreen(d, threat, team, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } })
+                            }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -1001,7 +1001,11 @@ fun PokiHelpAppUi(
                                     navArgument("team") { type = NavType.StringType; nullable = true; defaultValue = null },
                                 ),
                             ) { entry -> Dissolving {
-                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { handoff(entry, Routes.TEAMS) }, onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
+                                data?.let {
+                                    CountersPage(false, { oneCounter(entry, it, entry.arguments?.getString("threat"), entry.arguments?.getString("team")) }) {
+                                        MatchFinderScreen(it, emptyList(), null, null, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
+                                    }
+                                } ?: LoadingSkeleton()
                             } }
                             composable(Routes.GUIDE) { Dissolving {
                                 val finished by prefs.finishedLessons.collectAsStateWithLifecycle(emptySet())
@@ -1087,12 +1091,11 @@ fun PokiHelpAppUi(
                                     )
                                 } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"), optional("advanced"))) { entry -> Dissolving {
+                            composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"))) { entry -> Dissolving {
                                 data?.let {
-                                    MatchFinderScreen(
-                                        it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), entry.arg("advanced"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
-                                        onCompare = { a, b -> open(entry, Routes.compare(a, b)) },
-                                    )
+                                    CountersPage(true, { oneCounter(entry, it, null, entry.arg("team")) }) {
+                                        MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
+                                    }
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"), optional("foe"))) { entry -> Dissolving {
@@ -1122,7 +1125,7 @@ fun PokiHelpAppUi(
                             val int = { name: String -> navArgument(name) { type = NavType.IntType; defaultValue = -1 } }
                             fun NavBackStackEntry.slot() = arguments?.getInt("slot")?.takeIf { it >= 0 }
                             composable(Routes.PRO) { entry -> Dissolving {
-                                data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) }) } ?: LoadingSkeleton()
+                                data?.let { ProHubScreen(onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TOURNAMENT, arguments = listOf(str("id"), optional("team"))) { entry -> Dissolving {
                                 data?.let {
@@ -1131,9 +1134,6 @@ fun PokiHelpAppUi(
                                         onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
                                     )
                                 } ?: LoadingSkeleton()
-                            } }
-                            composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
-                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
@@ -1247,7 +1247,7 @@ fun PokiHelpAppUi(
 /** Pages with live data whose offline line the shell draws under the top bar. Home, Dex, Meta, a team and a Pokémon draw it themselves: tabs or a header stand in between. */
 internal fun showsLiveData(route: String?): Boolean = route in setOf(
     Routes.CALC, Routes.SPEED, Routes.COUNTERS, Routes.ABILITY, Routes.ITEM, Routes.MOVE, Routes.REGULATION_DETAIL, Routes.WEAKNESS, Routes.MATCH_FINDER, Routes.PLANNER, Routes.META_CHECK,
-    Routes.TOURNAMENT, Routes.OPTIMIZER, Routes.MASS_CALC, Routes.RULES, Routes.BOARD, Routes.BUILD, Routes.BEST_SIX, Routes.GUIDED, Routes.DRILLS, Routes.TEAM_SHEET, Routes.COLLECTION,
+    Routes.TOURNAMENT, Routes.MASS_CALC, Routes.RULES, Routes.BOARD, Routes.BUILD, Routes.BEST_SIX, Routes.GUIDED, Routes.DRILLS, Routes.TEAM_SHEET, Routes.COLLECTION,
 )
 
 /** Pushed pages that draw their own top bar. */
