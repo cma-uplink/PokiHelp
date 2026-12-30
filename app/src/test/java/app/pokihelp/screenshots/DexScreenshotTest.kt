@@ -1,5 +1,7 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.dex.DetailActions
 import app.pokihelp.feature.dex.DetailContent
 import app.pokihelp.feature.dex.DetailTab
@@ -14,6 +16,10 @@ class DexScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun dexList() = snap("dex_list") { DexContent(previewDetailData, DexFilters(), {}, {}, {}, {}, {}, {}, {}) }
 
     @Test fun pokemonStats() = detail(DetailTab.STATS)
+    /** The bars with points and a nature: green, orange and red parts. */
+    @Test fun pokemonStatsSpread() = snap("pokemon_stats_spread") {
+        DetailContent(previewDetailState(sp = Stats(hp = 14, atk = 32, spe = 20), plus = Stat.ATK, minus = Stat.SPA), previewDetailData, object : DetailActions {}, {}, {}, {}, startSpread = true)
+    }
     @Test fun pokemonUsage() = detail(DetailTab.USAGE)
     @Test fun pokemonMatchups() = detail(DetailTab.MATCHUPS)
     @Test fun pokemonMoves() = detail(DetailTab.MOVES)

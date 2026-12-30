@@ -94,7 +94,8 @@ internal fun previewDetailState(
     shiny: Boolean = false,
     sp: Stats = Stats.ZERO,
     plus: Stat? = null,
+    minus: Stat? = null,
 ): DetailUiState = buildDetail(
-    DetailInputs(id, shiny = shiny, tab = tab, sp = sp, plus = plus), previewDetailData, previewMeta,
+    DetailInputs(id, shiny = shiny, tab = tab, sp = sp, plus = plus, minus = minus), previewDetailData, previewMeta,
     favorites = setOf("garchomp"), calcAttackers = setOf("garchomp", "garchompmega"),
 )

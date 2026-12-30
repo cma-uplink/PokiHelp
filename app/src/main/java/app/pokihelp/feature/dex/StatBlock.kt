@@ -51,7 +51,7 @@ internal fun statColumn(): Dp = if (isLargeText()) 40.dp else 32.dp
 
 /**
  * The stat table: name, base, bar and the level-50 value, then the base stat total. With a [spread] being tried the value counts its Stat
- * Points and nature: green where that is more than without them, red where it is less.
+ * Points and nature: green where that is more than without them, red where it is less. The bar shows the same ([segments]).
  */
 @Composable
 internal fun StatBlock(rows: List<StatRow>, total: Int, modifier: Modifier = Modifier, spread: Boolean = false) = Column(modifier.fillMaxWidth()) {
@@ -69,7 +69,7 @@ internal fun StatBlock(rows: List<StatRow>, total: Int, modifier: Modifier = Mod
         StatTableRow(if (large) 28.dp else 24.dp, Modifier.clearAndSetSemantics { contentDescription = "${statName(row.stat)}, base ${row.base}, $value at level 50" + if (value != row.zeroSp) ", ${row.zeroSp} without the spread" else "" }) {
             StatNameCell(row.stat.short)
             StatCell("${row.base}", t.numberDense)
-            StatBar(row.base, Modifier.weight(1f))
+            if (spread) StatBar(row.segments(), Modifier.weight(1f)) else StatBar(row.base, Modifier.weight(1f))
             StatCell("$value", t.numberDense.copy(fontWeight = FontWeight.SemiBold), color = colour)
         }
     }
