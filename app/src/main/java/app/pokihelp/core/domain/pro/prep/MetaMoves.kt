@@ -20,6 +20,9 @@ import app.pokihelp.core.domain.brain.SELF_KO_MOVES
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.offenseStat
@@ -45,6 +48,18 @@ internal class MoveFoe(
 
 /** Moves kept by default besides the role moves ([MoveKinds.isRoleMove]): Intimidate-style drops on both foes, weather and terrain. */
 private val KEEP_EXTRA = setOf("snarl", "partingshot", "nobleroar")
+
+/** Guards for both allies: the team loses them with the move. */
+private val TEAM_GUARDS = setOf("wideguard", "quickguard")
+
+/** A priority attack this strong finishes foes; a weaker one (Feint) is there for something else. */
+private const val QUICK_POWER = 40
+
+/** The share of sets from which a move is one most players run. */
+private const val MOST_PLAYERS = 0.5
+
+/** The foes more a new attack must KO (in one hit or two) to take the place of a move with a job. */
+internal const val WORTH_A_JOB = 3
 
 /** Screens: a support job that MoveKinds has no kind for. */
 private val SCREENS = setOf("reflect", "lightscreen")
@@ -87,8 +102,9 @@ private fun plusNature(st: Stat): Nature = Nature.entries.first { it.plus == st 
  * [META_KO_CHANCE], doubles spread moves ×1.2), never two of one type. Hyper offense fills every free place with attacks; Balanced
  * also counts a KO on a foe that can OHKO it first at half (it may not live to land it: S1) and keeps live status moves; Defensive
  * and Stall take a recovery move and status first; Support takes speed control, Fake Out, screens, redirection and disruption,
- * keeping one attack. Every same-type attack type the set has stays covered (owner 2026-12-30): no count of KOs
- * is worth the only one. Deterministic.
+ * keeping one attack. The only same-type attack of a type, the only priority attack and a guard for both allies stay whatever the
+ * count of KOs says; a move most players run, a status move and the only attack on both foes leave only for [WORTH_A_JOB] more KOs
+ * (owner 2026-12-30). Deterministic.
  */
 internal fun chooseMetaMoves(
     data: GameData, s: MetaSetup, me0: Side, foes: List<MoveFoe>, role: SpreadRole, checkCancel: () -> Unit = {},
@@ -188,19 +204,42 @@ internal fun chooseMetaMoves(
         } else chosen += best
     }
 
-    // --- The only same-type attack of a type never leaves; one of two of a type may -------------------------------------------------
+    // --- What a KO count can't see (owner 2026-12-30) -----------------------------------------------------------------------------
     fun typeOf(m: Move) = AbilityEffects.typeAfterAbility(ability, m)
     fun attack(m: Move) = calcSupports(m) && m.id != "fakeout"
     fun steady(m: Move) = m.id !in FIRST_TURN_MOVES && m.id !in RECHARGE_MOVES && m.id !in SELF_KO_MOVES // it can attack turn after turn
-    val same = now.mapNotNull(data.movesById::get).filter { attack(it) && typeOf(it) in form.types }.sortedByDescending(::steady)
-    val sameTypes = same.mapTo(HashSet(), ::typeOf)
-    for (old in same) {
-        if (chosen.any { attack(it) && typeOf(it) == typeOf(old) && (steady(it) || !steady(old)) }) continue
-        // Its place comes from what the set needs least: a new attack without the bonus, then a new same-type one, then an old one without it.
-        val at = chosen.indices.filter { attack(chosen[it]) && typeOf(chosen[it]) !in sameTypes }.minWithOrNull(
-            compareBy({ i -> if (chosen[i].id in now) 2 else if (typeOf(chosen[i]) in form.types) 1 else 0 }, { i -> tiersOf(chosen[i]).count { t -> t > 0 } }),
-        ) ?: continue
+    fun covers(set: List<Move>, old: Move, job: (Move) -> Boolean) = set.any { job(it) && (steady(it) || !steady(old)) }
+    val terrain = TERRAIN_SETTERS[ability] ?: Terrain.NONE
+    fun quick(m: Move) = attack(m) && m.power >= QUICK_POWER && (m.id == "grassyglide" || effectivePriority(m, ability, 100.0, terrain) > 0)
+    // Jobs no count of KOs pays for: the only same-type attack of a type, the only priority attack, a guard for both allies.
+    fun unmet(set: List<Move>, old: Move): Boolean = set.none { it.id == old.id } && (
+        attack(old) && typeOf(old) in form.types && !covers(set, old) { attack(it) && typeOf(it) == typeOf(old) } ||
+            quick(old) && !covers(set, old, ::quick) || old.id in TEAM_GUARDS)
+    val nowMoves = now.mapNotNull(data.movesById::get).sortedByDescending(::steady)
+    fun open(set: List<Move>) = nowMoves.count { unmet(set, it) }
+    // Its place comes from what the set needs least: a new attack without the bonus, a new same-type one, a new status move, an old move.
+    fun order(m: Move) = when {
+        m.id in now -> 4
+        !attack(m) -> if (m.id in RECOVERY_MOVES) 3 else 2
+        typeOf(m) in form.types -> 1
+        else -> 0
+    }
+    val jobRole = role == SpreadRole.SUPPORT || role == SpreadRole.STALL // their status moves are what the role is
+    for (old in nowMoves) {
+        if (!unmet(chosen, old)) continue
+        val was = open(chosen)
+        val at = chosen.indices.filter { i -> chosen[i].id !in keep && !(jobRole && chosen[i].category == "Status") && open(chosen.toMutableList().also { it[i] = old }) < was }
+            .minWithOrNull(compareBy({ order(chosen[it]) }, { i -> tiersOf(chosen[i]).count { t -> t > 0 } })) ?: continue
         chosen[at] = old
+    }
+    // Moves that must be earned: one most players run, a status move, the only attack that hits both foes.
+    fun beaten(set: List<Move>) = foes.indices.count { fi -> set.any { attack(it) && it.id !in FIRST_TURN_MOVES && tiersOf(it)[fi] > 0 } }
+    fun earned(m: Move) = (share[m.id] ?: 0.0) >= MOST_PLAYERS || m.category == "Status" || spreadBonus(m) > 1.0 && chosen.none { attack(it) && spreadBonus(it) > 1.0 }
+    for (old in nowMoves.sortedByDescending { share[it.id] ?: 0.0 }) {
+        if (chosen.any { it.id == old.id } || !earned(old)) continue
+        val back = chosen.indices.filter { chosen[it].id !in now && attack(chosen[it]) }.map { i -> chosen.toMutableList().also { it[i] = old } }
+            .filter { open(it) <= open(chosen) }.maxByOrNull(::beaten) ?: continue
+        if (beaten(chosen) - beaten(back) < WORTH_A_JOB) { chosen.clear(); chosen += back }
     }
 
     // --- In place order, with a reason for each change and what it gives up -----------------------------------------------------

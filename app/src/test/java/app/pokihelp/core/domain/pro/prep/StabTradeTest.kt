@@ -8,6 +8,9 @@ import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.feature.dex.goalsStartSet
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,7 +50,24 @@ class StabTradeTest {
             if (s.slot.moves != set.moves) changed++
             println("$id $style ${set.moves} -> ${s.slot.moves} KO ${s.before.beaten} -> ${s.after.beaten}")
             assertTrue("$id $style gave up $lost: ${set.moves} -> ${s.slot.moves}", lost.isEmpty())
+            assertTrue("$id $style lost its priority: ${set.moves} -> ${s.slot.moves}", set.moves.none { it in PRIORITY } || s.slot.moves.any { it in PRIORITY })
+            assertTrue("$id $style lost Wide Guard: ${s.slot.moves}", "wideguard" !in set.moves || "wideguard" in s.slot.moves)
         }
         assertTrue("the styles still pick moves", changed > 0)
     }
+
+    /** A style that costs the team points says the set it has is better; one that costs nothing is offered as it is. */
+    @Test fun aStyleThatCostsTheTeamSaysSo() {
+        val team = ImproveOwnerTeamTest.ownerTeam
+        for (i in team.indices) for (style in SET_STYLES) {
+            val j = judgedStyle(b, team, i, style, keepMoves = false, top = 50, judge = true) ?: continue
+            println("slot $i $style ${j.score} worse ${j.worse} ${team[i].moves} -> ${j.set.slot.moves}")
+            val score = j.score ?: continue
+            assertEquals(b.score(team.toMutableList().also { it[i] = j.set.slot }).total, score.second, 1e-6)
+            assertEquals(score.second < score.first - 0.05, j.worse)
+        }
+        assertNull(judgedStyle(b, team, 0, SpreadRole.OFFENSE, keepMoves = false, top = 50, judge = false)!!.score)
+    }
+
+    private companion object { val PRIORITY = setOf("suckerpunch", "aquajet", "grassyglide", "extremespeed", "bulletpunch", "iceshard", "machpunch", "shadowsneak", "quickattack", "jetpunch") }
 }

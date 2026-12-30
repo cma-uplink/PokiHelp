@@ -27,6 +27,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.components.LeadRow
 import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.pokiType
@@ -34,7 +35,8 @@ import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.pro.prep.MetaPlan
 import app.pokihelp.core.domain.pro.prep.SET_STYLES
 import app.pokihelp.core.domain.pro.prep.SetStyle
-import app.pokihelp.core.domain.pro.prep.styleSet
+import app.pokihelp.core.domain.pro.prep.JudgedStyle
+import app.pokihelp.core.domain.pro.prep.judgedStyle
 import app.pokihelp.feature.calc.SmallSwitch
 import app.pokihelp.feature.calc.moveChangeLine
 import app.pokihelp.feature.teams.brainui.scorePair
@@ -47,6 +49,9 @@ import kotlinx.coroutines.withContext
 internal const val STYLE_LABEL = "Style"
 internal const val KEEP_MY_MOVES = "Keep my moves"
 internal const val USE_THIS_SET = "Use this set"
+/** The style would cost the team points: the set it has is the better one, and the new one stays a choice. */
+internal const val SET_ALREADY_GOOD = "Your set is already good for this team"
+internal const val USE_ANYWAY = "Use it anyway"
 internal const val STYLE_FAILED = "This set needs an attack first"
 private const val EACH_FOE = "Each foe"
 
@@ -71,22 +76,13 @@ private fun buildWords(p: MetaPlan) = "${p.nature.displayName} · ${spreadText(p
  * that go with them. The set is shown first; [onSet] gets it when the user takes it. [judgeTeam] false: there is no team, so no team score.
  */
 @Composable
-internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, top: Int, onSet: (TeamSlot) -> Unit, start: SpreadStart = SpreadStart(), judgeTeam: Boolean = true) {
+internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, top: Int, onSet: (TeamSlot) -> Unit, start: SpreadStart = SpreadStart(), judgeTeam: Boolean = true, nowLabel: String = "Now") {
     var style by rememberSaveable(index) { mutableIntStateOf(SET_STYLES.indexOf(start.style)) }
     var keepMoves by rememberSaveable(index) { mutableStateOf(start.keepMoves) }
     val ask = StyleAsk(b, slots, index, style, keepMoves, top)
-    val made by produceState<Pair<StyleAsk, SetStyle?>?>(null, ask) {
+    val made by produceState<Pair<StyleAsk, JudgedStyle?>?>(null, ask) {
         if (style >= 0) value = withContext(Dispatchers.Default) {
-            ask to try { styleSet(b, slots, index, SET_STYLES[style], keepMoves, top) { ensureActive() } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        }
-    }
-    // The one judge of a team, asked after the set stands there: a style may cost the team something, and then it says so.
-    val scores by produceState<Pair<TeamSlot, Pair<Double, Double>>?>(null, made) {
-        val set = made?.second?.takeIf { it.changed && judgeTeam } ?: return@produceState
-        value = withContext(Dispatchers.Default) {
-            try {
-                set.slot to (b.score(slots) { ensureActive() }.total to b.score(slots.toMutableList().also { it[index] = set.slot }) { ensureActive() }.total)
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            ask to try { judgedStyle(b, slots, index, SET_STYLES[style], keepMoves, top, judgeTeam) { ensureActive() } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         }
     }
     SetStyleChoice(style, { style = it }, keepMoves) { keepMoves = it }
@@ -95,7 +91,7 @@ internal fun SetStylePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int
     val now = made?.first == ask
     if (made == null || set == null && !now) Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) { LoadingDots() }
     else if (set == null) Text(STYLE_FAILED, Modifier.heightIn(min = 40.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else SetStyleResult(b.data, set, scores?.takeIf { it.first == set.slot }?.second, counting = !now) { onSet(set.slot) }
+    else SetStyleResult(b.data, set.set, set.score, counting = !now, worse = set.worse, nowLabel = nowLabel) { onSet(set.set.slot) }
 }
 
 /** The styles and whether its moves stay. [style]: -1 while none is picked. */
@@ -108,23 +104,24 @@ internal fun SetStyleChoice(style: Int, onStyle: (Int) -> Unit, keepMoves: Boole
 
 /** The made set: what it KOs now and then, each new move with why, what it gives up, the spread over the one now, and "Use this set". */
 @Composable
-internal fun SetStyleResult(data: GameData, s: SetStyle, score: Pair<Double, Double>?, counting: Boolean = false, onUse: () -> Unit) {
+internal fun SetStyleResult(data: GameData, s: SetStyle, score: Pair<Double, Double>?, counting: Boolean = false, worse: Boolean = false, nowLabel: String = "Now", onUse: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     var open by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (worse) Text(SET_ALREADY_GOOD, style = t.cardTitle)
         Text(styleHead(s), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = t.cardTitle)
         Text(styleCounts(s), style = t.caption, color = soft)
         s.after.moveChanges.forEach { Text(moveChangeLine(it), style = t.body) }
         if (s.changed) {
             SpreadLine("New", buildWords(s.after), FontWeight.SemiBold)
-            SpreadLine("Now", buildWords(s.before), FontWeight.Normal)
+            SpreadLine(nowLabel, buildWords(s.before), FontWeight.Normal)
         }
         s.loses?.let { Text(it, style = t.caption, color = soft) }
         namesLine("Can’t KO", s.missed)?.let { Text(it, style = t.caption, color = soft) }
         score?.let { (a, c) -> scorePair(a, c).let { (was, will) -> Text(if (was == will) "Team score stays $was" else "Team score $was → $will", style = t.caption, color = soft) } }
         LeadRow(EACH_FOE, { open = !open }, open = open)
         if (open) s.after.rows.forEach { Text(it.text, style = t.caption, color = soft) }
-        PixelButton(USE_THIS_SET, onUse, Modifier.fillMaxWidth(), enabled = s.changed && !counting, disabledReason = "This set is already the best for this style".takeIf { !s.changed && !counting })
+        PixelButton(if (worse) USE_ANYWAY else USE_THIS_SET, onUse, Modifier.fillMaxWidth(), style = if (worse) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, enabled = s.changed && !counting, disabledReason = "This set is already the best for this style".takeIf { !s.changed && !counting })
     }
 }

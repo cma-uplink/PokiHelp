@@ -28,6 +28,13 @@ class DexGoalsTest {
         assertTrue("a base form holds no Mega Stone", data.species.none { it.megaItem == s.item })
     }
 
+    /** Nothing tried on the page: "before" is the usual spread, never a set without Stat Points. */
+    @Test fun anUntouchedPageStartsFromTheUsualSpread() {
+        val s = goalsStartSet(b, "garchomp", Stats.ZERO, Nature.SERIOUS)!!
+        assertEquals(b.builds.usageOf(s)!!.spreads.first(), s.nature to s.sp)
+        assertTrue(s.sp.total > 0)
+    }
+
     @Test fun aMegaPageHoldsItsStoneAndABattleFormGoesAsItsBase() {
         val mega = data.species.first { it.isMega && it.baseSpecies == "garchomp" }
         assertEquals("garchomp" to mega.megaItem, goalsStartSet(b, mega.id, sp, Nature.JOLLY)!!.let { it.speciesId to it.item })

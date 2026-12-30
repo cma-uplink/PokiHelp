@@ -40,6 +40,17 @@ class SetStyleScreenshotTest(look: Look) : ScreenshotTest(look) {
         }
     }
 
+    /** The style would cost the team points: the set stays the pick, the new one a choice. */
+    @Test fun worseForTheTeam() = snap("set_style_worse") {
+        PickerDialogPreview(EXACT_GOALS, look.dark) {
+            val made = styleSet(b, team, SLOT, SpreadRole.OFFENSE, keepMoves = false, top = 50)!!
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                SetStyleChoice(0, {}, false) {}
+                SetStyleResult(b.data, made, 82.0 to 80.0, worse = true) {}
+            }
+        }
+    }
+
     @Test fun everyKo() = snap("set_style_all") {
         PickerDialogPreview(EXACT_GOALS, look.dark) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {

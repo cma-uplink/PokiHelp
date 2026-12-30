@@ -62,7 +62,8 @@ internal fun setWords(data: GameData, set: TeamSlot): String = listOfNotNull(
 internal val madeSetSaver = Saver<TeamSlot?, String>({ s -> s?.let { Json.encodeToString(TeamSlot.serializer(), it) } }, { t -> runCatching { Json.decodeFromString(TeamSlot.serializer(), t) }.getOrNull() })
 
 /**
- * The set [speciesId]'s page starts from: its most used moves, ability and item with the points and nature tried on the page. The page
+ * The set [speciesId]'s page starts from: its most used moves, ability and item with the points and nature tried on the page. With nothing
+ * tried yet it has the usual spread, so "before" is a set people play and not one without Stat Points. The page
  * shows one form, so a base form never gets its own Mega Stone; a Mega's holds it. Moves nobody has data on are the brain's own picks.
  * Null when no team can hold it.
  */
@@ -75,9 +76,10 @@ internal fun goalsStartSet(b: DefaultTeamBrain, speciesId: String, sp: Stats, na
     val items = usage?.items.orEmpty().map { it.first.id }.filter { it !in stones && it !in b.bans.items }
     val moves = usage?.moves.orEmpty().map { it.first.id }.filter { it in species.learnset && it !in b.bans.moves }.take(MOVES_PER_SLOT)
         .ifEmpty { b.builds.propose(blank, emptyList()).picks.map { it.move.id }.take(MOVES_PER_SLOT) }
+    val usual = usage?.spreads?.firstOrNull().takeIf { sp.total == 0 && nature.plus == null }
     val set = blank.copy(
         ability = blank.ability ?: usage?.abilities.orEmpty().map { it.first.id }.firstOrNull { it in abilityIds(species) } ?: abilityIds(species).firstOrNull(),
-        item = blank.item ?: items.firstOrNull(), moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) }, sp = sp, nature = nature,
+        item = blank.item ?: items.firstOrNull(), moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) }, sp = usual?.second ?: sp, nature = usual?.first ?: nature,
     )
     // Each part is the most used on its own; an item that fights the moves gives way to the next one.
     return if (blank.item != null) set else set.copy(item = repairSet(data, set, SetContext(usual = items)).item)
@@ -106,7 +108,7 @@ internal fun DexGoalsSheet(data: GameData, speciesId: String, made: TeamSlot?, s
         else {
             Text("${if (made == null) "Starts from its most used set" else "Starts from your last set here"}: ${setWords(data, set)}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val slots = remember(set) { List(TEAM_SIZE) { if (it == 0) set else TeamSlot() } }
-            MakeSpreadPart(b, data, slots, 0, onApply = { onSet(set.copy(sp = it)) }, onSet = onSet, judgeTeam = false)
+            MakeSpreadPart(b, data, slots, 0, onApply = { onSet(set.copy(sp = it)) }, onSet = onSet, judgeTeam = false, nowLabel = if (made == null && sp.total == 0) "Usual" else "Now")
         }
     }
 }

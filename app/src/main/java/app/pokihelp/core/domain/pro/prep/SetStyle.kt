@@ -35,6 +35,30 @@ fun styleSet(b: DefaultTeamBrain, team: List<TeamSlot>, index: Int, role: Spread
     )
 }
 
+/** A made [set] and the team's score with the old set and with this one; [score] is null when there is no team to judge. */
+data class JudgedStyle(val set: SetStyle, val score: Pair<Double, Double>?) {
+    /** The team is better off with the set it has. */
+    val worse: Boolean get() = score != null && score.second < score.first - SCORE_NOISE
+}
+
+/** Less than this is no change of a team score. */
+private const val SCORE_NOISE = 0.05
+
+/**
+ * [styleSet] and what it does to the team ([judge]: does [team] count as one). New moves that cost the team points give way to the
+ * set's own moves with a new spread, when those cost nothing: a style never trades the team's score for a KO on its own.
+ */
+fun judgedStyle(b: DefaultTeamBrain, team: List<TeamSlot>, index: Int, role: SpreadRole, keepMoves: Boolean, top: Int, judge: Boolean, checkCancel: () -> Unit = {}): JudgedStyle? {
+    val first = styleSet(b, team, index, role, keepMoves, top, checkCancel) ?: return null
+    if (!judge || !first.changed) return JudgedStyle(first, null)
+    val was = b.score(team, checkCancel).total
+    fun judged(s: SetStyle) = JudgedStyle(s, was to b.score(team.toMutableList().also { it[index] = s.slot }, checkCancel).total)
+    val a = judged(first)
+    if (!a.worse || keepMoves || first.after.moveChanges.isEmpty()) return a
+    val kept = styleSet(b, team, index, role, keepMoves = true, top, checkCancel)?.takeIf { it.changed }?.let(::judged)
+    return if (kept != null && !kept.worse) kept else a
+}
+
 /** [made] with every locked move of [from] back in its place. */
 private fun keepPlaces(from: TeamSlot, made: TeamSlot): TeamSlot {
     val locked = from.keep.filter { from.moves.getOrNull(it) != null }
