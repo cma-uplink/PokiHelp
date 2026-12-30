@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,9 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
@@ -145,6 +148,16 @@ internal fun MakeSpreadPart(
         value = if (goals.isEmpty()) null else withContext(Dispatchers.Default) { asked to guarded { makeSpread(b, slots, index, goals) } }
     }
     val now = counted?.first == asked
+    // Heard once for the goals the user picked, not for those that were there when the part opened.
+    val fire = rememberFeedback()
+    var heard by rememberSaveable(index) { mutableStateOf(goals.map(::goalKey)) }
+    LaunchedEffect(counted) {
+        val (q, made) = counted ?: return@LaunchedEffect
+        val keys = q.goals.map(::goalKey)
+        if (keys == heard) return@LaunchedEffect
+        heard = keys
+        if (made != null && made.results.all { it.met }) fire(Feedback.GoalReached)
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(makeSpreadSource(b, count), Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TopCountButton(count, onCount)

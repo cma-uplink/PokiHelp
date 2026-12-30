@@ -7,7 +7,7 @@ plugins {
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
-val appVersionName = "0.55.0"
+val appVersionName = "0.56.0"
 // Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
 val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
@@ -127,8 +127,35 @@ val bundleChangelog = tasks.register<BundleChangelog>("bundleChangelog") {
     outputDir.set(layout.buildDirectory.dir("generated/changelog"))
 }
 
+// The sounds and the music. Their files may not be in this public repository, so they come from a folder beside it (or WARDEKO_AUDIO_DIR)
+// into the release build's assets/audio; a debug build takes them only with -Paudio. Without the folder the app builds and stays silent.
+abstract class BundleAudio : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val from: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        from.get().asFile.listFiles().orEmpty().filter { it.extension == "wav" || it.extension == "ogg" }.forEach { it.copyTo(out.resolve("audio/${it.name}")) }
+    }
+}
+
+val audioDir: File = providers.environmentVariable("WARDEKO_AUDIO_DIR").orNull?.let(::File) ?: rootDir.resolveSibling("wardeko-audio/app")
+val bundleAudio = tasks.register<BundleAudio>("bundleAudio") {
+    from.set(audioDir)
+    outputDir.set(layout.buildDirectory.dir("generated/audio"))
+}
+
 androidComponents {
-    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir) }
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir)
+        if (audioDir.isDirectory && (variant.buildType == "release" || providers.gradleProperty("audio").isPresent)) variant.sources.assets?.addGeneratedSourceDirectory(bundleAudio, BundleAudio::outputDir)
+    }
 }
 
 // ./gradlew testDebugUnitTest -PregenIcons rewrites the generated launcher and splash drawables (IconXmlTest).

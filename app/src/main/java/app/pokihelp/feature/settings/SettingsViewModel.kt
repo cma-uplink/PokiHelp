@@ -44,7 +44,6 @@ class SettingsViewModel(
     fun setTheme(v: ThemeMode) = save { prefs.setThemeMode(v) }
     fun setReducedMotion(v: Boolean) = save { prefs.setReducedMotion(v) }
     fun setHaptics(v: Boolean) = save { prefs.setHaptics(v) }
-    fun setSounds(v: Boolean) = save { prefs.setSounds(v) }
     fun setMascot(v: MascotSetting) = save { prefs.setMascot(v) }
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }

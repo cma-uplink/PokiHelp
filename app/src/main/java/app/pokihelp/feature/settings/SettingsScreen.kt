@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.audio.AudioChoices
 import app.pokihelp.core.data.BlocksState
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalWidthClass
@@ -99,12 +100,12 @@ enum class SettingsSection(val title: String, val icon: IconMeaning) {
 }
 
 /** The pages Settings opens: a page of their own on a phone, the right pane on a tablet. */
-enum class SettingsDetail { DontSuggest, DataStatus, LastCrash, Terms, Privacy, Credits }
+enum class SettingsDetail { Sounds, DontSuggest, DataStatus, LastCrash, Terms, Privacy, Credits }
 
 /** Everything the rows show. */
 data class SettingsState(
     val theme: ThemeMode = ThemeMode.SYSTEM, val format: BattleFormat = BattleFormat.DOUBLES, val proMode: Boolean = false,
-    val reducedMotion: Boolean = false, val haptics: Boolean = true, val sounds: Boolean = false, val mascot: MascotSetting = MascotSetting.LIVELY,
+    val reducedMotion: Boolean = false, val haptics: Boolean = true, val sounds: String = soundsLine(true, AudioChoices()), val mascot: MascotSetting = MascotSetting.LIVELY,
     val pictures: OfflineStatus = offlineStatus(SpriteProgress()),
     /** What the "Don't suggest" list holds; null while it loads. */
     val blocks: BlocksState? = null,
@@ -120,7 +121,7 @@ data class SettingsState(
 /** Everything the rows do. */
 class SettingsActions(
     val onTheme: (ThemeMode) -> Unit = {}, val onFormat: (BattleFormat) -> Unit = {}, val onProMode: (Boolean) -> Unit = {},
-    val onReducedMotion: (Boolean) -> Unit = {}, val onHaptics: (Boolean) -> Unit = {}, val onSounds: (Boolean) -> Unit = {}, val onMascot: (MascotSetting) -> Unit = {},
+    val onReducedMotion: (Boolean) -> Unit = {}, val onHaptics: (Boolean) -> Unit = {}, val onMascot: (MascotSetting) -> Unit = {},
     val onDownloadPictures: () -> Unit = {}, val onStopPictures: () -> Unit = {},
     val onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, val onNotificationSettings: () -> Unit = {},
     val onCheckData: () -> Unit = {}, val onBackup: () -> Unit = {}, val onCheckApp: () -> Unit = {}, val onOpenUpdate: () -> Unit = {},
@@ -138,7 +139,8 @@ fun SettingsScreen(
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val haptics by vm.prefs.haptics.collectAsStateWithLifecycle(true)
-    val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
+    val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(true)
+    val audio by vm.prefs.audioChoices.collectAsStateWithLifecycle(AudioChoices())
     val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val dataCheck by vm.dataCheck.collectAsStateWithLifecycle()
     val dataFound by vm.dataFound.collectAsStateWithLifecycle()
@@ -163,12 +165,12 @@ fun SettingsScreen(
     )
     SettingsLayout(
         SettingsState(
-            theme, format, proMode, reducedMotion, haptics, sounds, mascot, offlineStatus(pictures), blocks, on, alerts.blocked(on.isNotEmpty()),
+            theme, format, proMode, reducedMotion, haptics, soundsLine(sounds, audio), mascot, offlineStatus(pictures), blocks, on, alerts.blocked(on.isNotEmpty()),
             data?.let { dataVersionText(it.dataVersion, it.regulation) } ?: "Loading…", dataCheck, dataFound, dataStatus,
             BuildConfig.VERSION_NAME, BuildConfig.UPDATER_ENABLED, update, crash?.let { dayAndTime(it.atMs, System.currentTimeMillis()) }, damage,
         ),
         SettingsActions(
-            vm::setTheme, vm::setFormat, vm::setProMode, vm::setReducedMotion, vm::setHaptics, vm::setSounds, vm::setMascot,
+            vm::setTheme, vm::setFormat, vm::setProMode, vm::setReducedMotion, vm::setHaptics, vm::setMascot,
             vm::downloadPicturesNow, vm::stopPictures, alerts.onChange, alerts.openSettings,
             vm::checkData, container.backup::open, { vm.updates.check(force = true); onAppCheckAsked() }, onOpenUpdate,
             onOpenGuide, { feedback = true }, onOpen, vm.prefs::startFresh,
@@ -236,7 +238,7 @@ internal fun SettingsLayout(
     var section by rememberSaveable { mutableStateOf(SettingsSection.Appearance) }
     var open by rememberSaveable { mutableStateOf<SettingsDetail?>(null) }
     val inPane = SettingsActions(
-        actions.onTheme, actions.onFormat, actions.onProMode, actions.onReducedMotion, actions.onHaptics, actions.onSounds, actions.onMascot,
+        actions.onTheme, actions.onFormat, actions.onProMode, actions.onReducedMotion, actions.onHaptics, actions.onMascot,
         actions.onDownloadPictures, actions.onStopPictures, actions.onNotify, actions.onNotificationSettings, actions.onCheckData, actions.onBackup,
         actions.onCheckApp, actions.onOpenUpdate, actions.onGuide, actions.onFeedback, { open = it }, actions.onStartFresh,
     )
@@ -345,7 +347,7 @@ private fun AppearanceRows(s: SettingsState, a: SettingsActions) {
     ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), s.format.ordinal, 168.dp) { a.onFormat(BattleFormat.entries[it]) }
     SwitchSettingRow("Reduce motion", REDUCE_MOTION_SUBTITLE, s.reducedMotion, a.onReducedMotion)
     SwitchSettingRow("Haptics", "Short taps when you press, switch or pick", s.haptics, a.onHaptics)
-    SwitchSettingRow("Sounds", "8-bit blips. Follows silent mode", s.sounds, a.onSounds)
+    LinkSettingRow(SOUNDS_TITLE, s.sounds) { a.onOpen(SettingsDetail.Sounds) }
     ChoiceSettingRow("Mascot", mascotLabels, s.mascot.ordinal, 200.dp) { a.onMascot(MascotSetting.entries[it]) }
     OfflinePicturesRow(s.pictures, a.onDownloadPictures, a.onStopPictures)
 }

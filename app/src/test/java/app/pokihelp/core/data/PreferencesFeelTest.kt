@@ -1,5 +1,8 @@
 package app.pokihelp.core.data
 
+import app.pokihelp.core.audio.AudioChoices
+import app.pokihelp.core.audio.EffectChoice
+import app.pokihelp.core.audio.SoundEvent
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.tempPrefsStore
 import kotlinx.coroutines.flow.first
@@ -30,10 +33,20 @@ class PreferencesFeelTest {
         assertEquals(MascotSetting.QUIET, new.mascot.first())
     }
 
-    @Test fun soundsDefaultsOffAndPersists() = runBlocking {
+    @Test fun soundsAreOnUntilSwitchedOff() = runBlocking {
         val p = Preferences(tempPrefsStore())
-        assertEquals(false, p.sounds.first())
-        p.setSounds(true)
         assertEquals(true, p.sounds.first())
+        p.setSounds(false)
+        assertEquals(false, p.sounds.first())
+    }
+
+    @Test fun audioChoicesPersist() = runBlocking {
+        val p = Preferences(tempPrefsStore())
+        assertEquals(AudioChoices(), p.audioChoices.first())
+        p.updateAudioChoices { it.copy(musicVolume = 7) }
+        p.updateAudioChoices { it.with(SoundEvent.Tap, EffectChoice(false, 3, 2)) }
+        val now = p.audioChoices.first()
+        assertEquals(7, now.musicVolume)
+        assertEquals(EffectChoice(false, 3, 2), now.effect(SoundEvent.Tap))
     }
 }

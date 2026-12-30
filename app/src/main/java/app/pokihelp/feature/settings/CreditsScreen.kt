@@ -46,6 +46,7 @@ internal fun dataCredits(notices: List<Notice>): List<Credit> = listOf(
 internal val artCredits = listOf(
     Credit("${AppIdentity.APP_NAME} Pixel", "14bit", "The pixel letters, drawn for ${AppIdentity.APP_NAME}. All other text uses the fonts of your phone."),
     Credit("Icons and mascot", "14bit", "Drawn for ${AppIdentity.APP_NAME}."),
+    Credit("Sounds and music", "14bit", "Made for ${AppIdentity.APP_NAME} with ElevenLabs."),
 )
 
 internal fun softwareCredits(notices: List<Notice>): List<Credit> =

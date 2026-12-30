@@ -5,6 +5,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
+import app.pokihelp.core.audio.AudioChoices
+import app.pokihelp.core.audio.audioChoicesOf
+import app.pokihelp.core.audio.toJson
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -92,6 +95,7 @@ class Preferences(
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val detailTabKey = stringPreferencesKey("detail_tab")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
+    private val audioChoicesKey = stringPreferencesKey("audio_choices")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
     private val tourSeenKey = booleanPreferencesKey("tour_seen") // the guide's first lesson was offered; null: never decided
@@ -117,8 +121,13 @@ class Preferences(
     /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
     val haptics: Flow<Boolean> = data.map { it[hapticsKey] ?: true }
 
-    /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
-    val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: false }
+    /** Sound effects and music; on by default, and they follow silent mode. Who switched the sounds off in an older version keeps them off. */
+    val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: true }.distinctUntilChanged()
+
+    /** What the Sounds and music page sets besides that switch. Per phone, not backed up. */
+    val audioChoices: Flow<AudioChoices> = data.map { it[audioChoicesKey] }.distinctUntilChanged().map(::audioChoicesOf)
+    /** Read-change-write in one edit, so a fast slider never loses a step. */
+    suspend fun updateAudioChoices(change: (AudioChoices) -> AudioChoices) = edit { it[audioChoicesKey] = change(audioChoicesOf(it[audioChoicesKey])).toJson() }
 
     /** How lively the mascot is: Lively by default. */
     val mascot: Flow<MascotSetting> = data.map { MascotSetting.parse(it[mascotKey]) }
