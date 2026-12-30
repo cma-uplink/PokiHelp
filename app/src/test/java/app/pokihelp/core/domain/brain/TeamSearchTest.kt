@@ -14,7 +14,8 @@ class TeamSearchTest {
     private val brain = MetaBrainFixture.brain
     private val search = TeamSearch(brain)
     private val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
-    private val small = SearchTuning(maxEvals = 2500)
+    /** The count of teams ends these searches, never the clock: the first one runs on a cold JVM. */
+    private val small = SearchTuning(maxEvals = 2500, budgetMs = 120_000)
 
     private fun assertLegal(slots: List<TeamSlot>) {
         assertEquals(6, slots.count { it.speciesId != null })
