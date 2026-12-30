@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.59.0
+
+### 2026-12-30
+
+### Better
+
+- "Style and goals", and new moves in Calc and the builder, now see what a move is there for. The only priority attack and Wide Guard always stay. A move most players run, a status move and the only attack that hits both foes leave only when the new move KOs at least three more Pokémon.
+- When a style would cost your team points, the app tries it with your own moves first. If that costs points too, it says "Your set is already good for this team", and the new set stays a choice.
+- On a Pokémon's page, "Style and goals" compares with the usual spread, not with a set without Stat Points.
+
 ## 0.58.0
 
 ### 2026-12-30
