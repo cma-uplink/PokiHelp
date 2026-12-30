@@ -184,7 +184,7 @@ class GuideWalkTest {
         open(upgrade = false)
         asked()
         button("No, thanks").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("open Settings, then tap Guide", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Guide is near the bottom, under About", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         button("Got it").performClick()
         compose.waitUntil(5_000) { runBlocking { container.preferences.tourSeen.first() } == true }
         assertFalse(guide.running)
