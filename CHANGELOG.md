@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.62.0
+
+### 2026-12-30
+
+### New
+
+- New mascot: Fourteen, a knight with a 1 and a 0 for eyes, code on the sword and cape, and the 14 shield. The knight has 19 poses and replaces the old mascot everywhere.
+
 ## 0.61.0
 
 ### 2026-12-30
