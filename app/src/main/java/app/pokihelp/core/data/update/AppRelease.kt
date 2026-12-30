@@ -57,7 +57,7 @@ private fun isTestApkUrl(u: HttpUrl, testBase: String): Boolean {
 }
 
 /**
- * A newer Wardeko. [pageUrl] is its GitHub release page. [apkUrl] is set only when it passed [isTrustedApkUrl];
+ * A newer OneO. [pageUrl] is its GitHub release page. [apkUrl] is set only when it passed [isTrustedApkUrl];
  * [sha256] (lower-case hex) is what the downloaded file must hash to, when the release states it.
  */
 data class AppRelease(

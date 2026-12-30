@@ -1,21 +1,21 @@
-# Wardeko
+# OneO
 
-Formerly Bitto, PokiHelp and 14bit Arena.
+Formerly Bitto, PokiHelp, 14bit Arena and Wardeko.
 
-Wardeko is a free Android app for Pokémon Champions (unofficial). Pokédex, damage calc, team builder, real meta data and pro tools, with data that updates itself.
+OneO is a free Android app for Pokémon Champions (unofficial). Pokédex, damage calc, team builder, real meta data and pro tools, with data that updates itself.
 
 ## Install
 
-1. Open the [Releases page](https://github.com/cma-uplink/PokiHelp/releases) and download the latest `Wardeko-x.y.z.apk`.
+1. Open the [Releases page](https://github.com/cma-uplink/PokiHelp/releases) and download the latest `OneO-x.y.z.apk`.
 2. Open the file on your phone and install it. Android will ask you to allow installs from your browser or file manager for this one time.
 
 If you installed an earlier test build, uninstall it first, because it was signed with a different key.
 
-When a new version is out, Wardeko tells you and opens its download page. Download the APK there and open it to update the same way. Your teams stay. Wardeko never installs anything by itself.
+When a new version is out, OneO tells you and updates itself inside the app. On Wi-Fi it downloads the update on its own and asks before it restarts. Your teams stay. You can also download the APK from the Releases page and open it.
 
 ## Disclaimer
 
-Wardeko is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners.
+OneO is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners.
 
 Questions or removal requests: https://github.com/cma-uplink/PokiHelp/issues/new
 

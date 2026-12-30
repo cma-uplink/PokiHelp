@@ -2,7 +2,7 @@
 
 Effective 23 December 2026
 
-This is a plain-language description of what Wardeko does with your data. It is a draft, not legal advice.
+This is a plain-language description of what OneO does with your data. It is a draft, not legal advice.
 
 ## The short version
 
@@ -13,7 +13,7 @@ This is a plain-language description of what Wardeko does with your data. It is 
 
 ## Network requests
 
-Wardeko talks to the hosts below and to no others. It sends no personal data, no account and no device identifier. Each host sees your phone's IP address, as any web request does.
+OneO talks to the hosts below and to no others. It sends no personal data, no account and no device identifier. Each host sees your phone's IP address, as any web request does.
 
 - github.com, raw.githubusercontent.com and api.github.com: the app's data and update host, for game data and update checks.
 - play.pokemonshowdown.com: sprites and item icons.
@@ -25,13 +25,13 @@ Wardeko talks to the hosts below and to no others. It sends no personal data, no
 
 ## Camera and QR codes
 
-The QR scanner uses Google Play services' on-device code scanner. Wardeko needs no camera permission. Google Play services may download the scanner the first time you use it.
+The QR scanner uses Google Play services' on-device code scanner. OneO needs no camera permission. Google Play services may download the scanner the first time you use it.
 
 ## Notifications
 
-Wardeko can show season reminders. They are scheduled on your device and use no server.
+OneO can show season reminders. They are scheduled on your device and use no server.
 
-Alerts are off by default. When an alert is on, or a Meta now widget is placed, Wardeko checks about every 12 hours. It fetches the public update.json from GitHub releases and the public rankings and regulation files, the same files the app already downloads. No account is needed, no personal data is sent, and there is no server of ours.
+Alerts are off by default. When an alert is on, or a Meta now widget is placed, OneO checks about every 12 hours. It fetches the public update.json from GitHub releases and the public rankings and regulation files, the same files the app already downloads. No account is needed, no personal data is sent, and there is no server of ours.
 
 ## Public tournament data
 
@@ -39,7 +39,7 @@ Tournament pages show player display names as published by tournament organizers
 
 ## Children
 
-Wardeko is not directed at children under 13. It collects nothing from anyone.
+OneO is not directed at children under 13. It collects nothing from anyone.
 
 ## Changes
 

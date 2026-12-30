@@ -113,7 +113,7 @@ object Notifier {
         runCatching { if (nm.activeNotifications.any { it.id == DOWNLOAD_ID && it.isOngoing }) nm.cancel(DOWNLOAD_ID) }
     }
 
-    /** Opens Wardeko on [target]; null just opens the app. Explicit and immutable: nothing outside can change it. */
+    /** Opens OneO on [target]; null just opens the app. Explicit and immutable: nothing outside can change it. */
     fun tapIntent(context: Context, target: LaunchTarget?, requestCode: Int = requestCodeOf(target)): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (target != null) {

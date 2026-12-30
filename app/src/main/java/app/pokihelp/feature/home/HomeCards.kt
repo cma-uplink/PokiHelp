@@ -145,7 +145,7 @@ import kotlinx.coroutines.launch
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
 /**
- * A newer Wardeko: "What's new" opens its notes, "Update now" the update dialog, which downloads, checks and installs it inside the
+ * A newer OneO: "What's new" opens its notes, "Update now" the update dialog, which downloads, checks and installs it inside the
  * app. Both plain: the dialog holds the gold button. [wide]: everything on one line (a tablet's pane).
  */
 @Composable

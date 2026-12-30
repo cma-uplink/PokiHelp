@@ -54,7 +54,7 @@ internal fun DexSubPage(
             if (rail) PixelNavigationRail(NAV, tab.ordinal, {})
             Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                 Column(if (whole) Modifier else Modifier.widthIn(max = MaxContentWidth)) {
-                    if (bar) SubTopBar(if (own.lost) "Wardeko" else own.current ?: title.orEmpty(), help.current, actions = { end.current?.invoke() }) {}
+                    if (bar) SubTopBar(if (own.lost) "OneO" else own.current ?: title.orEmpty(), help.current, actions = { end.current?.invoke() }) {}
                     if (bar && !own.lost && showsLiveData(route)) SavedDataLine(Modifier.padding(horizontal = screenPadding()))
                     Box(Modifier.weight(1f)) { content() }
                     if (tabs && !rail) BottomBar(tab)

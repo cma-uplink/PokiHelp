@@ -14,13 +14,13 @@ sealed interface UpdateDialogState {
     /** [percent] is null while the size is unknown; [percentText] is "67%" (or "Downloading…"), [line] is the progress line. */
     data class Downloading(val percent: Int?, val percentText: String, val line: String) : UpdateDialogState
 
-    /** Downloaded and verified, but Android doesn't yet let Wardeko install: the one-line explainer and "Allow updates". */
+    /** Downloaded and verified, but Android doesn't yet let OneO install: the one-line explainer and "Allow updates". */
     data object NeedsPermission : UpdateDialogState
 
     /** Downloaded, verified and allowed: gold "Restart & update". */
     data object Ready : UpdateDialogState
 
-    /** The installer has it: Wardeko closes and reopens on its own. */
+    /** The installer has it: OneO closes and reopens on its own. */
     data object Installing : UpdateDialogState
 
     /** [reason] is the line to show; [canRetry] is false when only the release page can help. */
@@ -28,7 +28,7 @@ sealed interface UpdateDialogState {
 }
 
 /**
- * Maps the updater's run to what the dialog shows. [canInstall] is Android's "Install unknown apps" answer for Wardeko,
+ * Maps the updater's run to what the dialog shows. [canInstall] is Android's "Install unknown apps" answer for OneO,
  * read again whenever the app resumes (the person may have just come back from the Allow screen).
  */
 fun updateDialogState(run: UpdateRun, canInstall: Boolean): UpdateDialogState = when (run) {

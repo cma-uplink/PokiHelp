@@ -13,10 +13,10 @@ import android.provider.Settings
 import java.io.File
 import java.security.MessageDigest
 
-/** Whether Android lets Wardeko install its own updates ("Install unknown apps" for Wardeko). */
+/** Whether Android lets OneO install its own updates ("Install unknown apps" for OneO). */
 fun canInstallUpdates(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
-/** Android's "Install unknown apps" page for Wardeko alone. Android asks once; the dialog carries on when the person returns. */
+/** Android's "Install unknown apps" page for OneO alone. Android asks once; the dialog carries on when the person returns. */
 fun installPermissionIntent(context: Context): Intent =
     Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
@@ -53,7 +53,7 @@ class AndroidApkPlatform(context: Context) : ApkPlatform {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
             setSize(file.length())
-            // No prompt on 31+ once Wardeko is the installer of record (UPDATE_PACKAGES_WITHOUT_USER_ACTION). When Android
+            // No prompt on 31+ once OneO is the installer of record (UPDATE_PACKAGES_WITHOUT_USER_ACTION). When Android
             // still asks, e.g. the first update, the receiver opens its confirm screen (STATUS_PENDING_USER_ACTION).
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }

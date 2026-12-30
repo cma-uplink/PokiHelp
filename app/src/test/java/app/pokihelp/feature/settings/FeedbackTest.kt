@@ -29,7 +29,7 @@ class FeedbackTest {
     }
 
     @Test fun onlyAProblemTakesTheCrashLogAndALongOneIsTrimmed() {
-        val log = "Wardeko 0.51.0\n\njava.lang.IllegalStateException: x\n" + List(500) { "  at a.b.C$it" }.joinToString("\n")
+        val log = "OneO 0.51.0\n\njava.lang.IllegalStateException: x\n" + List(500) { "  at a.b.C$it" }.joinToString("\n")
         val problem = feedbackUrl(FeedbackKind.PROBLEM, "0.30.0", "15", 35, "Pixel 8", log)
         assertTrue(problem.length <= app.pokihelp.core.crash.CRASH_ISSUE_URL_MAX)
         val body = part(problem, "body")

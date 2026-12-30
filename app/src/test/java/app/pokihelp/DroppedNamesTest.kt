@@ -5,9 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The mascot and the app were called Bitto and Deko once. Neither word may reach a user: strings, XML, assets or Kotlin literals. */
+/** The mascot and the app were called Bitto, Deko and Wardeko once. No such word may reach a user: strings, XML, assets or Kotlin literals. */
 class DroppedNamesTest {
-    private val dropped = Regex("""(?<![A-Za-z0-9_])(bitto|deko)(?![A-Za-z0-9_])""", RegexOption.IGNORE_CASE)
+    private val dropped = Regex("""(?<![A-Za-z0-9_])(bitto|deko|wardeko(?!://))(?![A-Za-z0-9_])""", RegexOption.IGNORE_CASE)
 
     // Strings and comments, in source order. A "//" inside a string is not a comment.
     private val kotlinTokens = Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\\\n])*\"|//[^\\n]*|/\\*[\\s\\S]*?\\*/")
@@ -28,7 +28,7 @@ class DroppedNamesTest {
         assertTrue("manifest not scanned", files.any { it.name == "AndroidManifest.xml" })
         assertTrue("assets not scanned", files.any { it.path.replace('\\', '/').contains("src/main/assets") && it.extension == "md" || it.name == "notices.json" })
         val offenders = files.flatMap { f -> droppedNames(f.extension, f.readText()).map { "${f.path}: $it" } }
-        assertTrue("Wardeko is the name, not Bitto or Deko:\n${offenders.joinToString("\n")}", offenders.isEmpty())
+        assertTrue("OneO is the name, not Bitto, Deko or Wardeko:\n${offenders.joinToString("\n")}", offenders.isEmpty())
     }
 
     @Test fun anAssetMarkdownFileWithBittoFails() {

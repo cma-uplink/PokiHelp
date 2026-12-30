@@ -11,7 +11,7 @@ import app.pokihelp.PokiHelpApp
 
 /** What the receiver does with one PackageInstaller status. */
 sealed interface InstallStep {
-    /** Android wants the person to confirm (first update, before Wardeko is the installer of record): open its screen. */
+    /** Android wants the person to confirm (first update, before OneO is the installer of record): open its screen. */
     data object Confirm : InstallStep
     data class Done(val outcome: InstallOutcome) : InstallStep
 }

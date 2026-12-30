@@ -1,4 +1,4 @@
-# Wardeko's own startup and common-screen code, compiled ahead of time on install (0.20). Hand-written by package; the
+# OneO's own startup and common-screen code, compiled ahead of time on install (0.20). Hand-written by package; the
 # generator in baselineprofile/ records a precise profile into src/release/generated/baselineProfiles, merged with this one.
 # The libraries (Compose, Coil, OkHttp, kotlinx) ship their own rules.
 

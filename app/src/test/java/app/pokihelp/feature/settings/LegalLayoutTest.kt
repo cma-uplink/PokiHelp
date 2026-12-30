@@ -21,6 +21,6 @@ class LegalLayoutTest {
 
     @Test fun theDateLineIsQuiet() {
         assertTrue(isEffectiveLine("Effective 21 December 2026"))
-        assertFalse(isEffectiveLine("Wardeko is free and unofficial."))
+        assertFalse(isEffectiveLine("OneO is free and unofficial."))
     }
 }

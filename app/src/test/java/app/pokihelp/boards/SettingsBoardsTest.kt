@@ -159,7 +159,7 @@ class SettingsBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("S5-send-feedback") fun feedback() = board { Settings(false); FeedbackSheet("0.51.0", {}, null) {} }
     @Test @Board("S5-send-feedback", extra = "log") fun feedbackLog() = board { Settings(false); FeedbackSheet("0.51.0", {}, "Crash log") {} }
     @Test @Board("S6-last-crash") fun crash() = board {
-        val log = """Wardeko 0.51.0 (510)
+        val log = """OneO 0.51.0 (510)
             |Android 15, Pixel 8
             |24 Dec 2026, 21:14
             |

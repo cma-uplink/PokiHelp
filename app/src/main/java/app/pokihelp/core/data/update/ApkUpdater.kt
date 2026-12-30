@@ -243,7 +243,7 @@ class ApkUpdater(
     }
 
     /**
-     * Installs the ready file. False (and nothing changes) when there is no ready file or Android doesn't yet let Wardeko
+     * Installs the ready file. False (and nothing changes) when there is no ready file or Android doesn't yet let OneO
      * install: the dialog then explains and opens [installPermissionIntent]. The file is verified again before the session.
      */
     fun install(): Boolean {

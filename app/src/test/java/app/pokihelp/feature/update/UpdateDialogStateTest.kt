@@ -10,7 +10,7 @@ import org.junit.Test
 
 class UpdateDialogStateTest {
     private val release = AppRelease("0.18.0", 1800, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.18.0")
-    private val ready = UpdateRun.Ready(File("Wardeko-0.18.0.apk"), release)
+    private val ready = UpdateRun.Ready(File("OneO-0.18.0.apk"), release)
 
     @Test fun idleOffersTheUpdate() {
         assertEquals(UpdateDialogState.Offer, updateDialogState(UpdateRun.Idle, canInstall = true))
@@ -48,7 +48,7 @@ class UpdateDialogStateTest {
             updateDialogState(UpdateRun.Failed(UpdateFailure.Network), canInstall = true),
         )
         assertEquals(
-            UpdateDialogState.Failed("This download isn't a genuine Wardeko update", canRetry = true),
+            UpdateDialogState.Failed("This download isn't a genuine OneO update", canRetry = true),
             updateDialogState(UpdateRun.Failed(UpdateFailure.HashMismatch), canInstall = true),
         )
         assertEquals(true, (updateDialogState(UpdateRun.Failed(UpdateFailure.InstallFailed("x")), true) as UpdateDialogState.Failed).canRetry)
@@ -83,10 +83,10 @@ class UpdateDialogStateTest {
     }
 
     @Test fun theTitleSaysWhereTheUpdateStands() {
-        assertEquals("Wardeko 0.18.0 is available", updateTitle("0.18.0", UpdateDialogState.Offer))
+        assertEquals("OneO 0.18.0 is available", updateTitle("0.18.0", UpdateDialogState.Offer))
         assertEquals("Downloading 0.18.0", updateTitle("0.18.0", null))
         assertEquals("Android needs your permission", updateTitle("0.18.0", UpdateDialogState.NeedsPermission))
-        assertEquals("Wardeko 0.18.0 is ready", updateTitle("0.18.0", UpdateDialogState.Ready))
+        assertEquals("OneO 0.18.0 is ready", updateTitle("0.18.0", UpdateDialogState.Ready))
         assertEquals("Installing 0.18.0", updateTitle("0.18.0", UpdateDialogState.Installing))
         assertEquals("Update did not finish", updateTitle("0.18.0", UpdateDialogState.Failed("x", true)))
     }

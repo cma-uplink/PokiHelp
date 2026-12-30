@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Wardeko</string>
+    <string name="app_name">OneO</string>
     <string name="shortcut_search_short">Search</string>
     <string name="shortcut_search_long">Search Pokémon and tools</string>
     <string name="shortcut_calc_short">Calc</string>
@@ -8,7 +8,7 @@
     <string name="shortcut_teams_long">My teams</string>
     <string name="widget_label">Meta now</string>
     <string name="widget_description">The top five of the live ladder and how they moved this week.</string>
-    <string name="widget_empty">Open Wardeko to load the meta</string>
+    <string name="widget_empty">Open OneO to load the meta</string>
     <string name="widget_refreshing">Loading…</string>
     <string name="widget_cd_row">Rank %1$d, %2$s%3$s. Opens its page</string>
 </resources>

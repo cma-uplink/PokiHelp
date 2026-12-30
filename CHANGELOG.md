@@ -6,6 +6,7 @@
 
 ### New
 
+- The app has a new name: OneO, say "one-oh". It is the 1 and 0 in the eyes of the new mascot. Your teams, settings and updates stay as they are.
 - New mascot: Fourteen, a knight with a 1 and a 0 for eyes, code on the sword and cape, and the 14 shield. The knight has 19 poses and replaces the old mascot everywhere.
 
 ## 0.61.0

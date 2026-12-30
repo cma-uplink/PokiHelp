@@ -148,7 +148,7 @@ class SpeedLineChartTest {
             assertTrue("SpeedLineChart lacks $piece", piece in chart)
         assertFalse("IntrinsicSize.Min" in chart)
         assertFalse("fillMaxHeight" in chart)
-        assertFalse("Wardeko" in chart)
+        assertFalse("OneO" in chart)
         // Only yours open their Pokémon.
         assertTrue("if (slot != null)" in chart || "slot?.let" in chart)
     }
