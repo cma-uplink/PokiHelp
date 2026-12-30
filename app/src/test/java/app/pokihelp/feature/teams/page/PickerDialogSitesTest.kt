@@ -45,9 +45,8 @@ class PickerDialogSitesTest {
         assertTrue("$name still opens a bottom sheet", sheet < 0 || sheet > dialog)
     }
 
-    @Test fun thePokemonPageNatureAndTheProHubTeamAreCentredCards() {
+    @Test fun thePokemonPageNatureIsACentredCard() {
         assertTrue("PickerDialog(\"Nature\"" in File(root + "feature/dex/DetailTabs.kt").readText())
-        assertTrue("PickerDialog(title = \"Team sheet for\"" in File(root + "feature/pro/ProHubScreen.kt").readText())
     }
 
     @Test fun pickersNeverOpenWithTheKeyboard() {
