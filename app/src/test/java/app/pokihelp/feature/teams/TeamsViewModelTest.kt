@@ -43,6 +43,22 @@ class TeamsViewModelTest {
         assertEquals(withTimeout(5_000) { id.await() }, store.teams.first().teams.single().id)
     }
 
+    @Test fun theSavedGradeShowsBeforeTheBrainIsThere() = runBlocking {
+        val store = TeamsStore(FlakyStore())
+        val slots = List(6) { app.pokihelp.core.data.TeamSlot(if (it == 0) "garchomp" else null) }
+        store.update { listOf(app.pokihelp.core.data.Team("a", "A", slots)) }
+        val scope = CoroutineScope(Dispatchers.IO)
+        val saved = app.pokihelp.core.data.SavedResults(java.io.File.createTempFile("scores", ".json").apply { deleteOnExit() }, app.pokihelp.core.domain.brain.TeamScore.serializer(), scope)
+        saved.put("a", slots, true, app.pokihelp.core.domain.brain.TeamScore(99.0, emptyList(), null, 1))
+        val brains = kotlinx.coroutines.flow.MutableSharedFlow<app.pokihelp.core.domain.brain.TeamBrain>(replay = 1)
+        val vm = TeamsViewModel(RealData.data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)), work = Dispatchers.Unconfined, brains = brains, saved = saved)
+        val old = withTimeout(5_000) { vm.glances.first { it.isNotEmpty() } }.getValue("a").grade
+        assertTrue("99" in old.headline)
+        brains.emit(app.pokihelp.core.domain.brain.StubTeamBrain(app.pokihelp.core.domain.brain.BrainContext(RealData.data, true, emptyList(), emptyList())))
+        withTimeout(5_000) { vm.glances.first { it["a"]?.grade != old } }
+        assertFalse(saved.get("a", slots, true)!!.total == 99.0)
+    }
+
     @Test fun undoAfterAFailedRestoreCanBeRetried() = runBlocking {
         val flaky = FlakyStore()
         val store = TeamsStore(flaky)

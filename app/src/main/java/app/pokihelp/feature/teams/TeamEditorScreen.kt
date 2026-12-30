@@ -46,6 +46,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.settings.SuggestionsForTeam
+import app.pokihelp.feature.teams.page.AnalysisRunner
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
@@ -95,6 +96,7 @@ fun TeamEditorScreen(
         factory = viewModelFactory {
             initializer {
                 val meta = container.meta
+                val scores = container.savedResults.scores
                 TeamEditorViewModel(
                     newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
                     // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
@@ -104,7 +106,9 @@ fun TeamEditorScreen(
                     foesRefresh = threatsRefresh(meta, newestData, container.samples, container.preferences.teamFoeCount),
                     loadThreats = { doubles, n -> meta.loadLiveSets(doubles, newestData, n) },
                     foesCount = container.preferences.teamFoeCount, saveFoesCount = { container.preferences.setTeamFoeCount(it) },
-                    brains = container.brainHub.brains(newestData, teamId), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    brains = container.brainHub.brains(newestData, teamId),
+                    runner = AnalysisRunner(savedScore = { scores.get(teamId, it.slots, it.doubles) }, keepScore = { i, s -> scores.put(teamId, i.slots, i.doubles, s) }),
+                    tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },

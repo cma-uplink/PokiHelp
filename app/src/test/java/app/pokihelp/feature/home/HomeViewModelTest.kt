@@ -68,12 +68,13 @@ class HomeViewModelTest {
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
-        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, liveMovers: suspend (Boolean) -> app.pokihelp.core.data.meta.LiveMovers? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, liveMovers: suspend (Boolean) -> app.pokihelp.core.data.meta.LiveMovers? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, saved: app.pokihelp.core.data.SavedResults<TeamGlance>? = null, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
             store ?: teams, pending, editedAt, recent, lastCalc, battle, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, liveMovers = liveMovers, usage = usage, tournaments = tournaments, shown = shown,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
+            saved = saved,
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
         return HomeViewModel(RealData.data, updates, from, work = dispatcher, today = today, zone = zone)
@@ -112,6 +113,22 @@ class HomeViewModelTest {
         val t = (p.teams as HomeTeams.Loaded).teams.single()
         assertEquals("incineroar", t.slots[1].speciesId)
         assertEquals(setOf(t), p.glances.keys)
+    }
+
+    @Test fun theSavedGlanceShowsWithoutTheBrainAndTheNewOneReplacesIt() = runTest(dispatcher) {
+        val file = java.io.File.createTempFile("home", ".json").apply { delete(); deleteOnExit() }
+        val a = team("a", "garchomp")
+        val saved = app.pokihelp.core.data.SavedResults(file, TeamGlance.serializer(), backgroundScope)
+        val old = TeamGlance(null, listOf(Attention("Saved", "")))
+        saved.put("a", a.slots, true, old)
+        val brain = MutableSharedFlow<TeamBrain>(replay = 1)
+        val vm = vm(flowOf(TeamsState(listOf(a, team("b", "incineroar")))), brains = brain, saved = saved)
+        assertEquals(mapOf("a" to old), page(vm)!!.glances.mapKeys { it.key.id }) // b has none, so it still waits
+        brain.emit(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList())))
+        val now = page(vm)!!.glances.mapKeys { it.key.id }
+        assertEquals(setOf("a", "b"), now.keys)
+        assertEquals("5 slots empty", now.getValue("a").attention.last().text)
+        assertEquals(now["a"], saved.get("a", a.slots, true))
     }
 
     @Test fun aBrokenTeamsStoreIsAnErrorNeverSampleData() = runTest(dispatcher) {

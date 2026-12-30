@@ -168,6 +168,8 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO + quiet) { sprites.runInBackground(repository.data, appOpen) }
     }
     val teamSaver = TeamSaver(teams, appScope)
+    /** Each team's last grade, shown at once at the next start. Out of Auto Backup: it can be worked out again. */
+    val savedResults = app.pokihelp.core.data.SavedTeamResults(File(context.noBackupFilesDir, "team-results"), appScope)
     /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
     val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
     private val buildSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setBuildDraft(it) } }

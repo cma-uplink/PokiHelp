@@ -7,6 +7,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.TopThreats
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.Threat
@@ -179,10 +180,14 @@ class AnalysisCache {
  * Keeps a [TeamAnalysis] in step with its inputs (spec 8): parts run on [dispatcher], the open tab's first, and each is sent as
  * soon as it is ready. A newer input cancels the run; what was shown stays until its replacement arrives, also across collectors.
  * Only a first run starts at once: later ones wait [debounceMs], so a slider drag is one run.
+ * [savedScore] is the grade worked out for this very team before, in an earlier run of the app: the Summary opens with it, and it
+ * stays until the brain has the one for now, which goes to [keepScore].
  */
 class AnalysisRunner(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val debounceMs: Long = 100,
+    private val savedScore: (AnalysisInput) -> TeamScore? = { null },
+    private val keepScore: (AnalysisInput, TeamScore) -> Unit = { _, _ -> },
     private val compute: suspend (TeamTab, AnalysisInput, AnalysisCache, checkCancel: () -> Unit) -> Any = ::analysisPart,
 ) {
     private var last: TeamAnalysis? = null
@@ -200,10 +205,23 @@ class AnalysisRunner(
                 old.input.copy(brain = input.brain) == input -> old.copy(input = input, pending = old.pending + setOf(TeamTab.SUMMARY, TeamTab.THREATS, TeamTab.SPEED)) // the three that read the brain
                 else -> old.copy(input = input, pending = TeamTab.entries.toSet())
             }
+            // The brain may be there before the first part is: its grade takes a while, so the saved one is sent first.
+            if (old == null && input.brain != null) {
+                val first = try {
+                    withContext(dispatcher) {
+                        savedScore(input)?.let { s -> (compute(TeamTab.SUMMARY, input.copy(brain = null, brainPending = true), cache) { ensureActive() } as? SummaryPart)?.copy(score = s) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                if (first != null) { now = now.copy(summary = first); last = now; send(now) }
+            }
             while (now.pending.isNotEmpty()) {
                 val tab = openTab.value.takeIf { it in now.pending } ?: now.pending.min()
                 val part = try {
-                    withContext(dispatcher) { compute(tab, input, cache) { ensureActive() } }
+                    withContext(dispatcher) { withSaved(input, compute(tab, input, cache) { ensureActive() }) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -214,5 +232,13 @@ class AnalysisRunner(
                 send(now)
             }
         }
+    }
+
+    /** A Summary with a new grade hands it to [keepScore]; one whose brain is still on its way shows the saved grade. */
+    private fun withSaved(input: AnalysisInput, part: Any): Any {
+        if (part !is SummaryPart) return part
+        val score = part.score
+        if (score != null) keepScore(input, score)
+        return if (score == null && input.brainPending) part.copy(score = savedScore(input)) else part
     }
 }
