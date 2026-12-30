@@ -17,18 +17,19 @@ class AudioChoicesTest {
 
     @Test fun everyFeedbackHasOneSound() = assertEquals(Feedback.entries.toSet(), SoundEvent.entries.map { it.feedback }.toSet().also { assertEquals(SoundEvent.entries.size, it.size) })
 
-    @Test fun theDefaultsAreTheOwnersPicks() {
-        assertEquals(listOf(1, 4, 2, 3, 1, 2, 4, 2, 1, 2, 2), SoundEvent.entries.map { own.effect(it).pick })
+    @Test fun theDefaultsAreSmoothAndBattleMusicPlaysFirst() {
+        assertEquals(setOf(SMOOTH), SoundEvent.entries.map { own.effect(it).pick }.toSet())
         assertEquals(listOf(SoundEvent.SearchDone), SoundEvent.entries.filter { !own.effect(it).on })
         assertEquals(0f, own.effectGain(SoundEvent.SearchDone))
         assertTrue(own.musicGain() in 0.1f..0.4f)
-        assertEquals(MusicTrack.entries.toSet(), MusicZone.entries.flatMap { it.tracks }.toSet())
+        val battle = setOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel)
+        MusicZone.entries.forEach { assertEquals(it.name, battle, it.tracks.take(2).toSet()) }
     }
 
     @Test fun choicesSurviveSavingAndOnlyDifferencesAreKept() {
-        val c = own.with(SoundEvent.Tap, EffectChoice(false, 5, 3)).toggle(MusicZone.Town, MusicTrack.Calm).copy(volume = 4, everywhere = true)
+        val c = own.with(SoundEvent.Tap, EffectChoice(false, 5, 3)).toggle(MusicZone.Town, MusicTrack.NightCamp).copy(volume = 4, everywhere = true)
         assertEquals(c, audioChoicesOf(c.toJson()))
-        assertEquals(own, c.with(SoundEvent.Tap, EffectChoice(true, 1)).toggle(MusicZone.Town, MusicTrack.Calm).copy(volume = own.volume, everywhere = false))
+        assertEquals(own, c.with(SoundEvent.Tap, EffectChoice(true, SMOOTH)).toggle(MusicZone.Town, MusicTrack.NightCamp).copy(volume = own.volume, everywhere = false))
     }
 
     @Test fun unreadableOrStrangeChoicesNeverBreak() {
@@ -41,16 +42,16 @@ class AudioChoicesTest {
     }
 
     @Test fun aZoneCanBeSilentAndEverywhereTakesEveryChosenTrack() {
-        val silent = own.toggle(MusicZone.Battle, MusicTrack.BattleTense).toggle(MusicZone.Battle, MusicTrack.RivalSteps)
+        val silent = MusicZone.Battle.tracks.fold(own) { c, t -> c.toggle(MusicZone.Battle, t) }
         assertEquals(emptyList<MusicTrack>(), silent.playlist(MusicZone.Battle))
         val all = silent.copy(everywhere = true)
-        assertEquals(MusicTrack.entries - MusicTrack.BattleTense - MusicTrack.RivalSteps, all.playlist(MusicZone.Battle))
+        assertEquals(listOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel, MusicTrack.NightCamp, MusicTrack.BattleChill), all.playlist(MusicZone.Battle))
         assertEquals(0f, own.copy(music = false).musicGain())
     }
 
     @Test fun neverTheSameTrackTwiceInARow() {
         val list = MusicZone.Workshop.tracks
-        assertEquals(MusicTrack.BattleChillShort, nextTrack(list, null))
+        assertEquals(MusicTrack.BattleKnight, nextTrack(list, null))
         var last: MusicTrack? = null
         val r = Random(1)
         repeat(200) { val n = nextTrack(list, last, r); assertNotEquals(last, n); last = n }

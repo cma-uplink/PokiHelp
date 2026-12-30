@@ -6,30 +6,34 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** How many sounds each effect can be set to: pixel 1 to 4, and 5, which the page calls Soft. */
-const val SOUND_PICKS = 5
+/** How many sounds each effect can be set to: pixel 1 to 4, 5, which the page calls Soft, and [SMOOTH]. */
+const val SOUND_PICKS = 6
+/** The quietest sound of every effect, a breath of air without a click: what the app has until the user takes another. */
+const val SMOOTH = 6
 /** Every volume is a whole number from 0 to this. */
 const val VOLUME_MAX = 10
 
 /** The sound effects, as the page lists them. [file] starts the names of its files; [pick] is the sound it has until the user takes another. */
-enum class SoundEvent(val label: String, val file: String, val pick: Int, val feedback: Feedback, val on: Boolean = true) {
-    Tap("Tap", "tap", 1, Feedback.Tap),
-    Select("Select", "select", 4, Feedback.Select),
-    Step("Step", "step", 2, Feedback.Step),
-    ToggleOn("Switch on", "toggle_on", 3, Feedback.ToggleOn),
-    ToggleOff("Switch off", "toggle_off", 1, Feedback.ToggleOff),
-    LongPress("Long press", "long_press", 2, Feedback.LongPress),
-    Success("Done", "success", 4, Feedback.Success),
-    Error("Error", "error", 2, Feedback.Reject),
-    SearchDone("Team found", "search_done", 1, Feedback.SearchDone, on = false),
-    GoalReached("Goals met", "goal_reached", 2, Feedback.GoalReached),
-    QuizRight("Right answer", "quiz_right", 2, Feedback.QuizRight);
+enum class SoundEvent(val label: String, val file: String, val feedback: Feedback, val on: Boolean = true, val pick: Int = SMOOTH) {
+    Tap("Tap", "tap", Feedback.Tap),
+    Select("Select", "select", Feedback.Select),
+    Step("Step", "step", Feedback.Step),
+    ToggleOn("Switch on", "toggle_on", Feedback.ToggleOn),
+    ToggleOff("Switch off", "toggle_off", Feedback.ToggleOff),
+    LongPress("Long press", "long_press", Feedback.LongPress),
+    Success("Done", "success", Feedback.Success),
+    Error("Error", "error", Feedback.Reject),
+    SearchDone("Team found", "search_done", Feedback.SearchDone, on = false),
+    GoalReached("Goals met", "goal_reached", Feedback.GoalReached),
+    QuizRight("Right answer", "quiz_right", Feedback.QuizRight);
 
     fun asset(pick: Int) = "$AUDIO_DIR/${file}_$pick.wav"
 }
 
 /** The music. [repeats]: how often a short track plays before the quiet after it. */
 enum class MusicTrack(val label: String, val file: String, val repeats: Int = 1) {
+    BattleKnight("Knight's charge", "battle_knight"),
+    BattleDuel("Final duel", "battle_duel"),
     Calm("Calm", "calm"),
     NightCamp("Night camp", "night_camp"),
     BattleChillShort("Chill loop", "battle_chill_test2", repeats = 4),
@@ -41,11 +45,11 @@ enum class MusicTrack(val label: String, val file: String, val repeats: Int = 1)
     val asset get() = "$AUDIO_DIR/music_$file.ogg"
 }
 
-/** The parts of the app with music of their own. The first of [tracks] is the one that plays first there. */
+/** The parts of the app with music of their own. The first of [tracks] is the one that plays first there. A track in none of them waits to be chosen. */
 enum class MusicZone(val label: String, val where: String, val tracks: List<MusicTrack>) {
-    Town("Town", "Home, Dex, Settings", listOf(MusicTrack.Calm, MusicTrack.NightCamp)),
-    Workshop("Workshop", "Teams, Calc, Meta", listOf(MusicTrack.BattleChillShort, MusicTrack.BattleChill, MusicTrack.TrainingDay)),
-    Battle("Battle", "Battle prep, matches, quiz", listOf(MusicTrack.BattleTense, MusicTrack.RivalSteps)),
+    Town("Town", "Home, Dex, Settings", listOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel, MusicTrack.NightCamp)),
+    Workshop("Workshop", "Teams, Calc, Meta", listOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel, MusicTrack.BattleChill)),
+    Battle("Battle", "Battle prep, matches, quiz", listOf(MusicTrack.BattleDuel, MusicTrack.BattleKnight, MusicTrack.BattleTense, MusicTrack.RivalSteps)),
 }
 
 /** What the user set for one effect. */

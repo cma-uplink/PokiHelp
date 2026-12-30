@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.audio.AudioChoices
 import app.pokihelp.core.audio.MusicTrack
 import app.pokihelp.core.audio.MusicZone
+import app.pokihelp.core.audio.SMOOTH
 import app.pokihelp.core.audio.SOUND_PICKS
 import app.pokihelp.core.audio.SoundEvent
 import app.pokihelp.core.audio.VOLUME_MAX
@@ -53,8 +54,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 const val SOUNDS_TITLE = "Sounds and music"
-/** The soft sound is the last of each effect. */
-private val PICK_LABELS = (1 until SOUND_PICKS).map(Int::toString) + "Soft"
+private val PICK_LABELS = (1..SOUND_PICKS).map { when (it) { SMOOTH -> "Smooth"; SMOOTH - 1 -> "Soft"; else -> "$it" } }
 /** A slider at rest this long lets its sound be heard. */
 private const val HEAR_AFTER_MS = 300L
 
@@ -89,7 +89,7 @@ fun SoundsScreen(onBack: () -> Unit) {
     SoundsPage(on, choices, act, onBack)
 }
 
-/** The main switch and volume, the music by part of the app, then each effect: a line that opens to its five sounds and its volume. */
+/** The main switch and volume, the music by part of the app, then each effect: a line that opens to its six sounds and its volume. */
 @Composable
 internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack: () -> Unit, startOpen: String? = null) {
     var open by rememberSaveable { mutableStateOf(startOpen) } // one at a time
@@ -128,7 +128,7 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
     }
 }
 
-private fun soundName(pick: Int) = if (pick == SOUND_PICKS) "Soft" else "Sound $pick"
+private fun soundName(pick: Int) = if (pick >= SMOOTH - 1) PICK_LABELS[pick - 1] else "Sound $pick"
 
 /** A volume from 0 to 100%, in steps of ten. */
 @Composable
@@ -142,7 +142,7 @@ private fun VolumeRow(label: String, spoken: String, value: Int, onChange: (Int)
     Text(percent, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {}, style = t.body, textAlign = TextAlign.End)
 }
 
-/** The five sounds of [e] and its volume. Picking one plays it, also the one that is chosen already. */
+/** The six sounds of [e] and its volume. Picking one plays it, also the one that is chosen already. */
 @Composable
 private fun EffectSounds(e: SoundEvent, c: AudioChoices, act: SoundsActions) {
     val now = c.effect(e)
