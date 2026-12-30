@@ -8,9 +8,11 @@
 
 - Building a team is much faster. The app remembers every hit it has worked out, uses more of your phone's processor, and finishes its three teams side by side.
 - While you read one step, the app already works out the next one.
+- After the first questions the app asks if you want a tour. If you say no, it tells you where to find the guide later.
 
 ### Fixed
 
+- Guide: the example team now shows partners the app would really suggest.
 - Suggestions fit the team better. A Pokémon made for one weather, like Archaludon in rain or Excadrill in sand, only comes when your team sets that weather. If your main Pokémon needs a weather, the app offers who sets it.
 - Electro Shot and Solar Beam now cost their charge turn when the weather is missing. Before, the app counted them at full strength every turn.
 - Pokémon that are weak without their Mega, like Scrafty, are no longer suggested without it. Rain or sun that nobody on your team uses is no longer added to finished teams.

@@ -145,6 +145,8 @@ class GuideWalkTest {
         runBlocking { container.teams.update { listOf(mine) }; container.preferences.setFormat(BattleFormat.DOUBLES) }
         container.buildDrafts.save(BuildDraft("garchomp", mine.slots))
         open()
+        // Home notes once per launch which data it has shown: that is the app's own, so it comes before the snapshot.
+        compose.waitUntil(20_000) { runBlocking { container.preferences.lastSeenMetaStamp.first() } != null }
         val teams = runBlocking { container.teams.teams.first().teams }
         val before = settings()
         val drafts = drafts()
@@ -158,9 +160,12 @@ class GuideWalkTest {
     private fun settings(): Map<String, Any> = runBlocking { context.settingsDataStore.data.first().asMap().mapKeys { it.key.name } - setOf("guide_finished", "tour_seen") }
     private fun drafts(): Any? = runBlocking { container.buildDrafts.read() }
 
-    /** A new install: the first lesson comes by itself, its last card leads on, and it is not offered again. */
+    /** A new install is asked: with a yes the first lesson comes, its last card leads on, and it is not offered again. */
     @Test fun aNewInstallIsOfferedTheFirstLesson() {
         open(upgrade = false)
+        asked()
+        assertFalse(guide.running)
+        button("Show me").performClick()
         compose.waitUntil(20_000) { guide.lesson?.id == LESSON_WAY }
         val way = lessonById(LESSON_WAY)!!
         way.cards.indices.forEach { i -> settled(way, i); if (i < way.cards.lastIndex) button("Next").performClick() }
@@ -170,6 +175,20 @@ class GuideWalkTest {
         button("Skip").performClick()
         compose.waitUntil(5_000) { runBlocking { container.preferences.tourSeen.first() } == true }
         assertEquals(setOf(LESSON_WAY), runBlocking { container.preferences.finishedLessons.first() }) // the skipped one is not finished
+    }
+
+    private fun asked() = compose.waitUntil(20_000) { compose.onAllNodes(hasText(ASK_TITLE)).fetchSemanticsNodes().isNotEmpty() }
+
+    /** With a no the pop-up says where the guide is, and nobody is asked twice. */
+    @Test fun whoSaysNoIsToldWhereItIs() {
+        open(upgrade = false)
+        asked()
+        button("No, thanks").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("open Settings, then tap Guide", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        button("Got it").performClick()
+        compose.waitUntil(5_000) { runBlocking { container.preferences.tourSeen.first() } == true }
+        assertFalse(guide.running)
+        assertTrue(compose.onAllNodes(hasText(ASK_TITLE)).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun anUpgradeIsLeftAlone() {

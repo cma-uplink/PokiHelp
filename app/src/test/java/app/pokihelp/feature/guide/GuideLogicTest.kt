@@ -3,6 +3,7 @@ package app.pokihelp.feature.guide
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.domain.brain.MetaBrainFixture
+import app.pokihelp.core.domain.brain.teamSetsOwnWeather
 import app.pokihelp.feature.dex.abilityIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +67,19 @@ class GuideLogicTest {
             assertTrue(listOf(s.sp.hp, s.sp.atk, s.sp.def, s.sp.spa, s.sp.spd, s.sp.spe).all { it <= d.rules.maxSpPerStat })
         }
         assertEquals(6, GuideExample.six.mapNotNull { it.item }.toSet().size) // no item twice
+    }
+
+    /** The guide shows only what the app itself would suggest today: nobody without the weather it is made for, no weak Pokémon without its Mega. */
+    @Test fun theExampleTeamsMakeSense() {
+        val b = MetaBrainFixture.brain
+        for (t in GuideExample.teams) {
+            val ms = b.membersOf(t)
+            for (m in ms) {
+                assertTrue("${m.name} without its weather", m.ownWeather == null || teamSetsOwnWeather(m, ms))
+                assertFalse("${m.name} without its Mega", !m.isMega && m.species.baseStats.total < 500 && b.megaOnly(m.id))
+            }
+            assertEquals("no item twice", ms.mapNotNull { it.slot.item }.size, ms.mapNotNullTo(HashSet()) { it.slot.item }.size)
+        }
     }
 
     /** What the basics say about the example's sets is on them. */

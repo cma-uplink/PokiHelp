@@ -8,6 +8,7 @@ import app.pokihelp.feature.guide.rememberGuideRunner
 import app.pokihelp.feature.guide.LESSON_WAY
 import app.pokihelp.feature.guide.GuideRunner
 import app.pokihelp.feature.guide.GuideRoutes
+import app.pokihelp.feature.guide.GuideAskDialog
 import app.pokihelp.feature.guide.GuidePage
 import app.pokihelp.feature.guide.GuideListPage
 import app.pokihelp.feature.guide.GuideHost
@@ -1224,20 +1225,22 @@ fun PokiHelpAppUi(
             // A team shared into the app or a pokepast.es link: preview, then import and open it. Waits for first run (the share
             // stays in incoming), so the sheet never covers the first-run screens.
             if (!firstRun && !guide.running) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
+            var askGuide by rememberSaveable { mutableStateOf(false) }
             // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
             // The crash pop-up comes first: the update dialog opens on its own only after it was checked and closed.
             var crashNotice by rememberSaveable { mutableStateOf(app.pokihelp.core.crash.CrashNoticeState.CHECKING) }
-            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, container.downloadNotice, prefs, updateRequests, dataReady = dataState is DataState.Ready && !guide.running && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
+            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, container.downloadNotice, prefs, updateRequests, dataReady = dataState is DataState.Ready && !guide.running && !askGuide && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && (whatsNewOpen || newerNotes != null)) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue, newerNotes) { whatsNewOpen = false; newerNotes = null }
             // Once after a crash: Report bug opens the log's page, or Not now.
             if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }
-            // The first lesson, offered once when first run is over. Not while the settings can't be read: it looks unseen then, and closing it could not be saved.
+            // Asked once when first run is over: the guide now, or where to find it later. Not while the settings can't be read: it looks unseen then, and closing it could not be saved.
             LaunchedEffect(prefs, step, settingsUnreadable) {
                 if (step != FirstRunStep.DONE || settingsUnreadable || guide.running) return@LaunchedEffect
-                if (shouldOfferGuide(true, prefs.tourSeen.first(), isUpgrade(firstInstallTime, lastUpdateTime))) { nav.currentBackStackEntryFlow.first(); startLesson(LESSON_WAY) }
+                if (shouldOfferGuide(true, prefs.tourSeen.first(), isUpgrade(firstInstallTime, lastUpdateTime))) { nav.currentBackStackEntryFlow.first(); askGuide = true }
             }
+            if (askGuide && !firstRun && !guide.running) GuideAskDialog({ askGuide = false; startLesson(LESSON_WAY) }, { askGuide = false; scope.launch { prefs.setTourSeen(true) } })
             GuideHost(guide, ::guideGo, onFinished = { id -> scope.launch { prefs.addFinishedLesson(id) } }) { scope.launch { prefs.setTourSeen(true) } }
           } } } }
         }
