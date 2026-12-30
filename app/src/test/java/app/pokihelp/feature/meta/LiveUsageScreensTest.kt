@@ -220,7 +220,7 @@ class LiveUsageScreensTest {
         val migrated = listOf(
             "feature/calc/CalcScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt",
             "feature/speed/SpeedScreen.kt", "feature/dex/ItemPage.kt", "feature/dex/SearchUi.kt", "feature/teams/CounterScreen.kt", "feature/prep/MassCalcScreen.kt",
-            "feature/prep/OptimizerScreen.kt", "feature/tracker/TrackerScreen.kt",
+            "feature/tracker/TrackerScreen.kt",
         )
         for (path in migrated) {
             val text = src(path)

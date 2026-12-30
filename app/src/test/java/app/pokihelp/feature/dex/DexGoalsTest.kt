@@ -6,6 +6,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.MetaBrainFixture
+import app.pokihelp.feature.calc.Side
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,5 +57,26 @@ class DexGoalsTest {
         val text = with(madeSetSaver) { SaverScope { true }.save(set) }!!
         assertEquals(set, madeSetSaver.restore(text))
         assertNull(madeSetSaver.restore("broken"))
+    }
+
+    /** From Calc: its own spread and moves first, the usual moves for the open places, and the calc's move stays the chosen one. */
+    @Test fun theCalcsPokemonStartsFromItsOwnSetAndGetsTheNewOneBack() {
+        val now = Side("garchomp", Nature.JOLLY, sp, "lifeorb", "rockslide", ability = "roughskin", shiny = true)
+        val s = calcGoalsStart(b, now)!!
+        assertEquals("rockslide", s.moves.first())
+        assertEquals(4, s.moves.filterNotNull().toSet().size)
+        assertEquals(listOf(sp, Nature.JOLLY, "lifeorb", "roughskin"), listOf(s.sp, s.nature, s.item, s.ability))
+        val made = s.copy(nature = Nature.ADAMANT, item = "choicescarf")
+        val back = calcSideWithGoals(data, made, now)!!
+        assertEquals(listOf("garchomp", Nature.ADAMANT, "choicescarf", "rockslide", true), listOf(back.speciesId, back.nature, back.item, back.moveId, back.shiny))
+        assertEquals(s.moves, back.setMoves)
+    }
+
+    @Test fun aMegaInCalcStaysTheMega() {
+        val mega = data.species.first { it.isMega && it.baseSpecies == "garchomp" }
+        val now = Side(mega.id, Nature.JOLLY, sp, mega.megaItem, "earthquake")
+        val s = calcGoalsStart(b, now)!!
+        assertEquals("garchomp" to mega.megaItem, s.speciesId to s.item)
+        assertEquals(mega.id, calcSideWithGoals(data, s, now)!!.speciesId)
     }
 }

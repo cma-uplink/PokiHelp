@@ -52,15 +52,14 @@ import app.pokihelp.feature.speed.SpeedInputs
 import app.pokihelp.feature.speed.buildSpeedState
 import app.pokihelp.core.data.meta.asBestPair
 import app.pokihelp.feature.teams.weakness.FinderActions
+import app.pokihelp.feature.teams.CountersPage
 import app.pokihelp.feature.teams.weakness.FinderChoice
+import app.pokihelp.feature.teams.weakness.FinderUi
+import app.pokihelp.feature.teams.weakness.findByMatchup
 import app.pokihelp.feature.teams.weakness.FinderMode
-import app.pokihelp.feature.teams.weakness.FinderPick
-import app.pokihelp.feature.teams.weakness.FinderSuggestions
 import app.pokihelp.feature.teams.weakness.MatchFinderContent
-import app.pokihelp.feature.teams.weakness.PickBasis
 import app.pokihelp.feature.teams.weakness.WeaknessContent
 import app.pokihelp.feature.teams.weakness.WeaknessUi
-import app.pokihelp.feature.teams.weakness.finderUi
 import app.pokihelp.feature.typechart.ChartView
 import app.pokihelp.feature.typechart.TypeChartContent
 import app.pokihelp.installFakeSprites
@@ -97,8 +96,8 @@ class ToolsTouchTest {
     private fun chart(view: ChartView, picked: List<String>): @Composable () -> Unit = { TypeChartContent(data.typeChart, view, picked, -1, -1, {}, {}, {}, { _, _ -> }, {}) }
 
     private fun finder(c: FinderChoice): @Composable () -> Unit {
-        val ui = finderUi(data, calcRoster(data).take(80), c, listOf("Ground"), setOf("garchomp"), FinderSuggestions(listOf("sneasler", "sylveon", "kingambit", "garchomp", "rillaboom", "basculegion"), "Smogon", false), emptyMap())
-        return { MatchFinderContent(ui, data, FinderActions({}, {}, {}, {}, {}, {})) {} }
+        val ui = FinderUi(c, listOf("Ground"), findByMatchup(data, calcRoster(data).take(80), c.selected, c.mode, c.abilities, setOf("garchomp"), c.ownedFirst))
+        return { CountersPage(true, {}) { MatchFinderContent(ui, FinderActions({}, {}, {}, {}, {})) {} } }
     }
 
     private fun weakness(): @Composable () -> Unit {
@@ -120,14 +119,13 @@ class ToolsTouchTest {
     }
 
     private fun pages(): List<Pair<String, @Composable () -> Unit>> = listOf(
-        "All tools" to { ProHubContent(proHubSections(), listOf(rain), {}, data = data) },
+        "All tools" to { ProHubContent(proHubSections(), {}) },
         "Stat tiers" to speed(SpeedInputs()),
         "Stat tiers, pinned" to speed(SpeedInputs(pin = PinConfig("garchomp"))),
         "Stat tiers, my team" to speed(SpeedInputs(teamMode = true, pin = PinConfig("milotic"))),
         "Type chart" to chart(ChartView.DEFENDING, listOf("Dragon", "Ground")),
         "Type chart, attacking" to chart(ChartView.ATTACKING, listOf("Ice", "Fire")),
-        "Finder" to finder(FinderChoice(FinderMode.RESIST, listOf("Fighting", "Poison"), pick = FinderPick("sneasler", PickBasis.TYPES_ONLY))),
-        "Finder, by type" to finder(FinderChoice(FinderMode.RESIST, listOf("Ground", "Fairy"), advanced = true)),
+        "Finder, by type" to finder(FinderChoice(FinderMode.RESIST, listOf("Ground", "Fairy"))),
         "Weakness" to weakness(),
         "Regulation" to { RegulationScreen("Reg M-D", data.rules, ToolsFixtures.regs, {}, today = ToolsFixtures.today) },
         "One regulation" to { RegulationDetailContent(ToolsFixtures.regs.regulations.last { it.start != null && it.start!! <= ToolsFixtures.today.toString() }.id, ToolsFixtures.regs, data, best, {}, today = ToolsFixtures.today) },

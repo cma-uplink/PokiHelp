@@ -24,7 +24,12 @@ fun searchTools(): List<SearchTool> = listOf(
     SearchTool("Regulation", "Rules and the legal list", Routes.REGULATION, IconMeaning.Regulation, "rules"),
     SearchTool("Settings", "Theme, format and data", Routes.SETTINGS, IconMeaning.Settings, "report problem bug"),
     SearchTool("All tools", "Every tool in one list", Routes.PRO, IconMeaning.AllTools, "pro tools"),
-) + proHubSections().flatMap { it.tools }.mapNotNull { t -> t.route?.let { SearchTool(t.title, t.line, it, t.meaning, t.words) } }
+) + proHubSections().flatMap { it.tools }.map { t -> SearchTool(t.title, t.line, t.route, t.meaning, t.words) } + listOf(
+    // Parts of a bigger tool: no tile of their own, still found by name.
+    SearchTool("Vs the meta", "Test a set against the top 20", Routes.massCalc(), IconMeaning.VsMeta),
+    SearchTool("KO odds", "Hits over two turns", Routes.KO_ODDS, IconMeaning.KoOdds),
+    SearchTool("Season goals", "How far you are", Routes.SEASONS, IconMeaning.Seasons),
+)
 
 /** Tools whose name or extra words match [query], best first. */
 fun matchTools(query: String, tools: List<SearchTool>, limit: Int = SEARCH_GROUP_LIMIT): List<SearchTool> =

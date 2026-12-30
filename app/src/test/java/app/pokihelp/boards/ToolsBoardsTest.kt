@@ -51,21 +51,15 @@ import app.pokihelp.feature.speed.SpeedInputs
 import app.pokihelp.feature.speed.SpeedNature
 import app.pokihelp.feature.speed.buildSpeedState
 import app.pokihelp.feature.teams.weakness.FinderActions
+import app.pokihelp.feature.teams.CountersPage
 import app.pokihelp.feature.teams.weakness.FinderChoice
+import app.pokihelp.feature.teams.weakness.FinderUi
+import app.pokihelp.feature.teams.weakness.findByMatchup
 import app.pokihelp.feature.teams.weakness.FinderMode
-import app.pokihelp.feature.teams.weakness.FinderPick
-import app.pokihelp.feature.teams.weakness.FinderSuggestions
 import app.pokihelp.feature.teams.weakness.MatchFinderContent
-import app.pokihelp.feature.teams.weakness.PickBasis
 import app.pokihelp.feature.teams.weakness.WeaknessContent
 import app.pokihelp.feature.teams.weakness.WeaknessUi
-import app.pokihelp.feature.teams.weakness.FoeFacts
-import app.pokihelp.feature.teams.weakness.foeSet
-import app.pokihelp.feature.teams.weakness.knockOuts
-import app.pokihelp.feature.teams.weakness.mainAttackType
-import app.pokihelp.feature.teams.weakness.attackTypesFor
 import app.pokihelp.feature.teams.weakness.chipTypes
-import app.pokihelp.feature.teams.weakness.finderUi
 import app.pokihelp.feature.typechart.ChartView
 import app.pokihelp.feature.typechart.TypeChartContent
 import app.pokihelp.ui.BarTab
@@ -90,8 +84,8 @@ class ToolsBoardsTest(look: String) : BoardTest(look) {
 
     // X1
 
-    @Test @Board("X1-all-tools") fun allTools() { page("All tools") { ProHubContent(proHubSections(), listOf(rain), {}, data = data) }; save() }
-    @Test @Board("X1-all-tools-tablet") fun allToolsTablet() { page("All tools", rail = true, route = Routes.PRO) { ProHubContent(proHubSections(), listOf(rain), {}, data = data) }; save() }
+    @Test @Board("X1-all-tools") fun allTools() { page("All tools") { ProHubContent(proHubSections(), {}) }; save() }
+    @Test @Board("X1-all-tools-tablet") fun allToolsTablet() { page("All tools", rail = true, route = Routes.PRO) { ProHubContent(proHubSections(), {}) }; save() }
 
     // X2
 
@@ -134,21 +128,12 @@ class ToolsBoardsTest(look: String) : BoardTest(look) {
     // X4
 
     private val owned = setOf("garchomp", "basculegion", "pelipper", "farigiraf", "charizard")
-    private val threats = FinderSuggestions(listOf("sneasler", "sylveon", "kingambit", "garchomp", "rillaboom", "basculegion"), "Smogon · Reg M-D · Nov 2026", false)
-    private val still = FinderActions({}, {}, {}, {}, {}, {})
-    private fun finder(c: FinderChoice) = page("Find by matchup") { MatchFinderContent(finderUi(data, calcRoster(data), c, emptyList(), owned, threats, ranks, facts(c)), data, still) {} }
-    private fun facts(c: FinderChoice): FoeFacts {
-        val foe = c.pick?.let { data.speciesById.getValue(it.speciesId) } ?: return FoeFacts()
-        return FoeFacts(mainAttackType(data, foe, best), knockOuts(data, foeSet(data, foe, best), best, true))
-    }
-    private val byType = FinderChoice(FinderMode.RESIST, listOf("Ground", "Fairy"), advanced = true)
-    @Test @Board("X4-find-by-matchup") fun matchup() {
-        val sneasler = data.speciesById.getValue("sneasler")
-        finder(FinderChoice(FinderMode.RESIST, attackTypesFor(sneasler, emptyList()), pick = FinderPick("sneasler", PickBasis.TYPES_ONLY))); save()
-    }
+    private val still = FinderActions({}, {}, {}, {}, {})
+    private fun finder(c: FinderChoice) = page("Counters") { CountersPage(true, {}) { MatchFinderContent(FinderUi(c, emptyList(), findByMatchup(data, calcRoster(data), c.selected, c.mode, c.abilities, owned, c.ownedFirst, ranks)), still) {} } }
+    private val byType = FinderChoice(FinderMode.RESIST, listOf("Ground", "Fairy"))
     @Test @Board("X4a-find-by-matchup-types") fun matchupTypes() { finder(byType); save() }
     @Test @Board("X4a2-find-by-matchup-verb") fun matchupVerb() { finder(byType); tap("Show Pokémon that: resist"); compose.mainClock.advanceTimeBy(1000); save() }
-    @Test @Board("X4b-find-by-matchup-none") fun matchupNone() { finder(FinderChoice(FinderMode.IMMUNE, listOf("Ice", "Fire"), advanced = true)); save() }
+    @Test @Board("X4b-find-by-matchup-none") fun matchupNone() { finder(FinderChoice(FinderMode.IMMUNE, listOf("Ice", "Fire"))); save() }
 
     // X5
 

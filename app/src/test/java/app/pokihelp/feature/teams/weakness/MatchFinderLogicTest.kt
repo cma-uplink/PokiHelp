@@ -1,19 +1,11 @@
 package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.RealData
-import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.core.data.meta.asBest
-import app.pokihelp.core.data.meta.parseUsageFile
-import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.feature.calc.calcRoster
-import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.countersAgainst
-import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.ui.Routes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,16 +16,6 @@ class MatchFinderLogicTest {
         findByMatchup(data, roster, types, mode, abilities, owned, ownedFirst)
     private fun List<FinderRow>.ids() = map { it.species.id }
 
-    // Final review M3: the chips stay on screen while a pick loads or has types only, so their credit stays too.
-    @Test fun theChipsKeepTheirCreditUntilThePickHasItsOwn() {
-        val chips = FinderSuggestions(listOf("garchomp"), "Battle data provided by Pokémon Champions Battle Data · Dec 22", live = true)
-        assertEquals(chips.source, finderCreditLine(null, chips))
-        assertEquals(chips.source, finderCreditLine(FinderPick("garchomp", PickBasis.LOADING), chips))
-        assertEquals(chips.source, finderCreditLine(FinderPick("garchomp", PickBasis.TYPES_ONLY), chips))
-        assertEquals("Smogon · Nov 2026", finderCreditLine(FinderPick("garchomp", PickBasis.WITH_MOVES, "Smogon · Nov 2026"), chips))
-        assertNull(finderCreditLine(FinderPick("garchomp", PickBasis.TYPES_ONLY), FinderSuggestions(emptyList(), "", live = false)))
-    }
-
     @Test fun routeArgumentsKeepKnownTypesInOrderAndDefaultTheMode() {
         assertEquals(listOf("Ground", "Ice"), knownTypes(Routes.typesArg("ground, Ice,,Shadow,GROUND")))
         assertEquals(emptyList<String>(), knownTypes(Routes.typesArg(null)))
@@ -43,8 +25,7 @@ class MatchFinderLogicTest {
         assertEquals(FinderMode.WEAK, FinderMode.parse("weak"))
         FinderMode.entries.forEach { assertEquals(it, FinderMode.parse(it.arg)) } // every mode survives the route
         // From a team only the open (first) type starts selected; from the Dex every given type does.
-        // Types in the route open the sentence (advanced); the bare screen is Pokémon-first.
-        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground"), advanced = true), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
+        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground")), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
         assertEquals(listOf("Ground", "Ice"), initialChoice(listOf("ground", "ice", "bogus"), null, null).selected)
         assertEquals(FinderChoice(FinderMode.RESIST, emptyList()), initialChoice(emptyList(), null, null))
     }
@@ -125,72 +106,6 @@ class MatchFinderLogicTest {
         assertTrue("rotomwash" in rows.ids())
         assertEquals("×2 on Water", finderWhy(rows.first(), FinderMode.HIT))
         assertTrue("every chosen type", find(listOf("Water", "Fire"), FinderMode.HIT).all { r -> r.multipliers.all { it.second >= 2.0 } })
-    }
-
-    @Test fun answersToOnePokemonResistItAllOrHitItFourTimes() {
-        val foe = data.speciesById.getValue("garchomp") // Dragon and Ground: ×4 to Ice
-        val rows = answersTo(data, roster, foe, listOf("Dragon", "Ground"), true, emptySet(), false, emptyMap())
-        assertFalse("garchomp" in rows.ids())
-        val (back, safe) = rows.partition { it.hitsBack != null }
-        assertTrue(back.isNotEmpty() && back.all { it.hitsBack == "Ice" && "Ice" in it.species.types })
-        assertEquals("Ice hits it for ×4", answerWhy(back.first(), foe.types))
-        assertTrue("a Dragon answer is not safe from Dragon", back.none { "Dragon" in it.species.types })
-        assertTrue(safe.all { r -> r.multipliers.all { it.second <= 0.5 } })
-        assertEquals("each once", rows.size, rows.ids().distinct().size)
-    }
-
-    @Test fun anAnswerSaysWhatItTakesFromTheFoesOwnTypes() {
-        val sp = roster.first()
-        fun why(vararg ms: Pair<String, Double>, ability: String? = null) = answerWhy(FinderRow(sp, ms.toList(), ability, false), listOf("Dragon", "Ground"))
-        assertEquals("Immune to both its types", why("Dragon" to 0.0, "Ground" to 0.0))
-        assertEquals("Immune to Ground (Levitate)", why("Dragon" to 0.5, "Ground" to 0.0, ability = "Levitate"))
-        assertEquals("Resists Dragon and Ground", why("Dragon" to 0.5, "Ground" to 0.5, "Rock" to 0.5))
-        assertEquals("Resists Rock", why("Rock" to 0.5))
-    }
-
-    private val usage = parseUsageFile(java.io.File("src/test/resources/meta/real_usage_2026-12-21.json").readText()).asBest(true)
-
-    @Test fun whoKnocksItOutFirstIsAnAnswerToo() {
-        val foe = data.speciesById.getValue("sneasler")
-        val set = foeSet(data, foe, usage)
-        val start = System.nanoTime()
-        val kos = knockOuts(data, set, usage, true)
-        println("knock-outs of ${usage.format!!.pokemon.size} ranked Pokémon in ${(System.nanoTime() - start) / 1_000_000} ms: $kos")
-        assertTrue(kos.isNotEmpty())
-        val threat = threatOf(data, set)!!
-        for ((id, move) in kos) {
-            val m = usage.format!!.pokemon.first { it.id == id }
-            val r = countersAgainst(data, listOf(topSet(m, data)!!), threat, true).single()
-            assertEquals(move, r.dealt!!.move.name)
-            assertEquals(1, r.dealt!!.ko!!.hits)
-            assertEquals(Matchup.WINS, r.matchup)
-        }
-        val types = attackTypesFor(foe, emptyList())
-        val rows = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap(), FoeFacts(mainAttackType(data, foe, usage), kos))
-        assertEquals(kos.keys.filter { id -> id != foe.id && roster.any { it.id == id } }.toSet(), rows.filter { it.knocksOut != null }.map { it.species.id }.toSet())
-        rows.first { it.knocksOut != null }.let { assertEquals("${kos[it.species.id]} OHKOs it", answerWhy(it, foe.types)) }
-        assertEquals("each once", rows.size, rows.ids().distinct().size)
-        // A cancelled run stops.
-        var n = 0
-        assertThrows(IllegalStateException::class.java) { knockOuts(data, set, usage, true) { if (++n > 3) error("stop") } }
-    }
-
-    @Test fun whoResistsItsMainAttackIsAnAnswerAndSaysSo() {
-        val foe = data.speciesById.getValue("sneasler")
-        val main = mainAttackType(data, foe, usage)!!
-        assertTrue(main in foe.types)
-        val types = foe.types
-        val plain = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap()).ids().toSet()
-        val more = answersTo(data, roster, foe, types, true, emptySet(), false, emptyMap(), FoeFacts(main)).filter { it.species.id !in plain }
-        assertTrue(more.isNotEmpty())
-        val other = foe.types.first { it != main }
-        for (r in more) {
-            assertTrue(r.species.id, r.multipliers.single().let { it.first == main && it.second <= 0.5 })
-            assertTrue("${r.species.id} is weak to $other", app.pokihelp.core.domain.multiplier(data.typeChart, other, r.species.types) <= 1.0)
-            assertTrue(answerWhy(r, foe.types).contains(main))
-        }
-        assertTrue("without that type it is no answer", answersTo(data, roster, foe, types - main, true, emptySet(), false, emptyMap(), FoeFacts(main)).none { r -> r.multipliers.any { it.first == main } && r.hitsBack == null })
-        assertNull(mainAttackType(data, foe, BestUsage(null, null)))
     }
 
     @Test fun sentenceBlanksReadNaturally() {

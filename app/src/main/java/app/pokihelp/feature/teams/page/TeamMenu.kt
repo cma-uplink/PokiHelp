@@ -87,7 +87,7 @@ internal const val MAIN_OFF = "Not the main Pokémon"
 internal const val MAIN_HELP = "The builder keeps it and builds around it"
 
 /**
- * The slot editor's menu (T10d): its builds ([builds]), Optimize SP, Vs the meta, Don't suggest, then Remove under a line of its own.
+ * The slot editor's menu (T10d): its builds ([builds]), Vs the meta, Don't suggest, then Remove under a line of its own.
  * [first] heads it (Mega and Shiny while the header is small). [main]: this is the team's main Pokémon, the one the builder never takes
  * out; [onMain] marks or unmarks it, null where there is no saved team.
  */
@@ -96,7 +96,6 @@ internal fun slotMenu(
     first: List<SheetAction> = emptyList(), main: Boolean = false, onMain: (() -> Unit)? = null,
 ): List<SheetAction> = first + builds + listOfNotNull(
     onMain?.let { SheetAction(if (main) MAIN_OFF else MAIN_ON, PixelIcons.starFilled, if (main) null else MAIN_HELP, onClick = it) },
-    if (PREP_READY) SheetAction("Optimize SP", PixelIcons.starFilled) { onOpen(Routes.optimizer(teamId, slot)) } else null,
     if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta) { onOpen(Routes.massCalc(teamId, slot)) } else null,
     dontSuggest?.let { SheetAction(DONT_SUGGEST, Glyphs.ban.icon, onClick = it) },
     SheetAction("Remove", Glyphs.trash.icon, null, null, destructive = true, onClick = onRemove),

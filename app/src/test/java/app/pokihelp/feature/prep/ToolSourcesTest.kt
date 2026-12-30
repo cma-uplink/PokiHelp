@@ -19,11 +19,9 @@ class ToolSourcesTest {
     private val data = RealData.data
     private fun src(path: String) = File("src/main/java/app/pokihelp/$path").readText()
 
-    @Test fun optimizerAndMassCalcShowTheSharedSourceLine() {
+    @Test fun massCalcShowsTheSharedSourceLine() {
         // BestSourceLine carries the exact Pokémon Champions Battle Data credit and the link to their site when live.
-        for (path in listOf("feature/prep/OptimizerScreen.kt", "feature/prep/MassCalcScreen.kt"))
-            assertTrue("$path must show BestSourceLine", "BestSourceLine(" in src(path))
-        assertTrue("the Optimizer must label a live threat's set", "liveSetNote(" in src("feature/prep/OptimizerGoalSheet.kt"))
+        assertTrue("MassCalc must show BestSourceLine", "BestSourceLine(" in src("feature/prep/MassCalcScreen.kt"))
         assertTrue("MassCalc must say how its threats' sets were read", "massThreatsNote(" in src("feature/prep/MassCalcScreen.kt"))
     }
 

@@ -2,35 +2,28 @@ package app.pokihelp.feature.pro
 
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.feature.search.searchTools
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProHubTest {
-    private val off = ProFlags(tracker = false, prep = false, sheet = false, ranked = false, drills = false)
-
-    @Test fun allFlagsOnShowsEverySectionInOrder() {
-        val all = proHubSections(ProFlags(tracker = true, prep = true, sheet = true, ranked = true, drills = true))
-        assertEquals(listOf("Basics", "Battle", "Prep", "Ranked", "Learn"), all.map { it.title })
-        assertEquals(
-            listOf(ProTool.TRACKER, ProTool.BOARD, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.GUIDE, ProTool.DRILLS),
-            all.drop(1).flatMap { it.tools },
-        )
+    @Test fun twelveToolsInThreeGroups() {
+        val all = proHubSections()
+        assertEquals(listOf("Basics", "Battle", "Learn"), all.map { it.title })
+        assertEquals(12, all.sumOf { it.tools.size })
+        assertEquals(listOf(ProTool.TRACKER, ProTool.BOARD, ProTool.MATCH_LOG, ProTool.GUIDE, ProTool.DRILLS), all.drop(1).flatMap { it.tools })
+        assertEquals("every tool once", ProTool.entries.toList(), all.flatMap { it.tools }.sorted())
     }
 
-    @Test fun rowsFollowTheirFlagsAndEmptySectionsHide() {
-        assertEquals(listOf("Basics", "Battle", "Learn"), proHubSections(off).map { it.title }) // the Board and the Guide have no flag
-        val sheetOnly = proHubSections(off.copy(sheet = true))
-        assertEquals(ProSection("Prep", listOf(ProTool.TEAM_SHEET)), sheetOnly[2])
-        assertEquals(listOf("Basics", "Battle", "Learn"), proHubSections(off.copy(tracker = true)).map { it.title })
+    @Test fun aToolBehindAFlagHides() {
+        val off = proHubSections(ProFlags(tracker = false, ranked = false, drills = false))
+        assertEquals(listOf(ProTool.BOARD, ProTool.GUIDE), off.drop(1).flatMap { it.tools }) // the Board and the Guide have no flag
     }
 
-    @Test fun theHubListsEveryToolOnce() {
-        assertEquals(ProTool.entries.toSet(), proHubSections().flatMap { it.tools }.toSet())
-        assertEquals(ProTool.entries.size, proHubSections().sumOf { it.tools.size })
-    }
-
-    @Test fun everyRowButTeamSheetHasARoute() {
-        assertEquals(listOf(ProTool.TEAM_SHEET), ProTool.entries.filter { it.route == null })
+    /** What lost its tile stays findable by name. */
+    @Test fun searchStillFindsTheFoldedPages() {
+        val titles = searchTools().map { it.name }
+        for (name in listOf("Vs the meta", "KO odds", "Season goals", "Counters", "Match log")) assertEquals(name, 1, titles.count { it == name })
     }
 
     @Test fun percentAndTrendWords() {

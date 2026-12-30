@@ -4,7 +4,7 @@ import app.pokihelp.core.audio.MusicZone
 
 private val TOWN = Routes.SETTINGS_PAGES + setOf(Routes.HOME, Routes.DEX, Routes.SEARCH, Routes.GUIDE)
 private val WORKSHOP = Routes.BUILD_PAGES + setOf(
-    Routes.TEAMS, Routes.TEAM, Routes.CALC, Routes.META, Routes.MASS_CALC, Routes.KO_ODDS, Routes.OPTIMIZER, Routes.META_CHECK, Routes.TEAM_COMPARE, Routes.COUNTERS, Routes.SPEED,
+    Routes.TEAMS, Routes.TEAM, Routes.CALC, Routes.META, Routes.MASS_CALC, Routes.KO_ODDS, Routes.META_CHECK, Routes.TEAM_COMPARE, Routes.COUNTERS, Routes.SPEED,
     Routes.TOURNAMENT, Routes.COLLECTION, Routes.OWNED_BUILD,
 )
 private val BATTLE = setOf(Routes.PLANNER, Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS, Routes.DRILLS, Routes.BOARD)

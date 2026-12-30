@@ -62,7 +62,7 @@ class PickerRowLogicTest {
     /** The menu of a slot (T10d), in the board's order; what the page has no room for stands before "Don't suggest". */
     @Test fun theSlotMenuKeepsItsOrder() {
         val builds = listOf(SheetAction("Save as my build", Glyphs.folder.icon) {}, SheetAction("Use my build", Glyphs.folder.icon) {})
-        assertEquals(listOf("Save as my build", "Use my build", "Optimize SP", "Vs the meta", "Don’t suggest", "Remove"), slotMenu("t", 0, {}, {}, builds, {}).map { it.label.replace('\'', '’') })
-        assertEquals(listOf(MAIN_ON, "Optimize SP", "Vs the meta", "Remove"), slotMenu("t", 0, {}, {}, onMain = {}).map { it.label })
+        assertEquals(listOf("Save as my build", "Use my build", "Vs the meta", "Don’t suggest", "Remove"), slotMenu("t", 0, {}, {}, builds, {}).map { it.label.replace('\'', '’') })
+        assertEquals(listOf(MAIN_ON, "Vs the meta", "Remove"), slotMenu("t", 0, {}, {}, onMain = {}).map { it.label })
     }
 }

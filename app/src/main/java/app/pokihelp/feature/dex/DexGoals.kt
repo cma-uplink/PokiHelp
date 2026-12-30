@@ -28,6 +28,9 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.SetContext
 import app.pokihelp.core.domain.brain.repairSet
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.calcSideFromSlot
+import app.pokihelp.feature.calc.sideToSlot
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.page.EXACT_GOALS
 import app.pokihelp.feature.teams.page.GoalsSheet
@@ -90,7 +93,16 @@ internal fun goalsStartSet(b: DefaultTeamBrain, speciesId: String, sp: Stats, na
  * set ([goalsStartSet]). [onSet] gets the new set; its points and nature go to the page.
  */
 @Composable
-internal fun DexGoalsSheet(data: GameData, speciesId: String, made: TeamSlot?, sp: Stats, nature: Nature, onSet: (TeamSlot) -> Unit, onDismiss: () -> Unit) {
+internal fun DexGoalsSheet(data: GameData, speciesId: String, made: TeamSlot?, sp: Stats, nature: Nature, onSet: (TeamSlot) -> Unit, onDismiss: () -> Unit) = LoneGoalsSheet(
+    data, if (made != null) "Starts from your last set here" else "Starts from its most used set", if (made == null && sp.total == 0) "Usual" else "Now",
+    { b -> made ?: goalsStartSet(b, speciesId, sp, nature) }, onSet, onDismiss, speciesId, made,
+)
+
+/** "Style and goals" for a set without a team: [startOf] works out the set it starts from ([keys]: what that set hangs on), [from] says where it comes from. */
+@Composable
+internal fun LoneGoalsSheet(
+    data: GameData, from: String, nowLabel: String, startOf: (DefaultTeamBrain) -> TeamSlot?, onSet: (TeamSlot) -> Unit, onDismiss: () -> Unit, vararg keys: Any?,
+) {
     val container = LocalAppContainer.current
     val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
     val b = brain as? DefaultTeamBrain
@@ -99,16 +111,28 @@ internal fun DexGoalsSheet(data: GameData, speciesId: String, made: TeamSlot?, s
         val c = b?.context ?: return@LaunchedEffect
         try { container.meta.loadLiveSets(c.doubles, data, c.topN) } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the saved data stays */ }
     }
-    val start by produceState(made, b, speciesId) {
-        if (made == null && b != null) value = withContext(Dispatchers.Default) { goalsStartSet(b, speciesId, sp, nature) }
+    val start by produceState<TeamSlot?>(null, b, *keys) {
+        if (b != null) value = withContext(Dispatchers.Default) { startOf(b) }
     }
     GoalsSheet(onDismiss) {
         val set = start
         if (b == null || set == null) LoadingDots(Modifier.heightIn(min = 40.dp))
         else {
-            Text("${if (made == null) "Starts from its most used set" else "Starts from your last set here"}: ${setWords(data, set)}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$from: ${setWords(data, set)}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val slots = remember(set) { List(TEAM_SIZE) { if (it == 0) set else TeamSlot() } }
-            MakeSpreadPart(b, data, slots, 0, onApply = { onSet(set.copy(sp = it)) }, onSet = onSet, judgeTeam = false, nowLabel = if (made == null && sp.total == 0) "Usual" else "Now")
+            MakeSpreadPart(b, data, slots, 0, onApply = { onSet(set.copy(sp = it)) }, onSet = onSet, judgeTeam = false, nowLabel = nowLabel)
         }
     }
 }
+
+/** The calc's Pokémon as the set "Style and goals" starts from: what the calc knows, and its most used moves for the places the calc leaves open. */
+internal fun calcGoalsStart(b: DefaultTeamBrain, side: Side): TeamSlot? {
+    val usual = goalsStartSet(b, side.speciesId, side.sp, side.nature) ?: return null
+    val known = (listOf(side.moveId) + side.setMoves).filterNotNull().distinct()
+    val own = sideToSlot(b.data, side)
+    return own.copy(ability = own.ability ?: usual.ability, sp = side.sp, nature = side.nature, moves = (known + usual.moves.filterNotNull()).distinct().take(MOVES_PER_SLOT).let { m -> List(MOVES_PER_SLOT) { m.getOrNull(it) } })
+}
+
+/** [now] with the [set] "Style and goals" made: the calc keeps its move when the set has it, and the battle state that is not the set's. */
+internal fun calcSideWithGoals(data: GameData, set: TeamSlot, now: Side): Side? =
+    calcSideFromSlot(data, set, now)?.copy(shiny = now.shiny, setMoves = set.moves.filterNotNull(), intimidate = now.intimidate)
