@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -123,10 +124,14 @@ class SlotEditorFlowTest {
     @Test fun aTapOnAGoalRowOpensItsListAndPicks() {
         show(start = SlotStart(goals = true))
         compose.onNode(hasContentDescription("Survive", substring = true) and hasClickAction()).performScrollTo().performClick()
-        wait(hasText("0 of 3"))
+        wait(hasText("0 of ", substring = true) and hasText(" picked", substring = true))
         wait(hasContentDescription("already met", substring = true) and hasClickAction())
         compose.onAllNodes(hasContentDescription("already met", substring = true) and hasClickAction()).onFirst().performClick()
-        wait(hasText("1 of 3"))
+        wait(hasText("1 of ", substring = true) and hasText(" picked", substring = true))
+        compose.onNodeWithContentDescription("Select all").performClick()
+        wait(hasContentDescription("Clear all"))
+        compose.onNodeWithText("Done").performClick()
+        wait(hasText("goals met", substring = true))
     }
 
     @Test fun theMostUsedChipsStandUnderAllOptions() {
