@@ -1,20 +1,27 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.domain.inChampions
-import app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES
-import app.pokihelp.core.domain.DEFAULT_NATURE
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -22,27 +29,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.domain.DEFAULT_NATURE
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.feature.calc.FitText
+import app.pokihelp.core.domain.inChampions
+import kotlin.math.roundToInt
 
 /** The five stats a nature can raise or lower (never HP), in grid order. */
 internal val NATURE_STATS: List<Stat> = listOf(Stat.ATK, Stat.DEF, Stat.SPA, Stat.SPD, Stat.SPE)
 
 /**
- * The nature in row [plus] / column [minus]. The diagonal (same stat both ways) is the neutral nature that stat stands for:
- * Hardy (Atk), Docile (Def), Bashful (SpA), Quirky (SpD), Serious (Spe). Champions has only Serious; the grid shows the other
- * four greyed so it keeps its shape ([NatureGrid]).
+ * The nature in row [plus] / column [minus], as the game's own table has it: Serious, the one neutral nature, stands in the first place;
+ * the other places where a stat would raise and lower itself are empty (null).
  */
-internal fun natureAt(plus: Stat, minus: Stat): Nature =
-    if (plus != minus) Nature.entries.first { it.plus == plus && it.minus == minus }
-    else when (plus) {
-        Stat.ATK -> Nature.HARDY; Stat.DEF -> Nature.DOCILE; Stat.SPA -> Nature.BASHFUL
-        Stat.SPD -> Nature.QUIRKY; else -> Nature.SERIOUS
-    }
+internal fun natureAt(plus: Stat, minus: Stat): Nature? = when {
+    plus != minus -> Nature.entries.first { it.plus == plus && it.minus == minus }
+    plus == NATURE_STATS.first() -> Nature.SERIOUS
+    else -> null
+}
 
 /** "Nature: Adamant · +Atk −SpA", or "Nature: Serious · neutral" for a neutral nature (null counts as Serious). */
 fun natureButtonLabel(n: Nature?): String {
@@ -64,60 +73,91 @@ fun statMark(stat: Stat, plus: Stat?, minus: Stat?): String = when (stat) {
     else -> ""
 }
 
+/** From this width the table spells its stats out ("Sp. Atk"); under it they are short ("SpA"). */
+private val WIDE_TABLE = 440.dp
+
 /**
- * All 25 natures as a 5×5 grid: rows are the stat raised (+10%), columns the stat lowered (−10%); the diagonal is the five
- * neutral natures. [current] is highlighted; a tap calls [onPick]. Cells are at least 48 dp tall and names shrink to fit.
- * The four Champions lacks (Hardy, Docile, Bashful, Quirky) are greyed and can't be tapped; a line under the grid says why,
- * with the items' cross mark.
+ * The natures as the game shows them (owner 2026-12-29): one table, the stat raised down the side with an up arrow, the stat lowered
+ * across the top with a down arrow, and a tile for each nature where the two meet. The whole table shows at once; a tap calls [onPick].
+ * [share]: the part of the species' sets that run a nature, under its name. [spoken] is what TalkBack says for a tile. [row] is a row's height; [tight] has the smaller gaps for a phone on its side.
  */
 @Composable
-fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = Modifier) {
-    val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f))
-            NATURE_STATS.forEach { s ->
-                Box(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Lowers ${s.short}" }, contentAlignment = Alignment.Center) {
-                    FitText("−${s.short}", t.caption, color = ink, fontWeight = FontWeight.SemiBold)
-                }
+fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = Modifier, share: Map<Nature, Double> = emptyMap(), row: Dp = 48.dp, tight: Boolean = false, spoken: (Nature) -> String = ::natureSpoken) =
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= WIDE_TABLE
+        val tile = (maxWidth - GAP * NATURE_STATS.size) / (NATURE_STATS.size + SIDE)
+        val name = tableStyle(MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium), CHAMPIONS_NATURES.map { it.displayName }, tile - 6.dp)
+        val head = tableStyle(MaterialTheme.pokiType.label, NATURE_STATS.map { if (wide) statWord(it) else it.short }, tile * SIDE - 18.dp)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tight) TIGHT_GAP else GAP)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                Spacer(Modifier.weight(SIDE))
+                NATURE_STATS.forEach { StatHead(it, raise = false, wide, head, Modifier.weight(1f).height(if (tight) TIGHT_HEAD else 28.dp)) }
             }
-        }
-        NATURE_STATS.forEach { plus ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Raises ${plus.short}" }) {
-                    FitText("+${plus.short}", t.caption, color = ink, fontWeight = FontWeight.SemiBold)
-                }
-                NATURE_STATS.forEach { minus ->
-                    val n = natureAt(plus, minus)
-                    val on = n == current
-                    val available = n.inChampions
-                    val c = MaterialTheme.colorScheme
-                    PixelSurface(
-                        Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = on; contentDescription = natureSpoken(n) },
-                        shape = PixelShapes.c4,
-                        // UI audit A1: the picked nature is the selection ink with its notch, not gold.
-                        color = if (on) MaterialTheme.selection.fill else MaterialTheme.pokiColors.raisedFill,
-                        contentColor = if (on) MaterialTheme.selection.content else c.onSurface,
-                        shadow = if (on || !available) 0.dp else 2.dp,
-                        onClick = { onPick(n) },
-                        enabled = available,
-                    ) {
-                        // The cell's description already says the name: the visible text stays out of TalkBack.
-                        FitText(n.displayName, t.body, Modifier.align(Alignment.Center).padding(horizontal = 2.dp).clearAndSetSemantics {}, fontWeight = if (on) FontWeight.Bold else null)
-                        if (on) SelectedNotch(inset = 2.dp)
+            NATURE_STATS.forEach { plus ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                    StatHead(plus, raise = true, wide, head, Modifier.weight(SIDE).height(row))
+                    NATURE_STATS.forEach { minus ->
+                        val n = natureAt(plus, minus)
+                        if (n == null) Box(Modifier.weight(1f).height(row).background(MaterialTheme.pokiColors.track.copy(alpha = 0.5f), PixelShapes.c4))
+                        else NatureTile(n, n == current, share[n], spoken(n), name, { onPick(n) }, Modifier.weight(1f).height(row))
                     }
                 }
             }
         }
-        if (NOT_IN_CHAMPIONS_NATURES.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(PixelIcons.cross, null, tint = ink)
-                FitText(GREYED_NATURES_NOTE, t.body, color = ink)
-            }
-        }
+    }
+
+private val GAP = 4.dp
+private val TIGHT_GAP = 2.dp
+private val TIGHT_HEAD = 22.dp
+
+/** The height of a row of the [tight] table that shows whole in [room] (a phone on its side): 48dp, down to 40 on the lowest screens. */
+fun natureRowFor(room: Dp): Dp = ((room - TIGHT_HEAD - TIGHT_GAP * NATURE_STATS.size) / NATURE_STATS.size).coerceIn(40.dp, 48.dp)
+
+/** The side heads' width beside a tile's 1. */
+private const val SIDE = 0.9f
+
+/** [style], smaller where the longest of [words] needs it to stand in [room]: one size for the whole table, and no word is ever cut. */
+@Composable
+private fun tableStyle(style: TextStyle, words: List<String>, room: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val px = with(LocalDensity.current) { room.toPx() }
+    return remember(style, words, px, measurer) {
+        val widest = words.maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }
+        if (widest <= px) style else style.copy(fontSize = style.fontSize * (px / widest) * 0.98f)
     }
 }
 
-/** The line under [NatureGrid]: the greyed cells are natures Champions does not have. */
-internal const val GREYED_NATURES_NOTE = "Greyed: not in Champions yet"
+/** A row's or column's stat with its arrow: up and green where it is raised, down and red where it is lowered. */
+@Composable
+private fun StatHead(stat: Stat, raise: Boolean, wide: Boolean, style: TextStyle, modifier: Modifier) {
+    val ink = if (raise) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.error
+    Row(
+        modifier.background(MaterialTheme.colorScheme.surfaceContainer, PixelShapes.c4).clearAndSetSemantics { contentDescription = (if (raise) "Raises " else "Lowers ") + statWord(stat) },
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelGlyph(if (raise) Glyphs.raise else Glyphs.lower, tint = ink)
+        Text(if (wide) statWord(stat) else stat.short, style = style, color = ink, maxLines = 1, softWrap = false)
+    }
+}
+
+private fun statWord(s: Stat) = when (s) {
+    Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"; Stat.SPA -> "Sp. Atk"; Stat.SPD -> "Sp. Def"; Stat.SPE -> "Speed"
+}
+
+@Composable
+private fun NatureTile(n: Nature, on: Boolean, share: Double?, spoken: String, style: TextStyle, onPick: () -> Unit, modifier: Modifier) {
+    val pick = MaterialTheme.selection
+    PixelSurface(
+        modifier.semantics { selected = on; contentDescription = spoken }, shape = PixelShapes.c4,
+        // UI audit A1: the picked nature is the selection ink with its notch, not gold.
+        color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, contentColor = if (on) pick.content else MaterialTheme.colorScheme.onSurface,
+        shadow = if (on) 0.dp else 2.dp, onClick = onPick, role = Role.RadioButton,
+    ) {
+        // The tile's description already says it all: the visible text stays out of TalkBack.
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 1.dp).clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(n.displayName, style = style, maxLines = 1, softWrap = false)
+            if (share != null && share >= 0.01) Text("${(share * 100).roundToInt()}%", style = MaterialTheme.pokiType.caption, color = if (on) pick.content else MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+        }
+        if (on) SelectedNotch(inset = 2.dp)
+    }
+}

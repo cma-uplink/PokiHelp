@@ -99,7 +99,7 @@ private fun shapeOf(s: Species): String? = s.forme?.split('-')?.filter { it != "
 internal fun isFemale(s: Species): Boolean = s.forme?.split('-')?.contains("F") == true
 
 /** "Base", "Mega X", "Galar", "Paldea Aqua"...; male and female have a control of their own. */
-fun viewerFormLabel(species: Species): String = shapeOf(species)?.replace('-', ' ') ?: "Base"
+fun viewerFormLabel(species: Species): String = shapeOf(species)?.replace('-', ' ') ?: formLabel(species)
 
 /** The forms of the Base / Mega control: one of each shape in [forms], of the same sex as [current] where there are both. */
 internal fun viewerShapes(forms: List<Species>, current: Species): List<Species> =

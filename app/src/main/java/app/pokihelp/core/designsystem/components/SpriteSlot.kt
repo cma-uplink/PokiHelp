@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -34,7 +33,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -64,7 +62,6 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.groundShadowSpan
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.rememberFeedback
@@ -78,6 +75,7 @@ import coil3.network.HttpException
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -95,8 +93,7 @@ internal const val RETRY_PICTURE = "Retry picture"
  * UI audit A9: while a picture loads, the whole frame shimmers for at most [SPRITE_SHIMMER_MS], then it shows the quiet
  * silhouette; when every source has failed, the frame holds only a retry glyph, and a tap on the slot tries again (TalkBack: the
  * "Retry picture" action). Not a second clickable: a slot inside a tappable row or header would else be two stops at the same spot (ATF DuplicateClickableBounds), so the tap is a gesture and TalkBack gets an action.
- * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
- * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
+ * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true. A graphicsLayer translation in whole pixels, so the layout never moves.
  */
 @Composable
 fun SpriteSlot(
@@ -195,31 +192,29 @@ fun SpriteSlot(
             if (dead) { if (!retryGlyph(size, tapRetries)) PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.accent) }
             else if (phase == 2) quiet()
         }
-        val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-        // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
         val living = if (uncropped) Modifier.requiredSize(box) else if (bobUp == null) Modifier else Modifier
-            .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
+        // The picture's own middle goes to the middle of the tile's face (the frame keeps its coloured foot clear). The viewer keeps the ground line.
+        val centred = !uncropped
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
-        val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
+        val clip = if (stage == STAGE_ANI || centred) Modifier else Modifier.clip(RectangleShape)
         Box(
-            // The viewer's picture stands just clear of the tile's lower edge; elsewhere the ground margin is cropped off.
-            (if (itemId != null) Modifier.offset(x = -size * ITEM_SHIFT) else Modifier) // the sprite makes room, so the item never covers the face
-                .then(if (uncropped) Modifier.padding(bottom = size * 0.02f).size(box) else Modifier.size(box).padding(bottom = size * 0.1f))
+            // The viewer's picture stands just clear of the tile's lower edge.
+            (if (uncropped) Modifier.padding(bottom = size * 0.02f) else Modifier.align(Alignment.Center)).size(box)
                 .then(living).then(clip),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (centred) Alignment.Center else Alignment.BottomCenter,
         ) {
             if (spriteId == null || id == null || url == null) { quiet(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
-                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onLoaded = { shown = true }, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
+                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, centred, loading = silhouette, onLoaded = { shown = true }, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
                 return@Box
             }
             val homeUrl = Sprites.home(id, shiny)
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
                     homeUrl, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow,
-                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
-                    onLoaded = { shown = true }, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
+                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
+                    centred = centred, onLoaded = { shown = true }, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
                 )
             }
             var loaded by remember(url, attempt) { mutableStateOf(false) }
@@ -233,7 +228,7 @@ fun SpriteSlot(
                 // Too small for whole pixels, and no HOME render to show (offline, or Showdown has none): the pixel sprite, fitted smoothly.
                 SpriteLayers(
                     url, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow, dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
-                    castShadow = bobUp == null, onLoaded = { shown = true }, onError = gen5Failed, loadingContent = { silhouette() },
+                    centred = centred, onLoaded = { shown = true }, onError = gen5Failed, loadingContent = { silhouette() },
                 )
             } else {
                 if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
@@ -241,7 +236,7 @@ fun SpriteSlot(
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 SpriteLayers(
                     url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
-                    dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, onLoaded = { loaded = true; shown = true }, loadingContent = {},
+                    dxPx = (2 * scale).toFloat(), centred = centred, onLoaded = { loaded = true; shown = true }, loadingContent = {},
                     onError = gen5Failed,
                 )
             } }
@@ -263,9 +258,6 @@ fun SpriteSlot(
 
 /** A sprite frame's corners: c2 up to the 40dp list size, c4 above. */
 internal fun spriteFrameShape(size: Dp): PixelCornerShape = if (size <= app.pokihelp.core.designsystem.Sprites.row) PixelShapes.c2 else PixelShapes.c4
-
-/** How far left the sprite stands for an item badge, as a share of the frame. */
-private const val ITEM_SHIFT = 0.1f
 
 /**
  * A slot with no Pokémon in it: the raised fill with a step, and a green plus. The caller makes it a button and says what it adds.
@@ -317,7 +309,7 @@ internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean): 
  * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
  */
 @Composable
-private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
+private fun AniStill(url: String, box: Dp, centred: Boolean, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
     val context = LocalPlatformContext.current
     // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
     // bitmap, because the opaque area is read from its pixels.
@@ -329,7 +321,7 @@ private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLo
         still = withContext(Dispatchers.Default) { image.toBitmap().let { b -> b to (opaqueBounds(b) ?: Rect(0, 0, b.width, b.height)) } }
     }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = if (centred) Alignment.Center else Alignment.BottomCenter) {
         val (bitmap, cut) = still ?: run {
             loading()
             // Laid out (invisibly) while it loads, so it is measured like any other slot picture.
@@ -351,7 +343,7 @@ private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLo
         }
         Image(
             painter, null,
-            Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true)
+            Modifier.wrapContentSize(if (centred) Alignment.Center else Alignment.BottomCenter, unbounded = true)
                 .size(with(density) { (cut.width() * scale).toDp() }, with(density) { (cut.height() * scale).toDp() }),
             contentScale = ContentScale.FillBounds,
         )
@@ -383,46 +375,55 @@ internal fun opaqueBounds(b: Bitmap): Rect? {
     return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
 }
 
+/** Where the middle of each loaded picture's visible part is, by address: the files leave uneven margins around the Pokémon. */
+private val spriteMiddles = java.util.concurrent.ConcurrentHashMap<String, Offset>()
+
+/** The middle of [b]'s visible part, as parts of its width and height; the plain middle when nothing shows. */
+internal fun spriteMiddle(b: Bitmap): Offset =
+    opaqueBounds(b)?.let { Offset((it.left + it.right) / 2f / b.width, (it.top + it.bottom) / 2f / b.height) } ?: Offset(0.5f, 0.5f)
+
 /** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */
 @Composable
 private fun SpriteLayers(
-    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float, castShadow: Boolean,
+    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float,
+    centred: Boolean, // the visible part's middle goes to the middle of the tile's face; else it stands on the ground line, centred across only
     onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
 ) {
     var loaded by remember(model) { mutableStateOf(false) }
     // The loaded picture's own painter: the shadow draws it again instead of asking for the image a second time.
     var picture by remember(model) { mutableStateOf<Painter?>(null) }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        val shadowModifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx; transformOrigin = TransformOrigin(0.5f, 1f) }
+    var middle by remember(model) { mutableStateOf(spriteMiddles[model]) }
+    fun moveX(w: Float) = middle?.let { ((0.5f - it.x) * w).roundToInt().toFloat() } ?: 0f
+    fun moveY(h: Float) = if (centred) ((0.5f - (middle?.y ?: 0.5f)) * h).roundToInt().toFloat() else 0f
+    val align = if (centred) Alignment.Center else Alignment.BottomCenter
+    val context = LocalPlatformContext.current
+    // A software bitmap, because the middle is read from its pixels.
+    val request = remember(model) { ImageRequest.Builder(context).data(model).allowHardware(false).build() }
+    Box(Modifier.fillMaxSize(), contentAlignment = align) {
+        val shadowModifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx + moveX(size.width); translationY = moveY(size.height); transformOrigin = TransformOrigin(0.5f, 1f) }
         val p = picture
         // A bitmap painter takes the tint per draw. Anything else (a drawable) would be re-tinted by both draws in turn, so it
         // keeps its own request as before.
-        if (loaded && castShadow && p is BitmapPainter) Image(
-            p, null, shadowModifier, alignment = Alignment.BottomCenter, contentScale = contentScale,
+        if (loaded && p is BitmapPainter) Image(
+            p, null, shadowModifier, alignment = align, contentScale = contentScale,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
-        ) else if (loaded && castShadow) AsyncImage(
-            model = model, contentDescription = null, modifier = shadowModifier,
-            contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+        ) else if (loaded) AsyncImage(
+            model = request, contentDescription = null, modifier = shadowModifier,
+            contentScale = contentScale, alignment = align, filterQuality = filterQuality,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
         ) else if (!loaded) loadingContent()
         AsyncImage(
-            model = model, contentDescription = null, modifier = modifier, contentScale = contentScale,
-            alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+            model = request, contentDescription = null, modifier = modifier.graphicsLayer { translationX = moveX(size.width); translationY = moveY(size.height) }, contentScale = contentScale,
+            alignment = align, filterQuality = filterQuality,
             onState = {
-                if (it is AsyncImagePainter.State.Success) { picture = it.painter; loaded = true; onLoaded() }
+                if (it is AsyncImagePainter.State.Success) {
+                    if (middle == null) middle = spriteMiddle(it.result.image.toBitmap()).also { m -> spriteMiddles[model] = m }
+                    picture = it.painter; loaded = true; onLoaded()
+                }
                 if (it is AsyncImagePainter.State.Error) onError(it)
             },
         )
     }
-}
-
-/** Flat pixel ground shadow (spec §5): two 2dp rows on the box's ground line, the top row stepped in one pixel at each end. */
-private fun DrawScope.groundShadow(color: Color, up: Boolean) {
-    val px = 2.dp.snapPx(density)
-    val (left, w) = groundShadowSpan(size.width, px, up)
-    val top = size.height - 2 * px
-    drawRect(color, Offset(left + px, top), Size(w - 2 * px, px))
-    drawRect(color, Offset(left, top + px), Size(w, px))
 }
 
 internal enum class SlotSource { Gen5, Home }

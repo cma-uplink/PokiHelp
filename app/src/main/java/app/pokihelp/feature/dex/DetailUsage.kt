@@ -185,13 +185,13 @@ private fun TournamentUse(tour: TourPresence?, name: String) {
 /** "Last 4 tournaments", "Last tournament". */
 internal fun lastTournaments(n: Int): String = if (n == 1) "Last tournament" else "Last $n tournaments"
 
-/** One list: its first [USAGE_TOP_ROWS] rows, then "Show all 12" at the end of the label opens the rest in place, with what the list left out. */
+/** One list: its first [USAGE_TOP_ROWS] rows, then "Show all 12" at the end of the label opens the rest in place, with what the list left out, and "Show less" closes it again. */
 @Composable
 private fun ShareSection(title: String, lines: List<ShareLine>, caption: String, ranked: Boolean, other: Pair<String, Double>? = null, sprites: Boolean = false) {
     if (lines.isEmpty()) return
     var open by rememberSaveable(title) { mutableStateOf(false) }
     val cut = lines.size > USAGE_TOP_ROWS && !open
-    UsageSection(title, if (ranked) MOST_USED_FIRST else caption, if (cut) "Show all ${lines.size}" to { open = true } else null) {
+    UsageSection(title, if (ranked) MOST_USED_FIRST else caption, if (lines.size > USAGE_TOP_ROWS) (if (open) "Show less" else "Show all ${lines.size}") to { open = !open } else null) {
         usageRowsShown(lines, open).forEachIndexed { i, l -> if (ranked) RankedLine(i + 1, l) else UsageShareRow(l, sprites) }
         if (!cut && !ranked && other != null) UsageShareRow(ShareLine("", other.first, other.second), false)
     }

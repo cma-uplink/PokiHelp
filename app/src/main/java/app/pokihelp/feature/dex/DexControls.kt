@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.isLargeText
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +96,7 @@ internal fun DexControlRow(
     val shared: RowScope.() -> Modifier = { Modifier.weight(1f, fill = false) }
     val pokemon = f.tab == DexTab.POKEMON
     SearchAndChips(
-        search = { PixelSearchBar(f.query, onQuery, dexSearchHint(f.tab, count), onSearch = { onSearchUsed(f.query) }, focusRequester = focus, onFocusChange = onFocusChange) },
+        search = { PixelSearchBar(f.query, onQuery, dexSearchHint(f.tab, count), Modifier.tourSpot(TourSpot.DexSearch), onSearch = { onSearchUsed(f.query) }, focusRequester = focus, onFocusChange = onFocusChange) },
         choices = when (f.tab) {
             DexTab.POKEMON -> listOf(!isLargeText() to sortButtonText(f.sort), false to sortButtonText(f.sort), false to f.sort.label).map { (icon, sort) ->
                 { PokemonChips(f, filterCount, icon, sort, onSort, onFilters, onShowForms) }
@@ -158,7 +160,7 @@ private fun MoveChips(f: DexFilters, onMovePart: (MovePart) -> Unit, modifier: M
 private fun PokemonChips(
     f: DexFilters, filterCount: Int, icon: Boolean, sort: String, onSort: () -> Unit, onFilters: () -> Unit, onShowForms: () -> Unit,
     modifier: Modifier = Modifier, share: RowScope.() -> Modifier = { Modifier },
-) = ChipRow(modifier) {
+) = ChipRow(modifier.tourSpot(TourSpot.DexFilters)) {
     PixelFilterChip(sort, false, onSort, share(), opensList = true, role = Role.Button, maxLines = 1, gap = Spacing.sm, spoken = "Sort by ${f.sort.spoken}. Change")
     PixelFilterChip(
         dexFiltersText(filterCount), filterCount > 0, onFilters, share(), role = Role.Button, maxLines = 1, leading = if (icon) ({ PixelGlyph(Glyphs.sliders) }) else null,

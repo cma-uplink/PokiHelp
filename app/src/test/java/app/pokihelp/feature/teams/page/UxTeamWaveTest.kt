@@ -130,7 +130,7 @@ class UxTeamWaveTest {
             hardMoves(brain, slots, type).forEach { m ->
                 assertFalse(m.move.name, m.move.id in setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit", "steelbeam", "mindblown", "chloroblast"))
                 assertFalse("${m.form.name} against $type", m.form.id in hitters)
-                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.stats))
+                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.hitStats))
             }
         }
         assertEquals("one a member", moves.size, moves.map { it.slot }.distinct().size)
@@ -167,7 +167,7 @@ class UxTeamWaveTest {
         assertTrue(teamIsEmpty(List(6) { null }))
         assertFalse(teamIsEmpty(listOf(null, "garchomp", null, null, null, null)))
         val page = source("TeamPage.kt")
-        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide)"))
+        assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide"))
         assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(page.substringAfter("private fun EmptyTeam(").substringBefore("\n}\n")).count())
         listOf(EMPTY_TEAM_TITLE, EMPTY_TEAM_ADD, BUILD_TEAM).forEach { assertTrue(it, it.isNotBlank()) }
         assertEquals("Start your team", EMPTY_TEAM_TITLE)

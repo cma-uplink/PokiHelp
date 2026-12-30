@@ -33,7 +33,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelSwitch
-import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SelectValue
 import app.pokihelp.core.designsystem.components.SkeletonCard
@@ -68,14 +67,19 @@ fun tradeQuestion(me: String, foe: String, foeMove: String, myMove: String): Str
 /** The near miss without "To KO back:" or "To live it:" when only one of them is missing. */
 internal fun nearMissWords(hint: String): String = if (" \u00b7 To KO back: " in hint) hint else hint.removePrefix("To KO back: ").removePrefix("To live it: ")
 
-/** The hit-back card, drawn while its answer is worked out as a skeleton; gives back the answer for the details under Other ways. */
+/** The hit-back card, drawn while its answer is worked out as a skeleton, with its details under it. */
 @Composable
-internal fun HitBackPart(state: CalcUiState, actions: CalcActions, myTailwind: Boolean): TradeResult? {
+internal fun HitBackPart(state: CalcUiState, actions: CalcActions, myTailwind: Boolean) {
     val r by produceState<TradeResult?>(null, state.inputs, myTailwind) { value = null; value = actions.liveThenKo(state.inputs, myTailwind) }
     val v = r
     if (state.inputs.defender.moveId == null) Text("${displayName(state.defender.species)} has no attack to hit back with", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    else if (v == null) SkeletonCard(lines = 3) else HitBackCard(v, actions)
-    return v
+    else if (v == null) SkeletonCard(lines = 3) else Column {
+        HitBackCard(v, actions)
+        // Who moves first, why it falls short and what else would do it.
+        (listOfNotNull(v.order.text, v.reason) + v.options).forEach {
+            Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Live it, then OHKO back: the question, the badge with the hit back's damage, what happens now, the closest change with its Use and the near miss. */
@@ -128,9 +132,8 @@ internal fun BothHitsPart(state: CalcUiState, actions: CalcActions, myTailwind: 
     val foe = second?.getOrNull()
     val r by produceState<TwoHitResult?>(null, inputs, foe, intimidate) { value = null; value = foe?.let { actions.twoHits(inputs, it.side, intimidate) } }
     Column {
-        SectionLabel("Live both hits in one turn", Modifier.padding(top = 8.dp))
         SelectRow(
-            "And", { picking = 1 },
+            "Second attacker", { picking = 1 },
         ) { colour ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 foe?.let { SpriteSlot(it.spriteId, it.type, 32.dp, contentDescription = null) }

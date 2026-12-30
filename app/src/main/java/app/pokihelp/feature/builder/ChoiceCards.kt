@@ -1,5 +1,7 @@
 package app.pokihelp.feature.builder
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -110,9 +112,11 @@ fun ChoiceCards(
         var all by rememberSaveable(choice.title) { mutableStateOf(false) }
         SectionLabel(ALSO_GOOD, Modifier.padding(top = 12.dp))
         val rest = choice.alsoGood.size - BuilderChoice.SHOWN
-        (if (all) choice.alsoGood else choice.alsoGood.take(BuilderChoice.SHOWN)).forEach { p ->
-            PickCard(p, data, best = false, onAdd = { onAdd(p) }, onNotForMe = { asking = p })
-            PixelDivider()
+        Column(Modifier.tourSpot(TourSpot.BuilderAlso)) {
+            (if (all) choice.alsoGood else choice.alsoGood.take(BuilderChoice.SHOWN)).forEach { p ->
+                PickCard(p, data, best = false, onAdd = { onAdd(p) }, onNotForMe = { asking = p })
+                PixelDivider()
+            }
         }
         if (rest > 0) {
             EngineLinkRow(if (all) "Show fewer" else "Show $rest more", null, { all = !all }, open = all)
@@ -120,7 +124,7 @@ fun ChoiceCards(
         }
     }
     choice.shortBecause?.let { Text(it, Modifier.padding(vertical = Spacing.sm), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    EngineLinkRow(OWN_CHOICE, "See how it fits before you add it", onOwn)
+    EngineLinkRow(OWN_CHOICE, "See how it fits before you add it", onOwn, Modifier.tourSpot(TourSpot.BuilderOwn))
     asking?.let { p ->
         val icons = listOf(PixelIcons.close, Glyphs.ban.icon, PixelIcons.swap)
         ActionSheet(
@@ -147,7 +151,7 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
     var opened by rememberSaveable(p.speciesId, p.place) { mutableStateOf(false) }
     val open = best || opened
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.tourSpot(TourSpot.BuilderBest.takeIf { best }).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 Modifier.weight(1f).heightIn(min = 56.dp).then(
                     if (best) Modifier.semantics(mergeDescendants = true) {}
@@ -177,14 +181,14 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
         }
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (!best) p.betterWhen?.let { MarkedLine(betterWhenLine(it), StatusTone.GOOD) }
-            BothSides(p.good, p.catches)
+            Column(Modifier.tourSpot(TourSpot.BuilderWhy.takeIf { best }), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { BothSides(p.good, p.catches) }
             if (!best && (p.betterAt.isNotEmpty() || p.worseAt.isNotEmpty())) {
                 Text(COMPARED, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = t.cardTitle)
                 p.betterAt.forEach { MarkedLine("Better: $it", StatusTone.GOOD) }
                 p.worseAt.forEach { MarkedLine("Worse: $it", StatusTone.BAD) }
             }
             Text(buildSummary(p.set, data), Modifier.padding(top = 2.dp), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PixelButton(NOT_FOR_ME, onNotForMe, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "$name is not for me")
+            PixelButton(NOT_FOR_ME, onNotForMe, Modifier.tourSpot(TourSpot.BuilderNotForMe.takeIf { best }), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "$name is not for me")
         }
     }
 }

@@ -2,23 +2,16 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.core.domain.brain.MoveKind
-import app.pokihelp.core.domain.brain.MoveKinds
-import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
-import app.pokihelp.core.domain.brain.SlotRole
-import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.inChampions
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.filterByName
-import app.pokihelp.feature.teams.natureGroups
 import app.pokihelp.feature.teams.natureHint
 import app.pokihelp.feature.teams.statName
 
@@ -28,9 +21,6 @@ internal const val NOT_IN_CHAMPIONS = "Not in Champions yet"
 
 /** How many picks a pinned group shows after the current one (the move and Pokémon pickers). */
 internal const val PINNED_TOP = 3
-
-/** How many natures the nature picker's [FOR_THIS_SLOT] row offers. */
-internal const val NATURES_FOR_SLOT = 4
 
 /**
  * The item list's sections: [FOR_THIS_SLOT] (the Pokémon's own Mega Stones first, whatever their usage; [items] holds only its own;
@@ -87,65 +77,6 @@ internal fun shortEffect(desc: String): String {
 /** The item search ([searchItems]) without the pinned [current] item. */
 internal fun itemSearch(items: List<Item>, query: String, current: String?): List<Item> = searchItems(items, query).filter { it.id != current }
 
-/**
- * The nature picker's sections while the search is empty: [FOR_THIS_SLOT] (the first [NATURES_FOR_SLOT] of [recommended]: what
- * players use, then what its role wants), then every nature by the stat it raises, the group of [first] (the current move's stat)
- * before the others, then "Neutral": Serious. The four Champions lacks get one line under it ([GREYED_NATURES_LINE]), not greyed
- * cells (owner rule: no wasted space); a search still finds them, greyed.
- */
-internal fun natureGridSections(recommended: List<Nature>, first: Stat? = null): List<Pair<String, List<Nature>>> =
-    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups(first).map { (h, l) -> h to l.filter { it.inChampions } })
-        .filter { it.second.isNotEmpty() }
-
-/** The line under the nature grid for the natures Champions lacks. */
-internal val GREYED_NATURES_LINE: String =
-    "Not in Champions: " + app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES.joinToString(", ") { it.displayName }
-
-/** The words a nature search reads as a stat; "spd" is Sp. Def, as the app's stat names have it. */
-private val STAT_WORDS: Map<String, Stat> = mapOf(
-    "atk" to Stat.ATK, "attack" to Stat.ATK, "att" to Stat.ATK,
-    "def" to Stat.DEF, "defense" to Stat.DEF, "defence" to Stat.DEF,
-    "spa" to Stat.SPA, "spatk" to Stat.SPA, "spatt" to Stat.SPA, "spattack" to Stat.SPA, "specialattack" to Stat.SPA,
-    "spd" to Stat.SPD, "spdef" to Stat.SPD, "spdefense" to Stat.SPD, "specialdefense" to Stat.SPD,
-    "spe" to Stat.SPE, "speed" to Stat.SPE,
-)
-
-/** A stat a nature search names: [raise] true for "+spe" or "spe+", false for "-atk", null for a bare "spe" (either way). */
-internal data class StatWord(val stat: Stat, val raise: Boolean?)
-
-/**
- * The query as stat words ("+spe", "-atk", "speed", "+spe -atk", "sp. atk"), or null when any part is not a stat word, so the
- * search reads names instead. ▲ and ▼ count as + and −.
- */
-internal fun statWords(query: String): List<StatWord>? {
-    val q = query.lowercase().replace('▲', '+').replace('▼', '-').replace('−', '-').replace('.', ' ').trim()
-    if (q.isEmpty()) return null
-    // "sp atk" is one stat: words after "sp" join it; signs stay with their word.
-    val parts = q.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
-    val joined = mutableListOf<String>()
-    for (p in parts) if (joined.isNotEmpty() && joined.last().trimStart('+', '-') in setOf("sp", "special")) joined[joined.lastIndex] = joined.last() + p else joined += p
-    return joined.map { w ->
-        val raise = when {
-            w.startsWith("+") || w.endsWith("+") -> true
-            w.startsWith("-") || w.endsWith("-") -> false
-            else -> null
-        }
-        StatWord(STAT_WORDS[w.trim('+', '-')] ?: return null, raise)
-    }
-}
-
-/**
- * The nature search (B29): stat words ([statWords]) keep the natures that raise ("+spe") or lower ("-atk") them, a bare stat both
- * (raisers first); any other query reads names. Natures Champions lacks go last.
- */
-internal fun searchNatures(natures: List<Nature>, query: String): List<Nature> {
-    val words = statWords(query) ?: return filterByName(natures, query) { it.displayName }.sortedBy { !it.inChampions }
-    val hits = natures.filter { n ->
-        words.all { w -> when (w.raise) { true -> n.plus == w.stat; false -> n.minus == w.stat; null -> n.plus == w.stat || n.minus == w.stat } }
-    }
-    return hits.sortedWith(compareBy({ !it.inChampions }, { n -> if (words.any { it.raise == null && n.plus != it.stat }) 1 else 0 }))
-}
-
 /** The attacking stat a set never uses (its damaging moves are all of the other kind); null with none, or with both kinds. */
 internal fun unusedAttackStat(moves: List<app.pokihelp.core.data.Move>): Stat? {
     val damaging = moves.filter { it.category != "Status" }
@@ -175,28 +106,6 @@ internal fun searchItems(items: List<Item>, query: String): List<Item> {
     return byName + items.filter { it.id !in seen && q in normalizeForSearch(it.desc) }
 }
 
-/**
- * Up to four natures to try first: those players use (by share), then the attacker natures for its role, then the bulky ones.
- * On a Trick Room team ([trMember]) a slow attacker wants Brave or Quiet, a support Relaxed or Sassy; a Trick Room setter never gets a +Speed nature.
- */
-internal fun natureOrder(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean): List<Nature> {
-    val out = LinkedHashSet<Nature>()
-    usage?.natures?.sortedByDescending { it.second }?.forEach { out += it.first }
-    val noSpeed = SlotRole.TRICK_ROOM_SETTER in roles
-    if (SlotRole.PHYSICAL in roles) out += if (trMember) listOf(Nature.BRAVE) else listOf(Nature.ADAMANT, Nature.JOLLY)
-    if (SlotRole.SPECIAL in roles) out += if (trMember) listOf(Nature.QUIET) else listOf(Nature.MODEST, Nature.TIMID)
-    if (noSpeed) out.removeAll { it.plus == Stat.SPE && usage?.natures?.any { u -> u.first == it } != true }
-    if (roles.any { it == SlotRole.SUPPORT || it == SlotRole.TRICK_ROOM_SETTER || it == SlotRole.TAILWIND_SETTER || it == SlotRole.REDIRECT }) {
-        out += if (trMember) listOf(Nature.RELAXED, Nature.SASSY) else if (SlotRole.PHYSICAL in roles) listOf(Nature.IMPISH, Nature.CAREFUL) else listOf(Nature.BOLD, Nature.CALM)
-    }
-    return out.filter { it.inChampions }.take(4) // never one of the four Champions lacks
-}
-
-/** A slow [form] on a team where some slot has Trick Room (set builder plan 2's rule). */
-internal fun trickRoomMember(slots: List<TeamSlot>, form: Species, data: GameData): Boolean =
-    form.baseStats.spe <= SLOW_BASE_SPEED &&
-        slots.any { s -> s.moves.any { id -> id != null && data.movesById[id]?.let { MoveKind.TRICK_ROOM in MoveKinds.of(it) } == true } }
-
 internal data class StatDelta(val stat: Stat, val from: Int, val to: Int)
 
 /**
@@ -223,10 +132,9 @@ internal const val NEUTRAL_NATURE = "Neutral"
 
 /**
  * A nature tile read aloud, one sentence: "Jolly, raises Speed to 169, lowers Sp. Atk to 81, 40% of its sets"; without numbers
- * "raises Speed, lowers Sp. Atk"; "Serious, neutral"; "Hardy, not in Champions yet". [suggested]: a top-row tile with no share ends
- * "suggested for this slot".
+ * "raises Speed, lowers Sp. Atk"; "Serious, neutral"; "Hardy, not in Champions yet".
  */
-internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double?, suggested: Boolean = false): String {
+internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double?): String {
     val head = when {
         !n.inChampions -> "${n.displayName}, not in Champions yet"
         n.plus == null -> "${n.displayName}, neutral"
@@ -235,7 +143,6 @@ internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double
     }
     return when {
         share != null && n.inChampions -> "$head, ${sharePercent(share)}% of its sets"
-        suggested -> "$head, suggested for this slot" // the top row repeats a nature from its group: TalkBack tells the two apart
         else -> head
     }
 }

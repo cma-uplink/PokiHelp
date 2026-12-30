@@ -1,5 +1,8 @@
 package app.pokihelp.feature.builder
 
+import app.pokihelp.feature.guide.LESSON_BUILD
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
 import app.pokihelp.feature.teams.brainui.EngineFailed
@@ -117,6 +120,7 @@ internal val BuildHelp = HelpTopic(
         "More limits uses only your own Pokémon or leaves some out.",
         "Tap a partner in the row of six to take it out.",
     ),
+    lesson = LESSON_BUILD,
 )
 
 /**
@@ -193,13 +197,13 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
             val head: @Composable () -> Unit = {
                 if (ui.main != null) StepBar(
                     steps.size, if (ui.finished != null) steps.size else ui.step.ordinal, labels = if (LocalNarrowWindow.current || isLargeText()) emptyList() else steps.map(::stepWord),
-                    reached = ui.reached.ordinal, onStep = { act.onStep(steps[it]) },
+                    modifier = Modifier.tourSpot(TourSpot.BuilderSteps), reached = ui.reached.ordinal, onStep = { act.onStep(steps[it]) },
                 )
                 val shown = ui.finished?.teams?.getOrNull(ui.shown)?.slots ?: ui.slots
                 val main = ui.main?.let { displayName(data, it) }
                 // The finished team is only looked at: a stray tap there must not take somebody out.
                 SixStrip(
-                    shown, data, Modifier.padding(bottom = Spacing.sm), // the items reach below their tiles
+                    shown, data, Modifier.tourSpot(TourSpot.BuilderSix).padding(bottom = Spacing.sm), // the items reach below their tiles
                     onTap = { i: Int -> if (battleSpecies(data, shown[i])?.let { displayName(it) } == main) act.onEditSet() else act.onRemove(i) }.takeIf { ui.finished == null && ui.progress == null },
                 ) { if (it == main) "Edit the set of $it" else "Take $it out" }
             }
@@ -228,7 +232,7 @@ internal fun BuildContent(ui: BuildUi, data: GameData, modifier: Modifier = Modi
                     }
                     val gold = b.label != BUILD_STOP && b.label != BUILD_SKIP && i == bar.lastIndex
                     PixelButton(
-                        b.label, action, Modifier.weight(1f), style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = b.blocked == null,
+                        b.label, action, Modifier.weight(1f).tourSpot(if (i == bar.lastIndex) TourSpot.BuilderNext else if (b.label == BUILD_FINISH) TourSpot.BuilderFinish else null), style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = b.blocked == null,
                         spokenText = listOfNotNull(b.label, b.blocked).joinToString(". "), maxLines = 1, shorter = listOfNotNull(b.shorter), pad = 8.dp,
                     )
                 }

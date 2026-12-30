@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.guide.LESSON_IMPROVE
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -96,7 +99,7 @@ internal fun SpeedTab(
     SelectRow("Conditions", switches.summary(part.turnOne) ?: "None on", { conditions = true }, Modifier.padding(top = Spacing.sm))
     SpeedLineCaption(foes, Modifier.heightIn(min = 40.dp).drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), onFull)
     val spoken = remember(rows, switches.trickRoom) { speedLineSpoken(rows, switches.trickRoom) }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = spoken }) {
+    BoxWithConstraints(Modifier.tourSpot(TourSpot.TeamSpeed).fillMaxWidth().semantics { contentDescription = spoken }) {
         SpeedLineView(rows, switches.trickRoom, maxWidth, SpeedLineSize.TAB, startPicked = startPicked, onEdit = onEdit)
     }
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +168,7 @@ internal fun speedHelp(foesNote: String): HelpTopic = HelpTopic(
         "Conditions switch Tailwind, Choice Scarf, Icy Wind, paralysis, weather and terrain on and off.",
         "Tap one of yours to see its stats and change its Stat Points or nature.",
     ),
+    lesson = LESSON_IMPROVE,
 )
 
 /** T8a: what is on for yours, for the foes and on the field; every switch changes the line behind the sheet at once. Clear goes back to what turn 1 sets. */

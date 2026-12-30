@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.54.0
+
+### 2026-12-29
+
+### New
+
+- An easier Calc. Answer three questions from top to bottom: who attacks, with which move, and who gets hit. The result stands right under them, and stays in sight as one line while you change a set.
+- Survive / KO takes the place of the reverse calc. Choose "Survive a hit" or "Knock it out", answer the questions, and see the Stat Points it takes.
+- Each Pokémon in the Calc shows its set in one line. "Edit set" opens the whole set in place.
+- Natures as one table, like in the game: the stat that goes up down the side, the stat that goes down across the top. It fits upright and sideways without scrolling.
+- A real guide. Seven lessons show you the app on its own pages, one lit part at a time: find your way, build a team around a Pokémon, make a team by hand, read and improve your team, Pokémon basics, Dex and meta, and the Calc. Open it from Settings or All tools, or tap "Show me how" in a page's help.
+- Battle forms in the Dex: Aegislash-Blade, Mimikyu-Busted, Palafin-Hero, Morpeko-Hangry and the Castform forms each have a page with their own stats, and say when they appear.
+
+### Better
+
+- Try a spread: all six stats stand in one line. Tap one, move its bar, and the stats at the top change with it.
+- Options in pop-ups such as Sort stand in their own boxes.
+- "Show all" on a Pokémon's Usage can be closed again with "Show less".
+- "Choose Pokémon" shows its list at once, most used first, while the app works out who fits your team.
+- Every Pokémon stands in the middle of its box.
+
+### Fixed
+
+- The search bar no longer slides behind the status bar.
+- Tournament teams no longer go missing: a team was left out when its player wrote a Mega's ability on the normal form. A team sheet nobody can read now keeps its place, with a note.
+- Aegislash now attacks with its Blade Forme stats, in the Calc and in every team score. It still takes hits as Shield.
+
 ## 0.53.0
 
 ### 2026-12-29

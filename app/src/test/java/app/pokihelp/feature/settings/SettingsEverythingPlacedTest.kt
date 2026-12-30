@@ -17,7 +17,7 @@ class SettingsEverythingPlacedTest {
             "Offline pictures", "\"Download\"", "status.text", "Pro mode", "Denser screens, more numbers", "text and buttons keep their size",
             "Data version", "Check data", "Checking…", "Check for data update", "\"Load\"",
             "About", " by 14bit", "aboutLine(", "Updates are only available in release builds", "Check app", "Check for app update",
-            "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "Try again", "Send feedback or a bug", "SHOW_TOUR_AGAIN",
+            "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "Try again", "Send feedback or a bug", "GUIDE_TITLE",
             "FeedbackSheet(", "LAST_CRASH_TITLE", "dataVersionText(", "Terms", "Plain-language terms of use", "Privacy", "What the app sends, and to whom", "CREDITS_TITLE",
             "Alerts", "Backup", "Save or restore your teams", "DATA_STATUS_TITLE", "DONT_SUGGEST",
             "Your saved calcs can't be read, so calcs can't be saved.", "Your settings can't be read, so changes can't be saved.", "StartFreshButton(",

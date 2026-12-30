@@ -29,6 +29,7 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 
@@ -68,13 +69,13 @@ fun FilterSwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, mod
     PixelSwitch(on, null)
 }
 
-/** One choice of a short list in a pop-up: its words in a 40dp line in a 48dp target, the chosen one ink with a notch. */
+/** One choice of a short list in a pop-up: its words in a 40dp box in a 48dp target, the chosen one ink with a notch. */
 @Composable
 fun PickLine(label: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val pick = MaterialTheme.selection
     PixelSurface(
-        modifier.semantics { selected = chosen }, shape = PixelShapes.c4, color = if (chosen) pick.fill else Color.Transparent,
-        contentColor = if (chosen) pick.content else LocalContentColor.current, border = if (chosen) pick.fill else Color.Transparent,
+        modifier.semantics { selected = chosen }, shape = PixelShapes.c4, color = if (chosen) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (chosen) pick.content else LocalContentColor.current, shadow = if (chosen) 0.dp else 2.dp,
         onClick = onClick, role = Role.RadioButton, tileHeight = 40.dp,
     ) {
         if (chosen) SelectedNotch(pick.notch)

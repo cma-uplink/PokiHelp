@@ -40,7 +40,7 @@ internal fun coreLoss(out: Member, inc: Member, others: List<Member>): String? {
     if (inc.id != out.id) return null
     fun type(m: Member, v: Move) = AbilityEffects.typeAfterAbility(m.ability, v)
     val main = out.coverage.filter { type(out, it) in out.types }
-        .maxByOrNull { it.power * hitChance(it, out.ability) * (if (it.category == "Physical") out.stats.atk else out.stats.spa) } ?: return null
+        .maxByOrNull { it.power * hitChance(it, out.ability) * (if (it.category == "Physical") out.hitStats.atk else out.hitStats.spa) } ?: return null
     val kept = type(out, main)
     return if (inc.coverage.any { type(inc, it) == kept }) null else "${main.name} goes, no other $kept attack stays"
 }

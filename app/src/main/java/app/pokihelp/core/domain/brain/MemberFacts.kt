@@ -13,6 +13,7 @@ import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.intimidateBoosts
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.calc.attackForm
 import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.speed.SpeedMods
@@ -95,6 +96,8 @@ class Member(
         val s = coverage.size - p
         if (p != s) p > s else stats.atk >= stats.spa
     }
+    /** The stats it attacks with: Aegislash's are its Blade Forme's ([attackForm]). */
+    val hitStats: Stats = attackForm(data, form).let { if (it === form) stats else slotStats(data, slot, it) ?: stats }
     val bulk: Double = stats.hp * (stats.def + stats.spd) / 2.0 / 1000.0
     val frail: Boolean get() = bulk < 14
     val bulky: Boolean get() = bulk >= 22
@@ -189,7 +192,7 @@ class Member(
     private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
     private val grounded0 = "Flying" !in form.types // the calc's own rule for the type; Levitate and the rest are read from the ability below
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
-    val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0, ability = ability)
+    val attacker: Battler = Battler(form.types, hitStats, item = calcItem, grounded = grounded0, ability = ability)
     val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability))
     /** The calc's defender (defenderBattler). */
     val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0, ability = ability)

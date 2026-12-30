@@ -21,7 +21,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PokiHelp">
         <!-- singleTask: a share or pokepast.es link lands in the one Wardeko window (onNewIntent), not a second copy. -->
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- adjustResize: the page makes its own room for the keyboard. Without it Android slides the whole window up, top bar and all. -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

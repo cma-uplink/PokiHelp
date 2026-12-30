@@ -130,7 +130,7 @@ internal fun hardMoves(b: DefaultTeamBrain, slots: List<TeamSlot>, type: String)
     return members.mapNotNull { (i, m) ->
         if (Attacker(b.data, i, m, b.doubles).reach(type).let { it.hard && !it.guess }) return@mapNotNull null
         val needs = b.builds.needs(members.map { it.second }.filter { it !== m })
-        b.builds.learnable(m.species).filter { it.category != "Status" && it.power > 0 && it.id !in m.moveIds && it.id !in SELF_KO_MOVES && it.id !in HP_COST && onItsStat(it, m.stats) && b.mult(it.type, listOf(type)) > 1.0 }
+        b.builds.learnable(m.species).filter { it.category != "Status" && it.power > 0 && it.id !in m.moveIds && it.id !in SELF_KO_MOVES && it.id !in HP_COST && onItsStat(it, m.hitStats) && b.mult(it.type, listOf(type)) > 1.0 }
             .map { it to b.builds.damageUtility(it, emptyList(), m.form, m.ability, needs, false).value }
             .sortedWith(compareBy({ -it.second }, { it.first.id })).take(HARD_TRIED)
             .firstOrNull { (move, _) ->

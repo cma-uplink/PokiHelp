@@ -4,7 +4,6 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.megaStones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,16 +65,6 @@ class PickerLogicTest {
         assertFalse(isShortPicker(long.size))
         assertEquals(listOf("Popular", "Berries", "Boosts and orbs", "Other"), pickSections(long, "", { it.name }, group).map { it.first })
         assertEquals(listOf<String?>(null), pickSections(long, "orb", { it.name }, group).map { it.first })
-    }
-
-    @Test fun naturesGroupByRaisedStat() {
-        val groups = natureGroups()
-        assertEquals(listOf("Attack", "Sp. Atk", "Defense", "Sp. Def", "Speed", "Neutral"), groups.map { it.first })
-        assertEquals(listOf("Speed", "Attack", "Sp. Atk", "Defense", "Sp. Def", "Neutral"), natureGroups(Stat.SPE).map { it.first })
-        assertTrue(groups.all { it.second.size == 4 || it.first == "Neutral" })
-        assertEquals(Nature.entries.toSet(), groups.flatMap { it.second }.toSet())
-        assertEquals(listOf(Nature.SERIOUS, Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY), groups.last().second) // the four Champions lacks last
-        assertTrue(groups.first().second.all { it.plus == Stat.ATK })
     }
 
     @Test fun everyNatureHasAHint() {

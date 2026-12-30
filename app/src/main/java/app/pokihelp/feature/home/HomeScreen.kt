@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.RevealTourSpots
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -190,6 +192,7 @@ fun HomeContent(
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
     list: LazyListState = rememberLazyListState(),
 ) {
+    RevealTourSpots(list, TourSpot.AllTools)
     // Kept here, not in the card, so scrolling back never replays a reaction.
     val mascotState = rememberMascotState(MascotScreen.HOME)
     // A8: the mascot has no row of its own; it docks in the first team card's corner (empty states keep their own).

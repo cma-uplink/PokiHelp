@@ -96,13 +96,13 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: Ico
  * low screen keeps its rows. With large text it is as high as the tabs need.
  */
 @Composable
-fun OneLineTopBar(title: String, tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, navigationIcon: (@Composable () -> Unit)? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) =
+fun OneLineTopBar(title: String, tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, tabsModifier: Modifier = Modifier, navigationIcon: (@Composable () -> Unit)? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) =
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).padding(start = if (navigationIcon == null) 16.dp else 4.dp, end = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             navigationIcon?.invoke()
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 1, softWrap = false)
             titleEnd?.invoke()
-            if (tabs.isEmpty()) Spacer(Modifier.weight(1f)) else PixelTabRow(tabs, selected, onSelect, Modifier.weight(1f), rule = false)
+            if (tabs.isEmpty()) Spacer(Modifier.weight(1f)) else PixelTabRow(tabs, selected, onSelect, tabsModifier.weight(1f), rule = false)
             Row(content = actions)
         }
         PixelDivider()

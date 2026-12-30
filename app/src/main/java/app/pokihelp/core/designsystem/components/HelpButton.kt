@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,8 +42,12 @@ import kotlin.math.hypot
  * What a "?" button explains: a [title], up to five [marks] with their meaning, about three plain [lines], and one worked [example] (blank: none, for a section's note
  * that has nothing to work through) or a real row as example ([exampleRow]). Each track defines its topics next to its screen, e.g.
  * `HelpTopic("Compare", listOf("Pin a calc as A.", "Change anything: that is B.", "Rows show what differs."), "Life Orb → Choice Band: +9% damage.")`.
+ * [lesson]: the guide's lesson about this page, offered at the end of the sheet ([LocalShowLesson]).
  */
-data class HelpTopic(val title: String, val lines: List<String>, val example: String = "", val marks: List<HelpMark> = emptyList(), val exampleRow: (@Composable () -> Unit)? = null)
+data class HelpTopic(val title: String, val lines: List<String>, val example: String = "", val marks: List<HelpMark> = emptyList(), val exampleRow: (@Composable () -> Unit)? = null, val lesson: String? = null)
+
+/** Starts a lesson of the guide by its id; provided by the app shell, null in previews. */
+val LocalShowLesson = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** One line of a help sheet with the [mark] it explains, drawn as it looks on the page, at its left. */
 class HelpMark(val text: String, val mark: @Composable () -> Unit)
@@ -52,7 +58,7 @@ fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
     1 -> topics[0]
     else -> HelpTopic(
         topics[0].title, topics[0].lines + topics.drop(1).flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"),
-        topics.flatMap { it.marks }, topics.firstNotNullOfOrNull { it.exampleRow },
+        topics.flatMap { it.marks }, topics.firstNotNullOfOrNull { it.exampleRow }, topics.firstNotNullOfOrNull { it.lesson },
     )
 }
 
@@ -146,7 +152,7 @@ fun NoteInTopBar(note: String) = EndOfTopBar {
 
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
 @Composable
-internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) = HelpButton(topic, modifier, boxed = false)
+internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) = HelpButton(topic, modifier.tourSpot(TourSpot.Help), boxed = false)
 
 /**
  * The "?" with no tile: the HD glyph in a 48dp target, read as [spoken]. For a "?" that opens a sheet of its own (Vs the meta's
@@ -174,12 +180,13 @@ fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier, boxed: Boolean =
 
 @Composable
 internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = topic.title) {
-    HelpSheetBody(topic, Modifier.verticalScroll(rememberScrollState()))
+    val show = LocalShowLesson.current
+    HelpSheetBody(topic, Modifier.verticalScroll(rememberScrollState()), topic.lesson?.takeIf { show != null }?.let { id -> { onDismiss(); show?.invoke(id) } })
 }
 
-/** The sheet's content under its title: each line in its own row over a divider, the marks first, then the example. */
+/** The sheet's content under its title: each line in its own row over a divider, the marks first, then the example and the way to its lesson. */
 @Composable
-internal fun HelpSheetBody(topic: HelpTopic, modifier: Modifier = Modifier) {
+internal fun HelpSheetBody(topic: HelpTopic, modifier: Modifier = Modifier, onLesson: (() -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     @Composable
@@ -198,6 +205,7 @@ internal fun HelpSheetBody(topic: HelpTopic, modifier: Modifier = Modifier) {
             topic.exampleRow?.invoke()
             if (topic.example.isNotBlank()) Text(topic.example, style = t.body)
         }
+        if (onLesson != null) PixelButton("Show me how", onLesson, Modifier.fillMaxWidth().padding(top = 12.dp), style = PixelButtonStyle.Secondary, spokenText = "Show me how, opens the guide")
     }
 }
 

@@ -72,15 +72,6 @@ class CalcSlotWave3Test {
         assertFalse("PixelButtonStyle.Primary" in sheet)
     }
 
-    // Items 9 and 17a: the open side tile is the selection look; the tags that hung on the border (and hit the eyebrow) are gone.
-    @Test fun theOpenSideTileIsTheSelectionLook() {
-        val sw = src("feature/calc/SideSwitch.kt")
-        assertTrue("if (selected) SelectedNotch(pick.notch)" in sw)
-        assertFalse("Modifier.border(3.dp" in sw)
-        assertFalse("SideTag(" in sw)
-        assertEquals("Editing", SIDE_EDITING)
-    }
-
     // Follow-up: scrolled, the slot editor's ⋯ menu starts with Mega (when it has one) and Shiny.
     @Test fun theCompactHeadersTogglesAreInTheMenu() {
         val stone = { id: String -> if (id == "garchompite") "Garchompite" else "Garchompite Z" }

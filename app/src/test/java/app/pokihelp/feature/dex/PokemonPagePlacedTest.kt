@@ -47,7 +47,7 @@ class PokemonPagePlacedTest {
         val all = sources.joinToString("\n")
         for (gone in listOf("EyebrowCard(", "PixelCard(", "megaNotes.forEach { InfoCallout", "HonestyNote(note)", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
         assertTrue("STAT_BLOCK_HEAD" in all && "SectionLabel(\"Ability\"" in all)
-        assertEquals(2, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
+        assertEquals(3, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
         assertTrue("NatureField(" in all) // B10: the field names itself, "Nature" (no longer bare)
         assertTrue("InfoCallout(it)" in File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt").readText()) // its one remaining place
     }
@@ -57,6 +57,6 @@ class PokemonPagePlacedTest {
     /** The collapsed overlay draws its own tab row over the list's: the list's hides from TalkBack meanwhile. */
     @Test fun talkBackFindsOneTabRowWhileCollapsed() {
         val screen = File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText()
-        assertTrue(Regex("""item(\(contentType = "tabs"\))? \{ Box\(if \(collapsed\) Modifier\.clearAndSetSemantics \{\} else Modifier\) \{ SideInsets \{ DetailTabRow\(""").containsMatchIn(screen))
+        assertTrue(Regex("""item(\(contentType = "tabs"\))? \{ Box\(if \(collapsed\) Modifier\.clearAndSetSemantics \{\} else Modifier(\.tourSpot\(TourSpot\.PokemonTabs\))?\) \{ SideInsets \{ DetailTabRow\(""").containsMatchIn(screen))
     }
 }

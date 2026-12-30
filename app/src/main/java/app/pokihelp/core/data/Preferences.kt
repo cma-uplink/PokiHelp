@@ -94,7 +94,8 @@ class Preferences(
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
-    private val tourSeenKey = booleanPreferencesKey("tour_seen") // null: never decided; false: asked again from Settings
+    private val tourSeenKey = booleanPreferencesKey("tour_seen") // the guide's first lesson was offered; null: never decided
+    private val guideFinishedKey = stringSetPreferencesKey("guide_finished") // ids of the lessons read to the end
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
     private val updateSkippedKey = intPreferencesKey("update_skipped")
     private val updateLaterCodeKey = intPreferencesKey("update_later_code")
@@ -214,6 +215,8 @@ class Preferences(
     /** The first-run tour: null until it is shown or skipped (an upgrading user never gets it unasked), false after "Show tour again", true once seen. */
     val tourSeen: Flow<Boolean?> = data.map { it[tourSeenKey] }.distinctUntilChanged()
     suspend fun setTourSeen(v: Boolean) = edit { it[tourSeenKey] = v }
+    val finishedLessons: Flow<Set<String>> = data.map { it[guideFinishedKey].orEmpty() }.distinctUntilChanged()
+    suspend fun addFinishedLesson(id: String) = edit { it[guideFinishedKey] = it[guideFinishedKey].orEmpty() + id }
 
     /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
     val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey], it[updateLaterCodeKey]) }.distinctUntilChanged()

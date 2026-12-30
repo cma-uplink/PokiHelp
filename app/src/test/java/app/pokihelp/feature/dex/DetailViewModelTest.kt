@@ -168,7 +168,8 @@ class DetailViewModelTest {
         assertTrue(vm("garchomp").state.value.canOpenInCalc)
         assertTrue(vm("garchompmega").state.value.canOpenInCalc)
         assertFalse(vm("zeraoramega").state.value.canOpenInCalc) // upcoming
-        assertFalse(vm("aegislashblade").state.value.canOpenInCalc) // battle-only
+        assertTrue(vm("aegislashblade").state.value.canOpenInCalc) // a battle form opens its base
+        assertEquals("aegislash", vm("aegislashblade").state.value.calcId)
         assertFalse(vm("ditto").state.value.canOpenInCalc) // no damaging move
     }
 

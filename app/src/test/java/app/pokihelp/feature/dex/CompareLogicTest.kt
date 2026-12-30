@@ -150,7 +150,7 @@ class CompareLogicTest {
     @Test fun rosterIsTheDexWithoutTheExcluded() {
         val r = compareRoster(data, exclude = "garchomp").map { it.id }
         assertFalse("garchomp" in r)
-        assertFalse("aegislashblade" in r)
+        assertTrue("aegislashblade" in r) // its two forms can stand side by side
         assertTrue("garchompmega" in r) // Megas stay
         assertFalse("darkraimega" in r)
         assertTrue("dragonite" in r)

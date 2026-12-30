@@ -194,7 +194,7 @@ private fun BuildSheets(
         BuildSheet.ITEM -> ItemSheet(items, slot.item, megaTypes, { vm.onItem(it); close() }, { close() }, data.notInChampionsItems)
         // The team editor's nature grid, with what each nature does to this build at its Stat Points.
         BuildSheet.NATURE -> SetNatureSheet(
-            slot.nature, emptyList(), null, { natureEffect(species.baseStats, legalSp(data, slot.sp), it, data.rules.maxSpPerStat) },
+            slot.nature, null, { natureEffect(species.baseStats, legalSp(data, slot.sp), it, data.rules.maxSpPerStat) },
             { vm.onNature(it); close() }, { close() },
         )
         BuildSheet.MOVE -> {

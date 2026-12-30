@@ -48,8 +48,8 @@ class CalcSectionsTest {
 
     @Test fun openSectionsStayOpenWhenThePhoneTurns() {
         val restore = StateRestorationTester(compose)
-        restore.setContent { PokiHelpTheme { Box(Modifier.width(room)) { CalcContent(state, object : CalcActions {}) } } }
-        val opened = listOf("All SP", "More conditions", "Other ways", "Field")
+        restore.setContent { PokiHelpTheme { Box(Modifier.width(room)) { CalcContent(state, object : CalcActions {}, initialSide = CalcSide.ATTACKER) } } }
+        val opened = listOf("All SP", "More conditions", "Weather and field")
         opened.forEach(::open)
         opened.forEach(::assertOpen)
         for (width in listOf(1100.dp, 700.dp)) {
@@ -57,10 +57,10 @@ class CalcSectionsTest {
             restore.emulateSavedInstanceStateRestore()
             opened.forEach(::assertOpen)
         }
-        open("Field")
+        open("Weather and field")
         room = 1100.dp
         restore.emulateSavedInstanceStateRestore()
-        compose.onNode(row("Field") and hasStateDescription("Collapsed")).assertExists()
+        compose.onNode(row("Weather and field") and hasStateDescription("Collapsed")).assertExists()
     }
 
     /** Wider than a page but too narrow for two panes: the tools and the result stand in the same centred column. */
@@ -72,7 +72,7 @@ class CalcSectionsTest {
         room = 940.dp
         compose.waitForIdle()
         assertEquals(((940.dp - MaxContentWidth) / 2 + inset).value, left(tab).value, 1f)
-        val field = compose.onNode(row("Field")).getBoundsInRoot()
+        val field = compose.onNode(row("Weather and field")).getBoundsInRoot()
         assertTrue("$field", field.right - field.left <= MaxContentWidth)
     }
 

@@ -106,6 +106,25 @@ export const isTeamSpecies = (s: GameData["species"][number]): boolean =>
   s.status === "legal" && !s.battleOnly && !s.forme?.includes("Mega");
 
 /**
+ * A player often writes the set as it looks after Mega Evolution: "Froslass, Froslassite, Snow Warning" or "Floette, Floettite"
+ * (a real 2nd place went missing that way). The species is then the form that holds the stone, and the ability the one most
+ * sets of it have before it evolves. Anything else stays as written.
+ */
+function asHeld(m: DeckMon, d: GameData, usage: UsageFormat | null): { species: string; ability: string } {
+  const species = toID(m.id), ability = toID(m.ability ?? ""), item = toID(m.item ?? "");
+  const own = (s: GameData["species"][number] | undefined) => s ? [s.abilities["0"], s.abilities["1"], s.abilities.H].filter((a) => a !== null) : [];
+  const mega = item === "" ? undefined : d.species.find((x) => x.status === "legal" && x.megaItem === item && toID(x.baseSpecies) === toID(d.species.find((s) => s.id === species)?.baseSpecies ?? species));
+  if (!mega) return { species, ability };
+  const forms = d.species.filter((s) => isTeamSpecies(s) && s.id === species);
+  const holder = forms[0] ?? d.species.find((s) => isTeamSpecies(s) && s.id === toID(mega.battleOnly ?? mega.baseSpecies));
+  if (!holder || own(holder).includes(ability) || !own(mega).includes(ability)) return { species: holder?.id ?? species, ability };
+  const mons = usage?.pokemon ?? [];
+  const usual = [mons.find((x) => x.base === holder.id && x.items[0]?.id === item), mons.find((x) => x.id === holder.id)]
+    .flatMap((x) => x?.abilities ?? []).map((a) => a.id).find((a) => own(holder).includes(a));
+  return { species: holder.id, ability: usual ?? holder.abilities["0"]! };
+}
+
+/**
  * A Limitless decklist as six team slots, or why it is not a legal team (spec 7.3 step 5): species in the team roster,
  * ability, item and moves in champions.json and learnable, a nature, Species Clause and Item Clause. SP are guessed.
  */
@@ -120,9 +139,10 @@ export function teamSlots(deck: DeckMon[], d: GameData, usage: UsageFormat | nul
 
   const slots: TeamSlot[] = [];
   for (const m of deck) {
-    const s = species.get(toID(m.id));
+    const held = asHeld(m, d, usage);
+    const s = species.get(held.species);
     if (!s || !isTeamSpecies(s)) return `species ${m.id}`;
-    const ability = toID(m.ability ?? "");
+    const ability = held.ability;
     if (![s.abilities["0"], s.abilities["1"], s.abilities.H].includes(ability) || notInChampions.has(ability)) return `ability ${m.ability} on ${s.id}`;
     const item = m.item ? toID(m.item) : null;
     if (item !== null && (!items.has(item) || upcomingStones.has(item))) return `item ${m.item}`;

@@ -143,8 +143,8 @@ fun matchRank(name: String, query: String): Int? = SearchQuery.of(query).rank(na
 /** [normalizeForSearch] for game-data names (species, moves, abilities, items, types), cached so a keystroke never redoes them. */
 fun normalizedName(name: String): String = searchKey(name).text
 
-/** Pokémon the Dex lists: legal, without battle-only formes (Megas stay). */
-val Species.inDex: Boolean get() = status == "legal" && !isBattleOnly
+/** Pokémon the Dex lists: every legal one, with its Megas and the forms it takes in battle (Aegislash-Blade, Mimikyu-Busted). */
+val Species.inDex: Boolean get() = status == "legal"
 
 /** True for exact, prefix, word, substring and nickname matches; false for typo matches. */
 fun isDirect(rank: Int): Boolean = rank < RANK_TYPO

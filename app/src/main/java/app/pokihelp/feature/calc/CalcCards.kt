@@ -65,7 +65,6 @@ import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.page.SetNatureSheet
 import app.pokihelp.feature.teams.page.StatDelta
-import app.pokihelp.feature.teams.page.natureOrder
 
 /** A 48 dp switch row. [oneLineTitle]: the title stays on one line, shrinking to the caption size, then "…" (else it wraps). [strong]: a title of its own, not one of a group. */
 @Composable
@@ -97,12 +96,12 @@ internal fun shownShiny(side: CalcSide, s: Side): Boolean = side == CalcSide.ATT
 /** Nature field that opens the shared nature sheet (the one the team editor uses): what players run on it by [usage], the natures for [first] before the others. */
 @Composable
 internal fun NaturePicker(
-    nature: Nature, modifier: Modifier = Modifier, usage: SlotUsage? = null, first: Stat? = null, effect: ((Nature) -> List<StatDelta>)? = null, onPick: (Nature) -> Unit,
+    nature: Nature, modifier: Modifier = Modifier, usage: SlotUsage? = null, effect: ((Nature) -> List<StatDelta>)? = null, onPick: (Nature) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     CalcNatureField(nature, { open = true }, modifier)
     if (open) SetNatureSheet(
-        nature, remember(usage) { natureOrder(usage, emptySet(), trMember = false) }, usage, effect, { onPick(it); open = false }, { open = false }, first, repeatChosen = true,
+        nature, usage, effect, { onPick(it); open = false }, { open = false },
     )
 }
 
@@ -234,7 +233,6 @@ internal fun MoreConditionsBody(state: CalcUiState, which: CalcSide, shown: Stat
             }
         }
         if (attacker) {
-            if (state.hitRange?.let { it.min < it.max } == true) { PixelDivider(); Box(Modifier.heightIn(min = 64.dp), contentAlignment = Alignment.Center) { MoveHits(state, actions) } }
             state.counter?.let { k ->
                 PixelDivider()
                 PixelStepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false, look = StepperLook.Wide)

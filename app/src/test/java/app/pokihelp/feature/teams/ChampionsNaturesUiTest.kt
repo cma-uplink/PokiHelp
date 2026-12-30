@@ -8,7 +8,6 @@ import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.liveNatures
 import app.pokihelp.core.data.meta.parseSpread
-import app.pokihelp.core.designsystem.components.GREYED_NATURES_NOTE
 import app.pokihelp.core.designsystem.components.natureButtonLabel
 import app.pokihelp.core.designsystem.components.natureSpoken as gridSpoken
 import app.pokihelp.core.domain.Nature
@@ -23,23 +22,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Champions has 21 natures: the four removed neutral ones show greyed, are never picked, and old saves read as Serious. */
+/** Champions has 21 natures: the four removed neutral ones are not in the table, and old saves read as Serious. */
 class ChampionsNaturesUiTest {
     private val data = RealData.data
     private val legacy = listOf(Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY)
 
-    @Test fun sheetListsTheFourLastInNoChange() {
-        assertEquals(listOf(Nature.SERIOUS) + legacy, natureGroups().last().second)
-        assertEquals(25, PICKER_NATURES.size)
-        assertEquals(legacy, PICKER_NATURES.takeLast(4))
-        assertTrue(PICKER_NATURES.dropLast(4).all { it.inChampions })
-    }
-
-    @Test fun gridSpeaksAndLabelsTheGreyedOnes() {
+    @Test fun naturesAreSpoken() {
         assertEquals("Hardy, neutral, not in Champions", gridSpoken(Nature.HARDY))
         assertEquals("Serious, neutral", gridSpoken(Nature.SERIOUS))
         assertEquals("Nature: Serious · neutral", natureButtonLabel(null))
-        assertTrue("one short line", GREYED_NATURES_NOTE.length <= 30)
     }
 
     @Test fun showdownHardyImportsAsSeriousAndRoundTrips() {

@@ -40,12 +40,13 @@ class DetailTabsTest {
         assertEquals("", statMark(Stat.ATK, null, null))
     }
 
-    @Test fun natureGridHoldsAll25NaturesOnce() {
+    /** The game's own table: Serious first, then every raised and lowered pair; the four neutral ones Champions lacks leave empty places. */
+    @Test fun natureTableIsTheGames() {
         val cells = NATURE_STATS.flatMap { p -> NATURE_STATS.map { m -> natureAt(p, m) } }
-        assertEquals(25, cells.size)
-        assertEquals(Nature.entries.toSet(), cells.toSet())
-        NATURE_STATS.forEach { assertEquals(null, natureAt(it, it).plus) } // diagonal is neutral
-        assertEquals(Nature.ADAMANT, natureAt(Stat.ATK, Stat.SPA))
-        assertEquals(listOf(Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY, Nature.SERIOUS), NATURE_STATS.map { natureAt(it, it) })
+        assertEquals(app.pokihelp.core.domain.CHAMPIONS_NATURES.toSet(), cells.filterNotNull().toSet())
+        assertEquals(21, cells.filterNotNull().size)
+        assertEquals(listOf(Nature.SERIOUS, null, null, null, null), NATURE_STATS.map { natureAt(it, it) })
+        assertEquals(listOf(Nature.SERIOUS, Nature.LONELY, Nature.ADAMANT, Nature.NAUGHTY, Nature.BRAVE), NATURE_STATS.map { natureAt(Stat.ATK, it) })
+        assertEquals(Nature.QUIET, natureAt(Stat.SPA, Stat.SPE))
     }
 }

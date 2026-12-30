@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,10 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelStepper
-import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.StepperLook
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pokiExpandEnter
@@ -53,9 +50,9 @@ internal fun moveFacts(move: Move, doubles: Boolean, hits: Boolean): String = li
 /** The stages a side's More conditions show, by stat: the attacker's own attack stat is its stepper's. */
 internal fun shownStage(side: Side, stat: Stat, stepper: Stat?, attacker: Boolean): Int = if (attacker && stat == stepper) side.boost else side.stages[stat] ?: 0
 
-/** One side's whole panel (C1, C1a): its spread, the move, the sliders this move uses, item, ability, nature, one stage stepper, and two rows that open. */
+/** One side's whole set, open under its Pokémon: the sliders this move uses, item, ability, nature, one stage stepper, and two rows that open. */
 @Composable
-internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide, onPickMove: () -> Unit, modifier: Modifier = Modifier, conditionsOpen: Boolean = false, usage: SlotUsage? = null) {
+internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide, modifier: Modifier = Modifier, conditionsOpen: Boolean = false, usage: SlotUsage? = null) {
     val attacker = side == CalcSide.ATTACKER
     val s = if (attacker) state.inputs.attacker else state.inputs.defender
     val view = if (attacker) state.attacker else state.defender
@@ -78,12 +75,9 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             else -> "${stat.short} ${view.stats[stat]}"
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val soft = MaterialTheme.colorScheme.onSurfaceVariant
             Column(Modifier.weight(1f)) {
                 Text(
                     buildAnnotatedString {
-                        append(spOnly(s.sp))
-                        withStyle(SpanStyle(color = soft)) { append(" → ") }
                         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(statLine) }
                     },
                     Modifier.semantics { contentDescription = "${spSpoken(s.sp)}. $statLine" }, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium,
@@ -91,11 +85,9 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
                 )
                 MetaSetNote(state, side)
             }
-            SideTools(state, side, actions, Modifier.offset(x = 12.dp))
+            SideTools(state, side, actions)
         }
         if (attacker) {
-            MoveField(state, onPickMove)
-            if (!more) MoveHits(state, actions)
             if (!targetAttack) CalcSpSlider(stat.short, s.sp[stat]) { actions.onSp(side, stat, it) }
         } else {
             CalcSpSlider(Stat.HP.short, s.sp.hp) { actions.onSp(side, Stat.HP, it) }
@@ -104,7 +96,7 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             if (targetAttack) CalcSpSlider(Stat.ATK.short, s.sp.atk) { actions.onSp(side, Stat.ATK, it) }
         }
         ItemAndAbility(state, view, s.item, large, usage, { actions.onItem(side, it) }) { actions.onAbility(side, it) }
-        NaturePicker(s.nature, Modifier.padding(top = 8.dp), usage, stat, { natureEffect(view.species.baseStats, s.sp, it, state.maxSpPerStat) }) { actions.onNature(side, it) }
+        NaturePicker(s.nature, Modifier.padding(top = 8.dp), usage, { natureEffect(view.species.baseStats, s.sp, it, state.maxSpPerStat) }) { actions.onNature(side, it) }
         PixelStepper(
             // Foul Play's stepper is the target's Attack.
             if (attacker) boostLabel(move) else stageLabel(stat), if (attacker) s.boost else shownStage(s, stat, stat, false),
@@ -128,19 +120,6 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
 
 @Composable
 private fun OpenPart(open: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) { content() }
-
-/** The move: its type, name and power. A set without an attack asks for one. */
-@Composable
-private fun MoveField(state: CalcUiState, onPick: () -> Unit) {
-    val move = state.move
-    if (state.noMove) return SelectRow("Move", "Choose a move", onPick, labelShown = false, empty = true)
-    SelectRow("Move", onPick, labelShown = false, leading = { TypeIcon(move.type, size = 16.dp, nameOnLongPress = false) }) { colour ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(move.name, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.cardTitle, color = colour, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(moveFacts(move, state.inputs.field.doubles, state.hitRange != null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-        }
-    }
-}
 
 /** Item and Ability side by side while both values fit on their line, else one under the other. */
 @Composable

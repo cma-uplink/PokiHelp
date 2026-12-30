@@ -43,7 +43,10 @@ class DetailLogicTest {
         assertEquals(listOf("darkraimega"), formGroup(data, sp("darkraimega")).map { it.id }) // base Darkrai isn't in the data
         assertEquals(listOf("rotomwash"), formGroup(data, sp("rotomwash")).map { it.id })
         assertEquals(listOf("meowsticf"), formGroup(data, sp("meowsticf")).map { it.id }) // Megas hang off the default forme only
-        assertEquals(listOf("aegislashblade"), formGroup(data, sp("aegislashblade")).map { it.id })
+        assertEquals(listOf("aegislash", "aegislashblade"), formGroup(data, sp("aegislashblade")).map { it.id })
+        assertEquals(listOf("aegislash", "aegislashblade"), formGroup(data, sp("aegislash")).map { it.id })
+        assertEquals(listOf("mimikyu", "mimikyubusted"), formGroup(data, sp("mimikyu")).map { it.id })
+        assertEquals(4, formGroup(data, sp("castform")).size)
     }
 
     @Test fun namesAndLabels() {
@@ -51,6 +54,9 @@ class DetailLogicTest {
         assertEquals("Mega Garchomp", displayName(sp("garchompmega")))
         assertEquals("Mega Charizard X", displayName(sp("charizardmegax")))
         assertEquals("Base", formLabel(sp("garchomp")))
+        assertEquals("Shield", formLabel(sp("aegislash")))
+        assertEquals("Blade", formLabel(sp("aegislashblade")))
+        assertEquals("Busted", formLabel(sp("mimikyubusted")))
         assertEquals("Mega", formLabel(sp("garchompmega")))
         assertEquals("Mega Z", formLabel(sp("garchompmegaz")))
         assertEquals("#445", dexNumber(445))

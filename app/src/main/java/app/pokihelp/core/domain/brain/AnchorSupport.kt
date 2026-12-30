@@ -22,11 +22,11 @@ const val ANCHOR_REASONS = 2
 /** The Pokémon a team is built around: its team species and the Mega Stone it must hold (a Mega form was chosen), or null. */
 data class AnchorTarget(val speciesId: String, val megaStone: String?)
 
-/** [id] as an anchor: a Mega form maps to its team species and its own stone; null when the species is not in the data. */
+/** [id] as an anchor: a Mega form maps to its team species and its own stone, a battle form to its base; null when the species is not in the data. */
 fun anchorTarget(data: GameData, id: String): AnchorTarget? {
     val species = data.speciesById[id] ?: return null
     if (species.isMega && species.megaItem != null) return AnchorTarget(megaTeamForm(data, species), species.megaItem)
-    return AnchorTarget(species.id, null)
+    return AnchorTarget(species.outOfBattleId, null)
 }
 
 /**

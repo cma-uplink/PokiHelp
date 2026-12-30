@@ -40,14 +40,15 @@ internal fun pinnedVerdictSpoken(state: CalcUiState): String {
         state.warning?.let { " Warning: $it." }.orEmpty()
 }
 
-/** The result as one 40dp line under the tabs once its number has scrolled away (C1b): move, percent, KO word. A tap scrolls back to the card. */
+/** The result as one 40dp line under the tabs once its number has scrolled away, or at the bottom ([atBottom]) while it is still further down: move, percent, KO word. A tap scrolls back to the card. */
 @Composable
-internal fun PinnedVerdict(state: CalcUiState, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PinnedVerdict(state: CalcUiState, onExpand: () -> Unit, modifier: Modifier = Modifier, atBottom: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val spoken = pinnedVerdictSpoken(state)
     val immune = state.immune
     Column(modifier.fillMaxWidth().background(c.surfaceContainer)) {
+        if (atBottom) PixelDivider(color = c.outline)
         Row(
             Modifier.fillMaxWidth().drawnHeight(maxOf(39.dp, 26.dp * LocalDensity.current.fontScale)).heightIn(min = 48.dp)
                 .pixelClickable(role = Role.Button, onClickLabel = "Show the full result", onClick = onExpand)
@@ -60,6 +61,6 @@ internal fun PinnedVerdict(state: CalcUiState, onExpand: () -> Unit, modifier: M
             Text(if (immune) "0%" else formatRange(state.result.minPercent, state.result.maxPercent), style = t.cardTitle, maxLines = 1, softWrap = false)
             KoWord(koWord(state.ko, uses = state.result.hits.size > 1, immune = immune), koBadgeBand(state.verdict.kind, state.ko?.hits))
         }
-        PixelDivider(color = c.outline)
+        if (!atBottom) PixelDivider(color = c.outline)
     }
 }

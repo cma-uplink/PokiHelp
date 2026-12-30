@@ -99,7 +99,7 @@ class SlotEditorBoardsTest(look: String) : BoardTest(look) {
         compose.onNode(hasContentDescription("Life Orb", substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(120_000) { compose.onAllNodesWithText("Move Life Orb?").fetchSemanticsNodes().isNotEmpty() }
         // The advice comes from a worker thread: without this its result sometimes waits for the next frame, which a still test never draws.
-        compose.waitUntil(120_000) { Snapshot.sendApplyNotifications(); compose.onAllNodes(hasContentDescription(FINDING_REPLACEMENT, substring = true)).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(120_000) { Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame(); compose.onAllNodes(hasContentDescription(FINDING_REPLACEMENT, substring = true)).fetchSemanticsNodes().isEmpty() }
         if (open) tap("Choose another item")
     }
     @Test @Board("T16-choose-nature-slot") fun chooseNature() = board { Editor(field = SheetField.NATURE) }
