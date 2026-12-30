@@ -177,7 +177,7 @@ internal fun TournamentContent(
 
 /** A place whose team no one can read, in line with the teams. */
 @Composable
-private fun MissingPlace(place: Int, modifier: Modifier) = Column(modifier) {
+internal fun MissingPlace(place: Int, modifier: Modifier) = Column(modifier) {
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(ordinal(place), Modifier.width((52 * LocalDensity.current.fontScale).dp), style = t.cardTitle, maxLines = 1, softWrap = false)

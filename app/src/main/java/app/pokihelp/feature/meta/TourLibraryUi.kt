@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -137,9 +138,13 @@ internal fun TeamsTab(
         if (open && !filter.isEmpty && shown.isNotEmpty()) item(key = "count") { Body(teamsText(shown.size), Capped.heightIn(min = 32.dp).padding(top = Spacing.sm)) }
         libraryGroups(shown).forEachIndexed { g, group ->
             stickyHeader(key = "event-${group.tournament.id}") { EventHeader(group.tournament, first = g == 0 || open) { onOpen(group.tournament.id, null) } }
-            items(group.teams, key = { t -> foeKey(t) }) { t ->
+            // Every place of the event, while no filter leaves teams out.
+            val missing = if (filter.isEmpty) missingPlaces(group.tournament, group.teams.map { it.team }) else emptyList()
+            itemsIndexed(group.teams, key = { _, t -> foeKey(t) }) { i, t ->
+                missing.filter { it < t.team.placing && it > (group.teams.getOrNull(i - 1)?.team?.placing ?: 0) }.forEach { MissingPlace(it, Capped) }
                 TeamLine(t.team, data, remember(t, data) { librarySpoken(t, data) }, { onOpen(t.tournament.id, t.index) }, { chosen = foeKey(t) }, Capped, event = t.tournament.name)
             }
+            items(missing.filter { it > group.teams.last().team.placing }, key = { "missing-${group.tournament.id}-$it" }) { MissingPlace(it, Capped) }
         }
         if (shown.isNotEmpty()) item(key = "credit") {
             fileWords(file.label, file.generatedAt).let { MetaSourceLine(it.text, { about = true }, Capped.padding(top = 12.dp)) }
