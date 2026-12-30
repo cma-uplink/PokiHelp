@@ -211,6 +211,8 @@ class AppContainer(context: Context) {
     val blocks = BlocksStore(context.blocksDataStore, StoreFile(context, "blocks"))
     private val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
     /** Backup and restore, one for the whole app: Settings, the Teams menu and the damaged-data pop-up. A restore outlives its screen. */
+    /** The sound effects and the music, made at their first use. */
+    val audio by lazy { app.pokihelp.core.audio.AppAudio(appContext) }
     val backup by lazy {
         val files = mapOf(
             DamagedPart.Teams to "teams", DamagedPart.Matches to "matches", DamagedPart.MyPokemon to "collection", DamagedPart.Seasons to "seasons",

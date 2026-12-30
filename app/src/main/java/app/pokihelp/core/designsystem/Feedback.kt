@@ -10,14 +10,14 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 
-/** The answers a touch gets (spec §3.2): one haptic and, when on, one 8-bit blip per user action. */
-enum class Feedback { Tap, ToggleOn, ToggleOff, Select, Step, Success, Reject, LongPress }
+/** The answers a touch gets (spec §3.2): one haptic and, when on, one sound per user action; and what a search or a goal the user started reports when it is done. */
+enum class Feedback { Tap, ToggleOn, ToggleOff, Select, Step, Success, Reject, LongPress, SearchDone, GoalReached, QuizRight }
 
 /** Set once at the app root by [ProvidePokiFeedback]; previews and tests get this no-op default. */
 val LocalPokiFeedback: ProvidableCompositionLocal<(Feedback) -> Unit> = compositionLocalOf { {} }
 
 /**
- * The app's one haptic helper (and its 8-bit blip): call the returned function once per user action, inside the click/toggle
+ * The app's one haptic helper (and its sound): call the returned function once per user action, inside the click/toggle
  * handler: never on recomposition, never for a change made by code. It plays through View.performHapticFeedback with the
  * standard constants ([hapticFor]), so the system haptics setting and the app's Haptics switch both apply.
  */
@@ -43,14 +43,14 @@ fun hapticFor(event: Feedback, sdkInt: Int): Int = when (event) {
     }
     Feedback.Select -> if (sdkInt >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
     Feedback.Step -> if (sdkInt >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
-    Feedback.Success -> if (sdkInt >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+    Feedback.Success, Feedback.SearchDone, Feedback.GoalReached, Feedback.QuizRight -> if (sdkInt >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
     Feedback.Reject -> if (sdkInt >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
     Feedback.LongPress -> HapticFeedbackConstants.LONG_PRESS
 }
 
 /**
  * App root, beside [ProvideReducedMotion]: gives everything below a feedback function that plays the haptic when [haptics]
- * is on and hands every event to [sound] (the 8-bit player; a no-op while sounds are off).
+ * is on and hands every event to [sound] (the sound effects; a no-op while sounds are off).
  */
 @Composable
 fun ProvidePokiFeedback(haptics: Boolean, sound: (Feedback) -> Unit, content: @Composable () -> Unit) {

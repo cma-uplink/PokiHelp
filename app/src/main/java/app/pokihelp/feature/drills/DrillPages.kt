@@ -78,6 +78,8 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.domain.brain.LEAD_DOUBLES
 import app.pokihelp.core.domain.displayName
@@ -170,7 +172,8 @@ private fun QuestionPage(
         delay(access?.calculateRecommendedTimeoutMillis(NEXT_MS, containsText = true, containsControls = true) ?: NEXT_MS)
         onNext()
     }
-    val answer = { i: Int -> answeredHere = true; onPick(i) }
+    val fire = rememberFeedback()
+    val answer = { i: Int -> answeredHere = true; fire(if (i == drill.right) Feedback.QuizRight else Feedback.Reject); onPick(i) }
     TrainPage(modifier, scroll) {
         StepBar(size, at, Modifier.padding(bottom = Spacing.lg))
         Text(questionTitle(drill), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = t.title)

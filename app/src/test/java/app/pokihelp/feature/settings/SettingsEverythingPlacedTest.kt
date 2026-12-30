@@ -13,7 +13,7 @@ class SettingsEverythingPlacedTest {
     @Test fun everyRowAndTextStaysOnTheScreen() {
         for (s in listOf(
             "Appearance", "Theme", "Default format", "Doubles", "Singles", "Reduce motion", "No bobbing, count-up or slides",
-            "Haptics", "Short taps when you press, switch or pick", "Sounds", "8-bit blips. Follows silent mode", "Mascot",
+            "Haptics", "Short taps when you press, switch or pick", "SOUNDS_TITLE", "Mascot",
             "Offline pictures", "\"Download\"", "status.text", "Pro mode", "Denser screens, more numbers", "text and buttons keep their size",
             "Data version", "Check data", "Checking…", "Check for data update", "\"Load\"",
             "About", " by 14bit", "aboutLine(", "Updates are only available in release builds", "Check app", "Check for app update",

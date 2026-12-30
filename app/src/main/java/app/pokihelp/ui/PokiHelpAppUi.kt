@@ -193,7 +193,11 @@ import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelDissolve
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.rememberChipSounds
+import app.pokihelp.core.audio.AudioChoices
+import app.pokihelp.core.audio.MusicHost
+import app.pokihelp.core.audio.rememberSoundEffects
+import app.pokihelp.feature.builder.BuildDoneFeedback
+import app.pokihelp.feature.settings.SoundsScreen
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.widthClassFor
@@ -325,6 +329,7 @@ fun isPushedTabCopy(top: String?, below: String?, tabRoutes: Set<String>): Boole
 
 /** The page of its own a settings row opens on a phone. */
 internal fun settingsRoute(page: SettingsDetail): String = when (page) {
+    SettingsDetail.Sounds -> Routes.SOUNDS
     SettingsDetail.DontSuggest -> Routes.DONT_SUGGEST
     SettingsDetail.DataStatus -> Routes.DATA_STATUS
     SettingsDetail.LastCrash -> Routes.LAST_CRASH
@@ -349,8 +354,9 @@ object Routes {
     const val DONT_SUGGEST = "dontsuggest"
     const val LAST_CRASH = "lastcrash"
     const val CREDITS = "credits"
+    const val SOUNDS = "sounds"
     /** The settings pages draw their own top bar. */
-    val SETTINGS_PAGES = setOf(SETTINGS, TERMS, PRIVACY, DATA_STATUS, DONT_SUGGEST, LAST_CRASH, CREDITS)
+    val SETTINGS_PAGES = setOf(SETTINGS, TERMS, PRIVACY, DATA_STATUS, DONT_SUGGEST, LAST_CRASH, CREDITS, SOUNDS)
     const val SPEED = "speed"
     const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
@@ -482,7 +488,8 @@ fun PokiHelpAppUi(
     val format by prefs.format.collectAsStateWithLifecycle(initialLook.format)
     val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
-    val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false)
+    val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false) // silent until it is read
+    val audioChoices by prefs.audioChoices.collectAsStateWithLifecycle(AudioChoices())
     val proModePref by prefs.proMode.collectAsStateWithLifecycle(false)
     val mascotPref by prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val proMode = PRO_MODE_READY && proModePref
@@ -713,6 +720,7 @@ fun PokiHelpAppUi(
     val goBack: () -> Unit = { pageBack?.onBackPressed() ?: nav.popBackStack() }
     /** A settings page: pushed on a phone, or beside the settings list on a tablet. */
     @Composable fun settingsPage(page: SettingsDetail, onBack: () -> Unit) = when (page) {
+        SettingsDetail.Sounds -> SoundsScreen(onBack)
         SettingsDetail.DontSuggest -> DontSuggestScreen(data, onBack)
         SettingsDetail.DataStatus -> DataStatusScreen(data, onBack)
         SettingsDetail.LastCrash -> { val say = { m: String -> scope.launch { snackbar.showSnackbar(m) }; Unit }; LastCrashScreen(rememberIssueOpener(say), say, onBack) }
@@ -759,7 +767,9 @@ fun PokiHelpAppUi(
         LocalDontSuggest provides dontSuggest, LocalShowLesson provides startLesson, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden, LocalWholeWindow provides wholeWindow,
     ) {
         PokiHelpTheme(darkTheme = dark) {
-          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
+          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberSoundEffects(container.audio, soundsPref, audioChoices)) { ProvideSkeletonClock {
+          BuildDoneFeedback(container.buildSearch)
+          MusicHost(container.audio, soundsPref && !firstRun, audioChoices, musicZoneOf(route))
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } },

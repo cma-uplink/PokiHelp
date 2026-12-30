@@ -11,6 +11,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The sounds and the music may not be in this public repository; the key can only read the private one that has them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cma-uplink/wardeko-audio
+          ssh-key: ${{ secrets.AUDIO_DEPLOY_KEY }}
+          path: wardeko-audio
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -34,7 +41,14 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          WARDEKO_AUDIO_DIR: ${{ github.workspace }}/wardeko-audio/app
         run: SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.p12" ./gradlew testDebugUnitTest assembleRelease
+      - name: Verify the sounds and the music are in the APK
+        run: |
+          WANT=$(find wardeko-audio/app -name '*.wav' -o -name '*.ogg' | wc -l)
+          HAVE=$(unzip -l app/build/outputs/apk/release/app-release.apk | grep -cE 'assets/audio/.*\.(wav|ogg)$')
+          echo "$HAVE of $WANT"
+          [ "$WANT" -ge 62 ] && [ "$HAVE" -eq "$WANT" ]
       - name: Verify signing certificate
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
