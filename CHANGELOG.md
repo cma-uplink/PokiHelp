@@ -10,7 +10,7 @@
 - Music. Seven chill tracks, with a different mood for Home and Dex, for building and Calc, and for battle prep and the quiz. The music changes slowly when you stay in another part of the app, with quiet breaks between tracks. It plays softly, stops for your own music and for calls, and stops when you leave the app.
 - Set it up your way in Settings, "Sounds and music": switch each sound on or off, choose one of five versions, set its volume, and pick the tracks for each part of the app. One switch turns everything off. If you had switched Sounds off before, it stays off.
 
-### Changed
+### Better
 
 - The app is about 11 MB bigger, because the sounds and the music are inside it and work offline.
 
