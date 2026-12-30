@@ -18,6 +18,7 @@ import app.pokihelp.core.designsystem.components.NameCaptionRow
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.Rules
+import android.os.Build
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -163,7 +164,11 @@ fun DexScreen(
             val clipboard = LocalClipboard.current
             LifecycleResumeEffect(container) { val asked = scope.launch { container.meta.refreshCodes() }; onPauseOrDispose { asked.cancel() } }
             CodesTab(file, rememberToday(), { c ->
-                scope.launch { onMessage(if (runCatching { copyText(clipboard, "Gift code", c.code) }.isSuccess) "${c.code} copied" else "Couldn't copy the code") }
+                scope.launch {
+                    val copied = runCatching { copyText(clipboard, "Gift code", c.code) }.isSuccess
+                    // Android 13 and newer shows what was copied itself, over the place of our message.
+                    if (!copied) onMessage("Couldn't copy the code") else if (Build.VERSION.SDK_INT < 33) onMessage("${c.code} copied")
+                }
             }, pad, columns, grid)
         },
     )
