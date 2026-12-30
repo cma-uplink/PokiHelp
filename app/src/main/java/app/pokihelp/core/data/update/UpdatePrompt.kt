@@ -23,6 +23,10 @@ fun shouldShowUpdateDialog(
     return lastPrompt == null || now < lastPrompt || now - lastPrompt >= laterMs
 }
 
+/** Whether [latest] may get ready on its own while the app is open: a newer version that was not skipped. */
+fun mayGetReady(latest: AppRelease?, currentCode: Int, skippedCode: Int?): Boolean =
+    latest != null && latest.versionCode > currentCode && latest.versionCode != skippedCode
+
 /** One "update available" notification per version, none for a skipped one. */
 fun shouldNotifyUpdate(latest: AppRelease?, currentCode: Int, skippedCode: Int?, lastNotifiedCode: Int?): Boolean =
     latest != null && latest.versionCode > currentCode &&
