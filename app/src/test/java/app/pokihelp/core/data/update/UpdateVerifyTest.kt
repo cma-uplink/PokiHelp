@@ -56,7 +56,7 @@ class UpdateVerifyTest {
 
     @Test fun verifyFailuresAllSayNotGenuine() {
         for (f in listOf(UpdateFailure.HashMismatch, UpdateFailure.CertMismatch, UpdateFailure.PackageMismatch, UpdateFailure.NotNewer)) {
-            assertEquals("This download isn't a genuine Wardeko update", f.message)
+            assertEquals("This download isn't a genuine OneO update", f.message)
         }
     }
 }

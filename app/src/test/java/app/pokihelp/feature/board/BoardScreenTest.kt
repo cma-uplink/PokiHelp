@@ -148,7 +148,7 @@ class BoardScreenTest {
         assertFalse(Regex("(?i)win ?%|win rate|chance to win").containsMatchIn(all))
         assertFalse("IntrinsicSize.Min" in screen)
         assertFalse("fillMaxHeight" in screen)
-        assertFalse("Wardeko" in screen)
+        assertFalse("OneO" in screen)
         assertTrue("SpeedLineChart(" in screen) // the Speed line's look for the order
         // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption.
         assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in all && "boardSaver" in screen)

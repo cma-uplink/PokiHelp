@@ -96,7 +96,7 @@ class AppUpdateCheckerTest {
         assertEquals(1, calls[0])
     }
 
-    private val updateJson = """{"versionName":"0.3.0","versionCode":300,"notes":"- New calc","apkUrl":"${PREFIX}v0.3.0/Wardeko-0.3.0.apk","apkSize":1234,"sha256":"${"ab".repeat(32)}"}"""
+    private val updateJson = """{"versionName":"0.3.0","versionCode":300,"notes":"- New calc","apkUrl":"${PREFIX}v0.3.0/OneO-0.3.0.apk","apkSize":1234,"sha256":"${"ab".repeat(32)}"}"""
 
     private fun twoSource(json: String?, api: String?, calls: MutableList<String> = mutableListOf()) = AppUpdateChecker(
         fetcher = Fetcher { calls += it; if (it == "json") json else api },
@@ -109,7 +109,7 @@ class AppUpdateCheckerTest {
         assertEquals(listOf("json"), calls)
         assertEquals("0.3.0", r.versionName)
         assertEquals(300, r.versionCode)
-        assertEquals("${PREFIX}v0.3.0/Wardeko-0.3.0.apk", r.apkUrl)
+        assertEquals("${PREFIX}v0.3.0/OneO-0.3.0.apk", r.apkUrl)
         assertEquals(1234L, r.apkSize)
         assertEquals("ab".repeat(32), r.sha256)
         assertEquals("https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0", r.pageUrl)

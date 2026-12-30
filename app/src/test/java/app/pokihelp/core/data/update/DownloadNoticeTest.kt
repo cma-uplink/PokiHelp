@@ -17,7 +17,7 @@ class DownloadNoticeTest {
     @Test fun saysWhatIsDownloadedAndHowItEnded() {
         assertEquals(DownloadNote("Downloading 0.51.0", "2.9 of 4.6 MB", 63, true), downloadNote(UpdateRun.Downloading(2_900_000, 4_600_000), "0.51.0"))
         assertEquals(DownloadNote("Downloading 0.51.0", "2.9 MB", null, true), downloadNote(UpdateRun.Downloading(2_900_000, -1), "0.51.0"))
-        assertEquals("Wardeko 0.51.0 is ready", downloadNote(UpdateRun.Ready(File("x"), release), "0.51.0")?.title)
+        assertEquals("OneO 0.51.0 is ready", downloadNote(UpdateRun.Ready(File("x"), release), "0.51.0")?.title)
         assertEquals(UpdateFailure.Network.message, downloadNote(UpdateRun.Failed(UpdateFailure.Network), "0.51.0")?.text)
         assertNull(downloadNote(UpdateRun.Idle, "0.51.0"))
     }

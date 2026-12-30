@@ -6,9 +6,9 @@
     <!-- Season goal reminders (off by default; asked for only when the user turns one on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- In-app updates (owner's pick, 0.18.0): Wardeko installs its own verified update through PackageInstaller. -->
+    <!-- In-app updates (owner's pick, 0.18.0): OneO installs its own verified update through PackageInstaller. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- API 31+, normal (no prompt): once Wardeko is the installer of record, its own updates install without a confirm screen. -->
+    <!-- API 31+, normal (no prompt): once OneO is the installer of record, its own updates install without a confirm screen. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:enableOnBackInvokedCallback="true"
@@ -20,7 +20,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.PokiHelp">
-        <!-- singleTask: a share or pokepast.es link lands in the one Wardeko window (onNewIntent), not a second copy. -->
+        <!-- singleTask: a share or pokepast.es link lands in the one OneO window (onNewIntent), not a second copy. -->
         <!-- adjustResize: the page makes its own room for the keyboard. Without it Android slides the whole window up, top bar and all. -->
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>

@@ -44,7 +44,7 @@ class ApkUpdaterTest {
 
     private val apk = ByteArray(300_000) { (it % 251).toByte() }
     private val apkSha = MessageDigest.getInstance("SHA-256").digest(apk).toHex()
-    private val url = "https://github.com/cma-uplink/PokiHelp/releases/download/v0.18.0/Wardeko-0.18.0.apk"
+    private val url = "https://github.com/cma-uplink/PokiHelp/releases/download/v0.18.0/OneO-0.18.0.apk"
     private fun release(sha: String? = apkSha, size: Long = apk.size.toLong(), apkUrl: String? = url) =
         AppRelease("0.18.0", 1800, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.18.0", apkUrl, size, sha)
 
@@ -117,7 +117,7 @@ class ApkUpdaterTest {
         val u = updater(platform)
         u.start(release())
         val ready = u.settle() as UpdateRun.Ready
-        assertEquals("Wardeko-0.18.0.apk", ready.file.name)
+        assertEquals("OneO-0.18.0.apk", ready.file.name)
         assertEquals(listOf(ready.file), files()) // no .part left
         assertTrue(u.install())
         awaitCommit(platform)
@@ -173,7 +173,7 @@ class ApkUpdaterTest {
         val u = updater()
         u.start(release(apkUrl = null))
         assertEquals(UpdateRun.Failed(UpdateFailure.NoDownload), u.state.value)
-        u.start(release(apkUrl = "https://evil.example/Wardeko.apk"))
+        u.start(release(apkUrl = "https://evil.example/OneO.apk"))
         assertEquals(UpdateRun.Failed(UpdateFailure.NoDownload), u.state.value)
         u.start(release(sha = null))
         assertEquals(UpdateRun.Failed(UpdateFailure.NoChecksum), u.state.value)
@@ -420,7 +420,7 @@ class ApkUpdaterTest {
     }
 
     @Test fun aConfirmScreenKeepsTheInstallRunningUntilTheFinalStatus() {
-        // The first update (Wardeko not yet the installer of record) can still ask: the receiver opens Android's screen.
+        // The first update (OneO not yet the installer of record) can still ask: the receiver opens Android's screen.
         assertEquals(InstallStep.Confirm, installStep(android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION, null))
         assertEquals(
             InstallStep.Done(InstallOutcome.Success),

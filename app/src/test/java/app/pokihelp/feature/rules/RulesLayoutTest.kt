@@ -35,7 +35,7 @@ class RulesLayoutTest {
         assertTrue("maxLines = 1" in screen && "TextOverflow.Ellipsis" in screen)
         assertFalse("IntrinsicSize.Min" in screen)
         assertFalse("fillMaxHeight" in screen)
-        assertFalse("Wardeko" in screen) // the app name comes from AppIdentity
+        assertFalse("OneO" in screen) // the app name comes from AppIdentity
         assertTrue("pixelClickable(" in screen) // Compose widens its touch area to 48dp
     }
 

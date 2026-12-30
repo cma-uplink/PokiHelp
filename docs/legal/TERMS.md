@@ -2,16 +2,16 @@
 
 Effective 21 December 2026
 
-These are plain-language terms for using Wardeko. They are a draft, not legal advice.
+These are plain-language terms for using OneO. They are a draft, not legal advice.
 
 ## What this app is
 
-- Wardeko is free and unofficial.
+- OneO is free and unofficial.
 - It is provided as is, with no warranty.
 
 ## Not affiliated
 
-Wardeko is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners.
+OneO is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners.
 
 ## Data can be wrong
 

@@ -89,7 +89,7 @@ class StateBoardsTest(look: String) : BoardTest(look) {
         BottomBar(BarTab.Home)
     }
     @Test @Board("Z3-could-not-read") fun unreadable() = still { Problem("Usage", LoadProblem.Unreadable) }
-    @Test @Board("Z4-not-found") fun notFound() = still { Problem("Wardeko", LoadProblem.NotFound) }
+    @Test @Board("Z4-not-found") fun notFound() = still { Problem("OneO", LoadProblem.NotFound) }
     @Composable private fun Message(text: String, action: String?) = Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { UsageList(to = 2, modifier = side.padding(top = 4.dp)); PixelSnackbar(text, Modifier.align(Alignment.BottomCenter), actionLabel = action) }
         BottomBar(BarTab.Home)

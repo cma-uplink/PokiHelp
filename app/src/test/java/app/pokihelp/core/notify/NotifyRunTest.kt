@@ -109,7 +109,7 @@ class NotifyRunTest {
         val env = FakeEnv().apply { switches = NotifySwitches(update = true); release = release() }
         NotifyRun(env).runAll()
         val p = env.posts.single()
-        assertEquals(NotifyKind.UPDATE, p.kind); assertEquals("Wardeko 0.19.0 is available", p.title); assertEquals("What’s new", p.text)
+        assertEquals(NotifyKind.UPDATE, p.kind); assertEquals("OneO 0.19.0 is available", p.title); assertEquals("What’s new", p.text)
         assertEquals(LaunchTarget.UpdateDialog(1900), p.target); assertEquals(7101, p.id)
         assertEquals(1900, env.state.lastNotifiedUpdate)
         NotifyRun(env).runAll()

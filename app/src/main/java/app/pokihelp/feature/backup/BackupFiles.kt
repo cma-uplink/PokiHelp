@@ -8,10 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.io.OutputStream
 
-/** "wardeko-2026-12-28.json" */
+/** "oneo-2026-12-28.json" */
 internal fun backupFileName(day: LocalDate): String = "${app.pokihelp.AppIdentity.BACKUP_FILE_PREFIX}-$day.json"
 
-/** "wardeko-damaged-2026-12-28.zip" */
+/** "oneo-damaged-2026-12-28.zip" */
 internal fun damagedFileName(day: LocalDate): String = "${app.pokihelp.AppIdentity.BACKUP_FILE_PREFIX}-damaged-$day.zip"
 
 /** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
