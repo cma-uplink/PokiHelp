@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.pro.prep
 
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -375,7 +376,7 @@ private fun optimizeCore(
         offenseOf[item] = offenseByKey.getOrPut(key) {
             val need1 = Array(n) { Array(myMoves.size) { IntArray(3) { -1 } } }
             val need2 = Array(n) { Array(myMoves.size) { IntArray(3) { -1 } } }
-            foes.forEachIndexed { fi, f ->
+            foes.withIndex().toList().readTogether(checkCancel) { (fi, f) ->
                 myMoves.forEachIndexed { mi, m ->
                     val st = offenseStat(m)
                     for (e in 0..2) {
@@ -403,12 +404,13 @@ private fun optimizeCore(
     val dmg = HashMap<DefItem, Array<Array<Array<IntArray>>>>()
     val classes = listOf(DefItem.PLAIN) + listOf(DefItem.VEST).filter { v -> tableItems.any { defItemOf(it) == v } }
     for ((ci, c) in classes.withIndex()) {
-        dmg[c] = Array(n) { fi ->
+        val plain = dmg[DefItem.PLAIN]
+        dmg[c] = foes.indices.toList().readTogether(checkCancel) { fi ->
             val f = foes[fi]
             Array(f.moves.size) { ki ->
                 val m = f.moves[ki]
                 val st = defenseStat(m)
-                if (c == DefItem.VEST && st == Stat.DEF) return@Array dmg[DefItem.PLAIN]?.get(fi)?.get(ki) ?: Array(3) { IntArray(per + 1) }
+                if (c == DefItem.VEST && st == Stat.DEF) return@Array plain?.get(fi)?.get(ki) ?: Array(3) { IntArray(per + 1) }
                 val byValue = HashMap<Int, Int>()
                 Array(3) { e ->
                     val nature = natureWith(st, e)
@@ -416,14 +418,13 @@ private fun optimizeCore(
                         val sp = Stats.ZERO.with(st, v)
                         val value = statsAt50(base, sp, nature, per)[st]
                         byValue.getOrPut(value) {
-                            checkCancel()
                             val mine = me0.copy(nature = nature, sp = sp, item = if (c == DefItem.VEST) "assaultvest" else null)
                             damageOf(data, CalcInputs(f.side.copy(moveId = m.id), mine, f.field)).let { if (it.effectiveness == 0.0) 0 else it.max }
                         }
                     }
                 }
             }
-        }
+        }.toTypedArray()
         progress(0.45f + 0.35f * (ci + 1) / classes.size)
     }
     fun hpOf(h: Int) = base.hp + h + 75
@@ -452,6 +453,15 @@ private fun optimizeCore(
             val d = foes[fi].moves.indices.filter { defenseStat(foes[fi].moves[it]) == Stat.SPD }.maxOfOrNull { t[fi][it][spdE][v] } ?: 0
             if (d <= 0) 3 else hitsSurvived(d, hpOf(h))
         } } }
+        // Per HP, points and 1..3 hits: the foes it survives that many of, one bit each, so a split is an "and" and a count.
+        val words = (n + 63) / 64
+        fun bits(k: Array<Array<IntArray>>) = Array(per + 1) { h -> Array(per + 1) { v -> LongArray(3 * words) { w ->
+            var x = 0L
+            for (fi in w / 3 * 64 until minOf(n, (w / 3 + 1) * 64)) if (k[fi][h][v] > w % 3) x = x or (1L shl (fi and 63))
+            x
+        } } }
+        val bDef = bits(kDef)
+        val bSpd = bits(kSpd)
         val shortBest = arrayOfNulls<Bulk>(budget + 1)
         val longBest = arrayOfNulls<Bulk>(budget + 1)
         val shortScore = LongArray(budget + 1) { -1 }
@@ -462,11 +472,12 @@ private fun optimizeCore(
                 val sum = h + d + p
                 if (sum > total) continue
                 var a = 0L; var b = 0L; var cc = 0L
-                for (fi in 0 until n) {
-                    val k = minOf(kDef[fi][h][d], kSpd[fi][h][p])
-                    if (k >= 1) a++
-                    if (k >= 2) b++
-                    if (k >= 3) cc++
+                val x = bDef[h][d]
+                val y = bSpd[h][p]
+                for (w in 0 until words) {
+                    a += java.lang.Long.bitCount(x[3 * w] and y[3 * w])
+                    b += java.lang.Long.bitCount(x[3 * w + 1] and y[3 * w + 1])
+                    cc += java.lang.Long.bitCount(x[3 * w + 2] and y[3 * w + 2])
                 }
                 val sh = a * 1_000_000 + b * 1_000 + cc
                 val lo = b * 1_000_000 + cc * 1_000 + a

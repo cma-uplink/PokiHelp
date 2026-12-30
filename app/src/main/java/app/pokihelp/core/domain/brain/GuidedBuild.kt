@@ -198,10 +198,6 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         }.sortedWith(compareBy({ -it.hits.size }, { -it.multiplier }, { -it.weight }))
     }
 
-    /** True when players use [id] only as its Mega: a Mega form has a usage row and it has none of its own. */
-    private fun megaOnly(id: String): Boolean = b.context.usageFor(id) == null &&
-        data.species.any { it.isMega && it.megaItem != null && app.pokihelp.feature.teams.megaTeamForm(data, it) == id && b.context.usageFor(it.id) != null }
-
     /** Every weak-spot attack of every carrier (not only each foe's heaviest), the ones that threaten the anchor; all of them when none does. */
     private fun weakAttacks(anchor: Member): List<WeakHit> {
         val weak = anchorWeakTypes(anchor).toSet()
@@ -339,7 +335,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         /** The team rules every lane keeps: one redirector, one Tailwind setter, two Trick Room setters at most, no clash with the plan. */
         fun allowed(m: Member): Boolean {
             // People use its Mega, not it: without the stone (the team already has its Mega) it is not the Pokémon players bring.
-            if (megaOnly(m.id) && !m.isMega) return false
+            if (b.megaOnly(m.id) && !m.isMega) return false
             if (Role.REDIRECTION in m.roles && others.any { Role.REDIRECTION in it.roles }) return false
             if (Role.TAILWIND in m.roles && others.any { Role.TAILWIND in it.roles }) return false
             if (Role.TRICK_ROOM in m.roles && others.count { Role.TRICK_ROOM in it.roles } >= 2) return false

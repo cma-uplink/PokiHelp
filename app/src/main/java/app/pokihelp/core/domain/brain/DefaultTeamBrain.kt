@@ -1,7 +1,9 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.arrayTogether
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.BrainThreats
@@ -115,6 +117,23 @@ class DefaultTeamBrain(
     /** [speciesId]'s usage place (1 = most used), or null when it is not in the usage order. */
     fun usageRank(speciesId: String): Int? = usageRanks[speciesId]
 
+    private val megaOnlyIds = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * True when players bring [id] as its Mega (Scrafty, Staraptor): it has a Mega, and either nobody's usage shows the plain form, at least
+     * half of its sets hold the stone, or the Mega is on [MEGA_ONLY_TIMES] times as many teams. Without its stone, as beside another Mega, it is not the Pokémon people play. False with no usage.
+     */
+    fun megaOnly(id: String): Boolean = swapPool != null && megaOnlyIds.computeIfAbsent(id) {
+        val megas = data.species.filter { it.isMega && it.megaItem != null && megaTeamForm(data, it) == id }
+        val stones = megas.mapTo(HashSet()) { it.megaItem }
+        val own = context.usageFor(id)?.takeIf { it.moves.isNotEmpty() }
+        stones.isNotEmpty() && (own == null || own.items.filter { it.first.id in stones }.sumOf { it.second } >= MEGA_ONLY_SHARE ||
+            own.teamShare > 0.0 && megas.any { (context.usageFor(it.id)?.teamShare ?: 0.0) >= MEGA_ONLY_TIMES * own.teamShare })
+    }
+
+    /** Whether players really bring [id]: among the top usage ranks or on a top tournament team. Everybody counts with no usage known. */
+    fun played(id: String): Boolean = swapPool?.let { id in it || (teamCounts[id] ?: 0) > 0 } ?: true
+
     /** Each species id to how many meta teams carry it. */
     private val teamCounts: Map<String, Int> by lazy {
         HashMap<String, Int>().apply { context.metaTeams.forEach { t -> t.slots.mapNotNullTo(HashSet()) { it.speciesId }.forEach { merge(it, 1, Int::plus) } } }
@@ -178,17 +197,17 @@ class DefaultTeamBrain(
         // A drawback that changes duels (Slow Start, Truant): the cells are its duels with it on, as on its own; the lifted ones
         // are kept for a team whose partner removes it.
         val hampered = m.drawback?.inDuels == true
-        val cells = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered) }
+        val cells = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered) }
         m.cells = DoubleArray(threats.size) { cells[it][0] }
         m.cellsTr = DoubleArray(threats.size) { cells[it][1] }
         if (hampered) {
-            val free = Array(threats.size) { duels.cells(data, m, threats[it], doubles) }
+            val free = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles) }
             m.liftedCells = DoubleArray(threats.size) { free[it][0] }
             m.liftedCellsTr = DoubleArray(threats.size) { free[it][1] }
         }
-        // A weather speed ability: its duels in that weather too, read when a teammate sets it.
-        m.speedWeather?.let { w ->
-            val inWeather = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered, weather = w) }
+        // Made for one weather (Swift Swim, Electro Shot): its duels in that weather too, read when a teammate sets it.
+        m.ownWeather?.let(::weatherOf)?.let { w ->
+            val inWeather = arrayTogether(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered, weather = w) }
             m.weatherCells = DoubleArray(threats.size) { inWeather[it][0] }
             m.weatherCellsTr = DoubleArray(threats.size) { inWeather[it][1] }
         }
@@ -442,6 +461,10 @@ internal fun shortTeamName(name: String): String {
 private const val TEAM_NAME_MAX = 24
 /** Attacks tried for a Mega nobody has usage for, the strongest first. */
 private const val MEGA_ATTACKS = 14
+/** A Pokémon with its stone on at least this share of its sets is played as its Mega. */
+private const val MEGA_ONLY_SHARE = 0.5
+/** A Mega on this many times as many teams as the plain form is the one players know. */
+private const val MEGA_ONLY_TIMES = 4
 /** What an attack of a type the set lacks is worth beside the threats it wins (0 to 1). */
 private const val NEW_TYPE = 0.03
 

@@ -71,7 +71,7 @@ enum class NotForMe(val label: String, val detail: String) {
 
 internal const val BEST_PICK = "Best pick"
 internal const val ALSO_GOOD = "Also good"
-internal const val OWN_CHOICE = "Choose my own Pokémon"
+internal const val OWN_CHOICE = "Pick any Pokémon by hand"
 internal const val COMPARED = "Compared with the best pick"
 internal const val NOT_FOR_ME = "Not for me"
 internal const val NO_PICK = "No Pokémon helps here within what may change."

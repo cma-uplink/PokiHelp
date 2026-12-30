@@ -59,7 +59,7 @@ class TeamMatchups(private val brain: DefaultTeamBrain, slots: List<TeamSlot>) {
     fun setResults(slot: TeamSlot, m: FoeMatchup): List<Pair<FoeSet, Double>> {
         val me = ms.firstOrNull { it.slot == slot } ?: return emptyList()
         if (m.foe.foeSets.size < 2) return emptyList()
-        val weather = me.speedWeather.takeIf { teamSetsSpeedWeather(me, ms) }
+        val weather = ownWeatherOn(me, ms)
         return m.foe.foeSets.map { it.asSet }.zip(setValues(brain.data, me, m.foe, brain.doubles, trickRoom && me.slow, weather))
     }
 }

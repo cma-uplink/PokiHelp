@@ -33,6 +33,7 @@ import app.pokihelp.releaseMain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,6 +71,7 @@ class BuildViewModelTest {
             }
             return BuilderChoice("Who?", picks.firstOrNull(), picks.drop(1))
         }
+        override var ownedIds = emptySet<String>()
         override fun step(request: BuilderRequest, step: BuildStep, cancel: () -> Unit): StepView {
             synchronized(asked) { asked += step to request }
             wait(cancel)
@@ -335,6 +337,61 @@ class BuildViewModelTest {
         vm.setLimits(false, emptySet())
         vm.ready()
         assertEquals(false to emptySet<String>(), fake.asked.last().second.let { it.ownedOnly to it.exclude })
+    }
+
+    @Test fun onlyOwnedTakesOutWhatIsNotMine() = runBlocking {
+        val vm = vm("pinsirmega")
+        val (a, b) = PARTNERS
+        vm.add(vm.at(BuildStep.HELP).view!!.choices[0].best!!)
+        vm.add(vm.ready().view!!.choices[0].best!!)
+        assertEquals(listOf("pinsir", a, b), vm.ready().slots.mapNotNull { it.speciesId })
+        fake.ownedIds = setOf(b)
+        vm.setLimits(true, emptySet())
+        assertEquals("the main Pokémon stays, owned or not", listOf("pinsir", b), vm.ready().slots.mapNotNull { it.speciesId })
+        assertTrue(fake.asked.last().second.ownedOnly)
+    }
+
+    @Test fun theWayOnIsWorkedOutAhead() = runBlocking {
+        val vm = BuildViewModel(engines, store, "pinsirmega", search = newSearch(), workAhead = true).also { made += it }
+        suspend fun settled(n: Int) = withTimeout(5_000) { while (synchronized(fake.asked) { fake.asked.size } < n) delay(5) }
+        vm.ready()
+        settled(2)
+        assertEquals(listOf(BuildStep.SET, BuildStep.SPEED), fake.asked.map { it.first })
+        vm.at(BuildStep.HELP)
+        settled(6) // help, then help with the best pick added, then the next step
+        assertEquals(listOf(BuildStep.HELP, BuildStep.HELP, BuildStep.SUPPORT), fake.asked.map { it.first }.takeLast(3))
+        // The best pick was taken: its step stands ready, and only what comes after it is asked.
+        fake.hold = CountDownLatch(1)
+        val best = vm.ui.value.view!!.choices[0].best!!
+        vm.add(best)
+        assertEquals("opens while nothing can be worked out", listOf("pinsir", best.speciesId), vm.ready().slots.mapNotNull { it.speciesId })
+        assertNotNull(vm.ui.value.view)
+        fake.hold!!.countDown()
+    }
+
+    @Test fun aStepOnItsWayIsNotAskedTwice() = runBlocking {
+        val vm = BuildViewModel(engines, store, "pinsirmega", search = newSearch(), workAhead = true).also { made += it }
+        vm.at(BuildStep.SPEED)
+        withTimeout(5_000) { while (synchronized(fake.asked) { fake.asked.none { it.first == BuildStep.STOPS } }) delay(5) }
+        vm.next()
+        vm.ready()
+        assertEquals(1, fake.asked.count { it.first == BuildStep.STOPS })
+        // Something else changed: what was worked out for the old choice is not shown.
+        vm.setStyle(BuilderStyle.TAILWIND)
+        vm.ready()
+        assertEquals(BuilderStyle.TAILWIND, fake.asked.last { it.first == BuildStep.STOPS }.second.style)
+    }
+
+    @Test fun onlyOwnedIsRememberedForTheNextTeam() = runBlocking {
+        var stored = false
+        fun page(around: String?) = BuildViewModel(engines, store, around, search = newSearch(), ownedFirst = { stored }, onOwnedOnly = { stored = it }).also { made += it }
+        val first = page("pinsirmega")
+        assertFalse(first.ready().ownedOnly)
+        first.setLimits(true, emptySet())
+        first.ready()
+        assertTrue("the next one starts with it", page("pinsirmega").ready().ownedOnly)
+        first.startOver()
+        assertTrue("so does starting over", first.ui.value.ownedOnly)
     }
 
     @Test fun aStrongTeamNeedsNoPokemon() = runBlocking {

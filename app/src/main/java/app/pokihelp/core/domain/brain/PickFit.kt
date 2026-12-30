@@ -22,7 +22,10 @@ data class PickFit(val notes: List<Reason>, val rank: Double) {
 /** An Iron Ball on a Flying type or Levitate user: a warning, it loses its Ground immunity. */
 val GROUNDED_NOTE = Reason("fit:grounded", "Iron Ball grounds it: Ground moves now hit", 0.0, Tone.WARN)
 
-internal val CLASH_KEYS = setOf("fit:toofast", "fit:slowteam", "fit:clash", "fit:negate", "fit:negated", "fit:weather")
+internal val CLASH_KEYS = setOf("fit:toofast", "fit:slowteam", "fit:clash", "fit:negate", "fit:negated", "fit:weather", NO_WEATHER)
+
+/** A pick made for a weather nobody on the team sets: Archaludon without rain, Venusaur without sun. */
+internal const val NO_WEATHER = "fit:noweather"
 
 /** How far a pick that fits the speed plan rises, and how far a Trick Room setter on a fast team drops (team score points). */
 const val PLAN_FIT_RANK = 1.0
@@ -209,7 +212,19 @@ internal fun fitPartOf(m: Member): FitPart {
         val f = FieldKind.entries[i]
         if (!f.weather) 0.0 else m.moves.sumOf { mv -> if (mv.id == "weatherball") 0.0 else FIELD_USER_MOVES[mv.id]?.firstOrNull { it.first == f }?.second ?: 0.0 }
     }
-    return FitPart(plan, sets, m.sets.keys.filter { it.weather }, needs, lean, m.ability !in WEATHER_NEGATE && sets == null && needs == null)
+    return FitPart(plan, sets, m.sets.keys.filter { it.weather }, needs, lean, m.ability !in WEATHER_NEGATE && sets == null && needs == null && m.ownWeather == null)
+}
+
+/**
+ * The rain or sun [m]'s ability brings although nobody else on [team] gains from it: no Pokémon made for it, no Water attack
+ * from a Water type in rain, no Fire attack from a Fire type in sun, no move that leans on it. Null when somebody does, and for a Mega,
+ * whose weather comes with it.
+ */
+fun idleWeather(m: Member, team: List<Member>): FieldKind? {
+    val f = FIELD_SETTER_ABILITIES[m.ability]?.takeIf { it == FieldKind.RAIN || it == FieldKind.SUN } ?: return null
+    if (m.isMega) return null
+    val type = if (f == FieldKind.RAIN) "Water" else "Fire"
+    return f.takeIf { team.none { o -> o.slot != m.slot && (o.ownWeather == f || (o.uses[f] ?: 0.0) >= 0.5 || type in o.types && o.damaging.any { it.type == type }) } }
 }
 
 /**
@@ -224,13 +239,15 @@ private fun weatherFit(data: GameData, others: List<Member>, pick: Member): Pair
         if (weather.isNotEmpty()) return Reason("fit:negate", "${abilityName(pick.ability)} cancels your ${weather.first().label}", 0.0, Tone.BAD) to WEATHER_CANCEL_RANK
     }
     val sets = pick.fitPart.sets
-    val own = sets ?: pick.fitPart.needs ?: return null
+    val own = sets ?: pick.ownWeather ?: pick.fitPart.needs ?: return null
     val negator = others.firstOrNull { it.ability in WEATHER_NEGATE }
     if (negator != null) {
         return Reason("fit:negated", "Your ${abilityName(negator.ability)} cancels its ${own.label}", 0.0, Tone.WARN) to WEATHER_FIGHT_RANK
     }
     val rival = others.firstNotNullOfOrNull { m -> m.fitPart.sets?.takeIf { it != sets } }
     if (sets != null && rival != null) return Reason("fit:weather", weatherFightText(rival, sets), 0.0, Tone.BAD) to WEATHER_FIGHT_RANK
+    val made = pick.ownWeather
+    if (made != null && !teamSetsOwnWeather(pick, others + pick)) return Reason(NO_WEATHER, "Made for ${made.label}, which nobody on your team sets", 0.0, Tone.WARN) to WEATHER_FIGHT_RANK
     return null
 }
 

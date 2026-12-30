@@ -402,7 +402,7 @@ fun setterNote(data: GameData, inputs: CalcInputs): String? = listOf(inputs.atta
 
 /** True when [item] is the Mega Stone [species] uses (or its Mega uses): Knock Off cannot take it. */
 fun isOwnMegaStone(data: GameData, item: String?, species: Species): Boolean =
-    item != null && data.species.any { it.megaItem == item && (it.id == species.id || megaTeamForm(data, it) == species.id) }
+    item != null && item in data.megaStones && data.species.any { it.megaItem == item && (it.id == species.id || megaTeamForm(data, it) == species.id) }
 
 /** Sets one stat's SP, clamped to 0..[maxPer] and to what the [maxTotal] budget leaves. */
 fun withSp(sp: Stats, stat: Stat, value: Int, maxPer: Int, maxTotal: Int): Stats {

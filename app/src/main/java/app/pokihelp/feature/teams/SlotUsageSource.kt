@@ -53,6 +53,7 @@ fun slotUsageOf(speciesId: String, live: LiveRankings?, usage: UsageFile?, doubl
         spreadShares = spreadShares,
         teammates = (if (row.live) row.mon.teammateRanks else row.mon.teammates.sortedByDescending { it.p }.map { it.id })
             .mapNotNull { id -> data.speciesById[id]?.let { if (it.isMega) megaTeamForm(data, it) else it.id } }.filter { it != speciesId }.distinct(),
+        teamShare = row.mon.usage,
     )
 }
 

@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.suckerPunchSure
 import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.pro.live.charges
 import app.pokihelp.core.domain.pro.live.meanDamage
 import app.pokihelp.core.domain.pro.prep.takesSandChip
 import app.pokihelp.feature.calc.MAX_HITS
@@ -99,7 +100,16 @@ private fun usesOnce(b: Member, d: MoveDamage, uses: Int, full: Double, power: D
  * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed. [hampered]: [a]'s
  * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
  */
-fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false, weather: Weather? = null): DuelHit? {
+fun bestDuelHit(
+    data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false, weather: Weather? = null,
+    /** False works every hit out again, for the test that keeping them changes nothing. */
+    kept: Boolean = true,
+    /**
+     * Electro Shot without rain and Solar Beam without sun take two turns a hit. For the player's own side, whose team is known; a foe is
+     * read as its team plays it, with the weather there.
+     */
+    charging: Boolean = false,
+): DuelHit? {
     val field = Field(doubles = doubles, weather = weather ?: duelWeather(a, b))
     val d0 = a.drawback?.takeIf { hampered }
     val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
@@ -107,14 +117,13 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
     // Sucker Punch counts only into a Pokémon that attacks every turn (suckerPunchSure): never a support or setup one.
     val sucker = suckerPunchSure(b.coverage.count { it.id != FAKE_OUT }, b.status.count { it.id !in PROTECT_MOVES }, b.moves.any { it.id in SETUP_MOVES })
     var best: DuelHit? = null
-    for (move in a.damaging) {
-        if (move.id in NEEDS_FOE_ATTACK && !sucker) continue
+    fun work(move: Move): DuelHit? {
         // damageOf's own engine call, with both battlers built once per member instead of per move.
         val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
-        if (d.effectiveness == 0.0) continue
+        if (d.effectiveness == 0.0) return null
         // Weighted by how many hits land: a 2-5 hit move averages 3.1 hits, not its most.
         val mean = meanDamage(d) * power
-        if (mean <= 0.0) continue
+        if (mean <= 0.0) return null
         val hp = d.defenderHp
         // Expected damage: a move that misses one time in five lands 80% of its damage per use (coordinator 2026-12-27).
         val acc = hitChance(move, a.ability)
@@ -124,9 +133,15 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val plain = uses
         uses = usesOnce(b, d, uses, expected, power, acc)
         // Fake Out works on the first turn out only: it counts when one use is enough.
-        if (move.id in FIRST_TURN_MOVES && uses > 1) continue
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
+        if (move.id in FIRST_TURN_MOVES && uses > 1) return null
+        return DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
             spread = doubles && move.target == "allAdjacentFoes", sashed = d.sash && uses > plain)
+    }
+    for (move in a.damaging) {
+        if (move.id in NEEDS_FOE_ATTACK && !sucker) continue
+        // A drawback changes the attacker itself: those few are not kept.
+        val hit = (if (d0 != null || !kept) work(move) else HitCache.hit(data, a, b, move, field, b.ability == INTIMIDATE) { work(move) })
+            ?.let { h -> if (charging && charges(move, field.weather, a.slot.item, a.ability)) h.copy(uses = h.uses?.let { it * 2 }?.takeIf { it <= MAX_HITS }) else h } ?: continue
         val cur = best
         // Same hits to KO: the move that goes first wins the duel more often (Sucker Punch over Kowtow Cleave), so priority comes before
         // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won); then the move that
@@ -208,10 +223,11 @@ fun duelSpeed(m: Member, hampered: Boolean, weather: Weather = Weather.NONE, ite
 /**
  * Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). Order reversed for
  * [DuelResult.trMatchup]. [hamperA] / [hamperB]: that side's ability drawback holds (no partner lifts it). [teamWeather]: the weather a
- * teammate of [a] sets (a Chlorophyll member beside Mega Charizard Y), else the duelists' own ([duelWeather]).
+ * teammate of [a] sets (a Chlorophyll member beside Mega Charizard Y), else the duelists' own ([duelWeather]). [charging]: [a]'s charge
+ * moves cost their extra turn ([bestDuelHit]).
  */
-fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
-    return duelOf(a, b, bestDuelHit(data, a, b, doubles, hamperA, teamWeather), bestDuelHit(data, b, a, doubles, hamperB, teamWeather), hamperA, hamperB, teamWeather)
+fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null, charging: Boolean = false): DuelResult {
+    return duelOf(a, b, bestDuelHit(data, a, b, doubles, hamperA, teamWeather, charging = charging), bestDuelHit(data, b, a, doubles, hamperB, teamWeather), hamperA, hamperB, teamWeather)
 }
 
 /**

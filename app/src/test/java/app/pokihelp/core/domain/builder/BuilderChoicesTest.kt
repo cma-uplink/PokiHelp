@@ -88,7 +88,8 @@ class BuilderChoicesTest {
         print("Mega Pinsir, Rock", rock)
         sound(rock, request(pinsir))
         assertTrue("Swampert first or among three: ${rock.shown().map { it.speciesId }}", rock.shown().any { it.speciesId == "swampert" })
-        assertTrue("three kinds: ${rock.shown().map { it.kind }}", rock.shown().map { it.kind }.toSet().size >= 3)
+        // The third kind was the plain Staraptor, which players only bring as its Mega (2026-12-30).
+        assertTrue("other kinds: ${rock.shown().map { it.kind }}", rock.shown().map { it.kind }.toSet().size >= 2)
         for (c in listOf(rock, plain, fire)) assertTrue("weak and played by nobody: ${c.shown().map { it.speciesId }}",
             c.shown().all { p -> brain.usageRank(p.speciesId) != null || brain.data.speciesById.getValue(p.speciesId).baseStats.total >= 500 })
         val swampert = rock.all().first { it.speciesId == "swampert" }

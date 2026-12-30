@@ -25,4 +25,6 @@ data class SlotUsage(
     val spreadShares: List<Double> = emptyList(),
     /** Team species most paired with it first (live: the ladder's teammate ranks; Smogon: its teammates by share). Ranks only. */
     val teammates: List<String> = emptyList(),
+    /** The share of teams that bring it, 0..1; 0 when the source gives only a rank (the live ladder). */
+    val teamShare: Double = 0.0,
 )

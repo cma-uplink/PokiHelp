@@ -54,9 +54,8 @@ internal object GuideExample {
     val gholdengo = slot("gholdengo", "goodasgold", "lifeorb", Nature.MODEST, sp(hp = 2, spa = 32, spe = 32), "makeitrain", "shadowball", "protect", "nastyplot")
     val garchomp = slot("garchomp", "roughskin", "choicescarf", Nature.ADAMANT, sp(hp = 2, atk = 32, spe = 32), "dragonclaw", "rockslide", "earthquake", "stompingtantrum")
     val milotic = slot("milotic", "competitive", "leftovers", Nature.CALM, sp(hp = 32, def = 14, spd = 20), "protect", "scald", "icebeam", "muddywater")
-    val archaludon = slot("archaludon", "stamina", "leftovers", Nature.MODEST, sp(hp = 32, spa = 32, spd = 2), "electroshot", "protect", "dragonpulse", "flashcannon")
+    val farigiraf = slot("farigiraf", "armortail", "sitrusberry", Nature.CALM, sp(hp = 31, def = 15, spd = 20), "trickroom", "helpinghand", "psychic", "protect")
     val armarouge = slot("armarouge", "flashfire", "lifeorb", Nature.MODEST, sp(hp = 32, spa = 32, spe = 2), "protect", "heatwave", "armorcannon", "wideguard")
-    val raichu = slot("raichu", "lightningrod", "expertbelt", Nature.JOLLY, sp(hp = 2, atk = 32, spe = 32), "fakeout", "volttackle", "voltswitch", "feint")
     val talonflame = slot("talonflame", "galewings", "sharpbeak", Nature.JOLLY, sp(hp = 2, atk = 32, spe = 32), "tailwind", "bravebird", "flareblitz", "protect")
     val hatterene = slot("hatterene", "magicbounce", "sitrusberry", Nature.CALM, sp(hp = 32, def = 20, spd = 14), "healpulse", "dazzlinggleam", "psychic", "protect")
 
@@ -64,7 +63,7 @@ internal object GuideExample {
     val six = listOf(pinsir, whimsicott, incineroar, gholdengo, garchomp, milotic)
 
     /** Every set that is shown, for the test that the game has them all. */
-    val sets = six + listOf(archaludon, armarouge, raichu, talonflame, hatterene)
+    val sets = six + listOf(farigiraf, armarouge, talonflame, hatterene)
 
     val team = Team("guide-example", NAME, six)
     val emptyTeam = Team("guide-example-empty", NAME)
@@ -77,8 +76,8 @@ internal object GuideExample {
 
     private val started = pinsir.copy(keep = setOf(0, 1))
     private val alone = padded(started)
-    private val two = padded(started, archaludon)
-    private val three = padded(started, archaludon, whimsicott)
+    private val two = padded(started, milotic)
+    private val three = padded(started, milotic, whimsicott)
 
     private fun pick(before: List<TeamSlot>, set: TeamSlot, kind: HelpKind, good: List<Reason> = emptyList(), catches: List<Reason> = emptyList(), betterWhen: String? = null): BuilderPick {
         val place = before.indexOfFirst { it.speciesId == null }
@@ -112,13 +111,13 @@ internal object GuideExample {
     private val helpers = BuilderChoice(
         "Who helps Mega Pinsir against Rock?",
         pick(
-            alone, archaludon, HelpKind.SAFE,
-            listOf(good("Takes Garchomp's Rock Slide: 8 to 10%"), good("Beats Garchomp: Dragon Pulse knocks it out in one hit, while its Stomping Tantrum needs 2"), good("Speed 137: under Tailwind it moves before 20 of the top 20")),
-            listOf(bad("Weak to Ground and Fighting: Garchomp's Earthquake hits it hard")),
+            alone, milotic, HelpKind.SAFE,
+            listOf(good("Takes Garchomp's Rock Slide: 23 to 28%"), good("Beats Garchomp: Ice Beam knocks it out in one hit, while its Dragon Claw needs 2"), good("Also takes Mega Salamence's Hyper Voice (Flying): 25 to 30%")),
+            listOf(bad("Both fear Electric: Mega Raichu Y's Zap Cannon does 78 to 92% to Milotic")),
         ),
         listOf(
             pick(alone, armarouge, HelpKind.BLOCKS, listOf(good("Wide Guard blocks Rock Slide for both"), good("Flash Fire takes the Fire attacks")), listOf(bad("Loses to Garchomp one against one")), "you want Mega Pinsir to stay in and keep attacking"),
-            pick(alone, milotic, HelpKind.HITS_BACK, listOf(good("Takes Rock Slide and hits back with Ice Beam")), listOf(bad("Slow: most foes move first")), "you want one that lasts long"),
+            pick(alone, farigiraf, HelpKind.HITS_BACK, listOf(good("Takes Hisuian Arcanine's Head Smash and hits back with Psychic")), listOf(bad("Slow: most foes move first")), "you want Trick Room"),
         ),
     )
 
@@ -135,12 +134,12 @@ internal object GuideExample {
     private val holes = BuilderChoice(
         "Who helps Mega Pinsir against Fire, Flying and 3 more?",
         pick(
-            three, raichu, HelpKind.THREATENS,
-            listOf(good("Beats Mega Charizard Y: Volt Tackle knocks it out in one hit, and Raichu moves first (Speed 178 against 124)"), good("Fake Out stops one foe for a turn while Mega Pinsir attacks")),
-            listOf(bad("Takes hits badly: most strong attacks knock it out in one")),
+            three, armarouge, HelpKind.SAFE,
+            listOf(good("Takes Mega Charizard Y's Heat Wave: nothing (Flash Fire)"), good("Beats Mega Charizard Y: Armor Cannon knocks it out in 3 hits, while its Solar Beam needs 4"), good("Wide Guard blocks Heat Wave and Rock Slide for both")),
+            listOf(bad("Kingambit's Kowtow Cleave knocks it out in one hit")),
         ),
         listOf(
-            pick(three, milotic, HelpKind.SAFE, listOf(good("Takes Heat Wave and Flare Blitz well")), listOf(bad("Slow: most foes move first")), "you want one that lasts long"),
+            pick(three, incineroar, HelpKind.BLOCKS, listOf(good("Intimidate weakens physical attacks"), good("Fake Out stops one foe for a turn")), listOf(bad("Weak to Rock too, like Mega Pinsir")), "you want one that lasts long"),
             pick(three, hatterene, HelpKind.FILLS, listOf(good("Heal Pulse keeps Mega Pinsir in longer")), listOf(bad("Slow, and Tailwind does not help it much")), "you want to keep Mega Pinsir healthy"),
         ),
     )
@@ -153,7 +152,7 @@ internal object GuideExample {
         total,
         listOf(
             PartScore(Part.COVERAGE, 9.4, 10.0, listOf(good("Hits 17 of 18 types hard"))),
-            PartScore(Part.THREATS, 15.8, 20.0, listOf(good("Has an answer to 18 of the top 20"))),
+            PartScore(Part.THREATS, 15.8, 20.0, listOf(good("Has an answer to 20 of the top 20"))),
             PartScore(Part.SPEED_CONTROL, 8.6, 10.0, listOf(good("Whimsicott sets Tailwind"))),
             PartScore(Part.SWITCH_INS, 4.1, 8.0, listOf(warn("Few safe switches into strong Fire attacks"))),
         ),
@@ -166,11 +165,11 @@ internal object GuideExample {
         listOf(
             FinishedTeam(
                 six, score, "Tailwind: start with Whimsicott and Incineroar", null,
-                listOf("Has an answer to 18 of the top 20, one against one", "Mega Pinsir beats the most: 13"), listOf("Sylveon: only Gholdengo beats it"),
+                listOf("Has an answer to 20 of the top 20, one against one", "Mega Pinsir beats the most: 13"), listOf("Sylveon: only Gholdengo beats it"),
             ),
             FinishedTeam(
-                listOf(pinsir, whimsicott, archaludon, incineroar, garchomp, hatterene), score(74.0, Grade.B), "Tailwind: start with Whimsicott and Mega Pinsir", "Archaludon and Hatterene for Gholdengo and Milotic",
-                listOf("Has an answer to 16 of the top 20, one against one"), listOf("Mega Charizard Y: only Garchomp beats it"),
+                listOf(pinsir, whimsicott, armarouge, incineroar, garchomp, hatterene.copy(item = "leftovers")), score(76.0, Grade.A), "Tailwind: start with Whimsicott and Mega Pinsir", "Armarouge and Hatterene for Gholdengo and Milotic",
+                listOf("Has an answer to 20 of the top 20, one against one"), listOf("Mega Salamence and Sylveon: only one of the six beats them"),
             ),
         ),
         "No third team is about as good and plays differently.",
@@ -181,6 +180,11 @@ internal object GuideExample {
         "talonflame", OwnFit.CATCH, listOf(good("Sets Tailwind, and Gale Wings makes it go first"), good("Takes Fire attacks for Mega Pinsir")),
         listOf(bad("Rock Slide knocks out both: they share the ×4 weakness")), 1, padded(started, talonflame), null,
     )
+
+    /** Every team the lessons show, for the test that each makes sense to a player. */
+    val teams: List<List<TeamSlot>> get() = listOf(alone, two, three) + finished.teams.map { it.slots } +
+        listOf(helpers, tailwind, holes).flatMap { c -> (listOfNotNull(c.best) + c.alsoGood).map { it.slots } }
+
     val verdictTeam: List<TeamSlot> = alone
 
     /** The builder's page for [page]; null for a page that is not one of its steps. */

@@ -31,6 +31,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +52,11 @@ import java.util.UUID
 
 /** The builder with the game data it was made for. */
 class BuildEngine(val data: GameData, val builder: TeamBuilder)
+
+/** One step's answer, there or on its way; null when it could not be worked out. */
+private class ReadyStep(val engine: BuildEngine, val ask: BuilderRequest, val step: BuildStep, val work: CompletableDeferred<Pair<StepView, TeamScore?>?>) {
+    fun of(e: BuildEngine, a: BuilderRequest, s: BuildStep) = engine === e && step == s && ask == a
+}
 
 /** A team built around [name] saves as "Built around <name>". */
 fun builtAroundName(name: String) = "Built around $name"
@@ -103,7 +109,9 @@ internal fun buildRequest(data: GameData?, ui: BuildUi) = BuilderRequest(
  * the main thread, and its answer counts only for the team it was asked about. Every change goes to [drafts], so the build comes back after
  * leaving the page or the end of the process; [saved] remembers which Pokémon this page is about after a change. The finishing belongs to
  * [search], so it goes on without the page. [styles]: what can be built around a main Pokémon. [onDislike]: a saved team's id and the
- * Pokémon that are never to be suggested for it.
+ * Pokémon that are never to be suggested for it. [ownedFirst]: whether a new build starts with only the player's own Pokémon, as the last
+ * one was set; [onOwnedOnly] keeps that choice. [workAhead]: while a step is read, the ones
+ * that come next are worked out, so they open at once.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BuildViewModel(
@@ -111,12 +119,16 @@ class BuildViewModel(
     private val newId: () -> String = { UUID.randomUUID().toString() }, private val drafts: BuildDrafts? = null, private val saved: SavedStateHandle? = null,
     private val search: BuildSearch = BuildSearch(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)), styles: (main: String?) -> Flow<List<BuilderStyle>> = { flowOf(BuilderStyle.entries) },
     private val onDislike: (teamId: String, species: Set<String>) -> Unit = { _, _ -> },
+    private val ownedFirst: suspend () -> Boolean = { false }, private val onOwnedOnly: (Boolean) -> Unit = {}, private val workAhead: Boolean = false,
 ) : ViewModel() {
     private val engine = engines.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val _ui = MutableStateFlow(BuildUi(loading = true))
     val ui: StateFlow<BuildUi> = _ui.asStateFlow()
     private var job: Job? = null
     private var ownJob: Job? = null
+    /** Steps worked out already or being worked out, the newest last, and the job that goes on ahead. Main thread only. */
+    private val ready = ArrayList<ReadyStep>()
+    private var aheadJob: Job? = null
     private var saving = false
     /** A page that was only opened leaves another Pokémon's draft alone until something is chosen here. */
     private var changed = false
@@ -156,8 +168,10 @@ class BuildViewModel(
             return
         }
         val draft = drafts?.read()
+        val mineOnly = ownedFirst()
         if (_ui.value.main != null) return // one was chosen while the draft was read
-        if (draft != null && (mine == null || draft.main == mine)) resume(draft) else if (mine != null) start(mine) else _ui.update { BuildUi(styles = it.styles) }
+        if (draft != null && (mine == null || draft.main == mine)) resume(draft)
+        else { _ui.update { BuildUi(styles = it.styles, ownedOnly = mineOnly, loading = mine != null) }; if (mine != null) start(mine) }
         if (saved?.get<Boolean>(FINISHING) == true) finish() // the process ended while it ran
     }
 
@@ -171,7 +185,7 @@ class BuildViewModel(
     private suspend fun start(id: String) {
         val data = engine.filterNotNull().first().data
         val t = anchorTarget(data, id)
-        if (t == null) { _ui.update { BuildUi(styles = it.styles) }; return }
+        if (t == null) { _ui.update { BuildUi(styles = it.styles, ownedOnly = it.ownedOnly) }; return }
         saved?.set(MAIN, id)
         val first = TeamSlot(t.speciesId, item = t.megaStone, locks = SlotLocks(pokemon = true))
         // The limits set on the first page hold for the steps too.
@@ -198,10 +212,10 @@ class BuildViewModel(
 
     /** Everything goes: the page is back at choosing a Pokémon. */
     fun startOver() {
-        job?.cancel(); ownJob?.cancel()
+        job?.cancel(); ownJob?.cancel(); aheadJob?.cancel()
         search.forget(_ui.value.main)
         saved?.set(MAIN, "")
-        _ui.update { BuildUi(styles = it.styles) }
+        _ui.update { BuildUi(styles = it.styles, ownedOnly = it.ownedOnly) }
         drafts?.save(null)
     }
 
@@ -255,13 +269,15 @@ class BuildViewModel(
         load()
     }
 
-    private fun put(slot: TeamSlot, place: Int?) {
-        val s = _ui.value
+    private fun put(slot: TeamSlot, place: Int?) { with(_ui.value, slot, place)?.let { slots -> change { it.copy(slots = slots) } } }
+
+    /** [s]'s places with [slot] added; null when there is no room for it or it is on the team. */
+    private fun with(s: BuildUi, slot: TeamSlot, place: Int?): List<TeamSlot>? {
         val at = place?.takeIf { s.slots.getOrNull(it)?.speciesId == null && it in s.slots.indices } ?: s.slots.indexOfFirst { it.speciesId == null }
-        if (at < 0 || s.slots.any { it.speciesId == slot.speciesId }) return
+        if (at < 0 || s.slots.any { it.speciesId == slot.speciesId }) return null
         // Item Clause: the one that comes later gives the item up; the last step finds another.
         val held = s.slots.mapNotNullTo(HashSet()) { it.item }
-        change { it.copy(slots = it.slots.toMutableList().also { l -> l[at] = if (slot.item in held) slot.copy(item = null) else slot }) }
+        return s.slots.toMutableList().also { l -> l[at] = if (slot.item in held) slot.copy(item = null) else slot }
     }
 
     fun add(pick: BuilderPick) = put(pick.set, pick.place)
@@ -280,12 +296,21 @@ class BuildViewModel(
     fun notForMe(pick: BuilderPick, why: NotForMe) = change(taken = false) {
         it.copy(
             exclude = it.exclude + pick.speciesId, disliked = if (why == NotForMe.DISLIKE) it.disliked + pick.speciesId else it.disliked,
-            ownedOnly = it.ownedOnly || why == NotForMe.NOT_OWNED,
-        )
+        ).ownedOnly(it.ownedOnly || why == NotForMe.NOT_OWNED)
+    }
+
+    /** Turned on, partners the player does not own leave the team; the main Pokémon and those added by hand (locked) stay. */
+    private fun BuildUi.ownedOnly(on: Boolean): BuildUi {
+        if (on == ownedOnly) return this
+        onOwnedOnly(on)
+        val mine = engine.value?.builder?.ownedIds.orEmpty()
+        if (!on || mine.isEmpty()) return copy(ownedOnly = on)
+        val main = mainAt(this)
+        return copy(ownedOnly = true, slots = slots.mapIndexed { i, s -> if (i == main || s.speciesId == null || s.speciesId in mine || s.locks.pokemon) s else TeamSlot() })
     }
 
     /** Which Pokémon may be used at all. One that is allowed again is liked again. */
-    fun setLimits(ownedOnly: Boolean, exclude: Set<String>) = change(taken = false) { it.copy(ownedOnly = ownedOnly, exclude = exclude, disliked = it.disliked intersect exclude) }
+    fun setLimits(ownedOnly: Boolean, exclude: Set<String>) = change(taken = false) { it.copy(exclude = exclude, disliked = it.disliked intersect exclude).ownedOnly(ownedOnly) }
 
     fun setStyle(style: BuilderStyle) { if (_ui.value.style != style) change(taken = _ui.value.main != null) { it.copy(style = style) } }
 
@@ -326,7 +351,7 @@ class BuildViewModel(
     /** The six places with the main Pokémon's first, for the set editor. */
     fun mainFirst(s: BuildUi = _ui.value): List<Int> = mainAt(s).coerceAtLeast(0).let { at -> listOf(at) + s.slots.indices.filter { it != at } }
 
-    /** "Choose my own": what the builder thinks of [speciesId] here. */
+    /** "Pick any Pokémon by hand": what the builder thinks of [speciesId] here. */
     fun own(speciesId: String) {
         val s = _ui.value
         if (s.progress != null) return
@@ -367,16 +392,48 @@ class BuildViewModel(
         job = viewModelScope.launch {
             engine.filterNotNull().first()
             val ask = request(s)
-            val r = work { b, scope ->
-                val v = b.step(ask, s.step) { scope.ensureActive() }
-                v to if (s.step == BuildStep.FINISH && v.slots.all { it.speciesId != null }) b.scoreOf(v.slots, emptyList()) { scope.ensureActive() } else null
-            }
+            val r = answer(ask, s.step)
             _ui.update { u ->
                 if (u.step != s.step || request(u) != ask) u
                 else if (r == null) u.copy(loading = false, trouble = BuildTrouble.STEP)
                 else u.copy(loading = false, view = r.first, slots = r.first.slots, score = r.second)
             }
             keepDraft()
+            if (r != null && workAhead) goAhead()
+        }
+    }
+
+    /** What step [step] says about [ask]: from [ready] when it was worked out ahead, or as soon as the job ahead has it; else worked out now, alone. */
+    private suspend fun answer(ask: BuilderRequest, step: BuildStep): Pair<StepView, TeamScore?>? {
+        val e = engine.filterNotNull().first()
+        ready.firstOrNull { it.of(e, ask, step) }?.let { r -> r.work.await()?.let { return it } }
+        aheadJob?.cancel()
+        return workOut(ask, step)?.also { keep(ReadyStep(e, ask, step, CompletableDeferred(it))) }
+    }
+
+    private suspend fun workOut(ask: BuilderRequest, step: BuildStep) = work { b, scope ->
+        val v = b.step(ask, step) { scope.ensureActive() }
+        v to if (step == BuildStep.FINISH && v.slots.all { it.speciesId != null }) b.scoreOf(v.slots, emptyList()) { scope.ensureActive() } else null
+    }
+
+    private fun keep(r: ReadyStep) { ready += r; if (ready.size > READY_KEPT) ready.removeAt(0) }
+
+    /** The two ways on from the step on screen: its best pick added, and the next step as the team is now. */
+    private fun goAhead() {
+        val s = _ui.value
+        val e = engine.value ?: return
+        val best = s.view?.choices?.firstNotNullOfOrNull { it.best }
+        val next = BuildStep.entries.getOrNull(s.step.ordinal + 1)
+        val ways = listOfNotNull(best?.let { with(s, it.set, it.place) }?.let { request(s.copy(slots = it)) to s.step }, next?.let { request(s) to it })
+            .filter { (ask, step) -> ready.none { it.of(e, ask, step) } }
+        if (ways.isEmpty()) return
+        aheadJob?.cancel()
+        aheadJob = viewModelScope.launch {
+            for ((ask, step) in ways) {
+                val r = ReadyStep(e, ask, step, CompletableDeferred())
+                keep(r)
+                try { r.work.complete(workOut(ask, step)) } finally { if (!r.work.isCompleted) { ready -= r; r.work.complete(null) } }
+            }
         }
     }
 
@@ -388,7 +445,7 @@ class BuildViewModel(
         val s = _ui.value
         if (s.progress != null || s.main == null && s.loading) return
         changed = true
-        job?.cancel(); ownJob?.cancel()
+        job?.cancel(); ownJob?.cancel(); aheadJob?.cancel()
         val from = s.copy(loading = false, trouble = null, own = null, savedId = null, saveFailed = false)
         _ui.value = from.copy(progress = BuilderProgress(0f))
         // Only what the search needs: it may outlive this page.
@@ -443,5 +500,5 @@ class BuildViewModel(
 
     override fun onCleared() = search.left(_ui.value.main)
 
-    private companion object { const val MAIN = "buildMain"; const val FINISHING = "buildFinishing" }
+    private companion object { const val MAIN = "buildMain"; /** Enough for the way there and back again. */ const val READY_KEPT = 12; const val FINISHING = "buildFinishing" }
 }

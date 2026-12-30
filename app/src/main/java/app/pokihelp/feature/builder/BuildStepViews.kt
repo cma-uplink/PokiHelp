@@ -2,15 +2,10 @@ package app.pokihelp.feature.builder
 
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
-import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.components.filterLabelWidth
-import app.pokihelp.core.designsystem.components.FoldRow
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.CompactFilterRow
-import app.pokihelp.core.domain.builder.ChangeLimit
-import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.core.domain.builder.BuilderStyle
-import app.pokihelp.core.domain.builder.BuilderRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +89,7 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
     Text(ui.step.label, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = t.title)
     val v = ui.view
     v?.formNote?.let { Text(it, style = t.caption, color = soft) }
+    if (!ui.full) PoolLimit(ui, act)
     if (ui.step == BuildStep.SET && ui.main != null) SetHead(ui, data, act)
     if (v == null) { if (ui.trouble == null) SkeletonRows(count = 3); return }
     when (ui.step) {
@@ -107,7 +103,7 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
                 if (i > 0) Spacer(Modifier.height(Spacing.lg))
                 ChoiceCards(c, data, act.onAdd, act.onNotForMe, act.onOwn)
             }
-            if (!ui.full) BuildLimits(ui, data, act)
+            if (!ui.full) PoolLeaveOut(ui.exclude, data, limitWidth(), { act.onLimits(ui.ownedOnly, it) }, act.onLeaveOut)
         }
         BuildStep.FINISH -> FinishStep(ui, data, v.lines)
     }
@@ -158,15 +154,20 @@ private fun SetHead(ui: BuildUi, data: GameData, act: BuildActions) {
 private fun LockChip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
     PixelFilterChip(label, on, onClick, modifier, leading = if (on) ({ PixelGlyph(Glyphs.lock) }) else null, maxLines = 1, spoken = "Lock $label")
 
-/** Which Pokémon the choices may use, in one line until it is opened. */
 @Composable
-internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions, style: Boolean = false) = Column(Modifier.tourSpot(TourSpot.BuilderLimits)) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val r = remember(ui.slots, ui.style, ui.exclude, ui.ownedOnly) { BuilderRequest(BuilderTask.AROUND, ui.slots, limit = ChangeLimit.ANY, style = ui.style, ownedOnly = ui.ownedOnly, exclude = ui.exclude) }
-    val width = filterLabelWidth(listOf("Style", "From", "Leave out"))
-    if (style && ui.styles.size > 1) CompactFilterRow("Style", ui.styles.map { s -> FilterOption(s.label, ui.style == s, { act.onStyle(s) }) }, labelWidth = width, single = true, title = "Style")
-    FoldRow(moreWords(r, data), open) { open = !open }
-    if (open) PoolLimits(r, data, width, { act.onLimits(it.ownedOnly, it.exclude) }, act.onLeaveOut)
+private fun limitWidth() = filterLabelWidth(listOf("Style", "From", "Leave out"))
+
+/** Any Pokémon or only the player's own, on every step that can still add one. */
+@Composable
+private fun PoolLimit(ui: BuildUi, act: BuildActions) = PoolFrom(ui.ownedOnly, limitWidth()) { act.onLimits(it, ui.exclude) }
+
+/** What the first page can settle before there is a Pokémon: the style, whose Pokémon, and who stays out. */
+@Composable
+internal fun BuildLimits(ui: BuildUi, data: GameData, act: BuildActions) = Column(Modifier.tourSpot(TourSpot.BuilderLimits)) {
+    val width = limitWidth()
+    if (ui.styles.size > 1) CompactFilterRow("Style", ui.styles.map { s -> FilterOption(s.label, ui.style == s, { act.onStyle(s) }) }, labelWidth = width, single = true, title = "Style")
+    PoolLimit(ui, act)
+    PoolLeaveOut(ui.exclude, data, width, { act.onLimits(ui.ownedOnly, it) }, act.onLeaveOut)
 }
 
 // ---------------------------------------------------------------- 2: the speed plan

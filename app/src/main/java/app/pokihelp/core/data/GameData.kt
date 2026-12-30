@@ -47,6 +47,8 @@ data class GameData(
     @Transient val movesById: Map<String, Move> = moves.associateBy { it.id }
     @Transient val abilitiesById: Map<String, Ability> = abilities.associateBy { it.id }
     @Transient val itemsById: Map<String, Item> = items.associateBy { it.id }
+    /** Every item that Mega Evolves somebody. */
+    @Transient val megaStones: Set<String> = species.mapNotNullTo(HashSet()) { it.megaItem }
     /** Gen 9 abilities Champions does not have yet: the calc can still try them, marked. */
     @Transient val notInChampionsAbilities: Set<String> = abilities.filterNot { it.champions }.mapTo(HashSet()) { it.id }
     /** Mega Stones kept only so upcoming Megas resolve: no Pokémon in Champions can use them yet. */

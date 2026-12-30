@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.CORES
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
@@ -164,8 +166,15 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             cache[key]?.let { hits++; return it }
             checkCancel()
             evaluated++
-            val ms = team.map { it.m }
-            return (evaluator.eval(ms, false).score - ruleCost(ms) + extra(ms)).also { cache[key] = it }
+            return (ready.remove(key) ?: worth(team)).also { cache[key] = it }
+        }
+        private fun worth(team: List<Cand>): Double { val ms = team.map { it.m }; return evaluator.eval(ms, false).score - ruleCost(ms) + extra(ms) }
+        private val ready = HashMap<String, Double>()
+        /** Works out [teams] side by side for the [score] calls that follow: the same scores and the same count, only sooner. */
+        fun prepare(teams: List<List<Cand>>) {
+            val open = teams.associateBy(::teamKey).filterKeys { it !in cache && it !in ready }.toList().take((tuning.maxEvals - evaluated).coerceAtLeast(0))
+            val stop = { _: List<Double> -> System.nanoTime() > deadline }
+            open.readTogether(checkCancel, stop = stop) { worth(it.second) }.forEachIndexed { i, v -> ready[open[i].first] = v }
         }
     }
 
@@ -322,7 +331,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         return ids.flatMap { id ->
             val num = data.speciesById.getValue(id).num
-            usageRows(id).map { (u, stone) -> Form(id, num, u, stone, points.getValue(id), why[id]) }
+            // A Pokémon people bring only as its Mega comes only with its stone.
+            usageRows(id).filter { (_, stone) -> stone != null || c.only != null || !brain.megaOnly(id) }.map { (u, stone) -> Form(id, num, u, stone, points.getValue(id), why[id]) }
         }
     }
 
@@ -365,6 +375,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         var v = crowdedJobs(ms.map(::limitedJobs), ms.filter { it.slot in fixed }.map(::limitedJobs))
         if (plan.fakeOuts > 1 && ms.count { Role.FAKE_OUT in it.roles } <= plan.fakeOuts) v = v and FAKE_OUT_JOB.inv()
         val weathers = ms.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability]?.takeIf { f -> f.weather } }
+        if (plan.weather != null && ms.any { m -> m.slot !in fixed && m.ownWeather != null && m.ownWeather != plan.weather }) v = v or R_WEATHER
         if (plan.weather != null && (weathers.any { it != plan.weather } || ms.any { it.ability in WEATHER_NEGATE })) v = v or R_WEATHER
         val tr = ms.filter { Role.TRICK_ROOM in it.roles }
         when (plan.speed) {
@@ -393,9 +404,11 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         // Its own Psychic Terrain stops its partners' priority attacks on grounded foes: no Fake Out or Sucker Punch beside Psychic Surge.
         if (ms.any { it.ability == PSYCHIC_SURGE } && ms.any { m -> m.slot !in fixed && m.moves.any { it.priority > 0 && it.category != "Status" } } ||
             ms.any { it.ability == PSYCHIC_SURGE && it.slot !in fixed } && ms.any { m -> m.moves.any { it.priority > 0 && it.category != "Status" } }) v = v or R_FIT
-        // The anchor and locked members are the user's call: only the partners the search picks must fit.
+        // The anchor and locked members are the user's call: only the partners the search picks must fit. The plan's own weather may still
+        // be on its way: [needs] asks for its setter.
+        fun misfit(f: PickFit) = f.notes.any { it.key in CLASH_KEYS && !(it.key == NO_WEATHER && plan.weather != null) }
         if (ms.size >= 2 && ms.indices.any { i -> ms[i].slot !in fixed && 
-                ms.filterIndexed { j, _ -> j != i }.let { rest -> pickFit(data, rest, ms[i], if (plan.speed == TeamStyle.BOTH) SpeedPlan.DUAL else pickPlan(rest)) }.clashes }) v = v or R_FIT
+                ms.filterIndexed { j, _ -> j != i }.let { rest -> misfit(pickFit(data, rest, ms[i], if (plan.speed == TeamStyle.BOTH) SpeedPlan.DUAL else pickPlan(rest))) } }) v = v or R_FIT
         return v
     }
 
@@ -468,12 +481,13 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         // The leaders again with the full score; they go by that, ahead of the rest.
         val full = ArrayList<Pair<Pair<List<Cand>, Plan>, Double>>()
         val evals = HashMap<List<Cand>, TeamEval>()
-        for (q in varied(quick)) {
-            checkCancel()
-            if (full.isNotEmpty() && System.nanoTime() > end) break
+        val leaders = varied(quick)
+        val read = leaders.readTogether(checkCancel, CORES, stop = { it.isNotEmpty() && System.nanoTime() > end }) { q ->
             val ms = q.first.map { it.m }
-            full += q to evaluator.eval(ms, true).also { evals[q.first] = it }.score - ruleCost(ms) + extra(ms, q.second, true)
+            val e = evaluator.eval(ms, true)
+            e to e.score - ruleCost(ms) + extra(ms, q.second, true)
         }
+        read.forEachIndexed { i, (e, v) -> evals[leaders[i].first] = e; full += leaders[i] to v }
         val first = full.sortedByDescending { it.second }.map { it.first }
         val ranked = first + quick.filter { q -> full.none { it.first === q } }
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
@@ -609,8 +623,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             while (beams.first().size < TEAM_SIZE) {
                 if (run.out()) break
                 val next = HashMap<String, Pair<List<Cand>, Double>>()
-                for (team in beams) for (k in options(team, run.tuning.expand)) {
-                    val t = team + k
+                val grown = beams.flatMap { team -> options(team, run.tuning.expand).map { team + it } }
+                run.prepare(grown)
+                for (t in grown) {
                     val key = teamKey(t)
                     if (key !in next) next[key] = t to run.score(t)
                 }
@@ -640,9 +655,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 for (i in team.indices) {
                     if (team[i].fixed) continue
                     val rest = team.filterIndexed { j, _ -> j != i }
-                    for (k in options(rest, run.tuning.localTries, setOf(team[i].num))) {
-                        val t = rest.toMutableList().also { it.add(i, k) }
-                        if (!swapsOk(t)) continue
+                    val tries = options(rest, run.tuning.localTries, setOf(team[i].num)).map { k -> rest.toMutableList().also { it.add(i, k) } }.filter(::swapsOk)
+                    run.prepare(tries)
+                    for (t in tries) {
                         val v = run.score(t)
                         if (v > best + 1e-9 && (swap == null || v > swap.second)) swap = t to v
                         if (run.out()) break

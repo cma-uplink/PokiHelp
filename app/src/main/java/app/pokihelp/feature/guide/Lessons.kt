@@ -94,7 +94,7 @@ private val buildATeam = Lesson(
         GuideCard("Why this one", "Checks say what it does for you. A red mark says what it can't do. Read both before you add it.", GuidePage.BUILD_HELP, TourSpot.BuilderWhy),
         GuideCard("Not for me", "Don't like it or don't own it? Say so and the next best one takes its place.", GuidePage.BUILD_HELP, TourSpot.BuilderNotForMe),
         GuideCard("Also good", "Others that help in another way, and when they are the better choice. Tap one to compare it with the best pick.", GuidePage.BUILD_HELP, TourSpot.BuilderAlso),
-        GuideCard("Choose my own", "You want a certain Pokémon? Pick any one here. The app tells you how it fits first.", GuidePage.BUILD_HELP, TourSpot.BuilderOwn),
+        GuideCard("Pick by hand", "You want a certain Pokémon? Pick any one here, owned or not. The app tells you how it fits first.", GuidePage.BUILD_HELP, TourSpot.BuilderOwn),
         GuideCard("An honest verdict", "Great fit, works with a catch, or risky, with the reasons. You can always add it anyway.", GuidePage.BUILD_OWN, TourSpot.BuilderVerdict),
         GuideCard("Support", "The helper jobs: who sets Tailwind, who keeps your main Pokémon safe. Choose one as before.", GuidePage.BUILD_SUPPORT, TourSpot.BuilderBest),
         GuideCard("Fill the gaps", "What the team still can't answer. Each line is a foe or an attack nobody handles yet.", GuidePage.BUILD_GAPS, TourSpot.BuilderGaps),

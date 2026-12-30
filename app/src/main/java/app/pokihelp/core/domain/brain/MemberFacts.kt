@@ -65,7 +65,7 @@ class Member(
     var liftedCellsTr: DoubleArray? = null
         internal set
     /**
-     * [cells] and [cellsTr] in the weather its speed ability needs ([speedWeather]: Swift Swim in rain, Chlorophyll in sun), set only for
+     * [cells] and [cellsTr] in the weather it is made for ([ownWeather]: Swift Swim or Electro Shot in rain, Chlorophyll in sun), set only for
      * such a member; read when a teammate sets that weather (coordinator 2026-12-27).
      */
     var weatherCells: DoubleArray? = null
@@ -78,8 +78,20 @@ class Member(
     /** The builds of [foeSets] for the shared duel cache; null with one set. */
     internal var setsKey: SetsKey? = null
         private set
+    /** Its numbers in [HitCache]. */
+    @Volatile internal var hitId: HitCache.Id? = null
+    @Volatile internal var hitIdIntimidated: HitCache.Id? = null
+    @Volatile internal var targetId: HitCache.Id? = null
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
     val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]
+    /**
+     * The weather it is made for: the one of its speed ability, else the one in which its Electro Shot or Solar Beam needs no charge turn.
+     * Null when it needs none: a Power Herb or Mega Sol skips the charge, and Drizzle or Drought brings the weather along.
+     */
+    val ownWeather: FieldKind? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        (WEATHER_SPEED[ability]?.let(::fieldOf) ?: moves.firstNotNullOfOrNull { WEATHER_CHARGE_MOVES[it.id] }?.takeIf { slot.item != "powerherb" && ability != "megasol" })
+            ?.takeIf { it != FIELD_SETTER_ABILITIES[ability] }
+    }
     val id: String get() = species.id
     /** What every reason calls it ([battleName]): "Mega Garchomp Z" when it holds its stone. */
     val name: String get() = battleName(species, form)
@@ -211,21 +223,30 @@ fun Member.cellsIn(trickRoom: Boolean, lifted: Boolean = false, weather: Boolean
     return if (tr) cellsTr else cells
 }
 
-/** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback; in its speed weather when the team sets it. */
+/** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback; in its own weather when the team sets it. */
 fun Member.cellsOn(team: List<Member>, trickRoom: Boolean, doubles: Boolean): DoubleArray =
-    cellsIn(trickRoom, drawbackLifted(this, team, doubles), teamSetsSpeedWeather(this, team))
+    cellsIn(trickRoom, drawbackLifted(this, team, doubles), teamSetsOwnWeather(this, team))
 
 /** True when someone on [team] sets the weather that doubles [m]'s Speed. */
 fun teamSetsSpeedWeather(m: Member, team: List<Member>): Boolean {
-    val w = m.speedWeather ?: return false
-    val f = when (w) {
-        app.pokihelp.core.domain.damage.Weather.SUN -> FieldKind.SUN
-        app.pokihelp.core.domain.damage.Weather.RAIN -> FieldKind.RAIN
-        app.pokihelp.core.domain.damage.Weather.SAND -> FieldKind.SAND
-        app.pokihelp.core.domain.damage.Weather.SNOW -> FieldKind.SNOW
-        else -> return false
-    }
+    val f = m.speedWeather?.let(::fieldOf) ?: return false
     return team.any { f in it.sets }
+}
+
+/** True when someone on [team] sets the weather [m] is made for ([Member.ownWeather]). */
+fun teamSetsOwnWeather(m: Member, team: List<Member>): Boolean = m.ownWeather?.let { f -> team.any { f in it.sets } } == true
+
+/** [m]'s own weather when [team] sets it, for its duels on that team; else null. */
+fun ownWeatherOn(m: Member, team: List<Member>): app.pokihelp.core.domain.damage.Weather? = if (teamSetsOwnWeather(m, team)) m.ownWeather?.let(::weatherOf) else null
+
+internal fun fieldOf(w: app.pokihelp.core.domain.damage.Weather): FieldKind? = FieldKind.entries.firstOrNull { it.weather && weatherOf(it) == w }
+
+internal fun weatherOf(f: FieldKind): app.pokihelp.core.domain.damage.Weather? = when (f) {
+    FieldKind.SUN -> app.pokihelp.core.domain.damage.Weather.SUN
+    FieldKind.RAIN -> app.pokihelp.core.domain.damage.Weather.RAIN
+    FieldKind.SAND -> app.pokihelp.core.domain.damage.Weather.SAND
+    FieldKind.SNOW -> app.pokihelp.core.domain.damage.Weather.SNOW
+    else -> null
 }
 
 /** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */

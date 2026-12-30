@@ -309,6 +309,7 @@ private class Steps(
         val order = listOf(main.slot) + slots.filter { it.speciesId != null && it.speciesId != main.slot.speciesId }
         val picks = g.picks(order + List(TEAM_SIZE - order.size) { TeamSlot() }, lane, LANE_LIMIT, checkCancel = cancel, asPlan = plan)
             .filter { p -> p.candidate.speciesId !in r.exclude && (!r.ownedOnly || p.candidate.owned) && b.member(p.candidate.slot)?.let(keep) == true }
+            .filter { p -> p.candidate.owned || b.swapPool == null || b.usageRank(p.candidate.speciesId) != null || pickOf(p, at).gain > 0.0 } // hardly anyone plays it: it has to make the team better
             .take(SUPPORT_PICKS + 1)
         if (picks.isEmpty()) return BuilderChoice(title, null, emptyList(), shortBecause = if (r.ownedOnly) "None of your own Pokémon does this here." else "No Pokémon in use does this without getting in the way of the plan.")
         val best = pickOf(picks[0], at)

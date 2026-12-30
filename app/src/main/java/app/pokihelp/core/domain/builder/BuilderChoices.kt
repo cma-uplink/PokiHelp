@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.CORES
+import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.domain.brain.attackFor
 import app.pokihelp.core.domain.brain.unboostedMove
 import app.pokihelp.core.domain.brain.FAKE_OUT
@@ -96,7 +98,7 @@ private const val MIN_CARRIERS = 3
 /** A gain past this counts no further for an empty place: with few Pokémon on the team any strong one adds that much. */
 private const val FULL_GAIN = 12.0
 /** Base stats under this on a Pokémon outside the usage ranks: nobody plays it for a reason. */
-private const val PLAIN_STATS = 500
+internal const val PLAIN_STATS = 500
 
 /** Any lock or kept move holds the Pokémon in its place. */
 internal fun held(s: TeamSlot): Boolean = s.speciesId != null && (s.keep.isNotEmpty() || s.locks != SlotLocks.NONE)
@@ -258,19 +260,6 @@ internal fun focusOf(b: DefaultTeamBrain, others: List<Member>, main: Member?, r
     }
 }
 
-private val CORES = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
-
-/** [work] on every element over the processor's cores, in order. [cancel] is asked between the rounds, on this thread only; [stop] ends it early. */
-internal fun <T, R> List<T>.readTogether(cancel: () -> Unit, round: Int = 2 * CORES, stop: (List<R>) -> Boolean = { false }, work: (T) -> R): List<R> {
-    val out = ArrayList<R>(size)
-    for (part in chunked(round)) {
-        cancel()
-        if (stop(out)) break
-        if (part.size == 1) out += work(part[0]) else part.parallelStream().map { listOf(work(it)) }.toArray().forEach { @Suppress("UNCHECKED_CAST") out.addAll(it as List<R>) }
-    }
-    return out
-}
-
 /** One candidate with its quick value and, for the leaders, its full score. */
 internal class Cand(val slot: TeamSlot, val m: Member, val read: HelpRead, val owned: Boolean, val estimate: Double, val value: Double) {
     var gain = 0.0
@@ -300,7 +289,7 @@ internal class Chooser(
     fun on(s: TeamSlot) = slots.mapIndexed { i, o -> if (i == place) s else o }
 
     private fun allowed(s: Species): Boolean =
-        s.num !in taken && s.id !in r.exclude && s.id !in b.bans.pokemon && (!r.ownedOnly || s.id in b.ownedIds)
+        (b.played(s.id) || s.id in b.ownedIds || s.id in partners) && s.num !in taken && s.id !in r.exclude && s.id !in b.bans.pokemon && (!r.ownedOnly || s.id in b.ownedIds)
 
     /** The species worth a look: the used ones, the main Pokémon's partners, and the best of the rest by a look at types and stats. */
     private fun species(wide: Boolean): List<Species> {
@@ -439,6 +428,9 @@ internal class Chooser(
 
     private fun candidate(s: TeamSlot, owned: Boolean): Cand? {
         val m = b.member(s) ?: return null
+        // Beside another Mega, a Pokémon people play only as its Mega and that is weak without it: Scrafty without its stone. A strong one
+        // (Swampert) may come, and says so among its catches.
+        if (!owned && !m.isMega && m.species.baseStats.total < PLAIN_STATS && b.megaOnly(m.id)) return null
         val read = reader.read(m)
         val gain = b.estimate(on(s)).total - before
         val hint = when (plans.hint) {
@@ -471,7 +463,9 @@ internal class Chooser(
 
     private fun useful(c: Cand, best: Cand): Boolean =
         (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
-            c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST)
+            c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST) &&
+            // Hardly anyone plays it: it has to make the team better, not only fill a job.
+            (c.owned || !ranked || c.gain > 0.0 || c.slot.speciesId.let { b.usageRank(it!!) != null || it in partners })
 
     /** Whether [scored] already make a real choice, or as many were scored as a late choice may take. */
     private fun enough(scored: List<Cand>): Boolean {

@@ -122,7 +122,7 @@ fun answerOf(cell: Double): Double = if (beats(cell)) 1.0 else if (loses(cell)) 
  */
 internal fun foeCells(data: GameData, a: Member, foe: Member, doubles: Boolean, hamper: Boolean = false, weather: Weather? = null): DoubleArray {
     val sets = foe.foeSets
-    if (sets.size < 2) return duel(data, a, foe, doubles, hamperA = hamper, teamWeather = weather).let { doubleArrayOf(it.value, it.trValue) }
+    if (sets.size < 2) return duel(data, a, foe, doubles, hamperA = hamper, teamWeather = weather, charging = true).let { doubleArrayOf(it.value, it.trValue) }
     val share = a.damaging.none { it.id in SPEED_POWER }
     val mine = arrayOfNulls<DuelHit>(sets.size)
     val theirs = arrayOfNulls<DuelHit>(sets.size)
@@ -131,7 +131,7 @@ internal fun foeCells(data: GameData, a: Member, foe: Member, doubles: Boolean, 
         val b = sets[i].member
         val m = if (share) (0 until i).firstOrNull { sameTarget(sets[it].member, b) } else null
         val t = if (share) (0 until i).firstOrNull { sameAttacks(sets[it].member, b) } else null
-        mine[i] = if (m != null) mine[m] else bestDuelHit(data, a, b, doubles, hamper, weather)
+        mine[i] = if (m != null) mine[m] else bestDuelHit(data, a, b, doubles, hamper, weather, charging = true)
         theirs[i] = if (t != null) theirs[t] else bestDuelHit(data, b, a, doubles, false, weather)
         val d = duelOf(a, b, mine[i], theirs[i], hamperA = hamper, teamWeather = weather)
         out[2 * i] = d.value
