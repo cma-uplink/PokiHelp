@@ -98,7 +98,7 @@ private const val MIN_CARRIERS = 3
 /** A gain past this counts no further for an empty place: with few Pokémon on the team any strong one adds that much. */
 private const val FULL_GAIN = 12.0
 /** Base stats under this on a Pokémon outside the usage ranks: nobody plays it for a reason. */
-private const val PLAIN_STATS = 500
+internal const val PLAIN_STATS = 500
 
 /** Any lock or kept move holds the Pokémon in its place. */
 internal fun held(s: TeamSlot): Boolean = s.speciesId != null && (s.keep.isNotEmpty() || s.locks != SlotLocks.NONE)

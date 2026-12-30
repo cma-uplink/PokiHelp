@@ -342,7 +342,7 @@ internal class HelpReader(val b: DefaultTeamBrain, val others: List<Member>, val
         }
         pickFit(data, others, m, plan).let { f -> if (f.clashes) f.notes.firstOrNull { it.tone != Tone.GOOD }?.let { add(Catch(if (it.key == NO_WEATHER) Weight.HEAVY else Weight.REAL, "catch:${it.key}", fitText(m, it), 6.0)) } }
         idleWeather(m, others)?.let { add(Catch(Weight.REAL, "catch:idle", "Its ${it.label} helps none of your other Pokémon yet", 4.0)) }
-        if (!m.isMega && b.megaOnly(m.id)) add(Catch(Weight.REAL, "catch:megaonly", "Players bring it as its Mega, and this team already has one".takeIf { others.any { it.isMega } } ?: "Players bring it as its Mega", 2.0))
+        if (!m.isMega && b.megaOnly(m.id)) add(Catch(if (m.species.baseStats.total < PLAIN_STATS) Weight.REAL else Weight.MINOR, "catch:megaonly", "Players bring it as its Mega, and this team already has one".takeIf { others.any { it.isMega } } ?: "Players bring it as its Mega", 2.0))
         main?.takeIf { weatherClash(b, listOf(it.slot, m.slot), it) }?.let { who -> add(Catch(Weight.REAL, "catch:weather", weatherText(m, who), 6.0)) }
         crowdedJobLine(others, m)?.let { add(Catch(Weight.REAL, "catch:crowded", "$it on your team: one is enough", 4.0)) }
         if (m.isMega && others.any { it.isMega }) add(Catch(Weight.HEAVY, "catch:mega", "A second Mega: only one can Mega Evolve in a battle", 8.0))

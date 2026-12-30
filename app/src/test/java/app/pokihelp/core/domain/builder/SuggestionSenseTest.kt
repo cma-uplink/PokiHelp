@@ -65,7 +65,7 @@ class SuggestionSenseTest {
     }
 
     @Test fun archaludonAsTheMainPokemonIsOfferedRain() {
-        val c = choose(request(archaludon))
+        val c = choose(request(archaludon).copy(main = "archaludon"))
         val rain = c.all().filter { FIELD_SETTER_ABILITIES[it.set.ability] == FieldKind.RAIN }
         assertTrue(c.all().map { it.speciesId }.toString(), rain.isNotEmpty())
         assertTrue(rain.first().good.toString(), rain.first().good.any { "Electro Shot needs no charge turn" in it.text })
