@@ -12,6 +12,6 @@ class SoundsScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun music() = snap("sounds-music") {
         SoundsPage(true, MusicZone.Town.tracks.fold(AudioChoices()) { c, t -> c.toggle(MusicZone.Town, t) }, SoundsActions(), {}, startOpen = MusicZone.Workshop.name)
     }
-    @Test fun effect() = snap("sounds-effect") { SoundsPage(true, AudioChoices(music = false), SoundsActions(), {}, startOpen = SoundEvent.Select.file) }
+    @Test fun effect() = snap("sounds-effect") { SoundsPage(true, AudioChoices(music = false, sounds = true), SoundsActions(), {}, startOpen = SoundEvent.Select.file) }
     @Test fun off() = snap("sounds-off") { SoundsPage(false, AudioChoices(), SoundsActions(), {}) }
 }

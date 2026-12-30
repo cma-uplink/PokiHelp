@@ -123,7 +123,7 @@ class Preferences(
     /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
     val haptics: Flow<Boolean> = data.map { it[hapticsKey] ?: true }
 
-    /** Sound effects and music; on by default, and they follow silent mode. Who switched the sounds off in an older version keeps them off. */
+    /** The main switch of sound effects and music; on by default (which of the two, is in [audioChoices]), and they follow silent mode. Who switched the sounds off in an older version keeps them off. */
     val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: true }.distinctUntilChanged()
 
     /** What the Sounds and music page sets besides that switch. Per phone, not backed up. */

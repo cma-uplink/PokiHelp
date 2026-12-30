@@ -61,8 +61,10 @@ private const val HEAR_AFTER_MS = 300L
 /** What the row in Settings says. */
 internal fun soundsLine(on: Boolean, c: AudioChoices): String = when {
     !on -> "Off"
-    c.music -> "Sounds and music are on"
-    else -> "Sounds are on, music is off"
+    c.music && c.sounds -> "Sounds and music are on"
+    c.music -> "Music is on, sounds are off"
+    c.sounds -> "Sounds are on, music is off"
+    else -> "Off"
 }
 
 /** A zone's row: how many tracks, or Silent. */
@@ -97,7 +99,7 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
     SettingsPage(SOUNDS_TITLE, onBack) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
             item("main") {
-                SwitchSettingRow(SOUNDS_TITLE, "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v) act.onHear(SoundEvent.ToggleOn, c) }
+                SwitchSettingRow(SOUNDS_TITLE, "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v && c.sounds) act.onHear(SoundEvent.ToggleOn, c) }
                 if (on) { VolumeRow("Volume", "Volume of everything", c.volume) { v -> act.onChange { it.copy(volume = v) } }; PixelDivider() }
             }
             if (!on) return@LazyColumn
@@ -113,8 +115,11 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
             if (c.music) items(MusicZone.entries, key = { it.name }) { z ->
                 FoldLine(z.label, open == z.name, { act.onTry(null); toggle(z.name) }, state = tracksLine(c.tracks(z).size), caption = z.where, edge = settingsEdge()) { ZoneTracks(z, c, act) }
             }
-            item("effects") { SectionLabel("Sound effects", Modifier.padding(top = 16.dp)) }
-            items(SoundEvent.entries, key = { it.file }) { e ->
+            item("effects") {
+                SectionLabel("Sound effects", Modifier.padding(top = 16.dp))
+                SwitchSettingRow("Sound effects", "Soft sounds when you tap, switch or pick", c.sounds) { v -> act.onChange { it.copy(sounds = v) }; if (v) act.onHear(SoundEvent.ToggleOn, c) }
+            }
+            if (c.sounds) items(SoundEvent.entries, key = { it.file }) { e ->
                 val now = c.effect(e)
                 FoldLine(
                     e.label, open == e.file, { toggle(e.file) }, caption = if (!now.on) "Off" else soundName(now.pick) + " · ${now.volume * 100 / VOLUME_MAX}%", edge = settingsEdge(),

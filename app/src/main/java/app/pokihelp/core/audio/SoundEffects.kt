@@ -76,7 +76,7 @@ class SoundEffects(private val context: Context) {
         quietUntil = System.nanoTime() + PREVIEW_QUIET_MS * 1_000_000L
         val c = choices.effect(e)
         scope.launch { tracks.values.forEach { t -> runCatching { t.pause() } } }
-        start(e.asset(c.pick), choices.with(e, c.copy(on = true)).effectGain(e))
+        start(e.asset(c.pick), choices.with(e, c.copy(on = true)).copy(sounds = true).effectGain(e))
     }
 
     private fun start(asset: String, gain: Float) {

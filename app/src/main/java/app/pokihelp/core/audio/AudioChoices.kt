@@ -45,21 +45,21 @@ enum class MusicTrack(val label: String, val file: String, val repeats: Int = 1)
     val asset get() = "$AUDIO_DIR/music_$file.ogg"
 }
 
-/** The parts of the app with music of their own. The first of [tracks] is the one that plays first there. A track in none of them waits to be chosen. */
-enum class MusicZone(val label: String, val where: String, val tracks: List<MusicTrack>) {
-    Town("Town", "Home, Dex, Settings", listOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel, MusicTrack.NightCamp)),
-    Workshop("Workshop", "Teams, Calc, Meta", listOf(MusicTrack.BattleKnight, MusicTrack.BattleDuel, MusicTrack.BattleChill)),
-    Battle("Battle", "Battle prep, matches, quiz", listOf(MusicTrack.BattleDuel, MusicTrack.BattleKnight, MusicTrack.BattleTense, MusicTrack.RivalSteps)),
+/** The parts of the app that can have music of their own. [tracks]: what plays there until the user chooses, the first of them first. */
+enum class MusicZone(val label: String, val where: String, val tracks: List<MusicTrack> = listOf(MusicTrack.BattleDuel)) {
+    Town("Town", "Home, Dex, Settings"),
+    Workshop("Workshop", "Teams, Calc, Meta"),
+    Battle("Battle", "Battle prep, matches, quiz"),
 }
 
 /** What the user set for one effect. */
 @Serializable
 data class EffectChoice(val on: Boolean, val pick: Int, val volume: Int = DEFAULT_EFFECT_VOLUME)
 
-/** Everything the Sounds and music page sets, but its main switch. [effects] and [zones] hold only what differs from the app's own, by enum name. */
+/** Everything the Sounds and music page sets, but its main switch. [sounds]: the switch of all effects, off until the user wants them. [effects] and [zones] hold only what differs from the app's own, by enum name. */
 @Serializable
 data class AudioChoices(
-    val volume: Int = 8, val effects: Map<String, EffectChoice> = emptyMap(),
+    val volume: Int = 8, val sounds: Boolean = false, val effects: Map<String, EffectChoice> = emptyMap(),
     val music: Boolean = true, val musicVolume: Int = 3, val everywhere: Boolean = false, val zones: Map<String, List<String>> = emptyMap(),
 ) {
     fun effect(e: SoundEvent): EffectChoice = effects[e.name]?.let { it.copy(pick = it.pick.coerceIn(1, SOUND_PICKS), volume = it.volume.coerceIn(0, VOLUME_MAX)) } ?: EffectChoice(e.on, e.pick)
@@ -77,7 +77,7 @@ data class AudioChoices(
     fun playlist(z: MusicZone): List<MusicTrack> = if (everywhere) MusicTrack.entries.filter { t -> MusicZone.entries.any { t in tracks(it) } } else tracks(z)
 
     /** 0 to 1, for the player. */
-    fun effectGain(e: SoundEvent): Float = effect(e).let { if (it.on) gain(it.volume) else 0f }
+    fun effectGain(e: SoundEvent): Float = effect(e).let { if (sounds && it.on) gain(it.volume) else 0f }
     fun musicGain(): Float = if (music) gain(musicVolume) else 0f
     private fun gain(own: Int) = volume.coerceIn(0, VOLUME_MAX) * own.coerceIn(0, VOLUME_MAX) / (VOLUME_MAX * VOLUME_MAX).toFloat()
 }
