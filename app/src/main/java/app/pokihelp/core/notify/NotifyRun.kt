@@ -1,6 +1,7 @@
 package app.pokihelp.core.notify
 
 import app.pokihelp.AppIdentity
+import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.RegulationFile
@@ -12,9 +13,9 @@ import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-/** The four alert switches; all off until the person turns one on. */
-data class NotifySwitches(val update: Boolean = false, val regulation: Boolean = false, val watchlist: Boolean = false, val teams: Boolean = false) {
-    val anyOn get() = update || regulation || watchlist || teams
+/** The five alert switches; all off until the person turns one on. */
+data class NotifySwitches(val update: Boolean = false, val regulation: Boolean = false, val watchlist: Boolean = false, val teams: Boolean = false, val codes: Boolean = false) {
+    val anyOn get() = update || regulation || watchlist || teams || codes
 }
 
 /** A saved team as the background run sees it: what its threats look like now. */
@@ -44,6 +45,9 @@ interface NotifyEnv {
     /** The regulations file after its own throttled refresh. */
     suspend fun regulationFile(): RegulationFile?
 
+    /** The gift codes after a fresh look at the file. */
+    suspend fun codeFile(): CodeFile?
+
     suspend fun doubles(): Boolean
     /** Fetches today's live rankings (the one background request); returns id to rank, null when none are available. */
     suspend fun refreshRankings(doubles: Boolean): Map<String, Int>?
@@ -71,7 +75,7 @@ interface NotifyEnv {
 }
 
 /**
- * One background pass: update, regulation, watchlist, teams. A step runs only when its switch is on; one that fails never blocks
+ * One background pass: update, regulation, codes, watchlist, teams. A step runs only when its switch is on; one that fails never blocks
  * the rest; nothing is posted without permission. The first run of each step stores a silent baseline instead of announcing.
  */
 class NotifyRun(private val env: NotifyEnv) {
@@ -89,6 +93,7 @@ class NotifyRun(private val env: NotifyEnv) {
         state = runCatchingStep { env.readState() } ?: NotifyState()
         if (switches.update) step { update() }
         if (switches.regulation) step { regulation() }
+        if (switches.codes) step { codes() }
         if (switches.watchlist) step { watchlist() }
         if (switches.teams) step { teams() }
         if (!rankingsAsked && env.widgetPlaced()) step { rankings(env.doubles()) } // update/regulation only: a placed widget still gets fresh ranks
@@ -125,6 +130,24 @@ class NotifyRun(private val env: NotifyEnv) {
             source = "${regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0)}\n${file.source} · ${dateText(file.generatedAt)}",
         )
         save(state.copy(lastRegulation = fresh.id))
+    }
+
+    private suspend fun codes() {
+        val file = env.codeFile() ?: return
+        val known = state.codes
+        val all = file.codes.map { it.code }.toSet()
+        if (known == null) { save(state.copy(codes = all)); return } // the first run: silent baseline
+        val today = env.now().toLocalDate()
+        val fresh = file.codes.filter { it.code !in known && it.activeOn(today) }
+        if (fresh.isNotEmpty()) {
+            if (!env.canNotify()) return // announced once it is allowed
+            env.post(
+                NotifyKind.CODES, if (fresh.size == 1) "New code: ${fresh[0].code}" else "${fresh.size} new codes",
+                fresh.joinToString("\n") { c -> (if (fresh.size == 1) "" else "${c.code}: ") + c.reward + (c.end?.let { ", until ${dateText(it)}" } ?: "") },
+                LaunchTarget.Codes, NotifyKind.CODES.notificationId,
+            )
+        }
+        if (all != known) save(state.copy(codes = known + all))
     }
 
     /** Today's rankings, asked for once per run. */

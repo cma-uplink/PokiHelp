@@ -37,7 +37,7 @@ import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.usageSourceText
 
-enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
+enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items"), CODES("Codes") }
 
 /**
  * B6: the Pokémon list's order: [label] on the Sort button ("Sort: No. ▾"), [title] in the Sort pop-up, [spoken] for TalkBack. A stat or
@@ -156,6 +156,7 @@ fun dexRows(
     DexTab.MOVES -> DexRows(moves = filterMoves(data.moves, f))
     DexTab.ABILITIES -> DexRows(abilities = filterAbilities(data.abilities, f.query), holders = holderCounts(data))
     DexTab.ITEMS -> DexRows(items = dexItems(data, f, itemUsage))
+    DexTab.CODES -> DexRows() // its page of its own: CodesTab
 }
 
 /**

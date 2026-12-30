@@ -556,6 +556,7 @@ fun PokiHelpAppUi(
     val calcMatchups = remember { Channel<CalcInputs>(Channel.CONFLATED) }
     // The search page's "Open in Dex" hands its query to the Dex tab the same way.
     val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
+    val dexCodes = remember { Channel<Unit>(Channel.CONFLATED) }
     // The update dialog (spec 3): opened by the Home card, Settings, or on its own once per launch.
     val updateRequests = rememberUpdateDialogRequests()
     val moversAsked = remember { mutableStateOf(false) }
@@ -625,6 +626,7 @@ fun PokiHelpAppUi(
         targets.collect { t ->
             when (t) {
                 LaunchTarget.Meta -> { moversAsked.value = true; goTop(Routes.META) }
+                LaunchTarget.Codes -> { dexCodes.trySend(Unit); goTop(Routes.DEX) }
                 LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
                 LaunchTarget.DataStatus -> nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true }
                 is LaunchTarget.Pokemon -> nav.navigate(Routes.pokemon(t.speciesId)) { launchSingleTop = true }
@@ -922,7 +924,8 @@ fun PokiHelpAppUi(
                                             onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) },
                                             onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
                                             onOpenMove = { id -> open(entry, Routes.move(id)) },
-                                            scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
+                                            scrollToTop = remember(reselects) { reselects.of(Routes.DEX) },
+                                            codesRequests = remember(dexCodes) { dexCodes.receiveAsFlow() }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } })
                                     }
                                 }
                             } }

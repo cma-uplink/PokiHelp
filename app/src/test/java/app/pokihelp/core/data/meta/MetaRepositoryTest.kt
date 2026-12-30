@@ -37,7 +37,9 @@ class MetaRepositoryTest {
         "regulations.json" to GameJson.encodeToString(RegulationFile.serializer(), MetaFixtures.regulationFile()),
         "effects.json" to GameJson.encodeToString(EffectFile.serializer(), MetaFixtures.effectFile()),
         "team-lists.json" to teamListText(1),
+        "codes.json" to codeText(1),
     )
+    private fun codeText(version: Long, code: String = "CHAMP10N") = """{"schema":1,"version":$version,"generatedAt":"","codes":[{"code":"$code","reward":"Machamp"}]}"""
     private fun teamListText(version: Long) = GameJson.encodeToString(TeamListFile.serializer(),
         MetaFixtures.teamListFile(listOf(MetaFixtures.Row(listOf("garchomp", "incineroar", "rillaboom", "sneasler", "pelipper", "basculegion"), 6, 2)), version = version))
 
@@ -75,7 +77,7 @@ class MetaRepositoryTest {
         served["usage.json"] = usageText(usageFile(version = 2))
         served["tournaments.json"] = tourText(tournamentFile(version = 2))
         assertEquals(UpdateResult.UPDATED, r.checkForUpdate())
-        assertEquals(listOf("usage", "tournaments", "regulations", "effects", "team-lists").map { "https://example.test/data/$it.json" }, fetched)
+        assertEquals(listOf("usage", "tournaments", "regulations", "effects", "team-lists", "codes").map { "https://example.test/data/$it.json" }, fetched)
         assertEquals("Smogon", r.usage.value!!.label)
         assertEquals("Tournament", r.metaSource.value.label)
         assertFalse(dir.resolve("usage.json.tmp").exists())
@@ -144,6 +146,20 @@ class MetaRepositoryTest {
         served["team-lists.json"] = teamListText(2)
         assertEquals(UpdateResult.UPDATED, r.checkForUpdate(force = true))
         assertEquals(2L, repo().apply { load() }.teamLists.value!!.version)
+    }
+
+    /** The Codes tab and the alert ask for the codes alone, without the 6 h pause but not at every glance. */
+    @Test fun codesAreRefreshedOnTheirOwn() = runTest {
+        val r = repo().apply { load() }
+        served["codes.json"] = codeText(2, "10M1NTRNR")
+        fetched.clear()
+        r.refreshCodes()
+        assertEquals("10M1NTRNR", r.codes.value!!.codes.single().code)
+        assertEquals(listOf("https://example.test/data/codes.json"), fetched.toList())
+        r.refreshCodes()
+        assertEquals(1, fetched.size)
+        served["codes.json"] = "{broken"
+        assertEquals("10M1NTRNR", repo().apply { load() }.also { it.refreshCodes() }.codes.value!!.codes.single().code)
     }
 
     @Test fun missingTeamListsOnTheServerAreNotAFailedCheck() = runTest {
@@ -222,7 +238,7 @@ class MetaRepositoryTest {
         val r = repo().apply { load() }
         assertEquals("Sample", r.usage.value!!.label)
         assertEquals("Sample", r.tournaments.value!!.label)
-        assertEquals(listOf("usage.json", "tournaments.json", "regulations.json", "effects.json", "team-lists.json"), parsed)
+        assertEquals(listOf("usage.json", "tournaments.json", "regulations.json", "effects.json", "team-lists.json", "codes.json"), parsed)
     }
 
     @Test fun aNewerDownloadIsTheOnlyCopyParsed() {

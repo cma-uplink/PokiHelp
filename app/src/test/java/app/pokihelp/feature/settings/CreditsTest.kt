@@ -22,10 +22,10 @@ class CreditsTest {
 
     @Test fun theDataSourcesAreNamedAndLinked() {
         val data = dataCredits(notices)
-        assertEquals(listOf("Pokémon Champions Battle Data", "Smogon", "Limitless", "Pokémon Showdown"), data.map { it.name })
+        assertEquals(listOf("Pokémon Champions Battle Data", "Smogon", "Limitless", "Serebii", "Gamertag Mythras", "One More Catch", "Pokémon Showdown"), data.map { it.name })
         assertTrue(BATTLE_DATA_CREDIT in data[0].text && data[0].site == BATTLE_DATA_SITE)
         assertTrue(data.all { it.site?.startsWith("https://") == true })
-        assertTrue(SPRITE_CREDIT in data[3].text && "MIT License" in data[3].text)
+        assertTrue(SPRITE_CREDIT in data.last().text && "MIT License" in data.last().text)
     }
 
     @Test fun theWholeDisclaimerAndTheIssuesLinkStay() {

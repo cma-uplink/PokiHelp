@@ -20,7 +20,7 @@ class SettingsAlertsPlacedTest {
     }
 
     @Test fun everySwitchDefaultsOffOnTheScreen() {
-        for (k in listOf("notifyUpdate", "notifyRegulation", "notifyWatchlist", "notifyTeams")) {
+        for (k in listOf("notifyUpdate", "notifyRegulation", "notifyWatchlist", "notifyTeams", "notifyCodes")) {
             assertTrue(k, "val $k by vm.prefs.$k.collectAsStateWithLifecycle(false)" in screen)
         }
     }
@@ -36,7 +36,7 @@ class SettingsAlertsPlacedTest {
     }
 
     @Test fun switchesFollowTheJobThroughTheViewModel() {
-        for (s in listOf("fun setNotifyUpdate", "fun setNotifyRegulation", "fun setNotifyWatchlist", "fun setNotifyTeams", "syncNotifyJobs()")) assertTrue(s, s in vm)
+        for (s in listOf("fun setNotifyUpdate", "fun setNotifyRegulation", "fun setNotifyWatchlist", "fun setNotifyTeams", "fun setNotifyCodes", "syncNotifyJobs()")) assertTrue(s, s in vm)
     }
 
     @Test fun theNoteIsAccurateAndAlertSwitchesLiveInTheirOwnBackupExcludedFile() {

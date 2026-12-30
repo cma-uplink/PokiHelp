@@ -1,5 +1,7 @@
 package app.pokihelp.core.notify
 
+import app.pokihelp.core.data.meta.CodeFile
+import app.pokihelp.core.data.meta.GiftCode
 import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.meta.RankSnapshot
@@ -10,6 +12,7 @@ import app.pokihelp.ui.LaunchTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -56,6 +59,8 @@ private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10
     override suspend fun checkUpdate(): AppRelease? { updateCalls++; if (cancelUpdate) throw CancellationException("stopped"); if (failUpdate) throw java.io.IOException("offline"); return release }
     override suspend fun skippedUpdate() = skipped
     override suspend fun regulationFile(): RegulationFile? { regulationCalls++; if (failRegulation) throw IllegalStateException("bad file"); return regs }
+    var gifts: CodeFile? = null
+    override suspend fun codeFile() = gifts
     override suspend fun doubles() = true
     override suspend fun refreshRankings(doubles: Boolean): Map<String, Int>? { refreshCalls++; if (refreshFails) throw java.io.IOException("offline"); if (failWatch) throw java.io.IOException("offline"); return current }
     override suspend fun snapshots(doubles: Boolean) = snaps
@@ -98,6 +103,33 @@ class NotifyRunTest {
         }
         NotifyRun(env).runAll()
         assertEquals(listOf(NotifyKind.TEAMS), env.posts.map { it.kind })
+    }
+
+    private val old = GiftCode("CHAMP10N", "Machamp", end = "2026-08-31")
+    private val quick = GiftCode("10M1NTRNR", "100 Quick Coupons", end = "2026-12-31")
+    private fun codes(vararg c: GiftCode) = CodeFile(1, 1, "2026-12-23T10:00:00Z", c.toList())
+
+    @Test fun aNewCodeIsAnnouncedOnceAfterASilentBaseline() = runTest {
+        val env = FakeEnv().apply { switches = NotifySwitches(codes = true); gifts = codes(old) }
+        NotifyRun(env).runAll()
+        assertTrue(env.posts.isEmpty()); assertEquals(setOf("CHAMP10N"), env.state.codes)
+        env.gifts = codes(old, quick)
+        repeat(2) { NotifyRun(env).runAll() }
+        val p = env.posts.single()
+        assertEquals("New code: 10M1NTRNR", p.title); assertEquals("100 Quick Coupons, until 31 Dec 2026", p.text); assertEquals(LaunchTarget.Codes, p.target)
+        assertEquals(env.state, parseNotifyState(formatNotifyState(env.state)))
+    }
+
+    @Test fun anEndedCodeIsNoNewsAndOneWithoutPermissionWaits() = runTest {
+        val env = FakeEnv().apply { switches = NotifySwitches(codes = true); state = NotifyState(codes = setOf("X23456")); gifts = codes(old) }
+        NotifyRun(env).runAll()
+        assertTrue(env.posts.isEmpty()); assertEquals(setOf("X23456", "CHAMP10N"), env.state.codes)
+        env.gifts = codes(old, quick); env.can = false
+        NotifyRun(env).runAll()
+        assertFalse("10M1NTRNR" in env.state.codes!!)
+        env.can = true
+        NotifyRun(env).runAll()
+        assertEquals(1, env.posts.size)
     }
 
     @Test fun cancellationStillCancels() = runTest {

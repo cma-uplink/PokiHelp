@@ -20,12 +20,13 @@ import app.pokihelp.R
 import app.pokihelp.core.data.update.DownloadNote
 import app.pokihelp.ui.LaunchTarget
 
-/** The four kinds of alert, each with a channel of its own so the person can switch one off in system settings. */
+/** The five kinds of alert, each with a channel of its own so the person can switch one off in system settings. */
 enum class NotifyKind(val channelId: String, val title: String, val notificationId: Int) {
     UPDATE("app_update", "App updates", 7101),
     REGULATION("regulation", "New regulation", 7102),
     WATCHLIST("watchlist", "Watchlist", 7103),
     TEAMS("team_alerts", "Team alerts", 7104),
+    CODES("gift_codes", "New codes", 7107),
 }
 
 /** The running download has an id of its own: the "is available" alert is not replaced by it. */
@@ -44,6 +45,7 @@ fun requestCodeOf(target: LaunchTarget?): Int = when (target) {
     LaunchTarget.Meta -> 7103
     is LaunchTarget.Pokemon -> 7105
     LaunchTarget.DataStatus -> 7106
+    LaunchTarget.Codes -> 7107
     is LaunchTarget.Team -> 710_400 + (target.teamId.hashCode() and 0xFFFF)
 }
 
@@ -54,11 +56,11 @@ object Notifier {
 
     fun canNotify(context: Context) = !needsPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** Idempotent: called before every post. The update and regulation alerts are rare and wanted, the other two a quiet nudge. */
+    /** Idempotent: called before every post. The update, regulation and code alerts are rare and wanted, the other two a quiet nudge. */
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         for (k in NotifyKind.entries) {
-            val loud = k == NotifyKind.UPDATE || k == NotifyKind.REGULATION
+            val loud = k == NotifyKind.UPDATE || k == NotifyKind.REGULATION || k == NotifyKind.CODES
             nm.createNotificationChannel(
                 NotificationChannel(k.channelId, k.title, if (loud) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
                     description = when (k) {
@@ -66,6 +68,7 @@ object Notifier {
                         NotifyKind.REGULATION -> "When a new regulation starts."
                         NotifyKind.WATCHLIST -> "Big rank moves of your favourites and team Pokémon, and a Monday summary."
                         NotifyKind.TEAMS -> "When a saved team gets a new top threat it has no answer to."
+                        NotifyKind.CODES -> "When there is a new Mystery Gift code."
                     }
                 },
             )

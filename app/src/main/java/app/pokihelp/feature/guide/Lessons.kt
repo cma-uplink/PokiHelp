@@ -167,7 +167,7 @@ private val basics = Lesson(
 private val dexAndMeta = Lesson(
     LESSON_DEX, "Dex and meta", "Look things up, see what others use", IconMeaning.Dex,
     listOf(
-        GuideCard("Four lists", "Pokémon, moves, abilities and items each have a list.", GuidePage.DEX, TourSpot.DexTabs),
+        GuideCard("Four lists, and codes", "Pokémon, moves, abilities and items each have a list. Codes has the free gift codes for the game, ready to copy.", GuidePage.DEX, TourSpot.DexTabs),
         GuideCard("Search the list", "Type a name, or words such as \"fire\" to see all Fire types.", GuidePage.DEX, TourSpot.DexSearch),
         GuideCard("Sort and filter", "Sort by a stat, filter by type, ability or move, or show other forms.", GuidePage.DEX, TourSpot.DexFilters),
         GuideCard("A Pokémon's page", "Stats, how players use it, its matchups and its moves. Tap a tab or swipe.", GuidePage.POKEMON_STATS, TourSpot.PokemonTabs),

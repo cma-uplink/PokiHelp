@@ -18,6 +18,7 @@ import app.pokihelp.core.designsystem.components.NameCaptionRow
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.Rules
+import android.os.Build
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,11 +60,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -101,12 +106,15 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.feature.ranked.rememberToday
+import app.pokihelp.feature.teams.copyText
 import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -117,6 +125,8 @@ fun DexScreen(
     onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
     onOpenAbility: (String) -> Unit = {}, onOpenItem: (String) -> Unit = {}, onOpenMove: (String) -> Unit = {},
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Dex tab tapped again
+    codesRequests: Flow<Unit> = emptyFlow(), // the new-code alert opens the Codes tab
+    onMessage: (String) -> Unit = {},
 ) {
     // Item 34: the search, filters and tab come back after Android ends the app in the background.
     val vm: DexViewModel = viewModel(factory = viewModelFactory { initializer { DexViewModel(createSavedStateHandle()) } })
@@ -124,6 +134,7 @@ fun DexScreen(
     val results by vm.results.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
+    LaunchedEffect(codesRequests) { codesRequests.collect { vm.onTab(DexTab.CODES) } }
     val recents = rememberRecentSearches()
     val container = LocalAppContainer.current
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
@@ -147,6 +158,19 @@ fun DexScreen(
         shinySpecies = shinySpecies, results = results, scrollToTop = scrollToTop,
         onHighFirst = vm::onHighFirst, onShowForms = vm::onShowForms, rankSource = rankSource,
         onOpenMove = onOpenMove, onItemCategory = vm::onItemCategory, best = best, loading = data == null, onPicked = vm::onPicked, onColumn = vm::onColumn,
+        codes = { pad, columns, grid ->
+            val file by container.meta.codes.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
+            val clipboard = LocalClipboard.current
+            LifecycleResumeEffect(container) { val asked = scope.launch { container.meta.refreshCodes() }; onPauseOrDispose { asked.cancel() } }
+            CodesTab(file, rememberToday(), { c ->
+                scope.launch {
+                    val copied = runCatching { copyText(clipboard, "Gift code", c.code) }.isSuccess
+                    // Android 13 and newer shows what was copied itself, over the place of our message.
+                    if (!copied) onMessage("Couldn't copy the code") else if (Build.VERSION.SDK_INT < 33) onMessage("${c.code} copied")
+                }
+            }, pad, columns, grid)
+        },
     )
 }
 
@@ -191,6 +215,7 @@ fun DexContent(
     onPicked: (String) -> Unit = {}, // the filters set in the pop-ups ([DexFilters.picked])
     onColumn: (DexColumn) -> Unit = {}, // the Sort pop-up's "Shown value"
     loading: Boolean = false, // no game data yet: the controls work, skeleton rows stand in for the list
+    codes: @Composable (pad: Dp, columns: Int, grid: LazyGridState) -> Unit = { _, _, _ -> }, // the Codes tab's page
 ) {
     val pokemonTab = f.tab == DexTab.POKEMON
     HelpInTopBar(dexHelp(f.tab))
@@ -261,8 +286,9 @@ fun DexContent(
     val clearAll = { if (pokemonTab) change(f.withoutFilters(data)); onClear() }
     val pro = LocalProMode.current
     val column = dexShownColumn(f.column, pro)
-    val showHeads = !rows.isEmpty || loading
-    val headsKind = when (f.tab) { DexTab.POKEMON -> DexHead.POKEMON; DexTab.MOVES -> DexHead.MOVES; DexTab.ABILITIES -> DexHead.ABILITIES; DexTab.ITEMS -> DexHead.ITEMS }
+    val codesTab = f.tab == DexTab.CODES
+    val showHeads = !codesTab && (!rows.isEmpty || loading)
+    val headsKind = when (f.tab) { DexTab.POKEMON -> DexHead.POKEMON; DexTab.MOVES -> DexHead.MOVES; DexTab.ABILITIES -> DexHead.ABILITIES; DexTab.ITEMS, DexTab.CODES -> DexHead.ITEMS }
     val valueHead = if (f.tab == DexTab.ITEMS) (if (itemUsage.order.isEmpty()) "" else if (itemUsage.share.isEmpty()) "Rank" else "Usage") else dexValueHead(column)
     val showsRanks = pokemonTab && (f.column == DexColumn.RANK || f.sort == DexOrder.RANK)
     val filterCount = tabFilterCount(filters, f)
@@ -295,7 +321,8 @@ fun DexContent(
         } }
         val tabMotion = rememberTabMotion(f.tab.ordinal)
         Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, motion = tabMotion).tabContent(tabMotion)) {
-            LazyVerticalGrid(
+            if (codesTab) codes(pad, columns, grids[f.tab.ordinal])
+            else LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxSize().hideKeyboardOnDrag(), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
@@ -405,7 +432,7 @@ internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = fi
 internal fun tabFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = when (f.tab) {
     DexTab.POKEMON -> dexFilterCount(filters, f)
     DexTab.MOVES -> f.moveTypes.size + f.categories.size + f.kinds.size
-    DexTab.ABILITIES, DexTab.ITEMS -> 0
+    DexTab.ABILITIES, DexTab.ITEMS, DexTab.CODES -> 0
 }
 
 /** Two equal buttons across the row. */

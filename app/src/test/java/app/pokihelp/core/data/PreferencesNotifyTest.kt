@@ -12,7 +12,7 @@ class PreferencesNotifyTest {
     @Test fun everySwitchStartsOff() = runBlocking {
         val p = Preferences(MemoryPrefsStore())
         assertFalse(p.notifyUpdate.first()); assertFalse(p.notifyRegulation.first())
-        assertFalse(p.notifyWatchlist.first()); assertFalse(p.notifyTeams.first())
+        assertFalse(p.notifyWatchlist.first()); assertFalse(p.notifyTeams.first()); assertFalse(p.notifyCodes.first())
         assertFalse(p.anyNotifyOn())
     }
 
@@ -21,7 +21,9 @@ class PreferencesNotifyTest {
         p.setNotifyWatchlist(true)
         assertTrue(p.notifyWatchlist.first()); assertFalse(p.notifyUpdate.first()); assertFalse(p.notifyRegulation.first()); assertFalse(p.notifyTeams.first())
         assertTrue(p.anyNotifyOn())
-        p.setNotifyWatchlist(false)
+        p.setNotifyWatchlist(false); p.setNotifyCodes(true)
+        assertTrue(p.notifyCodes.first() && p.anyNotifyOn())
+        p.setNotifyCodes(false)
         assertFalse(p.anyNotifyOn())
         p.setNotifyTeams(true); p.setNotifyUpdate(true); p.setNotifyRegulation(true)
         assertTrue(p.notifyTeams.first() && p.notifyUpdate.first() && p.notifyRegulation.first())

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.64.0
+
+### 2026-12-30
+
+### New
+
+- Codes: a fifth tab in Dex with the gift codes for Pokémon Champions. The active ones stand on top with a Copy button and the days left, the expired ones below.
+- The list is checked every hour. A code is shown when two websites name it.
+- Settings, Alerts, New codes: the app tells you when there is a new code. Off until you turn it on.
+
+### Fixed
+
+- Build a team: Pokémon you marked "Not for me" are kept with the team, also when you leave the page right after saving.
+
 ## 0.63.0
 
 ### 2026-12-30

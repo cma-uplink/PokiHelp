@@ -34,6 +34,8 @@ import java.nio.file.StandardCopyOption
 /** How many of the most used Pokémon a team is checked against. */
 const val TOP_THREATS = 20
 
+private const val CODES_INTERVAL_MS = 10 * 60_000L
+
 /** One meta file for the data status page: [downloaded] true when the copy in use is the downloaded one, saved at [savedAt]; [bytes] is that copy's size. */
 data class MetaFileOrigin(val name: String, val loaded: Boolean, val downloaded: Boolean, val savedAt: Long?, val bytes: Long? = null)
 
@@ -131,7 +133,8 @@ class MetaRepository(
     private val regulationSlot = Slot("regulations.json", ::parseRegulationFile, ::regulationProblems) { it.version }
     private val effectSlot = Slot("effects.json", ::parseEffectFile, ::effectProblems) { it.version }
     private val teamListSlot = Slot("team-lists.json", ::parseTeamListFile, ::teamListProblems, optional = true) { it.version }
-    private val slots = listOf(usageSlot, tournamentSlot, regulationSlot, effectSlot, teamListSlot)
+    private val codeSlot = Slot("codes.json", ::parseCodeFile, ::codeProblems, optional = true) { it.version }
+    private val slots = listOf(usageSlot, tournamentSlot, regulationSlot, effectSlot, teamListSlot, codeSlot)
     private val lastCheckFile = File(dir, "last_check.txt")
     private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes (held for writes only)
 
@@ -143,6 +146,17 @@ class MetaRepository(
     val effects: StateFlow<EffectFile?> = effectSlot.state.asStateFlow()
     /** Team lists from recent online tournaments, for the picker's Most used and Win rate (core/domain/TeamListStats.kt). */
     val teamLists: StateFlow<TeamListFile?> = teamListSlot.state.asStateFlow()
+
+    /** Mystery Gift codes, for the Dex's Codes tab and the alert. */
+    val codes: StateFlow<CodeFile?> = codeSlot.state.asStateFlow()
+    @Volatile private var codesAskedAt = 0L
+
+    /** The codes file alone (1 KB), at most every ten minutes: a code can be short-lived, so it does not wait for the 6 h check. Never throws. */
+    suspend fun refreshCodes() = withContext(Dispatchers.IO) {
+        if (now() - codesAskedAt in 0 until CODES_INTERVAL_MS) return@withContext
+        if (codes.value == null) codeSlot.load()
+        if (codeSlot.check().let { it != null && it != UpdateResult.FAILED }) codesAskedAt = now()
+    }
 
     private val _loaded = MutableStateFlow(false)
     /** True once [load] has read the files, so a still-null [usage] then means there is none (Home's new-data check). */
