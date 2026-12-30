@@ -76,8 +76,8 @@ internal fun statSegmentColor(kind: BarSegmentKind): Color {
     val p = MaterialTheme.pokiColors
     return when (kind) {
         BarSegmentKind.BASE -> p.value
-        BarSegmentKind.SP -> p.success
-        BarSegmentKind.NATURE_UP -> p.warning
+        BarSegmentKind.SP -> p.barGain
+        BarSegmentKind.NATURE_UP -> p.barNature
         BarSegmentKind.NATURE_DOWN -> MaterialTheme.colorScheme.error
     }
 }

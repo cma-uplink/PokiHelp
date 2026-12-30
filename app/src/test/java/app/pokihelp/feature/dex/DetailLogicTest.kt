@@ -285,7 +285,7 @@ class DetailLogicTest {
     // Owner 2026-12-30: the bar itself must grow with the points and turn red for a loss, not only the number.
     @Test fun theStatBarGrowsWithPointsAndShowsTheNature() {
         val g = sp("garchomp")
-        val rows = statRows(g, Stats(spe = 20), Nature.BRAVE.plus, Nature.BRAVE.minus, 32).associateBy { it.stat }
+        val rows = statRows(g, Stats(0, 0, 0, 0, 0, 20), Nature.BRAVE.plus, Nature.BRAVE.minus, 32).associateBy { it.stat }
         fun ends(r: StatRow) = r.segments().map { Triple(it.kind, Math.round(it.from * 200), Math.round(it.to * 200)) }
         val spd = rows.getValue(Stat.SPD)
         assertEquals(listOf(Triple(BarSegmentKind.BASE, 0, 85)), ends(spd)) // untouched: as long as the plain base bar
