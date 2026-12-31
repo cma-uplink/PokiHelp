@@ -455,10 +455,11 @@ class TeamScorer(
             return max
         }
         if (window == null && anchor == null && doubles && hasThreats) {
+            val quick = attackers.filter { it.speed > fastLine }
+            if (r == null && quick.size >= 3) return max // the same points without the raised duels below, which cost the search its time
             fun share(c: DoubleArray) = threats.indices.sumOf { k -> if (beats(c[k])) weights[k] else 0.0 }
             val grown = ms.flatMap { m -> m.afterSetUp.map { (mv, c) -> Triple(m, mv, c[if (tr != null && m.slow) 1 else 0]) } }
                 .filter { share(it.third) >= weightSum * ANCHOR_SHARE }.maxByOrNull { share(it.third) }
-            val quick = attackers.filter { it.speed > fastLine }
             val text = when {
                 grown != null -> "After one ${grown.second.name}, ${grown.first.name} beats ${grown.third.count(::beats)} of ${threats.size} top threats"
                 quick.size >= 3 -> "Fast offense: ${names(quick.take(3))} move before most top threats"

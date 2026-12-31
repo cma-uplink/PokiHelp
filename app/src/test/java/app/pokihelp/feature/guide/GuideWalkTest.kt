@@ -145,8 +145,8 @@ class GuideWalkTest {
         runBlocking { container.teams.update { listOf(mine) }; container.preferences.setFormat(BattleFormat.DOUBLES) }
         container.buildDrafts.save(BuildDraft("garchomp", mine.slots))
         open()
-        // Home notes once per launch which data it has shown: that is the app's own, so it comes before the snapshot.
-        compose.waitUntil(20_000) { runBlocking { container.preferences.lastSeenMetaStamp.first() } != null }
+        // Home notes which data it has shown and which regulation is played: that is the app's own, so it comes before the snapshot.
+        compose.waitUntil(20_000) { runBlocking { container.preferences.lastSeenMetaStamp.first() != null && container.preferences.regulationSeen.first() != null } }
         val teams = runBlocking { container.teams.teams.first().teams }
         val before = settings()
         val drafts = drafts()

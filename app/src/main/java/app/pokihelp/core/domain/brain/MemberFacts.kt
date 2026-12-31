@@ -218,8 +218,8 @@ class Member internal constructor(
     }
     val support: Boolean get() = Role.SUPPORT in roles
     /** An attacker with an attack of its own type that moves first (Extreme Speed, Sucker Punch, Gale Wings) and Stat Points behind it; with [strikesOnGrass], Grassy Glide in Grassy Terrain too. */
-    val strikesFirst: Boolean = strikes(Terrain.NONE)
-    val strikesOnGrass: Boolean = strikes(Terrain.GRASSY)
+    val strikesFirst: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { strikes(Terrain.NONE) }
+    val strikesOnGrass: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { strikes(Terrain.GRASSY) }
     private fun strikes(terrain: Terrain): Boolean = !support && damaging.any { it.id != FAKE_OUT && it.type in form.types && (if (it.category == "Physical") slot.sp.atk else slot.sp.spa) > 0 && effectivePriority(it, ability, 100.0, terrain, grounded) > 0 }
     /** Its ability's drawback (Slow Start, Truant, Defeatist), or null. */
     val drawback: Drawback? = drawbackOf(ability)
