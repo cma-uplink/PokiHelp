@@ -127,11 +127,11 @@ class SetSenseTest {
 
     @Test fun itemsThatFightTheMoves() {
         val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "stompingtantrum", nature = Nature.JOLLY, sp = maxAtk)
-        assertEquals("choiceband", mended(chomp.copy(item = "choicespecs"), "no special attack").item)
+        assertEquals("choiceband", mended(chomp.copy(item = "choicespecs"), "no special attack", SetContext(usual = listOf("choiceband"))).item)
         // Item Clause: the band is taken, so what players run comes next, then a plain item.
         assertEquals("lifeorb", mended(chomp.copy(item = "choicespecs"), "no special attack", SetContext(taken = setOf("choiceband"), usual = listOf("choiceband", "lifeorb"))).item)
         assertEquals("leftovers", mended(chomp.copy(item = "choicespecs"), "no special attack", SetContext(taken = setOf("choiceband", "sitrusberry"))).item)
-        assertEquals("choicespecs", mended(mon("gengar", "shadowball", "sludgebomb", "dazzlinggleam", "icywind", item = "choiceband", nature = Nature.TIMID, sp = maxSpa), "no physical attack").item)
+        assertEquals("choicespecs", mended(mon("gengar", "shadowball", "sludgebomb", "dazzlinggleam", "icywind", item = "choiceband", nature = Nature.TIMID, sp = maxSpa), "no physical attack", SetContext(usual = listOf("choicespecs"))).item)
         val vest = mended(mon("rillaboom", "fakeout", "woodhammer", "grassyglide", "protect", item = "assaultvest", nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)), "blocks Protect")
         assertNotNull(vest.item)
         fine(mon("rillaboom", "fakeout", "woodhammer", "grassyglide", "uturn", item = "assaultvest", nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)))

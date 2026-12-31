@@ -23,7 +23,7 @@ fun styleSet(b: DefaultTeamBrain, team: List<TeamSlot>, index: Int, role: Spread
     val foes = brainMetaThreats(b, top).ifEmpty { return null }
     val keep = keptMoves(b.data, slot.moves.filterNotNull(), b.doubles) + slot.keep.mapNotNull { slot.moves.getOrNull(it) }
     val setup = metaSetupFor(b.data, team, index, doubles = b.doubles, chooseMoves = !keepMoves, usage = b.builds.usageOf(slot), bans = b.bans)
-        ?.copy(keep = keep, keepItem = slot.item != null, keepNature = slot.locks.nature) ?: return null
+        ?.copy(keep = keep, keepItem = slot.item != null, keepNature = slot.locks.nature, choiceItems = b.choice.of(slot.speciesId!!)) ?: return null
     if (keepMoves && setup.me.moveId == null) return null
     val r = optimizeVsMeta(b.data, setup, foes, setOf(role), checkCancel) ?: return null
     val after = r.plans[role] ?: return null

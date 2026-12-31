@@ -12,11 +12,12 @@
 
 - The app warns when your attackers are all physical or all special, names who brings Intimidate, and says what to add. You see it on the team Summary, while you build, and on finished teams. The builder now looks for a mix itself.
 - Set check looks at how players run that very set, with its item, and not only at the Pokémon's average. It only warns about a rare move or your Speed when it has something better to offer.
+- Choice Band, Choice Specs and Choice Scarf are only suggested for Pokémon that players really run them on, from the ladder and tournament teams. Reaching a KO is no longer a reason to lock a Pokémon into one move. One you picked yourself stays.
 - The Speed line and Set check now count against the same number of top Pokémon: the one you picked.
 
 ### Fixed
 
-- A Choice Scarf Final Gambit set is no longer told that its Speed is wasted, and the one-tap styles keep its HP and Speed.
+- A Choice Scarf Final Gambit set is no longer told that its Speed is wasted, and the one-tap styles keep its HP and Speed. "Tune it for your team" keeps the move too.
 - Trick on a Choice item is no longer called a clash.
 - A suggested move swap now fits the set: no physical move on a special attacker, and never your only attack of your own type.
 

@@ -74,10 +74,10 @@ private class Way(val item: String?, val nature: Nature, val v: Int)
 
 /**
  * The Max damage card for [inputs]. Every legal item the calc can work out is tried (Mega Stones only as a base form's own Mega);
- * Choice items only when the set (when known) has no status move. Weather, terrain, abilities and spread damage come from the calc's own
+ * Choice items only when the set (when known) has no status move and players run them on it ([choiceItems]). Weather, terrain, abilities and spread damage come from the calc's own
  * field. Deterministic; [checkCancel] runs before each trial calc.
  */
-fun maxDamage(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}): MaxDamage {
+fun maxDamage(data: GameData, inputs: CalcInputs, choiceItems: Set<String> = CHOICE_ITEMS, checkCancel: () -> Unit = {}): MaxDamage {
     val a = inputs.attacker
     val species = data.speciesById.getValue(a.speciesId)
     val move = data.movesById.getValue(requireNotNull(a.moveId) { "the attacker always has a move" })
@@ -103,10 +103,12 @@ fun maxDamage(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}):
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val items: List<String?> = if (locked != null) listOf(locked) else (listOf(a.item, null) + calcItems(data).map { it.id })
         .filter { it == null || it !in data.notInChampionsItems && it !in stones }
-        .filter { it == a.item || it !in CHOICE_ITEMS || status == null }
+        .filter { it == a.item || it !in CHOICE_ITEMS || status == null && it in choiceItems }
         .distinct()
     if (locked != null) notes += "Mega: item stays ${itemName(data, locked)}"
     else if (status != null) notes += "Choice items left out: it runs ${status.name}"
+    else (if (move.category == "Physical") "choiceband" else "choicespecs").takeIf { it !in choiceItems && it != a.item }
+        ?.let { notes += "${itemName(data, it)} left out: few players run it on ${app.pokihelp.core.domain.displayName(species)}" }
     fun cost(item: String?) = when (item) { a.item -> 0; null -> 1; "lifeorb" -> 2; in CHOICE_ITEMS -> 3; else -> 1 }
     val order = compareBy<DamageBuild>({ koRank(it.ko) }, { -(it.minPercent + it.maxPercent) }, { cost(it.item) }, { it.item.orEmpty() })
     val tried = items.map { eval(a.copy(nature = nature, sp = sp, item = it)) }.sortedWith(order)

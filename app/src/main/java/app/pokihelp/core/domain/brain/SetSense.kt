@@ -292,6 +292,7 @@ private fun repairedNature(r: SetRead, sp: Stats, plan: SpeedPlan?, bulkRole: Bo
 private fun repairedItem(data: GameData, r: SetRead, c: SetContext): String? {
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val mirror = mapOf("choicespecs" to "choiceband", "choiceband" to "choicespecs", "wiseglasses" to "muscleband", "muscleband" to "wiseglasses")[r.slot.item]
+        ?.takeIf { it !in CHOICE_ITEMS || it in c.usual }
     return (listOfNotNull(mirror) + c.usual + PLAIN_ITEMS).firstOrNull {
         it !in c.taken && it !in stones && it != r.slot.item && it in data.itemsById && it !in data.notInChampionsItems && itemProblem(data, r, it, c.plan) == null
     }

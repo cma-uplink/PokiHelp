@@ -32,13 +32,15 @@ class DefaultTeamBrain(
     internal val doubles = context.doubles
     /** What may not be suggested here ([BrainContext.blocks] for [BrainContext.teamId]). */
     internal val bans: Bans = Bans.of(context.blocks, context.teamId)
+    /** Which Pokémon normally hold which Choice item: no suggestion brings in another. */
+    internal val choice = ChoiceUse(context)
     /**
-     * What players run on a species, without what the user blocked: every suggestion reads this. Foes and facts about usage read
+     * What players run on a species, without what the user blocked and Choice items that are rare on it: every suggestion reads this. Foes and facts about usage read
      * [BrainContext.usageFor] ([usageRowOf], [rawBuilds]).
      */
-    internal val usageFor: (String) -> SlotUsage? = if (bans.moves.isEmpty() && bans.items.isEmpty() || context.usageFor === NoUsage) context.usageFor else {
+    internal val usageFor: (String) -> SlotUsage? = if (context.usageFor === NoUsage) context.usageFor else {
         val rows = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<SlotUsage>>();
-        { id -> rows.getOrPut(id) { java.util.Optional.ofNullable(context.usageFor(id)?.let(bans::filter)) }.orElse(null) }
+        { id -> rows.getOrPut(id) { java.util.Optional.ofNullable(context.usageFor(id)?.let(bans::filter)?.let { choice.filter(id, it) }) }.orElse(null) }
     }
     private val byTeam = HashMap<String, DefaultTeamBrain>()
 
@@ -177,10 +179,10 @@ class DefaultTeamBrain(
     internal val metaProof: MetaProof? get() = metaSetup.second
     internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, usageFor, bans) }
     /** The advisor as if nothing were blocked: for foes, and for what players run whatever the user wants suggested. */
-    internal val rawBuilds by lazy { if (bans.none) builds else BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
+    internal val rawBuilds by lazy { if (context.usageFor === NoUsage && bans.none) builds else BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
     internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short, bans = bans) }
-    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short, bans) }
+    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short, bans, choice::of) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
     internal val ownedIds: Set<String> by lazy { context.owned.mapTo(HashSet()) { it.speciesId } }

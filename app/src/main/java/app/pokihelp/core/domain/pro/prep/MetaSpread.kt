@@ -84,6 +84,8 @@ data class MetaSetup(
     val keepItem: Boolean = false,
     /** Its nature stays (the user locked it). */
     val keepNature: Boolean = false,
+    /** The Choice items it may be given: those players run on it. The one it holds may stay. */
+    val choiceItems: Set<String> = app.pokihelp.core.domain.brain.usualChoiceItems(usage),
 )
 
 /**
@@ -342,7 +344,7 @@ private fun optimizeCore(
             add("lifeorb"); add("expertbelt"); add(if (physical) "muscleband" else "wiseglasses")
             myMoves.mapNotNull { TYPE_ITEMS[it.type] }.distinct().forEach(::add)
         }.filter(::usable)
-        val choices = listOf(if (physical) "choiceband" else "choicespecs").filter { choiceOk && usable(it) }
+        val choices = listOf(if (physical) "choiceband" else "choicespecs").filter { choiceOk && it in s.choiceItems && usable(it) }
         // Rank the offensive items by damage into the first foes with the main move, fully invested.
         val main = myMoves.firstOrNull { offenseStat(it) == primary }
         fun power(item: String): Double = if (main == null || primary == null) 0.0 else foes.take(8).sumOf { f ->

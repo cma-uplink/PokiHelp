@@ -220,7 +220,7 @@ private fun tradeStep(s: Search, now: TradePlan, plan: TradePlan?, closest: Trad
     if (plan != null) return TradeStep("Does both", title(plan), SpPlan(plan.nature, plan.sp))
     val species = s.data.speciesById.getValue(s.me.speciesId)
     if (now.kos < 16 && backMax > 0.0 && !species.isMega && !isOwnMegaStone(s.data, s.me.item, species)) {
-        listOf("lifeorb", if (s.myMove.category == "Physical") "choiceband" else "choicespecs").filter { it != s.me.item && it in s.data.itemsById }.mapNotNull { id ->
+        listOf("lifeorb").filter { it != s.me.item && it in s.data.itemsById }.mapNotNull { id ->
             val trial = s.inputs.copy(defender = s.me.copy(item = id))
             if (mustLive && 16 - of16(koWithin(s.data, trial, 1)) < now.lives) return@mapNotNull null
             damageOf(s.data, backInputs(s.data, trial, s.myTailwind)).takeIf { it.maxPercent > backMax }?.let { id to it }
@@ -304,7 +304,7 @@ private fun tradeOptions(data: GameData, inputs: CalcInputs, myTailwind: Boolean
         RESIST_BERRY[foeMove.type]?.takeIf { mustLive && eff > 1.0 && it in data.itemsById && it != me.item }
             ?.let { trials += Triple("Holding ${itemName(data, it)}", inputs.copy(defender = me.copy(item = it)), false) }
         if (mustLive && foeMove.category == "Special" && me.item != "assaultvest") trials += Triple("Holding Assault Vest", inputs.copy(defender = me.copy(item = "assaultvest")), false)
-        listOf("lifeorb", if (myMove.category == "Physical") "choiceband" else "choicespecs").filter { it != me.item && it in data.itemsById }
+        listOf("lifeorb").filter { it != me.item && it in data.itemsById }
             .forEach { trials += Triple("Holding ${itemName(data, it)}", inputs.copy(defender = me.copy(item = it)), false) }
     }
     val out = ArrayList<String>()
@@ -403,8 +403,8 @@ fun nearMissSurvive(data: GameData, inputs: CalcInputs, hits: Int, takenItems: S
 
 /**
  * S3 for the attacker of [inputs]: the smallest change that makes its move KO within [hits] uses every roll. At most [NEAR_MISS_SP]
- * more SP in the stat it attacks with (taken from another stat, never Speed, when the budget is full), then an item (Life Orb, the
- * Choice item) unless [takenItems] holds it, then Helping Hand. "+4 Atk SP → OHKO 16 of 16", "Life Orb → 2HKO 16 of 16", "With Helping Hand: OHKO 16 of 16".
+ * more SP in the stat it attacks with (taken from another stat, never Speed, when the budget is full), then Life Orb
+ * (never a Choice item: it locks the set into one move for one KO) unless [takenItems] holds it, then Helping Hand. "+4 Atk SP → OHKO 16 of 16", "Life Orb → 2HKO 16 of 16", "With Helping Hand: OHKO 16 of 16".
  */
 fun nearMissKo(data: GameData, inputs: CalcInputs, hits: Int, takenItems: Set<String> = emptySet(), checkCancel: () -> Unit = {}): String? {
     val me = inputs.attacker
@@ -423,7 +423,7 @@ fun nearMissKo(data: GameData, inputs: CalcInputs, hits: Int, takenItems: Set<St
     }
     val species = data.speciesById.getValue(me.speciesId)
     if (!species.isMega && !isOwnMegaStone(data, me.item, species)) {
-        val items = listOf("lifeorb", if (move.category == "Physical") "choiceband" else "choicespecs").filter { it != me.item && it !in takenItems && it in data.itemsById }
+        val items = listOf("lifeorb").filter { it != me.item && it !in takenItems && it in data.itemsById }
         for (it in items) if (p(inputs.copy(attacker = me.copy(item = it))) >= SURE_KO) return "${itemName(data, it)} → $done"
     }
     return helpingHandHint(data, inputs, hits, checkCancel)
