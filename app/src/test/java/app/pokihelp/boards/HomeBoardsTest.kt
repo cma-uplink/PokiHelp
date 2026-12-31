@@ -1,5 +1,6 @@
 package app.pokihelp.boards
 
+import app.pokihelp.feature.home.QuizNow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -45,10 +46,13 @@ class HomeBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("H1-home-tablet") fun tablet() = board {
         CompositionLocalProvider(LocalWidthClass provides WidthClass.Expanded, LocalWindowHeight provides 800.dp) { Home(f.page.copy(meta = f.smogon), f.update, news = true, rail = true) }
     }
-    @Test @Board("H1a-home-no-team") fun noTeam() = board { Home(HomePage(HomeTeams.Loaded(emptyList()), meta = f.smogon)) }
+    @Test @Board("H1a-home-no-team") fun noTeam() = board { Home(HomePage(HomeTeams.Loaded(emptyList()), meta = f.smogon, quiz = QuizNow())) }
     @Test @Board("H1b-home-one-team") fun oneTeam() = board {
         Home(f.oneTeam)
     }
+
+    @Test @Board("H1-home", extra = "today-320", width = 320) fun todayNarrow() = board { Home(f.page.copy(battle = null, quiz = QuizNow(streak = 12, answered = 3))) }
+    @Test @Board("H1-home", extra = "today-320-font-1.3", width = 320, font = 1.3f) fun todayNarrowLargeText() = board { Home(f.page.copy(battle = null, quiz = QuizNow(streak = 12, answered = 3))) }
 
     /** The app's Home always has the mascot in the first card, greeting once per start; the boards leave it out. Its first cue never speaks, so it is idle first. */
     private fun greeting(page: HomePage, update: UpdateState = UpdateState.Idle) {

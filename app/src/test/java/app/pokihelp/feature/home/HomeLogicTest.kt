@@ -1,5 +1,16 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.teams.page.threatsPart
+import app.pokihelp.feature.teams.page.asFoes
+import app.pokihelp.feature.teams.page.AnalysisInput
+import app.pokihelp.feature.drills.QuizState
+import app.pokihelp.feature.drills.QuizRecord
+import app.pokihelp.feature.drills.DrillRun
+import app.pokihelp.core.domain.drills.DrillMode
+import app.pokihelp.core.domain.drills.Drill
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.data.meta.TopThreats
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.feature.home.SeasonNow
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
@@ -342,4 +353,49 @@ class HomeLogicTest {
 
     @Test fun theSeasonIsReadAsOneButton() =
         assertEquals("My season. Season Dec 2026, 20 matches · 12-8 · 60.0%. Wins 12 of 30", seasonSpoken(SeasonNow("Season Dec 2026", WinLoss(12, 8), GoalProgress("Wins 12 of 30", 0.4f, false, "18 wins to go"))))
+
+    @Test fun theQuizRowSaysWhereItIsAt() {
+        val left = DrillRun(DrillMode.SPEED, true, 100, List(10) { Drill(DrillMode.SPEED, "", emptyList(), 0, "", emptyList()) }, picks = listOf(0, 0, 1), quiz = true)
+        fun row(state: QuizState, day: Long = 100) = quizNow(state, day).let { quizCaption(it) to quizAction(it) }
+        assertEquals("10 questions" to "Start", row(QuizState()))
+        assertEquals("10 questions · 4 days in a row" to "Start", row(QuizState(QuizRecord(99, 8, 4)))) // played yesterday: the streak is alive
+        assertEquals("10 questions" to "Start", row(QuizState(QuizRecord(98, 8, 4)))) // a day was missed
+        assertEquals("3 of 10 answered · 1 day in a row" to "Continue", row(QuizState(QuizRecord(100, 2, 1), left)))
+        assertEquals("Again tomorrow · 5 days in a row" to "8 of 10", row(QuizState(QuizRecord(100, 8, 5))))
+    }
+
+    private fun movers(vararg places: Pair<String, Double>) = LiveMovers("2026-12-24", "2026-12-31", places.map { (id, up) -> MoverRow(MetaFixtures.mon(id, 1, 0.0, null), if (up > 0) Mover.RISING else Mover.FALLING, up, places = true) })
+    private fun homeTeam(t: Team) = HomeTeam(teamListItems(listOf(t), data).single(), t.slots)
+
+    /** The line says what the Threats tab counts, for each Pokémon alone and for the one it picks. */
+    @Test fun theRiserAgreesWithTheThreatsTab() {
+        val usage = parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val ids = usage.pokemon.map { it.id }.filter { it in data.speciesById }.take(20)
+        val slots = ids.take(6).map { prefillBuild(data, it, usage)!!.first }
+        val t = homeTeam(Team("t", "Rain", slots))
+        val top = TopThreats(ids, usage, BATTLE_DATA_NAME, "2026-12-31")
+        val tab = threatsPart(AnalysisInput(data, emptySet(), slots, true, brain, top.asFoes())) {}.rows.associateBy { it.foe }
+        ids.forEach { id ->
+            val line = riserNow(data, t, true, brain, top, movers(id to 4.0))
+            val row = tab.getValue(id)
+            when (row.answers) {
+                0 -> assertEquals("Rain has no answer to it", line!!.caption)
+                1 -> assertEquals("Only ${displayName(row.best.species)} answers it on Rain", line!!.caption)
+                else -> assertNull(id, line)
+            }
+        }
+        val all = riserNow(data, t, true, brain, top, movers(*ids.mapIndexed { i, id -> id to (i + 2).toDouble() }.toTypedArray()))!!
+        val worst = tab.values.filter { it.answers == tab.values.minOf { r -> r.answers } }.map { it.foe }
+        assertEquals(worst.maxByOrNull { ids.indexOf(it) }, all.species.id) // the least answered first, then the biggest rise
+        assertEquals("${displayName(all.species)} is up ${ids.indexOf(all.species.id) + 2} places since 24 Dec", all.title)
+    }
+
+    @Test fun noRiserNoLine() {
+        val t = homeTeam(team("pikachu"))
+        val top = TopThreats(listOf("garchomp"), null, BATTLE_DATA_NAME, "2026-12-31")
+        assertEquals("garchomp", riserNow(data, t, true, brain, top, movers("garchomp" to 4.0))?.species?.id)
+        assertNull(riserNow(data, t, true, brain, top, movers("garchomp" to -4.0))) // it fell
+        assertNull(riserNow(data, t, true, brain, top, movers("incineroar" to 4.0))) // not in the list the tab checks
+        assertNull(riserNow(data, homeTeam(team()), true, brain, top, movers("garchomp" to 4.0))) // an empty team
+    }
 }

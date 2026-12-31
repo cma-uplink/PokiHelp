@@ -61,7 +61,7 @@ internal const val LESSON_CALC = "calc"
 private val findYourWay = Lesson(
     LESSON_WAY, "Find your way", "Tabs, search, help and settings", IconMeaning.Home,
     listOf(
-        GuideCard("Home", "Your teams, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
+        GuideCard("Home", "Your teams, a daily quiz, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
         GuideCard("Dex", "Every Pokémon, move, ability and item. Look something up here.", GuidePage.HOME, TourSpot.DexTab),
         GuideCard("Calc", "How much damage a move does to a foe.", GuidePage.HOME, TourSpot.CalcTab),
         GuideCard("Teams", "Your saved teams. Make a new one here, by hand or with help.", GuidePage.HOME, TourSpot.TeamsTab),

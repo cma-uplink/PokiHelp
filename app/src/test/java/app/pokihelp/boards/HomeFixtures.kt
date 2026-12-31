@@ -1,5 +1,7 @@
 package app.pokihelp.boards
 
+import app.pokihelp.feature.home.RiserNow
+import app.pokihelp.feature.home.QuizNow
 import app.pokihelp.RealData
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.NoteGroup
@@ -72,8 +74,9 @@ internal object HomeFixtures {
         listOf(row("kingambit", 3, 0.335, 0.068, false), row("sneasler", 1, 0.414, 0.058, false), row("whimsicott", 8, 0.167, 0.051, false)),
         "Smogon", "Smogon, Nov 2026", "https://www.smogon.com/stats/", winner, "Limitless", MOVERS_TITLE, winnerSource = "Limitless TCG", winnerUrl = "https://play.limitlesstcg.com/",
     )
-    val page = HomePage(HomeTeams.Loaded(teams), calc, teams.associateWith { glance }, live, season, battle)
-    val oneTeam = teams.take(1).let { one -> HomePage(HomeTeams.Loaded(one), calc, one.associateWith { glance() }, live, season) }
+    private val riser = RiserNow(teams[0], data.speciesById.getValue("kingambit"), "Kingambit is up 4 places since 19 Dec", "Only Incineroar answers it on Rain Balance")
+    val page = HomePage(HomeTeams.Loaded(teams), calc, teams.associateWith { glance }, live, season, battle, quiz = QuizNow(streak = 3), riser = riser)
+    val oneTeam = teams.take(1).let { one -> HomePage(HomeTeams.Loaded(one), calc, one.associateWith { glance() }, live, season, quiz = QuizNow(score = 8, streak = 1)) }
     val release = AppRelease("0.51.0", 5100, "## New\n- Home shows what to do next.\n- Every screen has one plain look.\n- Update inside the app.", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.51.0")
     val update = UpdateState.Available(release)
 
