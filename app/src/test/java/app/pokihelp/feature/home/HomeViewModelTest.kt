@@ -1,5 +1,11 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.drills.QuizState
+import app.pokihelp.feature.drills.QuizRecord
+import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.Mover
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
@@ -68,13 +74,13 @@ class HomeViewModelTest {
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
-        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, liveMovers: suspend (Boolean) -> app.pokihelp.core.data.meta.LiveMovers? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, saved: app.pokihelp.core.data.SavedResults<TeamGlance>? = null, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, liveMovers: suspend (Boolean) -> app.pokihelp.core.data.meta.LiveMovers? = { null }, quiz: Flow<QuizState?> = flowOf(null), topFoes: suspend (Boolean) -> TopThreats? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, saved: app.pokihelp.core.data.SavedResults<TeamGlance>? = null, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
             store ?: teams, pending, editedAt, recent, lastCalc, battle, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, liveMovers = liveMovers, usage = usage, tournaments = tournaments, shown = shown,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
-            saved = saved,
+            saved = saved, quiz = quiz, topFoes = topFoes,
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
         return HomeViewModel(RealData.data, updates, from, work = dispatcher, today = today, zone = zone)
@@ -253,4 +259,41 @@ class HomeViewModelTest {
         assertFalse(vm.page.value!!.metaLoading); assertNotNull(vm.page.value!!.meta)
     }
 
+    @Test fun theQuizFollowsItsStoreAndThePhonesDay() = runTest(dispatcher) {
+        var day = LocalDate.parse("2026-12-31")
+        val quiz = MutableStateFlow<QuizState?>(null)
+        val vm = vm(quiz = quiz, today = { day })
+        assertNull(page(vm)!!.quiz) // not read yet
+        quiz.value = QuizState(QuizRecord(day.toEpochDay(), 8, 3)); runCurrent()
+        assertEquals(QuizNow(score = 8, streak = 3), vm.page.value!!.quiz)
+        day = day.plusDays(1); vm.onResume(); runCurrent()
+        assertEquals(QuizNow(streak = 3), vm.page.value!!.quiz)
+        day = day.plusDays(1); vm.onResume(); runCurrent()
+        assertEquals(QuizNow(), vm.page.value!!.quiz)
+    }
+
+    @Test fun theRiserComesBelowTheFoldAndLeavesWithItsTeam() = runTest(dispatcher) {
+        val store = MutableStateFlow(TeamsState(listOf(team("a", "garchomp"), team("b", "incineroar"))))
+        val up = MoverRow(MetaFixtures.mon("kingambit", 3, 0.0, null), Mover.RISING, 4.0, places = true)
+        val vm = vm(
+            store = store, shown = { flowOf(ShownUsage(null, live = true, updated = "2026-12-31")) }, liveMovers = { LiveMovers("2026-12-24", "2026-12-31", listOf(up)) },
+            topFoes = { TopThreats(listOf("kingambit"), null, BATTLE_DATA_NAME, "2026-12-31") },
+        )
+        backgroundScope.launch { vm.page.collect { } }
+        advanceTimeBy(300); runCurrent()
+        assertNotNull(vm.page.value); assertNull(vm.page.value!!.riser)
+        advanceTimeBy(10_000); runCurrent()
+        assertEquals("a", vm.page.value!!.riser!!.team.id)
+        assertEquals("Team a has no answer to it", vm.page.value!!.riser!!.caption)
+        store.value = TeamsState(store.value.teams.drop(1)); runCurrent()
+        assertNull(vm.page.value!!.riser) // never the old team's line
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals("b", vm.page.value!!.riser!!.team.id)
+    }
+
+    @Test fun withoutLiveDataThereIsNoRiser() = runTest(dispatcher) {
+        val teams = flowOf(TeamsState(listOf(team("a", "garchomp"))))
+        assertNull(page(vm(teams, topFoes = { TopThreats(listOf("kingambit"), null, BATTLE_DATA_NAME, "2026-12-31") }))!!.riser)
+        assertNull(page(vm(teams, shown = { flowOf(ShownUsage(null, live = true, updated = "2026-12-31")) }, topFoes = { throw IllegalStateException("boom") }))!!.riser)
+    }
 }

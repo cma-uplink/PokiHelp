@@ -312,7 +312,7 @@ fun MatchEditContent(
 @Composable
 private fun Mon(data: GameData, id: String) {
     val sp = data.speciesById[id]
-    SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 48.dp, contentDescription = null, peekable = false, tapRetries = false)
+    SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 48.dp, contentDescription = null, tapRetries = false)
 }
 
 /** "Bring" and "Lead" under each of [ids]; a lead is always one of the brought, so picking it adds it there. */

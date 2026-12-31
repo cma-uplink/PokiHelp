@@ -20,30 +20,31 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 
 class FirstRunLogicTest {
-    private val all = FirstRunAnswers(format = true, look = true, view = true, sounds = true, alerts = true, pictures = true)
+    private val all = FirstRunAnswers(format = true, pick = true, look = true, view = true, extras = true, team = true, done = true)
 
     @Test fun eachAnswerOpensTheNextQuestion() {
         var a = FirstRunAnswers()
         assertEquals(FirstRunStep.FORMAT, firstRunStep(a))
-        a = a.copy(format = true); assertEquals(FirstRunStep.LOOK, firstRunStep(a))
+        a = a.copy(format = true); assertEquals(FirstRunStep.PICK, firstRunStep(a))
+        a = a.copy(pick = true, team = true); assertEquals(FirstRunStep.LOOK, firstRunStep(a))
         a = a.copy(look = true); assertEquals(FirstRunStep.VIEW, firstRunStep(a))
-        a = a.copy(view = true); assertEquals(FirstRunStep.SOUNDS, firstRunStep(a))
-        a = a.copy(sounds = true); assertEquals(FirstRunStep.ALERTS, firstRunStep(a))
-        a = a.copy(alerts = true); assertEquals(FirstRunStep.PICTURES, firstRunStep(a))
-        assertEquals(all, a.copy(pictures = true))
+        a = a.copy(view = true); assertEquals(FirstRunStep.EXTRAS, firstRunStep(a))
+        a = a.copy(extras = true); assertEquals(FirstRunStep.TEAM, firstRunStep(a))
+        assertEquals("without a Pokémon there is no team to wait for", FirstRunStep.DONE, firstRunStep(a.copy(team = false)))
+        assertEquals(all, a.copy(done = true))
         assertEquals(FirstRunStep.DONE, firstRunStep(all))
-        assertEquals(6, FIRST_RUN_QUESTIONS)
+        assertEquals(5, FIRST_RUN_QUESTIONS)
     }
 
     /** A user who finished first run before the newer questions existed is never asked again. */
-    @Test fun finishedBeforeTheNewQuestionsIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(FirstRunAnswers(format = true, pictures = true)))
+    @Test fun finishedBeforeTheNewQuestionsIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(FirstRunAnswers(format = true, done = true)))
 
     /** Shortcuts wait under the overlay (and while the flags load); the conflated channel keeps them. */
     @Test fun externalNavWaitsForFirstRun() {
         assertEquals(false, shouldHandleExternalNav(null))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.FORMAT))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.VIEW))
-        assertEquals(false, shouldHandleExternalNav(FirstRunStep.PICTURES))
+        assertEquals(false, shouldHandleExternalNav(FirstRunStep.TEAM))
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
     }
 
@@ -77,9 +78,9 @@ class FirstRunLogicTest {
     /** Back shows the question before; answering it goes on to the next one, and to the stored step once that is reached. */
     @Test fun backGoesOneQuestionBack() {
         assertEquals(null, stepBefore(FirstRunStep.FORMAT))
-        assertEquals(FirstRunStep.ALERTS, stepBefore(FirstRunStep.PICTURES))
-        assertEquals(FirstRunStep.LOOK, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.PICTURES))
-        assertEquals(null, stepAfter(FirstRunStep.ALERTS, stored = FirstRunStep.PICTURES))
+        assertEquals(FirstRunStep.EXTRAS, stepBefore(FirstRunStep.TEAM))
+        assertEquals(FirstRunStep.PICK, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.TEAM))
+        assertEquals(null, stepAfter(FirstRunStep.EXTRAS, stored = FirstRunStep.TEAM))
         assertEquals(null, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.FORMAT)) // not stored yet: the flags move it on
     }
 

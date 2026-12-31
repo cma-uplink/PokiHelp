@@ -38,7 +38,7 @@ enum class TourSpot {
 
     // The type chart, the Dex, a Pokémon and Meta
     TypePicker, TypeDouble, TypeHalf, TypeZero,
-    DexTabs, DexSearch, DexFilters, PokemonTypes, PokemonForms, PokemonTabs, PokemonStats, PokemonSpread, PokemonAbility, PokemonUsage, PokemonMatchups,
+    DexTabs, DexSearch, DexFilters, DexRow, PokemonTypes, PokemonForms, PokemonTabs, PokemonStats, PokemonSpread, PokemonAbility, PokemonUsage, PokemonMatchups,
     MetaUsage, MetaTiers, MetaTeams,
 
     // Calc

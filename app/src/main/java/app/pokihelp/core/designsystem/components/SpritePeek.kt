@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.data.TeamSlot
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
@@ -22,10 +23,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 const val PEEK_ACTION = "Peek"
 
 /**
- * Opens the peek card for a sprite id, in the colours the held row shows (shiny or normal). Set once at the app root where the game data is known. Null (previews, tests, a screen
+ * Opens the peek card for a sprite id, in the colours the held row shows (shiny or normal), with the set of the player's own team member when it is one. Set once at the app root where the game data is known. Null (previews, tests, a screen
  * outside the app root) leaves every [SpriteSlot] without a long press.
  */
-val LocalSpritePeek: ProvidableCompositionLocal<((spriteId: String, shiny: Boolean) -> Unit)?> = staticCompositionLocalOf { null }
+val LocalSpritePeek: ProvidableCompositionLocal<((spriteId: String, shiny: Boolean, own: TeamSlot?) -> Unit)?> = staticCompositionLocalOf { null }
 
 /** What TalkBack calls a long press on a row or its sprite, where it does something else than peek (a menu). */
 val LocalLongPressName: ProvidableCompositionLocal<String> = staticCompositionLocalOf { PEEK_ACTION }
@@ -82,7 +83,7 @@ fun Modifier.peekOnRow(spriteId: String?, shiny: Boolean = false): Modifier {
     val latestShiny by rememberUpdatedState(shiny)
     val name = LocalLongPressName.current
     val row = remember(spriteId, name) {
-        if (spriteId == null) Modifier else Modifier.peekOnLongPress(name) { latest?.let { open -> fire(Feedback.LongPress); open(spriteId, latestShiny) } }
+        if (spriteId == null) Modifier else Modifier.peekOnLongPress(name) { latest?.let { open -> fire(Feedback.LongPress); open(spriteId, latestShiny, null) } }
     }
     return if (peek == null || spriteId == null) this else this then row
 }

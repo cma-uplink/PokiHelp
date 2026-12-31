@@ -178,7 +178,7 @@ private fun FilterPicks(word: String, ids: List<String>, data: GameData, onRemov
             ids.forEach { id ->
                 val sp = data.speciesById[id] ?: return@forEach
                 PickBox("Remove ${displayName(sp)} from $word", { onRemove(id) }) {
-                    SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null, peekable = false)
+                    SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
                     RemoveMark(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
                 }
             }

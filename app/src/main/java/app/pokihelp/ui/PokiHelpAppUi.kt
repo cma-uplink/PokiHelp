@@ -230,10 +230,17 @@ import app.pokihelp.core.audio.rememberPhoneSilent
 import androidx.compose.runtime.DisposableEffect
 import app.pokihelp.feature.firstrun.FirstRunFormatScreen
 import app.pokihelp.feature.firstrun.FirstRunLookScreen
-import app.pokihelp.feature.firstrun.FirstRunSoundsScreen
+import app.pokihelp.feature.firstrun.FirstRunExtrasScreen
+import app.pokihelp.feature.firstrun.FirstRunPickScreen
+import app.pokihelp.feature.firstrun.FirstRunTeamScreen
+import app.pokihelp.feature.firstrun.FirstTeamViewModel
+import app.pokihelp.feature.builder.BuildEngine
+import app.pokihelp.feature.teams.brainui.appUsage
 import app.pokihelp.feature.settings.FirstRunAlerts
-import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
 import app.pokihelp.feature.firstrun.FirstRunStep
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.filterNotNull
+import app.pokihelp.feature.guide.LESSON_BASICS
 import app.pokihelp.feature.firstrun.FirstRunViewScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.detailSamples
@@ -782,7 +789,8 @@ fun PokiHelpAppUi(
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } },
-            onOpenInCalc = { id -> nav.currentBackStackEntry?.let { handoff(it, Routes.CALC) { calcRequests.trySend(id) } } }) {
+            onOpenInCalc = { id -> nav.currentBackStackEntry?.let { handoff(it, Routes.CALC) { calcRequests.trySend(id) } } },
+            onHeld = { id, doubles -> scope.launch { prefs.setHoldHintDone() }; container.meta.loadLiveSetsOf(doubles, listOf(id)) }) {
             DontSuggestHost(dontSuggest, blocks)
             if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
@@ -1212,23 +1220,45 @@ fun PokiHelpAppUi(
                         // null); system back goes one question back. The empty pointerInput
                         // keeps taps from reaching Home underneath.
                         if (firstRun) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
+                            // The team is looked for from the pick on, behind the other questions.
+                            val firstTeam: FirstTeamViewModel = viewModel(key = "first-team", factory = viewModelFactory { initializer {
+                                FirstTeamViewModel(container.repository.data.filterNotNull().flatMapLatest { d -> container.builderHub.builders(d).map { BuildEngine(d, it) } }, container.teams)
+                            } })
+                            val firstTeamUi by firstTeam.ui.collectAsStateWithLifecycle()
+                            val firstPick by prefs.firstPick.collectAsStateWithLifecycle(null)
+                            LaunchedEffect(firstPick, format) { firstTeam.look(firstPick?.ifEmpty { null }, format) }
                             // A step gone back to, until it is answered again; the stored flags keep the furthest one.
                             var backTo by rememberSaveable { mutableStateOf<FirstRunStep?>(null) }
                             val at = current?.let { backTo ?: it }
                             val answered = { if (at != null && current != null) backTo = stepAfter(at, current) }
-                            DisposableEffect(at) { askingSounds = at == FirstRunStep.SOUNDS; onDispose { askingSounds = false } }
+                            DisposableEffect(at) { askingSounds = at == FirstRunStep.EXTRAS; onDispose { askingSounds = false } }
                             when (at) {
                                 FirstRunStep.LOOK -> FirstRunLookScreen(
                                     dark, { d -> scope.launch { prefs.setThemeMode(if (d) ThemeMode.DARK else ThemeMode.LIGHT) } },
                                     { answered(); scope.launch { prefs.setLookAsked() } }, { backTo = stepBefore(at) },
                                 )
-                                FirstRunStep.SOUNDS -> FirstRunSoundsScreen(
+                                FirstRunStep.PICK -> data?.let { d ->
+                                    // Answered again from the finished team, it leads straight back there: the questions between are answered.
+                                    FirstRunPickScreen(d, appUsage(d), { id -> if (current == FirstRunStep.TEAM) backTo = null else answered(); scope.launch { prefs.setFirstPick(id) } }, { backTo = stepBefore(at) })
+                                } ?: LoadingSkeleton()
+                                FirstRunStep.EXTRAS -> FirstRunExtrasScreen(
                                     soundsPref && audioChoices.music, soundsPref && audioChoices.sounds, rememberPhoneSilent(),
                                     { v -> scope.launch { if (v) prefs.setSounds(true); prefs.updateAudioChoices { it.copy(music = v) } } },
                                     { v -> scope.launch { if (v) prefs.setSounds(true); prefs.updateAudioChoices { it.copy(sounds = v) }; if (v) container.audio.effects.preview(SoundEvent.ToggleOn, audioChoices) } },
-                                    { answered(); scope.launch { prefs.setSoundsAsked() } }, { backTo = stepBefore(at) },
-                                )
-                                FirstRunStep.ALERTS -> FirstRunAlerts(settingsVm, { answered(); scope.launch { prefs.setAlertsAsked() } }, { backTo = stepBefore(at) })
+                                    OFFLINE_PICTURES_APPROX_MB,
+                                    // Stored first, so the answer is kept even if starting the download fails.
+                                    { pictures -> answered(); scope.launch { prefs.setExtrasAsked(); if (pictures) container.downloadPictures() } }, { backTo = stepBefore(at) },
+                                ) { FirstRunAlerts(settingsVm) }
+                                FirstRunStep.TEAM -> data?.let { d ->
+                                    val pick = firstPick.orEmpty()
+                                    // The guide's lesson or the team's page opens under this screen before it goes.
+                                    fun keep(then: (String) -> Unit) = firstTeam.keep { id -> then(id); prefs.setFirstRunDone(tourSeen = true) }
+                                    FirstRunTeamScreen(
+                                        displayName(d, pick), firstTeamUi, d, onKeep = { keep { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } },
+                                        onTour = { keep { startLesson(LESSON_WAY) } }, onBasics = { keep { startLesson(LESSON_BASICS) } }, onOther = { backTo = FirstRunStep.PICK },
+                                        onSkip = { firstTeam.look(null); scope.launch { prefs.setFirstRunDone(tourSeen = false) } }, onRetry = firstTeam::retry, onBack = { backTo = stepBefore(at) },
+                                    )
+                                } ?: LoadingSkeleton()
                                 FirstRunStep.FORMAT -> FirstRunFormatScreen({ f -> answered(); scope.launch { prefs.setFormat(f); prefs.setFormatAsked() } }, format)
                                 FirstRunStep.VIEW -> {
                                     val shown by remember(format) { container.meta.shownUsage(format == BattleFormat.DOUBLES) }.collectAsStateWithLifecycle(null)
@@ -1236,12 +1266,6 @@ fun PokiHelpAppUi(
                                     val samples = remember(data, shown, moved) { detailSamples(data, shown, moved) }
                                     FirstRunViewScreen(samples, { pro -> answered(); scope.launch { prefs.setViewChoice(pro) } }, { backTo = stepBefore(at) }, proModePref)
                                 }
-                                FirstRunStep.PICTURES -> FirstRunPicturesScreen(
-                                    OFFLINE_PICTURES_APPROX_MB,
-                                    // Offered first, so the answer is kept even if starting the download fails.
-                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.downloadPictures() } },
-                                    onLater = { scope.launch { prefs.setPicturesOffered() } }, onBack = { backTo = stepBefore(at) },
-                                )
                                 else -> Unit
                             }
                         }

@@ -31,7 +31,6 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.SettingsDamage
 import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.feature.firstrun.FirstRunAlertsScreen
 import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -188,14 +187,12 @@ private fun alertsOn(vm: SettingsViewModel): Set<NotifyKind> {
     )
 }
 
-/** The first run's alerts question: the switches of the Alerts group, with the same permission flow. */
+/** The switches of the Alerts group for the first run, with the same permission flow. */
 @Composable
-fun FirstRunAlerts(vm: SettingsViewModel, onNext: () -> Unit, onBack: () -> Unit) {
+fun FirstRunAlerts(vm: SettingsViewModel) {
     val on = alertsOn(vm)
     val alerts = rememberAlertsFlow(vm)
-    FirstRunAlertsScreen(on.isNotEmpty(), onNext, onBack) {
-        AlertRows(SettingsState(notify = on, notifyBlocked = alerts.blocked(on.isNotEmpty()), updaterEnabled = BuildConfig.UPDATER_ENABLED), SettingsActions(onNotify = alerts.onChange, onNotificationSettings = alerts.openSettings))
-    }
+    AlertRows(SettingsState(notify = on, notifyBlocked = alerts.blocked(on.isNotEmpty()), updaterEnabled = BuildConfig.UPDATER_ENABLED), SettingsActions(onNotify = alerts.onChange, onNotificationSettings = alerts.openSettings))
 }
 
 /** What the Alerts group needs from the system: the permission flow, and whether notifications are blocked. */

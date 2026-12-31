@@ -276,7 +276,7 @@ fun TeamPage(
         val open: @Composable () -> Unit = {
             OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }) { speedSwitches = it }
         }
-        CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
+        CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }, LocalSlotSet provides { i -> i?.let(state.team.slots::getOrNull) }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
             if (!empty && panes && tab in WIDE_TABS && analysis?.has(tab) == true) Box(swipe.tabContent(tabMotion)) { open() }
             // The shared tab-content wrapper (item 11): the new tab steps in from the side it was swiped from.
@@ -291,7 +291,7 @@ fun TeamPage(
         }
     }
 
-    if (fullLine != null && sheet != PageSheet.POKEMON) CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
+    if (fullLine != null && sheet != PageSheet.POKEMON) CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }, LocalSlotSet provides { i -> i?.let(state.team.slots::getOrNull) }) {
         InPlace { SpeedLinePage(fullLine, speedSwitches, { speedSwitches = it }, { edit(it, null) }) { speedLine = false } }
     }
     val judge = analysis?.input?.brain

@@ -1,5 +1,13 @@
 package app.pokihelp.feature.home
 
+import kotlin.math.roundToInt
+import app.pokihelp.feature.drills.streakText
+import app.pokihelp.feature.drills.streakOn
+import app.pokihelp.feature.drills.scoreText
+import app.pokihelp.feature.drills.scoreOn
+import app.pokihelp.feature.drills.QuizState
+import app.pokihelp.core.domain.drills.DRILL_COUNT
+import app.pokihelp.core.data.meta.TopThreats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
@@ -192,6 +200,44 @@ fun teamGlance(
         sourceUrl = BATTLE_DATA_SITE.takeIf { updated != null && source != null },
         top = threats.size, liveDate = updated?.let { dateText(it) }, usageLabel = label,
         weakSlots = worst?.let { slotsWeakTo(data, team.slots, it) }.orEmpty(),
+    )
+}
+
+/** The daily quiz on Home: today's [score] once it was played, the days in a row, and how many questions are [answered] while some are left. */
+data class QuizNow(val score: Int? = null, val streak: Int = 0, val answered: Int? = null)
+
+/** [state] as of [day], the phone's own day, read as the Train page reads it. */
+fun quizNow(state: QuizState, day: Long): QuizNow = QuizNow(state.record?.scoreOn(day), state.record?.streakOn(day) ?: 0, state.unfinished(day)?.picks?.size)
+
+/** What the quiz is at, in the Train page's own words: "3 of 10 answered · 5 days in a row". */
+fun quizCaption(q: QuizNow): String = listOfNotNull(
+    if (q.answered != null) "${q.answered} of $DRILL_COUNT answered" else if (q.score == null) "$DRILL_COUNT questions" else "Again tomorrow",
+    q.streak.takeIf { it > 0 }?.let(::streakText),
+).joinToString(" · ")
+
+/** What a tap leads to: the score once the quiz was played. */
+fun quizAction(q: QuizNow): String = if (q.answered != null) "Continue" else q.score?.let { scoreText(it, DRILL_COUNT) } ?: "Start"
+
+/** A Pokémon that is rising on the live ladder and that [team] has trouble with: [title] says how far it rose, [caption] who answers it. */
+data class RiserNow(val team: HomeTeam, val species: Species, val title: String, val caption: String)
+
+/**
+ * The one line about [team]: the Pokémon of [top] (the list the Threats tab checks) that rose the most since the phone's own snapshot
+ * and that nobody on the team answers, else the one that a single member answers; null when there is none. The answers are counted by
+ * the Threats tab's own judge on the same sets, so the line never says something else than the tab it opens. CPU work: not for the main thread.
+ */
+fun riserNow(data: GameData, team: HomeTeam, doubles: Boolean, brain: TeamBrain, top: TopThreats, movers: LiveMovers, checkCancel: () -> Unit = {}): RiserNow? {
+    val listed = top.ids.toSet()
+    val rising = liveMoverSections(movers, data).rising.filter { it.id in listed && it.mover!!.places }.sortedByDescending { it.mover!!.delta }
+    if (rising.isEmpty()) return null
+    val foes = Foes.Top(rising.map { it.id }, top.label, top.format, updated = top.updated)
+    val judged = threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, foes)) { checkCancel() }.rows.associateBy { it.foe }
+    val rows = rising.mapNotNull { r -> judged[r.id]?.let { r to it } }
+    val (riser, threat) = rows.firstOrNull { it.second.level == ThreatLevel.DANGER } ?: rows.firstOrNull { it.second.level == ThreatLevel.WATCH } ?: return null
+    val name = team.item.name.ifBlank { "Your team" }
+    return RiserNow(
+        team, riser.species, "${riser.name} is up ${riser.mover!!.delta.roundToInt()} places since ${dateText(movers.since).substringBeforeLast(' ')}", // a month ago at most, so the year says nothing
+        if (threat.level == ThreatLevel.DANGER) "$name has no answer to it" else "Only ${displayName(threat.best.species)} answers it on $name",
     )
 }
 

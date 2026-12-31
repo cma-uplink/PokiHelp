@@ -61,7 +61,7 @@ internal const val LESSON_CALC = "calc"
 private val findYourWay = Lesson(
     LESSON_WAY, "Find your way", "Tabs, search, help and settings", IconMeaning.Home,
     listOf(
-        GuideCard("Home", "Your teams, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
+        GuideCard("Home", "Your teams, a daily quiz, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
         GuideCard("Dex", "Every Pokémon, move, ability and item. Look something up here.", GuidePage.HOME, TourSpot.DexTab),
         GuideCard("Calc", "How much damage a move does to a foe.", GuidePage.HOME, TourSpot.CalcTab),
         GuideCard("Teams", "Your saved teams. Make a new one here, by hand or with help.", GuidePage.HOME, TourSpot.TeamsTab),
@@ -69,7 +69,7 @@ private val findYourWay = Lesson(
         GuideCard("Search", "Finds any Pokémon, move, item or page. Part of a name is enough.", GuidePage.HOME, TourSpot.Search),
         GuideCard("All tools", "The small tools live here: type chart, stat tiers, counters, battle tracker and more.", GuidePage.HOME, TourSpot.AllTools),
         GuideCard("Settings", "Dark mode, sounds, backup and alerts. This guide is there too, under Guide.", GuidePage.HOME, TourSpot.Settings),
-        GuideCard("The question mark", "Not sure what a page shows? This button at the top explains it.", GuidePage.DEX, TourSpot.Help),
+        GuideCard("The question mark", "Not sure what a page shows? This button at the top explains it. A tap on an underlined word tells you what that word means.", GuidePage.DEX, TourSpot.Help),
         GuideCard("Your first team", "Build asks for a Pokémon you like and finds a team around it. The next lesson shows how.", GuidePage.TEAMS, TourSpot.BuildButton),
     ),
     then = LESSON_BUILD,
@@ -170,6 +170,7 @@ private val dexAndMeta = Lesson(
         GuideCard("Four lists, and codes", "Pokémon, moves, abilities and items each have a list. Codes has the free gift codes for the game, ready to copy.", GuidePage.DEX, TourSpot.DexTabs),
         GuideCard("Search the list", "Type a name, or words such as \"fire\" to see all Fire types.", GuidePage.DEX, TourSpot.DexSearch),
         GuideCard("Sort and filter", "Sort by a stat, filter by type, ability or move, or show other forms.", GuidePage.DEX, TourSpot.DexFilters),
+        GuideCard("Hold for a quick look", "Hold any Pokémon in a list to see its weaknesses, usual set and stats.", GuidePage.DEX, TourSpot.DexRow),
         GuideCard("A Pokémon's page", "Stats, how players use it, its matchups and its moves. Tap a tab or swipe.", GuidePage.POKEMON_STATS, TourSpot.PokemonTabs),
         GuideCard("Usage", "How often it is played, with the moves, items and partners players choose.", GuidePage.POKEMON_USAGE, TourSpot.PokemonUsage),
         GuideCard("Matchups", "Which types hurt it, which popular Pokémon it beats, and who threatens it.", GuidePage.POKEMON_MATCHUPS, TourSpot.PokemonMatchups),

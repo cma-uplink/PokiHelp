@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.drills.QuizState
 import app.pokihelp.core.data.meta.UsageFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,11 +78,12 @@ sealed interface HomeTeams {
 /**
  * Everything under the update card. [glances] fill in per team as they are worked out; an edited team has none until its new one is
  * ready, any other shows its last one until then. [battle] and [pickUp]: the battle to go on with over the team card, the last calc (or Pokémon) under it. [metaLoading]: the
- * usage and tournament data have not been read yet, so [meta] null does not mean there is none.
+ * usage and tournament data have not been read yet, so [meta] null does not mean there is none. [quiz]: null until its store is read.
+ * [riser]: about the first team, null when there is nothing to say (or not yet).
  */
 data class HomePage(
     val teams: HomeTeams, val pickUp: PickUp? = null, val glances: Map<HomeTeam, TeamGlance> = emptyMap(), val meta: MetaNow? = null, val season: SeasonNow? = null,
-    val battle: PickUp? = null, val metaLoading: Boolean = false,
+    val battle: PickUp? = null, val metaLoading: Boolean = false, val quiz: QuizNow? = null, val riser: RiserNow? = null,
 )
 
 /** The update card. */
@@ -109,6 +111,10 @@ class HomeSources(
     val liveThreats: suspend (doubles: Boolean) -> TopThreats? = { null },
     /** MetaRepository.liveMovers: rank changes from the phone's own snapshots (local files only, never a request). */
     val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
+    /** The daily quiz's store: what was played last and the run that is not finished. */
+    val quiz: Flow<QuizState?> = flowOf(null),
+    /** The live list the team page's Threats tab checks (the user's own size), from cached sets only; null without live data. */
+    val topFoes: suspend (doubles: Boolean) -> TopThreats? = { null },
     /** Each team's last glance, shown until the one for now is worked out; null shows none. */
     val saved: SavedResults<TeamGlance>? = null,
 )
@@ -217,14 +223,40 @@ class HomeViewModel(
 
     private val season: Flow<SeasonNow?> = combine(from.seasons, from.matches, clock) { s, m, (day, zone) -> seasonNow(s.seasons, m.matches, day, zone) }.catch { emit(null) }
 
+    private val quiz: Flow<QuizNow?> = combine(from.quiz.catch { emit(QuizState()) }, clock) { q, (day, _) -> q?.let { quizNow(it, day.toEpochDay()) } }
+
+    /** The last riser worked out and what it was worked out from: a set merged for another Pokémon changes nothing. */
+    @Volatile private var riserRead: Pair<List<Any?>, RiserNow?>? = null
+
+    /** The line about the first team: worked out from cached live data alone, never a request. */
+    private val riser: Flow<RiserNow?> = combine(teams, from.brains, shown) { t, brain, ds -> Triple((t as? HomeTeams.Loaded)?.teams?.firstOrNull(), brain, ds) }
+        .debounce(GLANCE_DEBOUNCE_MS).mapLatest { (team, brain, ds) ->
+            val (d, sh) = ds
+            if (team == null || sh?.live != true) return@mapLatest null
+            val top = from.topFoes(d) ?: return@mapLatest null
+            val movers = liveMoversOf(d, sh.updated) ?: return@mapLatest null
+            val moved = movers.rows.mapTo(HashSet()) { it.mon.id }
+            val key = listOf(team, brain, d, top.ids, top.format?.pokemon?.filter { it.id in moved }, movers)
+            riserRead?.takeIf { it.first == key }?.let { return@mapLatest it.second }
+            val context = currentCoroutineContext()
+            riserNow(data, team, d, brain, top, movers) { context.ensureActive() }.also { riserRead = key to it }
+        }.catch { emit(null) }
+
+    private class News(val season: SeasonNow?, val quiz: QuizNow?, val riser: RiserNow?)
+
     /** What [cards] showed last, then, once the team card and the tools have had time to draw, its news. Building every card in one go held up the first picture by half a second. */
     private fun <T> belowTheFold(cards: Flow<T>, last: () -> T): Flow<T> = flow { emit(last()); delay(BELOW_FOLD_MS); emitAll(cards) }
 
     /** Null until the teams and the pick-up row are known; coming back to Home starts from what it showed last, so nothing jumps. */
     val page: StateFlow<HomePage?> = combine(
         teams, pickUps, shownGlances,
-        belowTheFold(meta.map { it to false }) { page.value?.meta.let { it to (it == null && page.value?.metaLoading != false) } }, belowTheFold(season) { page.value?.season },
-    ) { t, (battle, last), g, (m, loading), s -> HomePage(t, last, g, m, s, battle, loading) }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        belowTheFold(meta.map { it to false }) { page.value?.meta.let { it to (it == null && page.value?.metaLoading != false) } },
+        combine(belowTheFold(season) { page.value?.season }, quiz.onStart { emit(page.value?.quiz) }, belowTheFold(riser) { page.value?.riser }, ::News),
+    ) { t, (battle, last), g, (m, loading), n ->
+        // Only for the team it was worked out from: an edited or deleted team never keeps its old line.
+        val riser = n.riser?.takeIf { it.team == (t as? HomeTeams.Loaded)?.teams?.firstOrNull() }
+        HomePage(t, last, g, m, n.season, battle, loading, n.quiz, riser)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)
     val messages: SharedFlow<MetaMessage> = _messages

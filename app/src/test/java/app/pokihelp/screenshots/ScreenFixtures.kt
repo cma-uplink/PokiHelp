@@ -1,5 +1,8 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.feature.dex.previewDetailData
+import app.pokihelp.feature.home.RiserNow
+import app.pokihelp.feature.home.QuizNow
 import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.parseTournamentFile
 import app.pokihelp.core.data.meta.parseUsageFile
@@ -53,6 +56,8 @@ object ScreenFixtures {
                 )
             },
             season = SeasonNow("Season Dec 2026", WinLoss(12, 8), GoalProgress("Wins 12 of 30", 0.4f, false, "18 wins to go")),
+            quiz = QuizNow(streak = 3),
+            riser = RiserNow(teams[0], previewDetailData.speciesById.getValue("garchomp"), "Garchomp is up 4 places since 13 Dec", "Rain Balance has no answer to it"),
         )
     }
 

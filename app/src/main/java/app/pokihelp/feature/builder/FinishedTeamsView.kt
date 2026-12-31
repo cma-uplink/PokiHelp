@@ -52,6 +52,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.EngineTimeout
 import app.pokihelp.feature.teams.brainui.MarkedLine
+import app.pokihelp.feature.teams.brainui.TermText
 import app.pokihelp.feature.teams.brainui.buildSummary
 import app.pokihelp.feature.teams.brainui.gradeView
 import app.pokihelp.feature.teams.page.gradeLines
@@ -69,7 +70,7 @@ internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onS
     f.teams.getOrNull(shown)?.let { team ->
         Box(Modifier.tourSpot(TourSpot.FinishedGrade)) { GradeRow(team.score) }
         Column(Modifier.tourSpot(TourSpot.FinishedWhy)) {
-            Text(team.plays, Modifier.padding(bottom = Spacing.xs), style = t.body)
+            TermText(team.plays, Modifier.padding(bottom = Spacing.xs))
             team.differs?.let { Text(it, Modifier.padding(bottom = Spacing.xs), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             team.surprise?.let { SurpriseLines(it) }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
