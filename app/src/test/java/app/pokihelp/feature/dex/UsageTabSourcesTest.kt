@@ -1,6 +1,6 @@
 package app.pokihelp.feature.dex
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /** The Usage tab credits the numbers it shows, and says the real reason when there are none. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = TestApp::class)
 class UsageTabSourcesTest {
     @get:Rule val compose = createComposeRule()
 

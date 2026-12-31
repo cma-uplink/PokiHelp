@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.page
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -45,7 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Wave 4: the move picker's inline Filters panel, the count, the CHOSEN block and its ×, and each row read as one sentence. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h2400dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h2400dp-mdpi", application = TestApp::class)
 class MovePickerPanelTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasContentDescription
 import androidx.datastore.preferences.core.edit
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -51,7 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The whole app with its real pages, stores and navigation, offline, and the guide walking through it: every card must light the control it names. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = TestApp::class)
 class GuideWalkTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val guide = GuideRunner()

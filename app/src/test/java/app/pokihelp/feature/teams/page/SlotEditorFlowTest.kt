@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The slot editor used with real taps: what opens, what a locked move says, what Undo puts back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class SlotEditorFlowTest {
     @get:Rule val compose = createComposeRule()
     private val f = SlotFixtures

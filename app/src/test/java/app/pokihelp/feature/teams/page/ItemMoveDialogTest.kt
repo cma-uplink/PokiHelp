@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The Item Clause move's confirm: the suggestion, "Other item", "Move item" and Cancel. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class ItemMoveDialogTest {
     @get:Rule val compose = createComposeRule()
 

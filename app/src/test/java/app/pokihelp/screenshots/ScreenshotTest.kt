@@ -1,6 +1,7 @@
 package app.pokihelp.screenshots
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -49,7 +50,7 @@ const val GOLDENS = "src/test/screenshots"
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 abstract class ScreenshotTest(val look: Look) {
     @get:Rule val compose = createComposeRule()
 

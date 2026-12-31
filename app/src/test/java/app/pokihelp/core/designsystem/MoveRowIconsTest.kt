@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -25,7 +25,7 @@ import java.io.File
 /** Owner, 0.39: a move row shows its type big at the start and its category small after the name, everywhere. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class MoveRowIconsTest {
     @get:Rule val compose = createComposeRule()
 

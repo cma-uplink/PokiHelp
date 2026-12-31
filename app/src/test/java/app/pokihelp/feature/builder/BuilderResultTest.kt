@@ -1,6 +1,6 @@
 package app.pokihelp.feature.builder
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,7 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w393dp-h2400dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w393dp-h2400dp-mdpi", application = TestApp::class)
 class BuilderResultTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

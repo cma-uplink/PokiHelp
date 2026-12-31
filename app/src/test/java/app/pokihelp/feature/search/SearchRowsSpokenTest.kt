@@ -1,6 +1,6 @@
 package app.pokihelp.feature.search
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasClickAction
@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** A result row is one button, and TalkBack hears its name with what the row shows. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class SearchRowsSpokenTest {
     @get:Rule val compose = createComposeRule()
 

@@ -1,6 +1,6 @@
 package app.pokihelp.feature.dex
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,7 +25,7 @@ import java.time.LocalDate
 
 /** The Codes tab: which codes are active, how their dates read, and what Copy hands over. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class CodesTabTest {
     @get:Rule val compose = createComposeRule()
 

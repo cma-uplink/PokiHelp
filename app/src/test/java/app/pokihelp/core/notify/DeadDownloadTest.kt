@@ -2,6 +2,7 @@ package app.pokihelp.core.notify
 
 import android.Manifest
 import android.app.Application
+import app.pokihelp.TestApp
 import android.app.NotificationManager
 import android.content.Context
 import app.pokihelp.core.data.update.DownloadNote
@@ -16,7 +17,7 @@ import org.robolectric.annotation.Config
 
 /** The download notification an app that was closed left behind. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class DeadDownloadTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val shown get() = app.getSystemService(NotificationManager::class.java).activeNotifications.size

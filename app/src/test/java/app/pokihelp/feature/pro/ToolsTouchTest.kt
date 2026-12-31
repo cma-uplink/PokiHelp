@@ -1,6 +1,6 @@
 package app.pokihelp.feature.pro
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -156,7 +156,7 @@ class ToolsTouchTest {
         assertEquals("", small.distinct().joinToString("\n"))
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class) fun searchBarTakesTheTap() {
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = TestApp::class) fun searchBarTakesTheTap() {
         compose.setContent { PokiHelpTheme(darkTheme = false) { PixelSearchBar("", {}, "Search", Modifier.testTag("bar")) } }
         val bar = compose.onNodeWithTag("bar")
         assertTrue(bar.fetchSemanticsNode().size.height >= 48 * compose.density.density)
@@ -164,7 +164,7 @@ class ToolsTouchTest {
         compose.onNode(hasSetTextAction()).assertIsFocused()
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w360dp-h4000dp-xhdpi", application = Application::class) fun everyTapAreaOnAPhone() = check(narrow = false)
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h4000dp-xhdpi", application = TestApp::class) fun everyTapAreaOnAPhone() = check(narrow = false)
 
-    @Test @Config(sdk = [35], qualifiers = "w320dp-h4000dp-xhdpi", application = Application::class) fun everyTapAreaOnANarrowPhone() = check(narrow = true)
+    @Test @Config(sdk = [35], qualifiers = "w320dp-h4000dp-xhdpi", application = TestApp::class) fun everyTapAreaOnANarrowPhone() = check(narrow = true)
 }

@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -40,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Owner, 0.43: base Camerupt's item picker lists Cameruptite, picking it makes Mega Camerupt, and the category chips narrow the list. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = TestApp::class)
 class ItemPickerMegaUiTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

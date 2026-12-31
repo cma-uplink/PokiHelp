@@ -1,6 +1,6 @@
 package app.pokihelp.boards
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -49,7 +49,7 @@ annotation class Board(val id: String, val height: Int = 0, val extra: String = 
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = TestApp::class)
 abstract class BoardTest(private val look: String) {
     protected val compose = createComposeRule()
     private var board = ""

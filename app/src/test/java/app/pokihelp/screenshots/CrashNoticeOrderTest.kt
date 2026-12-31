@@ -1,6 +1,7 @@
 package app.pokihelp.screenshots
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +27,7 @@ import org.robolectric.annotation.Config
  * Showing while the pop-up is open, and Done once it closes, so the update dialog (which waits for Done) never opens over it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class CrashNoticeOrderTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = ApplicationProvider.getApplicationContext<Application>()

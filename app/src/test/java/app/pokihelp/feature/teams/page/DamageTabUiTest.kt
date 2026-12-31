@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +59,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The Damage tab on screen: the two sprite rows pick, "+" opens the species search, a move row opens Calc, a chip changes the conditions. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h2400dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h2400dp-mdpi", application = TestApp::class)
 class DamageTabUiTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Owner, 0.39: long press and drag a move to reorder; TalkBack's Move up / Move down do the same without a drag. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class ReorderColumnTest {
     @get:Rule val compose = createComposeRule()
 

@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +47,7 @@ import org.robolectric.shadows.ShadowDialog
 /** The centred picker window (owner 2026-12-26): its header, the three ways to close it, and the keyboard never covering the search. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = TestApp::class)
 class PickerDialogTest {
     @get:Rule val compose = createComposeRule()
 

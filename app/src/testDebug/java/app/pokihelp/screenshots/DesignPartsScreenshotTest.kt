@@ -1,6 +1,6 @@
 package app.pokihelp.screenshots
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
  * The shared parts of the design, one golden each, from the debug gallery: the 21 parts of A9, the small parts of the hand-off and
  * the shared states Z. At two pixels to a dp, as the drawings are, so the two can be laid side by side.
  */
-@Config(qualifiers = "w360dp-h1600dp-xhdpi", application = Application::class)
+@Config(qualifiers = "w360dp-h1600dp-xhdpi", application = TestApp::class)
 class DesignPartsScreenshotTest(look: Look) : ScreenshotTest(look) {
     private fun part(list: List<GalleryPart>, id: String) {
         val part = list.single { it.id.startsWith(id) }

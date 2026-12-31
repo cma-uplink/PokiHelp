@@ -3,7 +3,7 @@ package app.pokihelp.feature.dex
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import app.pokihelp.core.domain.displayName
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
@@ -53,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The Dex drawn in small windows with large text: names stay whole, the chips stay in one row; and what its controls say and do. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w900dp-h1200dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w900dp-h1200dp-mdpi", application = TestApp::class)
 class DexFitTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

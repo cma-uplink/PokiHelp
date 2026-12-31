@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.page
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 /** "Undo changes" on the foe's set page: the set it came with comes back, also when an answer with the edit is still on its way. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-xhdpi", application = TestApp::class)
 class FoeSetUndoTest {
     @Before fun sprites() = installFakeSprites()
     @get:Rule val compose = createComposeRule()
