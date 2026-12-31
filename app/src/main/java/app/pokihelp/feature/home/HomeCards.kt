@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.core.data.TeamSlot
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -271,7 +273,7 @@ internal fun teamSpriteGapDp(rowDp: Float, sprite: Float): Float =
 class HomeMascot(val cue: MascotCue, val state: MascotState, val onShown: (MascotCue) -> Unit)
 
 /** What a sprite on the team card carries: the held item, and the "!" of a member weak to the team's weak spot. */
-private class SpriteMarks(val itemId: String?, val itemTypes: List<String>?, val watch: Boolean)
+private class SpriteMarks(val itemId: String?, val itemTypes: List<String>?, val watch: Boolean, val own: TeamSlot?)
 
 /** Home's one raised card: the middle container fill and the ink edge, 12dp of padding. */
 @Composable
@@ -316,7 +318,7 @@ private fun TeamPage(
                 val mark = marks(i)
                 SpriteSlot(
                     m.spriteId, m.primaryType, slot.dp, shiny = m.shiny, contentDescription = null,
-                    itemId = mark?.itemId, itemMegaTypes = mark?.itemTypes, watch = mark?.watch == true,
+                    itemId = mark?.itemId, itemMegaTypes = mark?.itemTypes, watch = mark?.watch == true, ownSet = mark?.own,
                 )
             }
         }
@@ -349,7 +351,7 @@ private fun YourTeamCard(
         spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
         tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), members = team.item.members, dots = dots,
-        marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots) },
+        marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots, team.slots.getOrNull(i)) },
         mascot = mascot,
         lines = {
             when {
@@ -433,6 +435,42 @@ fun HomeSkeleton(modifier: Modifier = Modifier) = Column(modifier.semantics(merg
         SkeletonBlock(Modifier.fillMaxWidth().height(LINE))
     }
     SkeletonBlock(Modifier.fillMaxWidth().height(LINE))
+}
+
+/**
+ * Under the team: the daily quiz, and at most one line about the first team ([riser]). Each row opens its page. While [quiz] is not
+ * read yet the row keeps its place without saying where the quiz is at.
+ */
+@Composable
+fun TodayCard(quiz: QuizNow?, riser: RiserNow?, onOpen: (String) -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier.fillMaxWidth(), kind = CardKind.Tappable, contentPadding = PaddingValues(0.dp), contentGap = 0.dp) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val caption = quiz?.let(::quizCaption).orEmpty()
+    val action = quiz?.let(::quizAction).orEmpty()
+    TodayRow("Daily quiz", caption, listOf("Daily quiz", caption, action).filter { it.isNotEmpty() }.joinToString(". "), { onOpen(Routes.drills()) }, Modifier, { AppIcon(IconMeaning.Train, null, size = AppIconSize.section) }) {
+        Text(action, style = t.label, color = soft, maxLines = 1, softWrap = false)
+    }
+    riser?.let { r ->
+        PixelDivider()
+        TodayRow(r.title, r.caption, "${r.title}. ${r.caption}", { onOpen(Routes.team(r.team.id, TeamTab.THREATS)) }, Modifier.peekOnRow(r.species.spriteId), { SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.inline, contentDescription = null) }) {}
+    }
+}
+
+/** One button of [TodayCard]: a picture, the words over a caption, what [end] adds and the arrow. */
+@Composable
+private fun TodayRow(title: String, caption: String, spoken: String, open: () -> Unit, modifier: Modifier, picture: @Composable () -> Unit, end: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open).then(modifier)
+        .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(null) { open(); true } }.padding(horizontal = 12.dp, vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val t = MaterialTheme.pokiType
+    Box(Modifier.width(Sprites.inline), contentAlignment = Alignment.Center) { picture() }
+    Column(Modifier.weight(1f)) {
+        Text(title, style = t.body, fontWeight = FontWeight.Medium)
+        Text(caption, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    end()
+    PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Pick up where you left off: the longest wording that fits two lines. */

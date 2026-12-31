@@ -224,10 +224,10 @@ internal fun MiniStrip(slots: List<SlotView>, onTop: () -> Unit) {
     ) {
         val width = minOf(StripPlace.BAR.width, maxWidth + BAR_REACH * 2)
         val side = stripSprite(width.value, StripPlace.BAR).dp
-        Row(Modifier.requiredWidth(width), Arrangement.spacedBy(StripPlace.BAR.gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Row(Modifier.requiredWidth(width).clearAndSetSemantics {}, Arrangement.spacedBy(StripPlace.BAR.gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             slots.forEach { v ->
                 val look = slotLook(v)
-                if (look == null) EmptySlot(side, plus = false, quiet = true) else SpriteSlot(look.spriteId, look.types.first(), side, shiny = look.shiny, contentDescription = null, peekable = false)
+                if (look == null) EmptySlot(side, plus = false, quiet = true) else SpriteSlot(look.spriteId, look.types.first(), side, shiny = look.shiny, contentDescription = null, ownSet = v.slot, tapRetries = false)
             }
         }
     }

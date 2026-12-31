@@ -1,5 +1,12 @@
 package app.pokihelp.feature.dex
 
+import kotlinx.coroutines.CancellationException
+import app.pokihelp.core.designsystem.art.TypeIcon
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.runtime.saveable.Saver
+import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.TeamSlot
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.style.TextAlign
@@ -88,10 +95,14 @@ import kotlinx.coroutines.flow.StateFlow
 /** A usage rank for the peek card and where it comes from, named in full: live ranks credit their site, Smogon names its file and has a usage [share]. */
 internal data class PeekRank(val rank: Int, val doubles: Boolean, val live: Boolean, val source: String, val share: Double? = null)
 
-/** What the peek card shows for one Pokémon: base stats and total, its level-50 Speed (neutral, max) and its usage rank when known. */
+/** A set as the peek card lists it, by name; [yours]: the player's own team member's, else the one most players run. */
+internal data class PeekSet(val yours: Boolean, val item: String?, val ability: String?, val moves: List<String>)
+
+/** What the peek card shows for one Pokémon: base stats and total, its level-50 Speed (neutral, max), its usage rank when known, what it is weak to ([weak4]: ×4) and a set. */
 internal data class PeekCard(
     val speciesId: String, val spriteId: String, val name: String, val types: List<String>, val base: Stats,
     val neutralSpeed: Int, val maxSpeed: Int, val maxSp: Int, val rank: PeekRank?,
+    val weak4: List<String> = emptyList(), val weak2: List<String> = emptyList(), val set: PeekSet? = null,
 ) {
     val total: Int get() = base.total
 }
@@ -112,6 +123,38 @@ internal fun peekRank(speciesId: String, shown: ShownUsage?, fileLabel: String?,
     return PeekRank(mon.rank, doubles, shown.live, if (shown.live) label else shortSourceText(label, f), mon.usage.takeIf { !shown.live && !f.rankOnly })
 }
 
+/** [slot]'s set by name, null when nothing of it is chosen. A Mega ([species]) has its own ability, whatever the slot says. */
+internal fun peekSetOf(slot: TeamSlot, species: Species, data: GameData, yours: Boolean): PeekSet? {
+    val ability = if (slot.speciesId != species.id && species.megaItem != null) species.abilities.slot0 else slot.ability
+    val moves = slot.moves.mapNotNull { id -> id?.let { data.movesById[it]?.name } }
+    if (slot.item == null && slot.ability == null && moves.isEmpty()) return null
+    return PeekSet(yours, slot.item?.let { data.itemsById[it]?.name }, ability?.let { data.abilitiesById[it]?.name }, moves)
+}
+
+/** The set most players run on [species] in [shown]; null without real use ([rank] null) or while its moves are not known. */
+internal fun usualSet(species: Species, data: GameData, shown: ShownUsage?, rank: PeekRank?): PeekSet? {
+    val mon = shown?.format?.pokemon?.firstOrNull { it.id == species.id }?.takeIf { rank != null && it.moves.isNotEmpty() } ?: return null
+    val slot = topSet(mon, data) ?: return null
+    // topSet fills in an ability where the usage names none: not something players were seen to run.
+    return peekSetOf(if (mon.abilities.isEmpty()) slot.copy(ability = null) else slot, species, data, yours = false)
+}
+
+/** The set's first line: "Life Orb · Rough Skin". */
+internal fun peekSetLine(s: PeekSet): String? = listOfNotNull(s.item, s.ability).joinToString(" · ").ifEmpty { null }
+
+internal fun peekSetTitle(s: PeekSet): String = if (s.yours) "Your set" else "Usual set"
+
+/** "Your set: Life Orb, Rough Skin. Dragon Claw, Earthquake". */
+internal fun peekSetSpoken(s: PeekSet): String =
+    peekSetTitle(s) + ": " + listOf(listOfNotNull(s.item, s.ability), s.moves).filter { it.isNotEmpty() }.joinToString(". ") { it.joinToString() }
+
+/** "Weak to Ice, four times as much. Dragon, Fairy, twice as much". */
+internal fun peekWeakSpoken(c: PeekCard): String = if (c.weak4.isEmpty() && c.weak2.isEmpty()) NO_WEAKNESS else "Weak to " + listOfNotNull(
+    c.weak4.takeIf { it.isNotEmpty() }?.let { "${it.joinToString()}, four times the damage" }, c.weak2.takeIf { it.isNotEmpty() }?.let { "${it.joinToString()}, double damage" },
+).joinToString(". ")
+
+internal const val NO_WEAKNESS = "No weakness"
+
 /** "Rank 7 · 17.3%"; live data has the rank only. */
 internal fun peekRankText(r: PeekRank): String = "Rank ${r.rank}" + r.share?.let { " · ${percentText(it)}" }.orEmpty()
 
@@ -121,15 +164,21 @@ internal fun peekRankSpoken(r: PeekRank): String = "Rank ${r.rank} in ${if (r.do
 /** What the two Speeds assume, said to TalkBack after them. */
 internal fun peekSpeedNote(maxSp: Int): String = "Level 50, $maxSp SP. Max adds a +Speed nature."
 
-/** The card for [species]: Speed at level 50 with full Speed SP, neutral nature and +Speed nature. */
-internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, fileLabel: String?, doubles: Boolean): PeekCard {
+/**
+ * The card for [species]: Speed at level 50 with full Speed SP, neutral nature and +Speed nature. Weak to what its page's Matchups say.
+ * [own]: the player's team member that was held, whose set stands in place of the usual one.
+ */
+internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, fileLabel: String?, doubles: Boolean, own: TeamSlot? = null): PeekCard {
+    val rank = peekRank(species.id, shown, fileLabel, doubles)
+    val taken = matchupGroups(data.typeChart, species).toMap()
     val max = data.rules.maxSpPerStat
     val sp = Stats(0, 0, 0, 0, 0, max)
     return PeekCard(
         species.id, species.spriteId, displayName(species), species.types, species.baseStats,
         neutralSpeed = statsAt50(species.baseStats, sp, null, null, max).spe,
         maxSpeed = statsAt50(species.baseStats, sp, Stat.SPE, null, max).spe,
-        maxSp = max, rank = peekRank(species.id, shown, fileLabel, doubles),
+        maxSp = max, rank = rank, weak4 = taken[4.0].orEmpty(), weak2 = taken[2.0].orEmpty(),
+        set = own?.let { peekSetOf(it, species, data, yours = true) } ?: usualSet(species, data, shown, rank),
     )
 }
 
@@ -156,12 +205,14 @@ fun ProvidePokemonPeek(
     onMessage: (String) -> Unit = {}, onAdded: (AddedToTeam) -> Unit = { onMessage(it.message) }, // B8: what "Add to team" did
     onCompare: ((String) -> Unit)? = null, // item 23: opens Compare with this Pokémon on side A and side B empty
     onOpenInCalc: ((String) -> Unit)? = null, // the held row's menu
+    onHeld: suspend (speciesId: String, doubles: Boolean) -> Unit = { _, _ -> }, // a card opened: loads what is missing of its usual set
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
     var peekingShiny by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
-    val open = remember { { spriteId: String, shiny: Boolean -> peekingShiny = shiny; peeking = spriteId } }
+    var peekingOwn by rememberSaveable(stateSaver = SlotSaver) { mutableStateOf<TeamSlot?>(null) }
+    val open = remember { { spriteId: String, shiny: Boolean, own: TeamSlot? -> peekingShiny = shiny; peekingOwn = own; peeking = spriteId } }
     val dont = LocalDontSuggest.current
     val dontSuggest: (GameData, String) -> (() -> Unit)? = { d, id -> dont?.let { x -> newMemberSlot(d, id)?.speciesId?.let { own -> { x.ask(listOf(BlockTarget(BlockKind.POKEMON, own, displayName(d, own)))) } } } }
     val compare by rememberUpdatedState(onCompare)
@@ -186,7 +237,9 @@ fun ProvidePokemonPeek(
     val usage = remember(doubles) { shownUsage(doubles) }
     val shown by usage.collectAsStateWithLifecycle(null)
     val file by usageFile.collectAsStateWithLifecycle()
-    val card = remember(species, data, shown, file, doubles) { peekCard(species, data, shown, file?.label, doubles) }
+    val held by rememberUpdatedState(onHeld)
+    LaunchedEffect(species.id, doubles) { try { held(species.id, doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { } } // offline: the card stays without a set
+    val card = remember(species, data, shown, file, doubles, peekingOwn) { peekCard(species, data, shown, file?.label, doubles, peekingOwn) }
     PokemonPeekSheet(
         data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
@@ -196,9 +249,11 @@ fun ProvidePokemonPeek(
     )
 }
 
+private val SlotSaver = Saver<TeamSlot?, String>(save = { s -> s?.let { GameJson.encodeToString(TeamSlot.serializer(), it) } }, restore = { runCatching { GameJson.decodeFromString(TeamSlot.serializer(), it) }.getOrNull() })
+
 /**
  * The peek card, a centred pop-up with the shiny toggle before its Close; a tap on the picture opens it big ([SpriteViewer]) in the
- * same colours. It opens in the colours of the row that was held ([openShiny]). Its body: sprite, types and rank; the six base stats
+ * same colours. It opens in the colours of the row that was held ([openShiny]). Its body: sprite, types and rank; what it is weak to; its set; the six base stats
  * with the total; the level-50 Speeds; Add to team (null for a Pokémon no team can hold), the page and Compare; and Don't suggest.
  */
 @Composable
@@ -240,7 +295,14 @@ internal fun PeekBody(
                 shinyNote(shiny, picture)?.let { Text(it, style = t.caption, color = muted) }
             }
         }
-        Stat.entries.forEach { s -> PeekStatLine(s.short, card.base[s], bar = true, spoken = "${statName(s)} ${card.base[s]}") }
+        PeekWeak(card)
+        card.set?.let { PixelDivider(); PeekSetPart(it) }
+        PixelDivider()
+        val line: @Composable (Stat) -> Unit = { s -> PeekStatLine(s.short, card.base[s], bar = true, spoken = "${statName(s)} ${card.base[s]}") }
+        if (isLargeText()) Column(Modifier.padding(top = 4.dp)) { Stat.entries.forEach { line(it) } }
+        else Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            Stat.entries.chunked(3).forEach { half -> Column(Modifier.weight(1f)) { half.forEach { line(it) } } }
+        }
         PeekStatLine("Total", card.total, bar = false, spoken = totalSpoken(card.total))
         PixelDivider()
         PeekSpeeds(card)
@@ -256,6 +318,41 @@ internal fun PeekBody(
         if (onDontSuggest != null) {
             PixelDivider()
             ActionRow(SheetAction(DONT_SUGGEST, Glyphs.ban.icon, "This team or every team", selected = null, opensList = true) {}, onClick = onDontSuggest)
+        }
+    }
+}
+
+/** "Weak to ×4 [ice] ×2 [dragon] [fairy]", spoken with the types' names; a type's symbol says its name when held. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PeekWeak(card: PeekCard) = FlowRow(
+    Modifier.fillMaxWidth().padding(bottom = 8.dp).clearAndSetSemantics { contentDescription = peekWeakSpoken(card) },
+    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    val t = MaterialTheme.pokiType
+    val none = card.weak4.isEmpty() && card.weak2.isEmpty()
+    Text(if (none) NO_WEAKNESS else "Weak to", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    listOf("×4" to card.weak4, "×2" to card.weak2).forEach { (times, types) ->
+        // The number stays with its first symbol when the line breaks.
+        types.forEachIndexed { i, type ->
+            if (i > 0) TypeIcon(type) else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(times, style = t.numberDense, fontWeight = FontWeight.SemiBold)
+                TypeIcon(type)
+            }
+        }
+    }
+}
+
+/** The set: whose it is, item and ability, then the moves two on a line (one with large text). */
+@Composable
+private fun PeekSetPart(s: PeekSet) = Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clearAndSetSemantics { contentDescription = peekSetSpoken(s) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val t = MaterialTheme.pokiType
+    Text(peekSetTitle(s), style = t.cardTitle)
+    peekSetLine(s)?.let { Text(it, style = t.body) }
+    s.moves.chunked(if (isLargeText()) 1 else 2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            pair.forEach { Text(it, Modifier.weight(1f), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (pair.size == 1 && !isLargeText()) Box(Modifier.weight(1f))
         }
     }
 }
@@ -310,6 +407,7 @@ private fun PeekPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
                 PeekCard(
                     "garchomp", "garchomp", "Garchomp", listOf("dragon", "ground"), Stats(108, 130, 95, 80, 85, 102),
                     neutralSpeed = 154, maxSpeed = 169, maxSp = 32, rank = PeekRank(4, doubles = true, live = true, source = BATTLE_DATA_CREDIT),
+                    weak4 = listOf("Ice"), weak2 = listOf("Dragon", "Fairy"), set = PeekSet(false, "Life Orb", "Rough Skin", listOf("Dragon Claw", "Earthquake", "Rock Slide", "Protect")),
                 ),
                 {}, onAddToTeam = {},
             )

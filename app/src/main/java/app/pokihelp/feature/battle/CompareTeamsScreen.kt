@@ -188,7 +188,7 @@ private fun Six(data: GameData, team: Team) = BoxWithConstraints {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             row.forEach { s ->
                 val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), side, shiny = s.shiny, contentDescription = displayName(sp), peekable = false, tapRetries = false)
+                SpriteSlot(sp.spriteId, sp.types.first(), side, shiny = s.shiny, contentDescription = displayName(sp), tapRetries = false, ownSet = s)
             }
         }
     }

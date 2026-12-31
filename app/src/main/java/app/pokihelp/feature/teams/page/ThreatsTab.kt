@@ -256,7 +256,7 @@ internal fun ThreatDetail(r: ThreatRow, foes: Foes, onDamage: () -> Unit) = Colu
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = duelSpoken(d) },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpriteSlot(b.species.spriteId, b.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(b.slot), contentDescription = null)
+            SpriteSlot(b.species.spriteId, b.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(b.slot), ownSet = LocalSlotSet.current(b.slot), contentDescription = null)
             Column(Modifier.weight(1f)) {
                 HitLine("", b.mine, b.mineHp, b.theirs, "No attack it can use", MaterialTheme.colorScheme.onSurface, large, t.caption.copy(fontWeight = FontWeight.SemiBold))
                 HitLine("", b.theirs, b.theirsHp, b.mine, "No attack", soft, large)

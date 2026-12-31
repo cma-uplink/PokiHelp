@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.drills.drillsDataStore
+import app.pokihelp.feature.drills.DrillScoreStore
 import app.pokihelp.core.designsystem.RevealTourSpots
 import app.pokihelp.core.designsystem.TourSpot
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -124,6 +126,8 @@ fun HomeScreen(
                         liveThreats = { doubles -> container.meta.cachedLiveThreats(doubles, data) },
                         liveMovers = container.meta::liveMovers,
                         saved = container.savedResults.glances,
+                        quiz = DrillScoreStore(appContext.drillsDataStore).quizState,
+                        topFoes = { doubles -> container.meta.cachedLiveThreats(doubles, data, container.preferences.teamFoeCount.first()) },
                     ),
                 )
             }
@@ -253,7 +257,7 @@ fun HomeContent(
     }
 }
 
-/** What to do next: the battle to go on with, your team, and what you did last. */
+/** What to do next: the battle to go on with, your team, today's quiz and what rose against the team, and what you did last. */
 private fun LazyListScope.doNext(
     page: HomePage, data: GameData, h: Modifier, pad: Dp, onOpen: (String) -> Unit, writing: Boolean,
     onNewTeam: () -> Unit, onPaste: () -> Unit, onRetryTeams: () -> Unit, mascot: HomeMascot?,
@@ -267,6 +271,7 @@ private fun LazyListScope.doNext(
                 else TeamPager(t.teams, page.glances, data, onOpen, pad, mascot)
         }
     }
+    item(key = "today") { TodayCard(page.quiz, page.riser, onOpen, h) }
     page.pickUp?.let { item(key = "pickup") { PickUpRow(it, onOpen, h) } }
 }
 

@@ -164,7 +164,7 @@ private fun UsedBy(rule: String, users: List<RuleUser>, onOpenPokemon: (String) 
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Used by", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        users.forEach { u -> SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", USED_BY_SPRITE, contentDescription = null, peekable = false, tapRetries = false) }
+        users.forEach { u -> SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", USED_BY_SPRITE, contentDescription = null, tapRetries = false) }
     }
     if (listed) PickerDialog("$rule: used by", { listed = false }, titleLines = 2) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm)) {
@@ -173,7 +173,7 @@ private fun UsedBy(rule: String, users: List<RuleUser>, onOpenPokemon: (String) 
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { listed = false; onOpenPokemon(u.pageId) }.semantics(mergeDescendants = true) {},
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", 32.dp, contentDescription = null, peekable = false, tapRetries = false)
+                    SpriteSlot(u.species.spriteId, u.species.types.firstOrNull() ?: "normal", 32.dp, contentDescription = null, tapRetries = false)
                     Text(displayName(u.species), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                     PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

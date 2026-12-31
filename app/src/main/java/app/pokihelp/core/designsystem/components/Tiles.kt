@@ -114,7 +114,7 @@ fun SideTile(role: String, name: String, type: String, spriteId: String?, chosen
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 6.dp).clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpriteSlot(spriteId, type, 32.dp, contentDescription = null, peekable = false, tapRetries = false)
+            SpriteSlot(spriteId, type, 32.dp, contentDescription = null, tapRetries = false)
             Column(Modifier.weight(1f)) {
                 Text(role, style = MaterialTheme.pokiType.caption, color = if (chosen) pick.content.copy(alpha = 0.85f) else c.onSurfaceVariant, maxLines = 1)
                 Text(name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)

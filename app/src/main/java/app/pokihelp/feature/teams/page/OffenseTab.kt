@@ -94,7 +94,7 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
                 .pixelClickable { onEdit(r.slot) },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpriteSlot(r.form.spriteId, r.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(r.slot), contentDescription = null)
+            SpriteSlot(r.form.spriteId, r.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(r.slot), ownSet = LocalSlotSet.current(r.slot), contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(displayName(r.form), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +116,7 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
                 TypeIcon(m.move.type, size = 20.dp)
                 Text(m.move.name, Modifier.weight(1f), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(displayName(m.form), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SpriteSlot(m.form.spriteId, m.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
+                SpriteSlot(m.form.spriteId, m.form.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), ownSet = LocalSlotSet.current(m.slot), contentDescription = null)
             }
         }
     }

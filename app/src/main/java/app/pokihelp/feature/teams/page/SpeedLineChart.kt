@@ -197,6 +197,7 @@ internal fun SpeedLineChart(
             val trackFill = MaterialTheme.pokiColors.raisedFill
             val ink = MaterialTheme.colorScheme.onSurface
             val shiny = LocalSlotShiny.current
+            val own = LocalSlotSet.current
             fun yAt(s: SpeedSpot): Int = with(density) { if (s.mine) (trackTop - laneH * (s.lane + 1)).roundToPx() else (foeTop + laneH * s.lane).roundToPx() }
             // A tap beside a sprite counts for the nearest one, so yours are easier to hit than their 32dp; a foe is no button.
             val nearest by rememberUpdatedState { tap: Offset ->
@@ -244,7 +245,7 @@ internal fun SpeedLineChart(
                         Modifier.absoluteOffset { IntOffset((cx - spritePx / 2).roundToInt(), y) }.size(sprite)
                             .then(if (slot != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Edit ${displayName(species)}") { onEdit(slot) } else Modifier),
                     ) {
-                        SpriteSlot(species.spriteId, species.types.first(), sprite, shiny = shiny(slot), contentDescription = null)
+                        SpriteSlot(species.spriteId, species.types.first(), sprite, shiny = shiny(slot), ownSet = own(slot), contentDescription = null)
                     }
                 }
             }

@@ -61,7 +61,7 @@ internal const val LESSON_CALC = "calc"
 private val findYourWay = Lesson(
     LESSON_WAY, "Find your way", "Tabs, search, help and settings", IconMeaning.Home,
     listOf(
-        GuideCard("Home", "Your teams, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
+        GuideCard("Home", "Your teams, a daily quiz, what you did last and what changed in the game. The app opens here.", GuidePage.HOME, TourSpot.HomeTab),
         GuideCard("Dex", "Every Pokémon, move, ability and item. Look something up here.", GuidePage.HOME, TourSpot.DexTab),
         GuideCard("Calc", "How much damage a move does to a foe.", GuidePage.HOME, TourSpot.CalcTab),
         GuideCard("Teams", "Your saved teams. Make a new one here, by hand or with help.", GuidePage.HOME, TourSpot.TeamsTab),
@@ -170,6 +170,7 @@ private val dexAndMeta = Lesson(
         GuideCard("Four lists, and codes", "Pokémon, moves, abilities and items each have a list. Codes has the free gift codes for the game, ready to copy.", GuidePage.DEX, TourSpot.DexTabs),
         GuideCard("Search the list", "Type a name, or words such as \"fire\" to see all Fire types.", GuidePage.DEX, TourSpot.DexSearch),
         GuideCard("Sort and filter", "Sort by a stat, filter by type, ability or move, or show other forms.", GuidePage.DEX, TourSpot.DexFilters),
+        GuideCard("Hold for a quick look", "Hold any Pokémon in a list to see its weaknesses, usual set and stats.", GuidePage.DEX, TourSpot.DexRow),
         GuideCard("A Pokémon's page", "Stats, how players use it, its matchups and its moves. Tap a tab or swipe.", GuidePage.POKEMON_STATS, TourSpot.PokemonTabs),
         GuideCard("Usage", "How often it is played, with the moves, items and partners players choose.", GuidePage.POKEMON_USAGE, TourSpot.PokemonUsage),
         GuideCard("Matchups", "Which types hurt it, which popular Pokémon it beats, and who threatens it.", GuidePage.POKEMON_MATCHUPS, TourSpot.PokemonMatchups),

@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.feature.teams.SlotView
+import app.pokihelp.feature.teams.page.MiniStrip
+import app.pokihelp.core.data.TeamSlot
 import android.app.Application
 import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,7 +66,7 @@ class PeekAndCompareTest {
     }
 
     private fun show(peek: ((String) -> Unit)? = null, content: @Composable () -> Unit) = compose.setContent {
-        CompositionLocalProvider(LocalInspectionMode provides true, LocalSpritePeek provides peek?.let { open -> { id, _ -> open(id) } }) {
+        CompositionLocalProvider(LocalInspectionMode provides true, LocalSpritePeek provides peek?.let { open -> { id, _, _ -> open(id) } }) {
             PokiHelpTheme(darkTheme = false) { Surface(Modifier.fillMaxSize()) { content() } }
         }
     }
@@ -86,6 +89,24 @@ class PeekAndCompareTest {
         assertEquals(listOf("garchomp", "garchomp"), peeked)
         row.performClick()
         assertEquals(1, opened) // the normal tap still opens the page
+    }
+
+    @Test fun aHeldTeamMemberHandsOverItsOwnSet() {
+        val held = mutableListOf<TeamSlot?>()
+        var taps = 0
+        val slots = listOf("garchomp", "incineroar").map { TeamSlot(it, item = "sitrusberry") }
+        compose.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalSpritePeek provides { _, _, own -> held += own }) {
+                PokiHelpTheme(darkTheme = false) { Surface { MiniStrip(slots.map { SlotView(it, RealData.data.speciesById[it.speciesId], null, null, emptyList()) }) { taps++ } } }
+            }
+        }
+        val strip = compose.onNode(hasClickAction())
+        strip.performTouchInput { longClick(Offset(width / 2f - 20f, height / 2f)) } // the first of the two, left of the middle
+        compose.waitForIdle()
+        assertEquals(listOf<TeamSlot?>(slots[0]), held)
+        assertEquals(0, taps)
+        strip.performClick()
+        assertEquals(1, taps)
     }
 
     @Test fun compareOpensWithSideBEmptyAndTheSearchRightThere() {
