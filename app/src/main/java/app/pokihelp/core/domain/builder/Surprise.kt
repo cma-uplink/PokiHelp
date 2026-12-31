@@ -23,6 +23,7 @@ import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.brain.cellsIn
 import app.pokihelp.core.domain.brain.handUp
 import app.pokihelp.core.domain.brain.handUpText
+import app.pokihelp.core.domain.brain.keyMove
 import app.pokihelp.core.domain.brain.raisable
 import app.pokihelp.core.domain.brain.tauntShield
 import app.pokihelp.feature.teams.abilityIds
@@ -137,11 +138,17 @@ private class Around(
         val now = memberOf(slot) ?: return emptyList()
         if (now.scarf || now.slot.item?.startsWith("choice") == true) return emptyList()
         handUp(now, t)?.let { up -> return if (gain(up) >= MIN_GAIN) listOf(marked(slot, up.move.id)) else emptyList() }
-        val at = slot.moves.indices.filter { it !in slot.keep && slot.moves[it] !in SPEED_JOBS }.let { free -> sparePlace(b, slot)?.takeIf { it in free } ?: free.lastOrNull() } ?: return emptyList()
+        // Never a kept move, a job, nor its only attack of one of its own types.
+        val free = slot.moves.indices.filter { p -> p !in slot.keep && slot.moves[p] !in SPEED_JOBS && (slot.moves[p] in IDLE_STATUS || !keyMove(data, now, slot, p)) }
+        if (free.isEmpty()) return emptyList()
+        val shares = b.builds.usageOf(slot)?.moves.orEmpty().associate { it.first.id to it.second }
+        // A second attack of the trigger's own type goes first, then the move players run least.
+        fun place(mv: String) = free.firstOrNull { p -> slot.moves[p]?.let(data.movesById::get)?.let { it.category != "Status" && it.type == data.movesById[mv]?.type } == true }
+            ?: free.minByOrNull { p -> slot.moves[p]?.let { shares[it] ?: 0.0 } ?: -1.0 }!!
         return TRIGGERS.filter { it in species.learnset && it !in slot.moves && it !in b.bans.moves }.mapNotNull { mv ->
-            val next = slot.copy(moves = slot.moves.toMutableList().also { it[at] = mv })
-            handUp(memberOf(next)!!, t)?.takeIf { it.move.id == mv }?.let { up -> next to gain(up) - up.cost * 0.3 }
-        }.filter { it.second >= MIN_GAIN }.sortedByDescending { it.second }.take(1).map { (s, _) -> marked(s, s.moves[at]!!) }
+            val next = slot.copy(moves = slot.moves.toMutableList().also { it[place(mv)] = mv })
+            handUp(memberOf(next)!!, t)?.takeIf { it.move.id == mv }?.let { up -> Triple(next, mv, gain(up) - up.cost * 0.3) }
+        }.filter { it.third >= MIN_GAIN }.sortedByDescending { it.third }.take(1).map { (s, mv, _) -> marked(s, mv) }
     }
     private fun marked(s: TeamSlot, move: String) = s.copy(keep = s.keep + s.moves.indexOf(move))
     private fun marked(t: Taker) = t.slot.copy(locks = t.slot.locks.copy(item = true, ability = true))
@@ -198,7 +205,11 @@ private class Around(
         }
     }
 
-    private companion object { val SPEED_JOBS = setOf("trickroom", "tailwind", "protect", "fakeout") }
+    private companion object {
+        val SPEED_JOBS = setOf("trickroom", "tailwind", "protect", "fakeout")
+        /** Status moves a trigger may take the place of: they help only their user. */
+        val IDLE_STATUS = setOf("nastyplot", "swordsdance", "calmmind", "dragondance", "bulkup", "recover", "rest", "substitute", "agility", "irondefense")
+    }
 }
 
 /** The plan of a finished Surprise team in the order it is played; null when tuning left nothing unusual in it, or only what one of the [safe] teams beside it does too. */

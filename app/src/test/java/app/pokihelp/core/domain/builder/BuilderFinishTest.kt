@@ -85,6 +85,17 @@ class BuilderFinishTest {
         assertNull("a usual team has none", surprisePlan(brain, base, listOf(base)))
     }
 
+    /** Owner rule: a combo move never takes the place of the only attack of one of a Pokémon's own types (Mega Pinsir's Body Slam for Bulldoze). */
+    @Test fun aSurpriseKeepsEveryOwnTypeAttack() {
+        val pin = TeamSlot("pinsir", ability = "hypercutter", item = "pinsirite", nature = app.pokihelp.core.domain.Nature.ADAMANT, sp = app.pokihelp.core.data.Stats(15, 32, 0, 0, 0, 19), moves = listOf("bodyslam", "closecombat", "lunge", "highhorsepower"))
+        fun own(s: TeamSlot) = brain.member(s)!!.let { m -> m.coverage.map { app.pokihelp.core.domain.brain.AbilityEffects.typeAfterAbility(m.ability, it) }.filter { it in m.types }.toSet() }
+        val bases = listOf(listOf(pin) + MetaBrainFixture.usualTeam("whimsicott", "rillaboom", "metagross", "hydreigon", "gholdengo"), MetaBrainFixture.usualTeam("farigiraf", "incineroar", "garchomp", "sinistcha", "kingambit", "sylveon"))
+        for (base in bases) {
+            val s = surpriseTeam(brain, app.pokihelp.core.domain.brain.TeamSearch(brain), listOf(base), setOf(base[0].speciesId!!), null, emptySet()) {} ?: continue
+            for (x in s.team) base.firstOrNull { it.speciesId == x.speciesId }?.let { was -> assertTrue("${x.speciesId}: ${x.moves}", own(x).containsAll(own(was))) }
+        }
+    }
+
     @Test fun whatIsPickedStaysInItsPlace() {
         val picks = MetaBrainFixture.usualTeam("incineroar", "garchomp")
         val slots = listOf(pinsir, TeamSlot(), picks[0], picks[1].copy(locks = SlotLocks(item = true, nature = true, points = true)), TeamSlot(), TeamSlot())
