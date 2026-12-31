@@ -6,6 +6,7 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -39,7 +40,7 @@ class AndroidNotifyEnv(private val context: Context, private val container: AppC
     override fun canNotify() = Notifier.canNotify(context)
     override suspend fun readState() = store.read()
     override suspend fun writeState(s: NotifyState) = store.write(s)
-    override fun nameOf(id: String): String = data?.speciesById?.get(id)?.name ?: id.replaceFirstChar { it.uppercase() }
+    override fun nameOf(id: String): String = data?.speciesById?.get(id)?.name ?: data?.itemsById?.get(id)?.name ?: id.replaceFirstChar { it.uppercase() }
     override val currentVersionCode: Int get() = BuildConfig.VERSION_CODE
 
     /** Loads what a cold process has not read yet (the container's own load runs beside us): never judge by files that are still null. */
@@ -55,6 +56,11 @@ class AndroidNotifyEnv(private val context: Context, private val container: AppC
         container.meta.load()
         container.meta.checkForUpdate() // its own 6 h throttle
         return container.meta.regulations.value
+    }
+
+    override suspend fun savedTeams(): List<Team> {
+        gameData() // the names
+        return container.teams.teams.first().takeIf { !it.error }?.teams.orEmpty()
     }
 
     override suspend fun codeFile(): CodeFile? {

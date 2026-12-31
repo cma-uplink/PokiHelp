@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { nextDataVersion } from "../version.ts";
 import type { GameData } from "../types.ts";
 import { fetchText as httpText } from "./http.ts";
-import { CUTOFF, KINDS, buildFormat, formatLetters, letterOf, parseMonths, type HistoryMonth } from "./smogon.ts";
+import { CUTOFF, KINDS, buildFormat, formatLetters, formatNamed, letterOf, parseMonths, type HistoryMonth } from "./smogon.ts";
 import type { UsageFile, UsageFormat } from "./types.ts";
 import { publishMeta, repoPath, usageProblems } from "./validate-meta.ts";
 
@@ -37,7 +37,7 @@ export async function buildUsage(get: Text, champions: GameData, oldVersion: num
   for (const [kind, prefix] of Object.entries(KINDS)) {
     const cur = await chooseCurrent(months, listing, prefix, letter);
     if (!cur) { console.warn(`No ${kind} stats found.`); continue; }
-    const format = `${prefix}m${cur.letter}`;
+    const format = formatNamed(await listing(cur.month), prefix, cur.letter)!; // chooseCurrent found it in this listing
     const chaos = JSON.parse(await get(`${STATS}${cur.month}/chaos/${format}-${CUTOFF}.json`));
     // No leads table: entries get lead null rather than losing the whole month.
     const leadsTxt = await get(`${STATS}${cur.month}/leads/${format}-${CUTOFF}.txt`)
@@ -45,8 +45,9 @@ export async function buildUsage(get: Text, champions: GameData, oldVersion: num
     const history: HistoryMonth[] = [];
     const at = months.indexOf(cur.month);
     for (const month of months.slice(at + 1, at + 1 + TREND_MONTHS)) {
-      const l = formatLetters(await listing(month), prefix)[0];
-      if (l) history.unshift({ month, letter: l, txt: await get(`${STATS}${month}/${prefix}m${l}-${CUTOFF}.txt`) });
+      const html = await listing(month);
+      const l = formatLetters(html, prefix)[0];
+      if (l) history.unshift({ month, letter: l, txt: await get(`${STATS}${month}/${formatNamed(html, prefix, l)}-${CUTOFF}.txt`) });
     }
     const { format: f, dropped } = buildFormat({ format, letter: cur.letter, month: cur.month, chaos, leadsTxt, history, champions });
     console.log(`${kind}: ${format} ${cur.month}, ${f.pokemon.length} entries, ${dropped.length} names not in champions.json` +

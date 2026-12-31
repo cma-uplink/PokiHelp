@@ -1,6 +1,7 @@
 package app.pokihelp.core.notify
 
 import app.pokihelp.AppIdentity
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.RankSnapshot
@@ -8,6 +9,8 @@ import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.shouldNotifyUpdate
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.regulation.teamsUnder
+import app.pokihelp.feature.regulation.teamsUnderText
 import app.pokihelp.ui.LaunchTarget
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
@@ -44,6 +47,9 @@ interface NotifyEnv {
 
     /** The regulations file after its own throttled refresh. */
     suspend fun regulationFile(): RegulationFile?
+
+    /** The saved teams, to say which of them a new regulation touches. */
+    suspend fun savedTeams(): List<Team> = emptyList()
 
     /** The gift codes after a fresh look at the file. */
     suspend fun codeFile(): CodeFile?
@@ -124,8 +130,9 @@ class NotifyRun(private val env: NotifyEnv) {
         if (last == null) { save(state.copy(lastRegulation = newest.id)); return } // the first run: silent baseline
         val fresh = newRegulation(last, file) ?: return
         if (!env.canNotify()) return // announced once it is allowed
+        val teams = runCatchingStep { teamsUnderText(teamsUnder(env.savedTeams(), fresh, file, env::nameOf)) } // the news goes out without it too
         env.post(
-            NotifyKind.REGULATION, "New regulation: ${fresh.name.removePrefix("Reg ")}", "Rules and schedule",
+            NotifyKind.REGULATION, "New regulation: ${fresh.name.removePrefix("Reg ")}", teams ?: "Rules and schedule",
             LaunchTarget.Regulation, NotifyKind.REGULATION.notificationId,
             source = "${regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0)}\n${file.source} · ${dateText(file.generatedAt)}",
         )

@@ -261,6 +261,7 @@ import app.pokihelp.feature.ranked.restoredMatches
 import app.pokihelp.feature.regulation.RegulationDetailScreen
 import app.pokihelp.feature.regulation.RegulationScreen
 import app.pokihelp.feature.regulation.regulationDates
+import app.pokihelp.feature.regulation.teamsUnder
 import app.pokihelp.feature.rules.RulesScreen
 import app.pokihelp.feature.search.SearchScreen
 import app.pokihelp.feature.settings.DontSuggest
@@ -1026,7 +1027,15 @@ fun PokiHelpAppUi(
                                 CompositionLocalProvider(LocalNavAnimatedScope provides null) { data?.let { GuideExamplePage(example, guide, it) } ?: LoadingSkeleton() }
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it) } ?: LoadingSkeleton() } }
-                            composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION) { entry -> Dissolving { data?.let { d ->
+                                val saved by container.teams.teams.collectAsStateWithLifecycle(null)
+                                val under = remember(regulationFile, saved, d) {
+                                    val file = regulationFile
+                                    val reg = file?.regulations?.firstOrNull { it.name == d.regulation }
+                                    if (reg == null) emptyList() else teamsUnder(saved?.teams.orEmpty(), reg, file) { id -> file.nameOf(id, d) }
+                                }
+                                RegulationScreen(d.regulation, d.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }, teams = under, onOpenTeam = { id -> open(entry, Routes.team(id)) })
+                            } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 val file = regulationFile
                                 if (data != null && file != null) RegulationDetailScreen(entry.arguments?.getString("id"), file, data, onOpenSpecies = { id -> open(entry, Routes.pokemon(id)) }) else LoadingSkeleton()

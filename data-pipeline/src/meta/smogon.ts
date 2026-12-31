@@ -4,7 +4,8 @@ import type { OverallShare, Share, SpreadShare, UsageFormat, UsageMon } from "./
 export const CUTOFF = 1630;
 export const MIN_USAGE = 0.005;
 export const MAX_ENTRIES = 120;
-export const KINDS = { doubles: "gen9championsvgc2026reg", singles: "gen9championsbssreg" } as const;
+/** What a format's name starts with, as a pattern: Showdown puts the year in the doubles name, so any year counts. */
+export const KINDS = { doubles: "gen9championsvgc\\d{4}reg", singles: "gen9championsbssreg" } as const;
 
 /** Showdown toID: lower-case, drop everything but a-z and 0-9. */
 export const toID = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -37,10 +38,16 @@ export function parseMonths(html: string): string[] {
   return [...new Set([...html.matchAll(/href="(\d{4}-\d{2})\/"/g)].map((m) => m[1]))].sort().reverse();
 }
 
-/** Letters of "<prefix>m<x>-1630.txt" in a month listing, newest letter first. Best-of-3 ("regmcbo3") never matches. */
+/** Letters of "<prefix>m<x>-1630.txt" ([prefix] is a pattern) in a month listing, newest letter first. Best-of-3 ("regmcbo3") never matches. */
 export function formatLetters(html: string, prefix: string): string[] {
   const re = new RegExp(`href="${prefix}m([a-z])-${CUTOFF}\\.txt"`, "g");
   return [...new Set([...html.matchAll(re)].map((m) => m[1]))].sort().reverse();
+}
+
+/** The full name behind "<prefix>m<letter>" in a month listing ("gen9championsvgc2027regmd"), the newest year when there are two. */
+export function formatNamed(html: string, prefix: string, letter: string): string | null {
+  const re = new RegExp(`href="(${prefix}m${letter})-${CUTOFF}\\.txt"`, "g");
+  return [...html.matchAll(re)].map((m) => m[1]).sort().at(-1) ?? null;
 }
 
 /** A usage or leads table: [name, Usage % / 100] in rank order, and the "Total ...:" count. */

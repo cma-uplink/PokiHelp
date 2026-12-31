@@ -58,7 +58,7 @@ class BuildViewModelTest {
 
     /** Answers at once; [hold] keeps a step or a finish waiting until it is released or stopped. */
     private inner class Fake : TeamBuilder {
-        val asked = ArrayList<Pair<BuildStep, BuilderRequest>>()
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<BuildStep, BuilderRequest>>() // read while the page works ahead
         val finished = java.util.Collections.synchronizedList(ArrayList<BuilderRequest>())
         @Volatile var hold: CountDownLatch? = null
         @Volatile var fail = false

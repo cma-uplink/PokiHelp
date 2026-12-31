@@ -2,6 +2,8 @@ package app.pokihelp.core.notify
 
 import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.GiftCode
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.meta.RankSnapshot
@@ -60,6 +62,8 @@ private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10
     override suspend fun skippedUpdate() = skipped
     override suspend fun regulationFile(): RegulationFile? { regulationCalls++; if (failRegulation) throw IllegalStateException("bad file"); return regs }
     var gifts: CodeFile? = null
+    var saved: List<Team> = emptyList()
+    override suspend fun savedTeams() = saved
     override suspend fun codeFile() = gifts
     override suspend fun doubles() = true
     override suspend fun refreshRankings(doubles: Boolean): Map<String, Int>? { refreshCalls++; if (refreshFails) throw java.io.IOException("offline"); if (failWatch) throw java.io.IOException("offline"); return current }
@@ -165,6 +169,16 @@ class NotifyRunTest {
         env.can = true
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
+    }
+
+    @Test fun aNewRegulationSaysWhichTeamNeedsAChange() = runTest {
+        val file = regFile("regmd", "regme").let { f -> f.copy(regulations = listOf(f.regulations[0].copy(legal = LegalIds(listOf("a", "c"))), f.regulations[1].copy(legal = LegalIds(listOf("a", "b"))))) }
+        val env = FakeEnv().apply {
+            switches = NotifySwitches(regulation = true); regs = file; state = NotifyState(lastRegulation = "regmd")
+            saved = listOf(Team("t", "Rain", listOf(TeamSlot("a"), TeamSlot("c"))))
+        }
+        NotifyRun(env).runAll()
+        assertEquals("Rain needs a change: C.", env.posts.single().text)
     }
 
     @Test fun regulationBaselineIsSilentThenANewIdIsAnnounced() = runTest {

@@ -13,7 +13,7 @@ class SettingsAlertsPlacedTest {
 
     @Test fun theGroupHoldsTheFourSwitchesWithTheirWords() {
         for (s in listOf(
-            "Alerts(\"Alerts\"", "\"New version\"", "When a new \${AppIdentity.APP_NAME} is out", "\"New regulation\"", "When a new regulation starts",
+            "Alerts(\"Alerts\"", "\"New version\"", "When a new \${AppIdentity.APP_NAME} is out", "\"New regulation\"", "When one starts, and which of your teams need a change",
             "\"Watchlist\"", "Big rank moves of Pokémon you follow, plus a Monday summary", "\"Team alerts\"", "When a new top threat beats one of your teams",
             "Watchlist: your favorites and team Pokémon.",
         )) assertTrue(s, s in screen)
