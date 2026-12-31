@@ -240,7 +240,7 @@ internal fun StatusRow(h: Headline, onOpen: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (waiting) 6.dp else 0.dp)) {
-            Text(h.tab.label, style = MaterialTheme.pokiType.cardTitle)
+            Text(h.title, style = MaterialTheme.pokiType.cardTitle)
             if (waiting) SkeletonBlock(Modifier.width(120.dp).height(8.dp), PixelShapes.c2)
             else FirstFitText(listOf(h.text) + h.shorter, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

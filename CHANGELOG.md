@@ -10,6 +10,7 @@
 
 ### Better
 
+- The app warns when your attackers are all physical or all special, names who brings Intimidate, and says what to add. You see it on the team Summary, while you build, and on finished teams. The builder now looks for a mix itself.
 - Set check looks at how players run that very set, with its item, and not only at the Pokémon's average. It only warns about a rare move or your Speed when it has something better to offer.
 - The Speed line and Set check now count against the same number of top Pokémon: the one you picked.
 

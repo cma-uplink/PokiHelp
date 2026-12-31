@@ -86,7 +86,7 @@ class SummaryPartTest {
         val gyarados = mon("gyarados", "waterfall", "protect", "crunch", "dragondance", ability = "intimidate", item = "gyaradosite")
         assertEquals(JobStatus.PARTLY to "Only until it Mega Evolves.", jobs(listOf(gyarados)).getValue(JobKind.INTIMIDATE).let { it.status to it.note })
         val fists = jobs(listOf(handTeam[0], handTeam[1], handTeam[3])).getValue(JobKind.BALANCE)
-        assertEquals("One Reflect weakens every attacker you have.", fists.note)
+        assertEquals("All 3 of your attackers are physical. One Intimidate weakens Garchomp and Incineroar: add a special attacker.", fists.note)
     }
 
     @Test fun singlesLeavesOutWhatNeedsAPartner() {

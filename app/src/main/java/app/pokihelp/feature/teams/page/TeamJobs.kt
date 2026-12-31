@@ -17,6 +17,7 @@ import app.pokihelp.core.domain.brain.HEAL_MOVES
 import app.pokihelp.core.domain.brain.INTIMIDATE
 import app.pokihelp.core.domain.brain.MORE_SPEED_DROPS
 import app.pokihelp.core.domain.brain.Member
+import app.pokihelp.core.domain.brain.attackMix
 import app.pokihelp.core.domain.brain.PROTECT_MOVES
 import app.pokihelp.core.domain.brain.REDIRECT_ABILITIES
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
@@ -253,7 +254,9 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         val (physical, special) = team.filter { it.mainAttacks.isNotEmpty() }.partition { it.physical }
         val who = listOf("Physical" to physical, "Special" to special).filter { it.second.isNotEmpty() }.map { (h, ms) -> JobLine(h, ms.map { it.name }) }
         val wall = if (special.isEmpty()) "Reflect" else "Light Screen"
+        val mix = attackMix(team)
         return when {
+            mix != null -> Job(JobKind.BALANCE, JobStatus.PARTLY, who, mix.text)
             physical.isNotEmpty() && special.isNotEmpty() -> Job(JobKind.BALANCE, JobStatus.DONE, who)
             who.isEmpty() -> nobody(JobKind.BALANCE, open { it.category != "Status" && it.power > 0 })
             else -> Job(JobKind.BALANCE, JobStatus.PARTLY, who, if (physical.size + special.size >= 3) "One $wall weakens every attacker you have." else "Only ${who.single().how.lowercase()} attackers so far.")

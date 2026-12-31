@@ -100,6 +100,8 @@ class DefaultTeamBrain(
     internal val search: DefaultTeamBrain by lazy {
         if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels, pairCache)
     }
+    /** Names of the Top N that bring Intimidate, before or after Mega Evolving, most used first. */
+    internal val intimidators: List<String> by lazy { threats.filter { it.ability == INTIMIDATE || it.slot.ability == INTIMIDATE }.map { it.name }.distinct() }
     /** The sum of the scored threats' [weights]. */
     internal val weightSum: Double by lazy { weights.sum() }
 
