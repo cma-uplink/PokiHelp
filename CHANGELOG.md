@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.70.0
+
+### 2026-12-31
+
+### New
+
+- Your first team in the first minute: pick a Pokémon you like when you open the app for the first time. The app builds a team around it while you answer the other questions, and shows its grade and how to play it.
+- A Today card on Home: the daily quiz with your days in a row, and a line when a Pokémon that is moving up gives your team trouble.
+- Tap an underlined word, such as Trick Room or OHKO, to read what it means.
+
+### Better
+
+- Hold a Pokémon and you also see what it is weak to and its usual set. Hold one on your own team and you see your set. It works in many more places.
+- The first start asks less: sounds, notifications and offline pictures are on one page.
+
 ## 0.69.0
 
 ### 2026-12-31
