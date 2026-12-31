@@ -102,6 +102,13 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("C1d-damage-no-move") fun damageNoMove() { calc(rain.copy(attacker = rain.attacker.copy(moveId = null))); save() }
     @Test @Board("C1e-damage-rolls") fun damageRolls() { calc(open = setOf(CalcPart.Rolls)); save() }
     @Test @Board("C1f-damage-multi-hit") fun damageMultiHit() { calc(scaleShot.copy(defender = scaleShot.defender.copy(item = null))); save() }
+    @Test @Board("C1f-damage-multi-hit", extra = "beat-up") fun damageBeatUp() {
+        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "whimsicott", ability = null, item = "focussash", moveId = "beatup", helpers = listOf("tyranitar", "kingambit"), sp = Stats(2, 32, 0, 0, 0, 32), nature = Nature.JOLLY))); save()
+    }
+    @Test @Board("C1f-damage-multi-hit", extra = "counter") fun damageCounter() {
+        calc(rain.copy(attacker = rain.attacker.copy(speciesId = "machamp", ability = null, item = "leftovers", moveId = "counter", sp = Stats(32, 0, 32, 0, 2, 0), nature = Nature.IMPISH), defender = rain.defender.copy(moveId = "darkestlariat"))); save()
+    }
+    @Test @Board("C1f-damage-multi-hit", extra = "doubled") fun damageDoubled() { calc(rain.copy(attacker = rain.attacker.copy(moveId = "stompingtantrum", moveOn = true))); save() }
     @Test @Board("C1g-damage-other-ways") fun damageOtherWays() { calc(open = setOf(CalcPart.OtherWays), scrollTo = "Other ways"); save() }
     @Test @Board("C2-field") fun field() { calc(fieldOpen = true, scrollTo = "Weather and field"); save() }
     @Test @Board("T18c-options-screens") fun screens() {

@@ -276,8 +276,12 @@ fun compareRows(data: GameData, pinned: CalcInputs, live: CalcInputs): List<Diff
     row("Hits", DiffCell(hits(a)), DiffCell(hits(b)))
     fun on(x: Side, sp: Species) = if (x.abilityOn && abilityToggle(abilityOf(x, sp)) != null) "On" else "Off"
     row("Ability effect", DiffCell(on(a, sa)), DiffCell(on(b, sb)))
+    fun moveOn(x: Side, i: CalcInputs) = if (x.moveOn && moveSwitch(x.moveId, i.field.doubles) != null) "On" else "Off"
+    row("Move doubled", DiffCell(moveOn(a, pinned)), DiffCell(moveOn(b, live)))
+    fun helpers(x: Side, i: CalcInputs) = if (x.moveId != "beatup") "None" else x.helpers.take(maxHelpers(i.field.doubles)).mapNotNull(data.speciesById::get).joinToString(", ", transform = ::displayName).ifEmpty { "None" }
+    row("Helpers", DiffCell(helpers(a, pinned)), DiffCell(helpers(b, live)))
     Counter.entries.forEach { k ->
-        fun count(x: Side, sp: Species) = if (counterFor(x.moveId, abilityOf(x, sp)) == k) counterValue(x, k) else 0
+        fun count(x: Side, sp: Species) = if (counterFor(x.moveId, abilityOf(x, sp)) == k) counterValue(x, k) else k.min
         row(k.label, DiffCell("${count(a, sa)}"), DiffCell("${count(b, sb)}"))
     }
 }

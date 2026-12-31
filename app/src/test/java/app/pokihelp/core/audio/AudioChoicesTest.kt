@@ -23,7 +23,8 @@ class AudioChoicesTest {
         assertEquals(listOf(SoundEvent.SearchDone), SoundEvent.entries.filter { !own.effect(it).on })
         SoundEvent.entries.forEach { assertEquals(0f, own.effectGain(it)) }
         assertEquals(listOf(SoundEvent.SearchDone), SoundEvent.entries.filter { loud.effectGain(it) == 0f })
-        assertTrue(own.musicGain() in 0.1f..0.4f)
+        assertEquals(0f, own.musicGain()) // off until it is turned on
+        assertTrue(own.copy(music = true).musicGain() in 0.1f..0.4f)
         MusicZone.entries.forEach { assertEquals(listOf(MusicTrack.BattleDuel), own.playlist(it)) }
     }
 

@@ -32,6 +32,9 @@ enum class BattleFormat { DOUBLES, SINGLES }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** The first-run questions that were answered. */
+data class FirstRunAnswers(val format: Boolean = false, val look: Boolean = false, val view: Boolean = false, val sounds: Boolean = false, val alerts: Boolean = false, val pictures: Boolean = false)
+
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
 
 /** The alert switches, kept apart so Auto Backup can leave them out (res/xml/backup_rules.xml, data_extraction_rules.xml). */
@@ -98,6 +101,9 @@ class Preferences(
     private val audioChoicesKey = stringPreferencesKey("audio_choices")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
+    private val lookAskedKey = booleanPreferencesKey("look_asked")
+    private val soundsAskedKey = booleanPreferencesKey("sounds_asked")
+    private val alertsAskedKey = booleanPreferencesKey("alerts_asked")
     private val tourSeenKey = booleanPreferencesKey("tour_seen") // the guide's first lesson was offered; null: never decided
     private val guideFinishedKey = stringSetPreferencesKey("guide_finished") // ids of the lessons read to the end
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
@@ -123,7 +129,7 @@ class Preferences(
     /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
     val haptics: Flow<Boolean> = data.map { it[hapticsKey] ?: true }
 
-    /** The main switch of sound effects and music; on by default (which of the two, is in [audioChoices]), and they follow silent mode. Who switched the sounds off in an older version keeps them off. */
+    /** The main switch of sound effects and music; on by default, but the two themselves, in [audioChoices], start off, and they follow silent mode. Who switched the sounds off in an older version keeps them off. */
     val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: true }.distinctUntilChanged()
 
     /** What the Sounds and music page sets besides that switch. Per phone, not backed up. */
@@ -225,6 +231,14 @@ class Preferences(
     val viewAsked: Flow<Boolean> = data.map { it[viewAskedKey] ?: false }.distinctUntilChanged()
     /** The first-run view answer: writes the Pro mode preference and the flag in one edit. */
     suspend fun setViewChoice(pro: Boolean) = edit { it[proModeKey] = pro; it[viewAskedKey] = true }
+    /** Which first-run questions have an answer. */
+    val firstRunAnswers: Flow<FirstRunAnswers> = data.map { p ->
+        fun on(k: Prefs.Key<Boolean>) = p[k] ?: false
+        FirstRunAnswers(on(formatAskedKey), on(lookAskedKey), on(viewAskedKey), on(soundsAskedKey), on(alertsAskedKey), on(picturesOfferedKey))
+    }.distinctUntilChanged()
+    suspend fun setLookAsked() = edit { it[lookAskedKey] = true }
+    suspend fun setSoundsAsked() = edit { it[soundsAskedKey] = true }
+    suspend fun setAlertsAsked() = edit { it[alertsAskedKey] = true }
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
     /** The first-run tour: null until it is shown or skipped (an upgrading user never gets it unasked), false after "Show tour again", true once seen. */

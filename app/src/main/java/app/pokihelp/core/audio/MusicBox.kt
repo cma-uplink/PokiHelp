@@ -49,7 +49,7 @@ class MusicBox(private val context: Context) {
     /** The track that was stopped before its end, and where. */
     private var stopped: Pair<MusicTrack, Int>? = null
 
-    private fun allowed() = audio != null && audio.ringerMode == AudioManager.RINGER_MODE_NORMAL && audio.mode == AudioManager.MODE_NORMAL
+    private fun allowed() = audio != null && !phoneSilent(audio.ringerMode) && audio.mode == AudioManager.MODE_NORMAL
     /** Whether another app plays. Asked twice: the track of ours that just ended still counts for a moment. */
     private suspend fun othersPlay(): Boolean {
         if (audio?.isMusicActive != true) return false

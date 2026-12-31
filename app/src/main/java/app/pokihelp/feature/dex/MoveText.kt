@@ -60,5 +60,5 @@ fun spreadNote(move: Move): String? =
 /** Reuses the calc's own move rules, so this sheet and the calc never disagree. */
 fun calcSupportNote(data: GameData, species: Species, move: Move): String? {
     val option = moveOptions(data, species).firstOrNull { it.move.id == move.id } ?: return null
-    return if (option.supported) null else "The Damage Calc doesn't support this move yet."
+    return if (option.usable) null else "The Damage Calc doesn't support this move yet."
 }

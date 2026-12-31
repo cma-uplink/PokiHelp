@@ -41,7 +41,7 @@ class MoveTextTest {
         assertTrue(status.isNotEmpty()); assertTrue(status.none { "75%" in it })
         assertTrue(data.moves.filter { it.category != "Status" && it.target.startsWith("allAdjacent") }.all { "75% power" in spreadNote(it)!! })
         assertNull(calcSupportNote(data, garchomp, move("scaleshot"))) // special moves are supported since Release B
-        assertEquals("The Damage Calc doesn't support this move yet.", calcSupportNote(data, data.speciesById.getValue("machamp"), move("counter")))
+        assertNull(calcSupportNote(data, data.speciesById.getValue("machamp"), move("counter"))) // asks which hit it returns
         assertNull(calcSupportNote(data, data.speciesById.getValue("incineroar"), move("lowkick"))) // weight moves are supported now
         assertNull(calcSupportNote(data, garchomp, move("earthquake")))
         assertNull(calcSupportNote(data, garchomp, move("protect"))) // status moves never reach the calc

@@ -58,8 +58,10 @@ sealed interface SpriteFetch {
 
 fun interface SpriteFetcher { suspend fun fetch(url: String): SpriteFetch }
 
-/** Polite to Showdown: two requests at a time, and a run gives up after this many failures in a row. */
+/** Polite to Showdown: the silent pass sends two requests at a time, and gives up after [MAX_FAILURES_IN_A_ROW]. */
 internal const val MAX_IN_FLIGHT = 2
+/** Download now: someone is waiting, and nearly all of that wait is for answers to about 1,500 small requests. As many failures in a row end it. */
+internal const val MAX_IN_FLIGHT_NOW = 10
 internal const val MAX_FAILURES_IN_A_ROW = 5
 
 /** A picture Showdown has always had: a 404 counts only when this one still loads. */
@@ -201,7 +203,8 @@ class SpriteDownloader(
             return@withContext PassEnd.WaitingForWifi
         }
         val failuresInARow = AtomicInteger()
-        fun goOn() = failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)
+        val lanes = if (manual) MAX_IN_FLIGHT_NOW else MAX_IN_FLIGHT
+        fun goOn() = failuresInARow.get() < maxOf(MAX_FAILURES_IN_A_ROW, if (manual) MAX_IN_FLIGHT_NOW else 0) && allowed(manual)
         val showdown = KnownFile()
         try {
             // Set by set: a set's 404s decide what its stand-in sets fetch.
@@ -211,7 +214,7 @@ class SpriteDownloader(
                 if (queue.isEmpty()) continue
                 show(true)
                 coroutineScope {
-                    repeat(MAX_IN_FLIGHT) {
+                    repeat(lanes) {
                         launch {
                             while (goOn()) {
                                 val id = queue.poll() ?: break

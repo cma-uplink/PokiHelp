@@ -125,6 +125,10 @@ fun fitNumbers(
     }
 }
 
+/** What a Trick Room costs a pick when the other five are too fast to use it. */
+private const val WASTED_TRICK_ROOM = 1.0
+private const val TRICK_ROOM_NAME = "Trick Room"
+
 /**
  * What "Fits my team" knows about the other five ([others]) before a candidate is tried: their grade [before], their speed [plan],
  * and the grade rules it reads. [row] turns one candidate's grade into its row.
@@ -144,7 +148,7 @@ internal class FitContext(
      * [m]'s row from the grade with it ([after]). Each part's points are the grade's change, except three, read for the picker:
      * - Type balance: the change past the grade's floor, less [sharedWeakCost], plus [switchIn].
      * - Speed control: by [plan] ([speedFit]); with no plan, Trick Room counts only when the other five already have two slow
-     *   Pokémon (the grade lets the setter itself be the second, and a fast team gains nothing from it).
+     *   Pokémon (the grade lets the setter itself be the second, and on a fast team the move is a wasted slot: [WASTED_TRICK_ROOM]).
      * - Coverage: each gap it fills is worth [GAP_POINTS] times its weight ([gapHits]) instead of the grade's share.
      * [share]: its ladder usage share, for the tie-break.
      */
@@ -155,13 +159,14 @@ internal class FitContext(
         delta[Part.TYPE_BALANCE] = -(scorer.typePenalty(others + m) - typeBefore) * typeMax / TYPE_POINTS - sharedWeak + switch.first
         val speed = if (plan == SpeedPlan.NONE) null else speedFit(m, others, plan, scorer, before.max(Part.SPEED_CONTROL))
         if (speed != null) delta[Part.SPEED_CONTROL] = speed.points
-        else if (scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true && slowOthers < 2) delta[Part.SPEED_CONTROL] = 0.0
+        val wasted = speed == null && slowOthers < 2 && scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true
+        if (wasted) delta[Part.SPEED_CONTROL] = -WASTED_TRICK_ROOM
         val gaps = gapHits(m, others, data, before.max(Part.COVERAGE))
         delta[Part.COVERAGE] = (delta[Part.COVERAGE] ?: 0.0) - gaps.gradeShare + gaps.points
         val gain = delta.values.sum()
 
         val brings = diffReasons(before, after, Int.MAX_VALUE).filter { it.points > 0 && keepGradeLine(it.key) }.sortedByDescending { it.points }
-            .mapNotNull { needMet(it, m, others, data) }
+            .mapNotNull { needMet(it, m, others, data) }.filter { !(wasted && it.text.endsWith(TRICK_ROOM_NAME)) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
         val mates = teammateReason(m)
         val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } +

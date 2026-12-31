@@ -31,6 +31,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.SettingsDamage
 import app.pokihelp.core.data.ThemeMode
+import app.pokihelp.feature.firstrun.FirstRunAlertsScreen
 import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -149,11 +150,6 @@ fun SettingsScreen(
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
     val damage by vm.prefs.damage.collectAsStateWithLifecycle(SettingsDamage.NONE)
-    val notifyUpdate by vm.prefs.notifyUpdate.collectAsStateWithLifecycle(false)
-    val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
-    val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
-    val notifyTeams by vm.prefs.notifyTeams.collectAsStateWithLifecycle(false)
-    val notifyCodes by vm.prefs.notifyCodes.collectAsStateWithLifecycle(false)
     val usage by container.meta.usage.collectAsStateWithLifecycle()
     val doubles = format == BattleFormat.DOUBLES
     val dataStatus by produceState("", usage, doubles) { value = dataStatusLine(container.meta.liveCacheInfo(doubles), usage, doubles, System.currentTimeMillis()) }
@@ -161,9 +157,7 @@ fun SettingsScreen(
     val alerts = rememberAlertsFlow(vm)
     var feedback by rememberSaveable { mutableStateOf(false) }
     val openIssue = rememberIssueOpener(vm::say) // here, not in the sheet: the sheet closes before the link opens
-    val on = setOfNotNull(
-        NotifyKind.UPDATE.takeIf { notifyUpdate }, NotifyKind.REGULATION.takeIf { notifyRegulation }, NotifyKind.WATCHLIST.takeIf { notifyWatchlist }, NotifyKind.TEAMS.takeIf { notifyTeams }, NotifyKind.CODES.takeIf { notifyCodes },
-    )
+    val on = alertsOn(vm)
     SettingsLayout(
         SettingsState(
             theme, format, proMode, reducedMotion, haptics, soundsLine(sounds, audio), mascot, offlineStatus(pictures), blocks, on, alerts.blocked(on.isNotEmpty()),
@@ -179,6 +173,29 @@ fun SettingsScreen(
         onBack, modifier, detail,
     )
     if (feedback) FeedbackSheet(BuildConfig.VERSION_NAME, openIssue, crash?.text) { feedback = false }
+}
+
+/** The alerts that are switched on. */
+@Composable
+private fun alertsOn(vm: SettingsViewModel): Set<NotifyKind> {
+    val notifyUpdate by vm.prefs.notifyUpdate.collectAsStateWithLifecycle(false)
+    val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
+    val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
+    val notifyTeams by vm.prefs.notifyTeams.collectAsStateWithLifecycle(false)
+    val notifyCodes by vm.prefs.notifyCodes.collectAsStateWithLifecycle(false)
+    return setOfNotNull(
+        NotifyKind.UPDATE.takeIf { notifyUpdate }, NotifyKind.REGULATION.takeIf { notifyRegulation }, NotifyKind.WATCHLIST.takeIf { notifyWatchlist }, NotifyKind.TEAMS.takeIf { notifyTeams }, NotifyKind.CODES.takeIf { notifyCodes },
+    )
+}
+
+/** The first run's alerts question: the switches of the Alerts group, with the same permission flow. */
+@Composable
+fun FirstRunAlerts(vm: SettingsViewModel, onNext: () -> Unit, onBack: () -> Unit) {
+    val on = alertsOn(vm)
+    val alerts = rememberAlertsFlow(vm)
+    FirstRunAlertsScreen(on.isNotEmpty(), onNext, onBack) {
+        AlertRows(SettingsState(notify = on, notifyBlocked = alerts.blocked(on.isNotEmpty()), updaterEnabled = BuildConfig.UPDATER_ENABLED), SettingsActions(onNotify = alerts.onChange, onNotificationSettings = alerts.openSettings))
+    }
 }
 
 /** What the Alerts group needs from the system: the permission flow, and whether notifications are blocked. */
@@ -355,7 +372,7 @@ private fun AppearanceRows(s: SettingsState, a: SettingsActions) {
 }
 
 @Composable
-private fun AlertRows(s: SettingsState, a: SettingsActions) {
+internal fun AlertRows(s: SettingsState, a: SettingsActions) {
     if (s.notifyBlocked) ActionSettingRow(
         "Notifications are off", "Allow them in Android", SettingButton("Open settings", a.onNotificationSettings, "Open notification settings"), RowMark.Look,
     )
@@ -363,8 +380,8 @@ private fun AlertRows(s: SettingsState, a: SettingsActions) {
     if (s.updaterEnabled) row(NotifyKind.UPDATE, "New version", "When a new ${AppIdentity.APP_NAME} is out") // debug builds have no updater to announce
     row(NotifyKind.REGULATION, "New regulation", "When a new regulation starts")
     row(NotifyKind.CODES, "New codes", "When there is a new Mystery Gift code")
-    row(NotifyKind.WATCHLIST, "Watchlist", "Big rank moves, plus a Monday summary")
-    row(NotifyKind.TEAMS, "Team alerts", "A new top threat a team can't answer")
+    row(NotifyKind.WATCHLIST, "Watchlist", "Big rank moves of Pokémon you follow, plus a Monday summary")
+    row(NotifyKind.TEAMS, "Team alerts", "When a new top threat beats one of your teams")
 }
 
 /** What is still missing, or how far a download is with its bar. The download itself goes on when Settings closes. */

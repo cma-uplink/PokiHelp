@@ -39,6 +39,11 @@ data class Battler(
     val flingPower: Int = 0,                 // Fling: the held item's power (0 = no item, Fling fails)
     val hitBefore: Boolean = false,          // a later use: HP is no longer full and a used-up item is gone
     val allyAbility: String? = null,         // Doubles: its partner's ability, where it guards this one (Armor Tail, Queenly Majesty, Dazzling)
+    val moveOn: Boolean = false,             // a DOUBLED_MOVES move whose condition holds this turn
+    val stockpiles: Int = 0,                 // Spit Up
+    val beatUp: List<Int> = emptyList(),     // Beat Up: the power of each hit, one per healthy member (the user's own first)
+    val taken: List<Int> = emptyList(),      // RETURN_MOVES: the HP the foe's last hit took this turn by roll; 0 = it did not live or was not hit
+    val returns: Int = Int.MAX_VALUE,        // RETURN_MOVES: how many turns in a row it lives that hit
 ) {
     val burned: Boolean get() = status == Status.BURN
     val curHp: Int get() = if (hpPercent >= 100) stats.hp else maxOf(1, stats.hp * hpPercent / 100)
@@ -232,11 +237,15 @@ fun calcDamage(
         return fixed(defender.curHp, hp, effectiveness, effects)
     }
     fixedDamage(move.id, attacker, defender)?.let { return fixed(it, hp, effectiveness, effects) }
+    RETURN_MOVES[move.id]?.let { times ->
+        if (attacker.taken.none { it > 0 }) return none(0.0, "fails")
+        return DamageResult(attacker.taken.map { (it * times).toInt() }, hp, effectiveness, effects.orEmpty())
+    }
 
     // Base power: the move's own rule (weight, HP, status, item...), then the chained modifiers.
     val power = basePower(move, attacker, defender, defAbility, hit, child)
     if (power <= 0) return none(0.0, "fails")
-    if (power != dataMove.power && hit == 1 && !child) effects?.add(Effect(move.id, "$power BP"))
+    if (power != dataMove.power && hit == 1 && !child && move.id != "beatup") effects?.add(Effect(move.id, "$power BP"))
     val bp = Mods(effects)
     // Weather and terrain effects carry the field's name and what they touched, for the result card: "Sun: Fire ×1.5".
     fun fieldEffect(id: String, what: String, mod: Int) { effects?.add(Effect(id, "$what ${times(mod)}")) }
@@ -444,6 +453,8 @@ data class MoveDamage(
      * but the attacker is untouched (no self drop, Gem still held). A partner's Fake Out before a Draco Meteor, for example.
      */
     val struck: List<DamageResult> = hits,
+    /** How often the user can use it at all: a returned hit needs a user that lives the foe's hit again and again. */
+    val uses: Int = Int.MAX_VALUE,
 ) {
     val defenderHp: Int get() = hits.first().defenderHp
     val effectiveness: Double get() = hits.first().effectiveness
@@ -488,7 +499,7 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     // A spread move that hits only one target is not a spread hit (Showdown spreadHit), so Parental Bond applies.
     val spread = field.doubles && field.spreadHitsMultiple && move.target in SPREAD_TARGETS
     // Showdown parentalbond.onPrepareHit: not charge moves (Solar Beam) or noparentalbond ones (Endeavor, Fling, Explosion).
-    val parental = attacker.ability == "parentalbond" && move.id !in MULTI_HIT && !spread && move.id !in OHKO_MOVES &&
+    val parental = attacker.ability == "parentalbond" && move.id !in MULTI_HIT && move.id != "beatup" && move.id !in RETURN_MOVES && !spread && move.id !in OHKO_MOVES &&
         !move.has("charge") && !move.has("noparentalbond")
     var knockAt: Int? = null
     fun use(atk: Battler, def: Battler): Pair<List<DamageResult>, Battler> {
@@ -525,6 +536,6 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     return MoveDamage(
         first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),
         multiAccuracy = move.id in MULTI_ACCURACY && attacker.ability != "skilllink" && attacker.item != "loadeddice",
-        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash, struck = struck,
+        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash, struck = struck, uses = if (move.id in RETURN_MOVES) attacker.returns else Int.MAX_VALUE,
     )
 }

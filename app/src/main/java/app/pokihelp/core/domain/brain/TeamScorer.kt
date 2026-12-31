@@ -336,7 +336,10 @@ class TeamScorer(
         // Feint, Unnerve and Knock Off open the way for a team with a plan: half a tool each.
         val planned = doubles && (room && ms.any { Role.TRICK_ROOM in it.roles } || ms.any { it.handUpFrom(ms) != null })
         val openers = if (planned) ms.filter { m -> m !in tools && opensTheWay(m) } else emptyList()
-        val s = toolShare(tools.size + openers.size / 2.0)
+        // Its own Tailwind meets theirs: both sides are fast again. Half a tool, once, as it stops nothing else.
+        val wind = if (!doubles || !hasThreats || speedPlan(ms) == SpeedPlan.TRICK_ROOM) null else ms.firstOrNull { Role.TAILWIND in it.roles }
+            ?.takeIf { live.any { k -> Role.TAILWIND in threats[k].roles } }
+        val s = toolShare(tools.size + (openers.size + if (wind != null) 1 else 0) / 2.0)
         val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / (DISRUPT_SHARE * weightSum))
         val points = max * (1 - pressure * (1 - s))
         if (r != null) {
@@ -355,6 +358,7 @@ class TeamScorer(
             val open = setters.filter { k -> tools.none { answers(it, k) } }.take(2).map { threatJob(threats[it]) }
             val openTail = if (open.isEmpty()) "" else "; nothing vs ${inWords(open)}"
             when {
+                tools.isEmpty() && wind != null -> r += Reason("disrupt:wind", "Only ${wind.name}'s own Tailwind to meet ${inWords(live.filter { Role.TAILWIND in threats[it].roles }.take(2).map { "${threats[it].name}'s" })}${if (boosters.isEmpty()) "" else "; nothing vs ${inWords(boosters.take(2).map { threatJob(threats[it]) })}"}", points - max, Tone.WARN)
                 tools.isEmpty() && openers.isNotEmpty() -> r += Reason("disrupt:open", "Only ${names(openers)} to open the way for your plan$openTail", points - max, Tone.WARN)
                 pressure <= 0.0 -> r += Reason("disrupt:calm", "Few top threats set Trick Room, Tailwind or stat boosts", 0.0, Tone.INFO)
                 tools.size >= 3 -> r += Reason("disrupt:ok", "Answers set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
@@ -421,7 +425,8 @@ class TeamScorer(
 
     /**
      * A clear way to win (owner 2026-12-26 videos): a speed-control window (a Trick Room setter with 2 slow attackers, a Tailwind setter
-     * with 2 attackers, or both), Perish Song with a Pokémon that keeps the foes in ([perishPlan]), or a late-game anchor (an attacker that beats [ANCHOR_SHARE] of the top threats).
+     * with 2 attackers, or both), three attackers faster than most top threats, an attacker that beats [ANCHOR_SHARE] of them after one
+     * set-up move of its own, Perish Song with a Pokémon that keeps the foes in ([perishPlan]), or a late-game anchor (an attacker that beats [ANCHOR_SHARE] of the top threats).
      */
     private fun winCondition(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
         val attackers = ms.filter { !it.support }
@@ -449,8 +454,20 @@ class TeamScorer(
             r?.add(Reason("win:ok", "${handUpText(raised.first)}: it then beats ${raised.second.count(::beats)} of ${threats.size} top threats", 0.0, Tone.GOOD))
             return max
         }
+        if (window == null && anchor == null && doubles && hasThreats) {
+            fun share(c: DoubleArray) = threats.indices.sumOf { k -> if (beats(c[k])) weights[k] else 0.0 }
+            val grown = ms.flatMap { m -> m.afterSetUp.map { (mv, c) -> Triple(m, mv, c[if (tr != null && m.slow) 1 else 0]) } }
+                .filter { share(it.third) >= weightSum * ANCHOR_SHARE }.maxByOrNull { share(it.third) }
+            val quick = attackers.filter { it.speed > fastLine }
+            val text = when {
+                grown != null -> "After one ${grown.second.name}, ${grown.first.name} beats ${grown.third.count(::beats)} of ${threats.size} top threats"
+                quick.size >= 3 -> "Fast offense: ${names(quick.take(3))} move before most top threats"
+                else -> null
+            }
+            if (text != null) { r?.add(Reason("win:ok", text, 0.0, Tone.GOOD)); return max }
+        }
         if (window == null && anchor == null) {
-            r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
+            r?.add(Reason("win:none", "No clear win condition: no attacker beats most top threats, and no speed or set-up plan", -max, Tone.BAD))
             return 0.0
         }
         r?.add(Reason("win:ok", window ?: "Late-game anchor: ${ms[anchor!!.first].name} beats ${anchor.second} of ${threats.size} top threats", 0.0, Tone.GOOD))
@@ -471,6 +488,19 @@ class TeamScorer(
      */
     fun speedScore(ms: List<Member>, plan: SpeedPlan = speedPlan(ms)): Double {
         if (plan == SpeedPlan.NONE) dualModes(ms)?.let { d -> return (modeScore(d.tailwind, SpeedPlan.TAILWIND) + modeScore(d.trickRoom, SpeedPlan.TRICK_ROOM)) / 2 }
+        val plain = setterScore(ms, plan)
+        if (plan == SpeedPlan.TRICK_ROOM || plain >= FIRST_STRIKE_MAX) return plain
+        return minOf(FIRST_STRIKE_MAX, plain + FIRST_STRIKE * firstStrikers(ms).size)
+    }
+
+    /** Attackers whose own-type attack moves first whatever the Speed: Grassy Glide only beside Grassy Terrain, none beside Psychic Terrain. */
+    internal fun firstStrikers(ms: List<Member>): List<Member> {
+        if (!doubles || ms.any { FieldKind.PSYCHIC in it.sets }) return emptyList()
+        val grass = ms.any { FieldKind.GRASSY in it.sets }
+        return ms.filter { if (grass) it.strikesOnGrass else it.strikesFirst }.take(3)
+    }
+
+    private fun setterScore(ms: List<Member>, plan: SpeedPlan): Double {
         val slow = ms.count { it.slow }
         val credits = ms.mapNotNull { speedCredit(it, slow, plan)?.second }.sortedDescending()
         if (credits.isEmpty()) {
@@ -525,7 +555,10 @@ class TeamScorer(
         // Archetype fit (2026-12-26): a fast attacker on a Trick Room team is named; Best 6 and the pickers rank it down (PickFit).
         val fast = tooFast(ms, plan)
         if (fast.isNotEmpty()) r += Reason("speed:toofast:${fast.size}", "Too fast for your Trick Room: ${names(fast)}", 0.0, Tone.WARN)
+        val first = if (plan == SpeedPlan.TRICK_ROOM) emptyList() else firstStrikers(ms)
+        if (first.isNotEmpty() && s < 1.0) r += Reason("speed:priority:${first.size}", "Attacks that move first: ${names(first)}", 0.0, Tone.GOOD)
         when {
+            sources.isEmpty() && first.isNotEmpty() && setterScore(ms, plan) == 0.0 -> r += Reason("speed:first", "No speed control, but ${first.size} ${if (first.size == 1) "attacker has" else "attackers have"} priority", -max * (1 - s), Tone.WARN)
             sources.isEmpty() && s > 0 -> r += Reason("speed:fast", "No speed control, but 3 fast members", -max * (1 - s), Tone.WARN)
             sources.isEmpty() -> r += Reason("speed:none", "No speed control", -max, Tone.BAD)
             s < 1.0 -> {
@@ -671,6 +704,10 @@ internal const val TYPE_POINTS = 24.0
 /** A single speed-control source counts this much of its credit. */
 internal const val ONE_SOURCE = 0.75
 
+
+/** What each attacker with an own-type attack that moves first adds to Speed control, and how far that alone takes it: speed control does more. */
+private const val FIRST_STRIKE = 0.15
+private const val FIRST_STRIKE_MAX = 0.75
 
 /** One top tournament team for the Top teams part: its [name] and its members' places in the scored threats. */
 class MetaTeamRef(val name: String, val members: IntArray)

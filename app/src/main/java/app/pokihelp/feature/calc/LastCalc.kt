@@ -24,8 +24,10 @@ private fun known(s: Side, data: GameData) = s.speciesId in data.speciesById &&
 fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
     if (!known(inputs.attacker, data) || !known(inputs.defender, data)) return null
     val compare = inputs.compare
+    fun Side.known() = copy(helpers = helpers.filter { it in data.speciesById }, stockpiles = stockpiles.coerceIn(Counter.STOCKPILES.min, Counter.STOCKPILES.max))
     // A gone compare side, foe 2 or ally is dropped alone; the calc itself still opens.
     return inputs.copy(
+        attacker = inputs.attacker.known(), defender = inputs.defender.known(),
         compare = compare?.takeIf { it.moveId != null && known(it, data) },
         compareField = inputs.compareField?.takeIf { compare != null && compare.moveId != null && known(compare, data) },
         // Partners are only built in Doubles with a spread move, so knownInputs' build may not reach them: clamp their SP here.

@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -20,6 +21,7 @@ import app.pokihelp.feature.meta.bestShortSource
 import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.ASKING_MOVES
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.Terrain
@@ -41,7 +43,7 @@ import java.util.Locale
 fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? {
     val species = battleSpecies(data, slot)?.takeIf { it.status == "legal" && !it.isBattleOnly } ?: return null
     val supported = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
-    val keep = base?.moveId?.takeIf { it in supported && it in slot.moves }
+    val keep = base?.moveId?.takeIf { (it in supported || it in ASKING_MOVES) && it in slot.moves }
     val ability = slot.ability?.takeIf { !species.isMega && it in data.abilitiesById }
     return (base ?: Side(species.id, Nature.SERIOUS, Stats.ZERO, null, null)).copy(
         speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
@@ -49,6 +51,7 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
         moveId = keep ?: slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
         ability = ability, abilityOn = false, hits = null, boost = 0, stages = emptyMap(),
         intimidate = (ability ?: defaultAbility(species)) == "intimidate",
+        moveOn = false, stockpiles = 1, helpers = emptyList(),
         shiny = false, setMoves = emptyList(), // pasted, Meta and Counters sets are never the user's own Pokémon
     )
 }
@@ -61,6 +64,17 @@ fun calcAttackerFromSlot(data: GameData, slot: TeamSlot): Side? {
     val side = calcSideFromSlot(data, slot) ?: return null
     if (data.speciesById.getValue(side.speciesId) !in attackerRoster(data, calcRoster(data))) return null
     return side.copy(intimidate = false, shiny = slot.shiny, setMoves = slot.moves.filterNotNull())
+}
+
+/**
+ * [side] with its own teammates as Beat Up's helpers: the first others of the saved team that holds this set. A set without Beat Up,
+ * one that already has helpers, or one no team holds stays as it is.
+ */
+internal fun withTeamHelpers(teams: List<Team>, side: Side, data: GameData): Side {
+    if ("beatup" !in side.setMoves || side.helpers.isNotEmpty()) return side
+    val base = calcBaseForm(data, data.speciesById[side.speciesId] ?: return side).id
+    val team = teams.firstOrNull { t -> t.slots.any { it.speciesId == base && it.moves.filterNotNull() == side.setMoves } } ?: return side
+    return side.copy(helpers = team.slots.mapNotNull { it.speciesId }.filter { it != base && it in data.speciesById }.take(maxHelpers(doubles = true)))
 }
 
 /** A meta set and the usage it came from (for its source line): [best] itself, or its Smogon [BestUsage.fallback]. */

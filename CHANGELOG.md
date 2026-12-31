@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.67.0
+
+### 2026-12-31
+
+### New
+
+- Calc works out moves it used to skip. Beat Up asks who helps, Spit Up how often Stockpile was used, and Counter, Mirror Coat, Metal Burst and Comeuppance give back the hit they take.
+- Calc has a switch for moves that can hit twice as hard: Stomping Tantrum, Temper Flare, Lash Out, Assurance, Avalanche, Round and Fickle Beam.
+- The first start asks what you want: light or dark, how much detail, sounds, and which notifications. Light or dark changes the whole app as you tap, and each sound switch is heard at once.
+
+### Better
+
+- Download now saves the offline pictures several times faster.
+- Music is off until you turn it on, at the first start or under Settings, Sounds and music. Then it plays while the phone is on vibrate too, a little louder than before. Only silent stops it, and the app says so.
+- Grades are checked against 142 real top 8 teams of December. Your own Tailwind now counts against theirs, attacks that move first count toward speed control, and a set-up move or a fast team counts as a way to win. The grades of your saved teams can change.
+- Pokémon for a fast team are no longer suggested for their Trick Room, which that team can't use.
+
+### Fixed
+
+- First start: the step squares no longer sit behind the camera, and the numbers of the Pro view have their names.
+- Beat Up from a teammate that will Mega Evolve uses the Attack it has before, as in the game.
+
 ## 0.66.0
 
 ### 2026-12-30

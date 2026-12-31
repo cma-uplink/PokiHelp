@@ -33,16 +33,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.Item
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.NumberBox
 import app.pokihelp.core.designsystem.components.OptionsDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSlider
 import app.pokihelp.core.designsystem.components.PixelStepper
 import app.pokihelp.core.designsystem.components.PixelSwitch
@@ -50,6 +53,7 @@ import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StepperLook
 import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.core.designsystem.isLargeText
@@ -61,7 +65,9 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.brain.SlotUsage
+import app.pokihelp.core.domain.damage.RETURN_MOVES
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.page.SetNatureSheet
 import app.pokihelp.feature.teams.page.StatDelta
@@ -183,6 +189,42 @@ internal fun MoveHits(state: CalcUiState, actions: CalcActions) {
     else PixelStepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false, look = StepperLook.Wide)
 }
 
+/**
+ * What only this move asks for, under the move itself: the switch that doubles it, Spit Up's Stockpiles, who helps with Beat Up, and for a
+ * hit it gives back ([RETURN_MOVES]) which hit that is.
+ */
+@Composable
+internal fun MoveAsks(state: CalcUiState, actions: CalcActions, onPickHelper: () -> Unit) {
+    if (state.noMove) return
+    val side = state.inputs.attacker
+    state.moveSwitch?.let { ConditionSwitch(it, side.moveOn, actions::onMoveOn) }
+    if (state.counter == Counter.STOCKPILES) CounterStepper(Counter.STOCKPILES, side, actions)
+    state.helpers?.let { HelpersRow(it, state.maxHelpers, onPickHelper, actions::onRemoveHelper) }
+    state.moveNote?.let { Text(it, Modifier.fillMaxWidth().padding(vertical = 4.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+@Composable
+private fun CounterStepper(k: Counter, side: Side, actions: CalcActions) =
+    PixelStepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = k.min..k.max, signed = false, look = StepperLook.Wide)
+
+/** "Who helps?": Beat Up hits once more for each healthy Pokémon brought. Tap one to take it out, the plus to add one. */
+@Composable
+private fun HelpersRow(helpers: List<Species>, max: Int, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
+    val t = MaterialTheme.pokiType
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Who helps?", style = t.body)
+            Text(if (helpers.isEmpty()) "Each one you brought adds a hit" else "Tap one to take it out", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        helpers.forEachIndexed { i, s ->
+            SpriteSlot(
+                s.spriteId, s.types.first(), 48.dp, Modifier.pixelClickable(role = Role.Button, onClickLabel = "Take it out") { onRemove(i) }, contentDescription = "${displayName(s)} helps",
+            )
+        }
+        if (helpers.size < max) PixelIconButton(PixelIcons.plus, "Add a helper", onAdd)
+    }
+}
+
 /** Ability field that opens the calc's ability sheet: the species' own, the rest behind "Show all abilities". */
 @Composable
 internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, usage: SlotUsage? = null, onPick: (String) -> Unit) {
@@ -233,10 +275,8 @@ internal fun MoreConditionsBody(state: CalcUiState, which: CalcSide, shown: Stat
             }
         }
         if (attacker) {
-            state.counter?.let { k ->
-                PixelDivider()
-                PixelStepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false, look = StepperLook.Wide)
-            }
+            // Stockpiles stand under the move itself ([MoveAsks]).
+            state.counter?.takeIf { it != Counter.STOCKPILES }?.let { k -> PixelDivider(); CounterStepper(k, side, actions) }
             state.attackerToggle?.let { PixelDivider(); ConditionSwitch(it, side.abilityOn, actions::onAbilityOn) }
         } else if (view.ability.id == "intimidate") {
             // Intimidate counts only while it is the ability in use, so the switch shows only then.

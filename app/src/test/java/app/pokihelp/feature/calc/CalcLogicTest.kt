@@ -102,8 +102,9 @@ class CalcLogicTest {
         assertEquals(true, opts.first { it.move.id == "heatcrash" }.supported)
         assertEquals(true, opts.first { it.move.id == "flareblitz" }.supported)
         // Damage that depends on what the target did (Counter) or on stockpiles (Spit Up) is still out.
-        assertEquals(false, moveOptions(data, species("charizard")).first { it.move.id == "counter" }.supported)
-        assertEquals(false, moveOptions(data, species("arbok")).first { it.move.id == "spitup" }.supported)
+        // Left to the player: the calc asks what it needs, and nothing that picks moves by itself takes them.
+        moveOptions(data, species("charizard")).first { it.move.id == "counter" }.let { assertFalse(it.supported); assertTrue(it.usable) }
+        moveOptions(data, species("arbok")).first { it.move.id == "spitup" }.let { assertFalse(it.supported); assertTrue(it.usable) }
         // supported moves come first
         assertEquals(opts.sortedBy { !it.supported }, opts)
     }

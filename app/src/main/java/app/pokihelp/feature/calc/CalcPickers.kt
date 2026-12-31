@@ -87,7 +87,7 @@ internal fun calcTeamPicks(data: GameData, teams: List<Team>, attacker: Boolean,
             val side = (if (attacker) calcAttackerFromSlot(data, slot) else calcSideFromSlot(data, slot))?.takeIf { it.speciesId in allowed }
                 ?: return@mapNotNull null
             // Its own set decides: with no attack in it the calc asks for one, and never makes up a move.
-            val own = if (attacker && side.setMoves.none { m -> m == side.moveId }) side.copy(moveId = null) else side
+            val own = withTeamHelpers(listOf(t), if (attacker && side.setMoves.none { m -> m == side.moveId }) side.copy(moveId = null) else side, data)
             val species = data.speciesById[side.speciesId] ?: return@mapNotNull null
             val team = t.name.ifBlank { "Untitled team" }
             TeamPick(
@@ -219,7 +219,7 @@ internal fun moveGroups(moves: List<MoveOption>, setMoves: List<String>, current
 }
 
 /** "100 BP · spread", "25 BP · 2–5 hits", or why the calc can't work it out. */
-internal fun moveCaption(o: MoveOption, doubles: Boolean): String = moveLine(o.move, o.supported, doubles) + (MULTI_HIT[o.move.id]?.takeIf { o.supported && it.max > 1 }?.let {
+internal fun moveCaption(o: MoveOption, doubles: Boolean): String = moveLine(o.move, o.usable, doubles) + (MULTI_HIT[o.move.id]?.takeIf { o.supported && it.max > 1 }?.let {
     " · " + if (it.min == it.max) "${it.max} hits" else "${it.min}–${it.max} hits"
 } ?: "")
 
@@ -279,7 +279,7 @@ private fun PickMoveRow(o: MoveOption, chosen: Boolean, damage: Pair<Double, Dou
         spoken, onClick = onPick, padding = PaddingValues(start = 8.dp, top = 6.dp, end = 12.dp, bottom = 6.dp), minHeight = 52.dp, leading = leading, trailing = number,
     ) { words(it) }
     else Row(
-        Modifier.fillMaxWidth().heightIn(min = 51.dp).alpha(if (o.supported) 1f else 0.38f).pixelClickable(enabled = o.supported, role = Role.Button, onClick = onPick)
+        Modifier.fillMaxWidth().heightIn(min = 51.dp).alpha(if (o.usable) 1f else 0.38f).pixelClickable(enabled = o.usable, role = Role.Button, onClick = onPick)
             .semantics(mergeDescendants = true) { contentDescription = spoken }.padding(top = 6.dp, end = 4.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
