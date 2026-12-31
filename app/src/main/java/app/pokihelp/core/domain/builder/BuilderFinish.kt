@@ -251,7 +251,8 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         val was = plays(first)
         val ids = first.mapNotNull { it.speciesId }
         val new = slots.mapNotNull { it.speciesId }.filter { it !in ids }.map { displayName(b.data, it) }
-        val with = if (new.isEmpty()) "other sets" else inWords(new)
+        if (new.isEmpty()) return "The same six with other sets" + if (now != was) ": $now instead of $was" else ""
+        val with = inWords(new)
         return if (now != was) "$now instead of $was, with $with" else "The same plan with other Pokémon: $with"
     }
 
