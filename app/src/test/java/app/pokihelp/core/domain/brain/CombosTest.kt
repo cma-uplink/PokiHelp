@@ -121,13 +121,17 @@ class CombosTest {
         assertTrue(combosOf(BrainFixtures.brain(doubles = false), listOf(m(maushold), m(terrakion), m(garchomp), m(milotic))).isEmpty())
     }
 
-    /** A partner is offered for a combo only when players run its half on 5% of its sets, or the user owns the one with the other half. */
-    @Test fun anEngineOffersARareHalfOnlyBesideTheUsersOwn() {
+    /** A partner is offered for a combo only when players run its half on 5% of its sets, when the calc shows it turning enough foes, or when the user owns the one with the other half. */
+    @Test fun anEngineOffersARareHalfWhenItWinsEnoughOrBesideTheUsersOwn() {
         val ms = brain.membersOf(listOf(maushold, terrakion, garchomp, milotic))
         val c = combosOf(brain, ms).first { it.kind == ComboKind.BEAT_UP }
         val share = brain.usageRowOf(maushold)?.moves?.firstOrNull { it.first.id == BEAT_UP }?.second ?: 0.0
         assertTrue("Beat Up is on $share of Maushold's sets", share < COMBO_MIN_SHARE)
-        assertFalse(offered(brain, c, ms[0]))
+        assertTrue("it turns ${c.wins} foes", c.wins >= COMBO_MIN_WINS)
+        assertTrue(offered(brain, c, ms[0]))
+        // Built with no attack behind it the same half turns too few foes to be worth the turn.
+        val soft = brain.membersOf(listOf(maushold, terrakion.copy(moves = listOf("protect", "rocktomb", null, null), sp = Stats.ZERO), garchomp, milotic))
+        combosOf(brain, soft).firstOrNull { it.kind == ComboKind.BEAT_UP }?.let { assertEquals(it.wins >= COMBO_MIN_WINS, offered(brain, it, soft[0])) }
         val owner = MetaBrainFixture.newBrain(owned = listOf(OwnedEntry("terrakion", listOf(OwnedBuild("t", slot = terrakion)))))
         assertTrue(offered(owner, c, ms[0]))
         assertTrue(comboReasons(owner, owner.membersOf(listOf(maushold, terrakion, garchomp, milotic)), 0).isNotEmpty())

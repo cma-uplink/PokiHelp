@@ -51,6 +51,8 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun gaps() = shot("build_gaps") { step(BuildStep.GAPS) }
     @Test fun finish() = shot("build_finish") { step(BuildStep.FINISH, full = true) }
     @Test fun finished() = shot("build_finished") { step(BuildStep.HELP).copy(finished = teams) }
+    @Test fun surprise() = shot("build_surprise") { step(BuildStep.HELP).copy(finished = teams, shown = 2) }
+    @Config(qualifiers = "w320dp-h2400dp-mdpi") @Test fun surpriseTight() = tight("build_surprise_tight") { step(BuildStep.HELP).copy(finished = teams, shown = 2) }
     @Test fun progress() = shot("build_progress") { step(BuildStep.HELP).copy(progress = BuilderProgress(0.4f, "Trying Swampert")) }
 
     @Config(qualifiers = "w320dp-h1800dp-mdpi") @Test fun setTight() = tight("build_set_tight") { step(BuildStep.SET) }

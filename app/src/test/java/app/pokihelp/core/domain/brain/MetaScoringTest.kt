@@ -44,14 +44,19 @@ class MetaScoringTest {
     }
 
     @Test fun disruptionCountsAgainstTheMetasSettersAndFakeOutIsATool() {
-        val none = ownerTeam.toMutableList().also { it[2] = it[2].copy(moves = listOf("spiritbreak", "partingshot", "reflect", "lightscreen")) }
+        val none = ownerTeam.toMutableList().also { it[2] = it[2].copy(moves = listOf("spiritbreak", "partingshot", "reflect", "lightscreen"))
+            it[3] = it[3].copy(moves = listOf("psychic", "helpinghand", "hypervoice", "protect"))
+        }
         val d0 = part(none, Part.DISRUPTION)
         assertEquals(0.0, d0.points, 1e-9)
         assertTrue(d0.reasons.single().text, d0.reasons.single().text.startsWith("No Taunt, Encore, Haze or Fake Out vs "))
-        val one = part(ownerTeam, Part.DISRUPTION) // Grimmsnarl's Fake Out
+        val fakeOut = none.toMutableList().also { it[2] = ownerTeam[2] } // Grimmsnarl's
+        val one = part(fakeOut, Part.DISRUPTION)
         assertTrue(one.points > d0.points)
+        // A slow team's own Trick Room ends theirs (0.66.0).
+        assertTrue(part(ownerTeam, Part.DISRUPTION).points > one.points)
         // Farigiraf's Imprison blocks Trick Room: it knows Trick Room itself.
-        val two = ownerTeam.toMutableList().also { it[3] = it[3].copy(moves = listOf("trickroom", "imprison", "psychic", "protect")) }
+        val two = fakeOut.toMutableList().also { it[3] = it[3].copy(moves = listOf("trickroom", "imprison", "psychic", "protect")) }
         assertTrue(part(two, Part.DISRUPTION).points > one.points)
     }
 

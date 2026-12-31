@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
@@ -85,10 +86,22 @@ internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onS
 }
 
 @Composable
-private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.tourSpot(TourSpot.FinishedTeams).fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) {
+    // Large text: two in a row, so every name can be read whole.
+    val perRow = if (LocalDensity.current.fontScale > LARGE_TEXT) 2 else f.teams.size
+    Column(Modifier.tourSpot(TourSpot.FinishedTeams).fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        f.teams.indices.chunked(perRow).forEach { TeamRow(f, it, shown, onShow) }
+    }
+}
+
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+private fun TeamRow(f: FinishedTeams, places: List<Int>, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val pick = MaterialTheme.selection
     val c = MaterialTheme.colorScheme
-    f.teams.forEachIndexed { i, team ->
+    places.forEach { i ->
+        val team = f.teams[i]
         val on = i == shown
         val ink = if (on) pick.content else c.onSurface
         val view = gradeView(team.score)
