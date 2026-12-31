@@ -69,7 +69,7 @@ private val findYourWay = Lesson(
         GuideCard("Search", "Finds any Pokémon, move, item or page. Part of a name is enough.", GuidePage.HOME, TourSpot.Search),
         GuideCard("All tools", "The small tools live here: type chart, stat tiers, counters, battle tracker and more.", GuidePage.HOME, TourSpot.AllTools),
         GuideCard("Settings", "Dark mode, sounds, backup and alerts. This guide is there too, under Guide.", GuidePage.HOME, TourSpot.Settings),
-        GuideCard("The question mark", "Not sure what a page shows? This button at the top explains it.", GuidePage.DEX, TourSpot.Help),
+        GuideCard("The question mark", "Not sure what a page shows? This button at the top explains it. A tap on an underlined word tells you what that word means.", GuidePage.DEX, TourSpot.Help),
         GuideCard("Your first team", "Build asks for a Pokémon you like and finds a team around it. The next lesson shows how.", GuidePage.TEAMS, TourSpot.BuildButton),
     ),
     then = LESSON_BUILD,

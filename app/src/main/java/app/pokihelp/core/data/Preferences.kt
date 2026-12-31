@@ -33,7 +33,11 @@ enum class BattleFormat { DOUBLES, SINGLES }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The first-run questions that were answered. */
-data class FirstRunAnswers(val format: Boolean = false, val look: Boolean = false, val view: Boolean = false, val sounds: Boolean = false, val alerts: Boolean = false, val pictures: Boolean = false)
+data class FirstRunAnswers(
+    val format: Boolean = false, /** The Pokémon question was answered, or skipped. */ val pick: Boolean = false, val look: Boolean = false, val view: Boolean = false,
+    /** Sounds, notifications and pictures: one page. */ val extras: Boolean = false, /** A Pokémon was picked, so a team is waited for. */ val team: Boolean = false,
+    /** The first run is over. */ val done: Boolean = false,
+)
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
 
@@ -104,7 +108,7 @@ class Preferences(
     private val viewAskedKey = booleanPreferencesKey("view_asked")
     private val lookAskedKey = booleanPreferencesKey("look_asked")
     private val soundsAskedKey = booleanPreferencesKey("sounds_asked")
-    private val alertsAskedKey = booleanPreferencesKey("alerts_asked")
+    private val firstPickKey = stringPreferencesKey("first_pick")
     private val tourSeenKey = booleanPreferencesKey("tour_seen") // the guide's first lesson was offered; null: never decided
     private val guideFinishedKey = stringSetPreferencesKey("guide_finished") // ids of the lessons read to the end
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
@@ -235,11 +239,15 @@ class Preferences(
     /** Which first-run questions have an answer. */
     val firstRunAnswers: Flow<FirstRunAnswers> = data.map { p ->
         fun on(k: Prefs.Key<Boolean>) = p[k] ?: false
-        FirstRunAnswers(on(formatAskedKey), on(lookAskedKey), on(viewAskedKey), on(soundsAskedKey), on(alertsAskedKey), on(picturesOfferedKey))
+        FirstRunAnswers(on(formatAskedKey), p[firstPickKey] != null, on(lookAskedKey), on(viewAskedKey), on(soundsAskedKey), !p[firstPickKey].isNullOrEmpty(), on(picturesOfferedKey))
     }.distinctUntilChanged()
     suspend fun setLookAsked() = edit { it[lookAskedKey] = true }
-    suspend fun setSoundsAsked() = edit { it[soundsAskedKey] = true }
-    suspend fun setAlertsAsked() = edit { it[alertsAskedKey] = true }
+    /** The Pokémon the first team is built around: null until asked, "" when skipped. */
+    val firstPick: Flow<String?> = data.map { it[firstPickKey] }.distinctUntilChanged()
+    suspend fun setFirstPick(id: String?) = edit { it[firstPickKey] = id.orEmpty() }
+    suspend fun setExtrasAsked() = edit { it[soundsAskedKey] = true }
+    /** The first run is over; [tourSeen]: nobody asks about the tour any more. One edit, so the question never flashes up in between. */
+    suspend fun setFirstRunDone(tourSeen: Boolean) = edit { it[picturesOfferedKey] = true; if (tourSeen) it[tourSeenKey] = true }
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
     /** The first-run tour: null until it is shown or skipped (an upgrading user never gets it unasked), false after "Show tour again", true once seen. */

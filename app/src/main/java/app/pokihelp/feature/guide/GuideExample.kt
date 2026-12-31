@@ -161,7 +161,7 @@ internal object GuideExample {
 
     val score: TeamScore = score(79.0, Grade.A)
 
-    private val finished = FinishedTeams(
+    internal val finished = FinishedTeams(
         listOf(
             FinishedTeam(
                 six, score, "Tailwind: start with Whimsicott and Incineroar", null,

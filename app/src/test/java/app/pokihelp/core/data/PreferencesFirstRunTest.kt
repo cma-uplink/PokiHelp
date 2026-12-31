@@ -17,6 +17,21 @@ class PreferencesFirstRunTest {
         assertEquals(false, p.picturesOffered.first())
     }
 
+    @Test fun thePickAndTheEndAreKept() = runBlocking {
+        val p = Preferences(tempPrefsStore())
+        assertNull(p.firstPick.first())
+        p.setFirstPick(null)
+        assertEquals("skipped is an answer", FirstRunAnswers(pick = true), p.firstRunAnswers.first())
+        p.setFirstPick("garchomp")
+        assertEquals("garchomp", p.firstPick.first())
+        assertEquals(FirstRunAnswers(pick = true, team = true), p.firstRunAnswers.first())
+        p.setFirstRunDone(tourSeen = false)
+        assertEquals(true, p.firstRunAnswers.first().done)
+        assertNull("the tour is still offered", p.tourSeen.first())
+        p.setFirstRunDone(tourSeen = true)
+        assertEquals(true, p.tourSeen.first())
+    }
+
     @Test fun upgradeSkipsFirstRun() = runBlocking {
         val p = Preferences(tempPrefsStore())
         p.markFirstRunDoneForUpgrade()

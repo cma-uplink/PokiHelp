@@ -11,24 +11,28 @@ import app.pokihelp.core.data.Preferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** Where the first-run flow stands: the format, light or dark, the Default or Pro view, sounds, alerts, the offline-pictures offer, then the app itself. */
-enum class FirstRunStep { FORMAT, LOOK, VIEW, SOUNDS, ALERTS, PICTURES, DONE }
+/**
+ * Where the first-run flow stands: the format, a Pokémon to build around, light or dark, the Default or Pro view, one page for sounds,
+ * notifications and pictures, the finished team, then the app itself. The Pokémon comes early so its team is built behind the other questions.
+ */
+enum class FirstRunStep { FORMAT, PICK, LOOK, VIEW, EXTRAS, TEAM, DONE }
 
-/** How many questions there are: the step squares. */
-val FIRST_RUN_QUESTIONS = FirstRunStep.DONE.ordinal
+/** How many questions there are: the step squares. The team at the end is an answer, not a question. */
+val FIRST_RUN_QUESTIONS = FirstRunStep.TEAM.ordinal
 
 /**
- * Killed after an answer: the next launch resumes at the next question. A finished flow (offer answered) is done even without
+ * Killed after an answer: the next launch resumes at the next question. A finished flow is done even without
  * the newer keys: that user finished first run before those steps existed.
  */
 fun firstRunStep(a: FirstRunAnswers): FirstRunStep = when {
     !a.format -> FirstRunStep.FORMAT
-    a.pictures -> FirstRunStep.DONE
+    a.done -> FirstRunStep.DONE
+    !a.pick -> FirstRunStep.PICK
     !a.look -> FirstRunStep.LOOK
     !a.view -> FirstRunStep.VIEW
-    !a.sounds -> FirstRunStep.SOUNDS
-    !a.alerts -> FirstRunStep.ALERTS
-    else -> FirstRunStep.PICTURES
+    !a.extras -> FirstRunStep.EXTRAS
+    a.team -> FirstRunStep.TEAM
+    else -> FirstRunStep.DONE
 }
 
 /**

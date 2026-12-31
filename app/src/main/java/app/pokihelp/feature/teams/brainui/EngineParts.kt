@@ -122,13 +122,13 @@ fun EngineGain(points: Double, modifier: Modifier = Modifier) = ChangeNumber(
     deltaNumber(points), if (abs(points) < 0.05) null else points > 0, modifier.clearAndSetSemantics { contentDescription = deltaSpoken(points) }, MaterialTheme.pokiType.label,
 )
 
-/** One line with its mark in a 12dp column: ✓ for what is won, ▲ for what it costs, ! for a limit. The words wrap beside the mark. */
+/** One line with its mark in a 12dp column: ✓ for what is won, ▲ for what it costs, ! for a limit. The words wrap beside the mark. Battle words can be tapped ([TermText]). */
 @Composable
 fun MarkedLine(text: String, tone: StatusTone, modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().heightIn(min = 20.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) {
     Box(Modifier.width(12.dp).padding(top = 5.dp), contentAlignment = Alignment.Center) { statusGlyph(tone)?.let { PixelGlyph(it, height = 10.dp, tint = statusInk(tone)) } }
-    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+    TermText(text, Modifier.weight(1f))
 }
 
 /** [MarkedLine] for a [reason]. */

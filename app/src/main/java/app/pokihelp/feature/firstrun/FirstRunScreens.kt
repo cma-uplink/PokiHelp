@@ -26,6 +26,7 @@ import app.pokihelp.core.designsystem.components.OptionCard
 import app.pokihelp.core.designsystem.components.PixelDialogMaxWidth
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.RankMove
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.listRowHeight
@@ -50,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
@@ -88,7 +88,7 @@ private fun Side(mons: List<Pair<String, String>>) = Row(horizontalArrangement =
     mons.forEach { (id, type) -> SpriteSlot(id, type, 32.dp, contentDescription = null, peekable = false, tapRetries = false) }
 }
 
-/** First launch, question 3: Default or Pro view, each card with two real rows ([samples]). Default is chosen at the start. */
+/** First launch, question 4: Default or Pro view, each card with two real rows ([samples]). Default is chosen at the start. */
 @Composable
 fun FirstRunViewScreen(samples: List<DetailSample>, onPick: (pro: Boolean) -> Unit, onBack: () -> Unit, chosen: Boolean = false) {
     var pro by rememberSaveable { mutableStateOf(chosen) }
@@ -136,7 +136,7 @@ private fun SampleRows(samples: List<DetailSample>, pro: Boolean) {
     }
 }
 
-/** First launch, question 2: light or dark. A tap changes the whole app at once ([onLook]); until one is picked it follows the phone. */
+/** First launch, question 3: light or dark. A tap changes the whole app at once ([onLook]); until one is picked it follows the phone. */
 @Composable
 fun FirstRunLookScreen(dark: Boolean, onLook: (dark: Boolean) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
@@ -161,51 +161,39 @@ private fun LookSample(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     }
 }
 
-/** First launch, question 4: music and sound effects. Each switch is heard at once. */
+/**
+ * First launch, question 5, one page: music and sound effects (each switch is heard at once), notifications ([alerts]: the switches Settings has)
+ * and the pictures for offline use ([mb]: the download's size). Everything but the effects starts as the app has it, so Next alone is fine.
+ */
 @Composable
-fun FirstRunSoundsScreen(music: Boolean, effects: Boolean, silent: Boolean, onMusic: (Boolean) -> Unit, onEffects: (Boolean) -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
+fun FirstRunExtrasScreen(
+    music: Boolean, effects: Boolean, silent: Boolean, onMusic: (Boolean) -> Unit, onEffects: (Boolean) -> Unit, mb: Int, onNext: (pictures: Boolean) -> Unit, onBack: () -> Unit,
+    alerts: @Composable () -> Unit,
+) {
+    var pictures by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = onBack)
-    FirstRunPage(FirstRunStep.SOUNDS, BittoPose.Wave, "Do you want sounds?", { PixelButton("Next", onNext, Modifier.fillMaxWidth()) }) {
+    FirstRunPage(FirstRunStep.EXTRAS, null, "Anything else you want on?", { PixelButton("Next", { onNext(pictures) }, Modifier.fillMaxWidth()) }) {
         Column(Modifier.fillMaxWidth()) {
+            SectionLabel("Sounds")
             SwitchSettingRow("Music", "Quiet, and it stops for your own music and for calls", music, onMusic)
             SwitchSettingRow("Sound effects", "Soft sounds when you tap, switch or pick", effects, onEffects)
+            if (silent) Text("Your phone is on silent, so nothing plays now.", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionLabel("Pictures", Modifier.padding(top = 12.dp))
+            SwitchSettingRow("Save all pictures", "$mb MB, so every Pokémon shows without internet", pictures) { pictures = it }
+            SectionLabel("Notifications", Modifier.padding(top = 12.dp))
+            alerts()
         }
-        if (silent) Text("Your phone is on silent, so nothing plays now.", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-}
-
-/** First launch, question 5: which notifications. All off until one is turned on; [rows] are the switches Settings has. */
-@Composable
-fun FirstRunAlertsScreen(anyOn: Boolean, onNext: () -> Unit, onBack: () -> Unit, rows: @Composable () -> Unit) {
-    BackHandler(onBack = onBack)
-    FirstRunPage(FirstRunStep.ALERTS, BittoPose.Wave, "Which notifications do you want?", { PixelButton(if (anyOn) "Next" else "No notifications", onNext, Modifier.fillMaxWidth()) }) {
-        Column(Modifier.fillMaxWidth()) { rows() }
-    }
-}
-
-/** First launch, question 6: save every picture now ([mb]: the download's size). */
-@Composable
-fun FirstRunPicturesScreen(mb: Int, onDownload: () -> Unit, onLater: () -> Unit, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    FirstRunPage(
-        FirstRunStep.PICTURES, BittoPose.NoTeams, "Save all Pokémon pictures for offline use?",
-        {
-            PixelButton("Download now", onDownload, Modifier.fillMaxWidth())
-            PixelButton("Later", onLater, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
-        },
-    ) {
-        Text("$mb MB", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
 /** The frame of the questions: below the status bar and the camera, the step squares, the scout with the question in the middle, the note and the buttons at the bottom. It scrolls when it is taller than the window. */
 @Composable
-private fun FirstRunPage(step: FirstRunStep, pose: BittoPose, question: String, buttons: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(SafeBarsInsets)) {
+private fun FirstRunPage(step: FirstRunStep, pose: BittoPose?, question: String, buttons: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(SafeBarsInsets)) {
     val side = maxOf(16.dp, (maxWidth - PixelDialogMaxWidth) / 2)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(start = side, top = 24.dp, end = side, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         StepSquares(step.ordinal, FIRST_RUN_QUESTIONS, Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BittoImage(pose, 74.dp, Modifier.align(Alignment.CenterHorizontally))
+            if (pose != null) BittoImage(pose, 74.dp, Modifier.align(Alignment.CenterHorizontally))
             Text(question, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.pokiType.title.copy(lineBreak = LineBreak.Heading), textAlign = TextAlign.Center)
             content()
         }
@@ -216,9 +204,9 @@ private fun FirstRunPage(step: FirstRunStep, pose: BittoPose, question: String, 
     }
 }
 
-/** Which step this is: its square is filled with ink, the others are hollow. Spoken as "Step 1 of 6". */
+/** Which step this is: its square is filled with ink, the others are hollow. Spoken as "Step 1 of 5". */
 @Composable
-private fun StepSquares(index: Int, total: Int, modifier: Modifier = Modifier) {
+internal fun StepSquares(index: Int, total: Int, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.selection.fill
     Row(
         modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Step ${index + 1} of $total" },
