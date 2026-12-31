@@ -159,8 +159,10 @@ class ItemMoveTest {
     }
 
     @Test fun theItemAdvisorsPicksOnTheTrialTeamAreFreeAndKnowTrickRoom() {
-        val brain = BrainFixtures.brain()
         val rhyperior = mon("rhyperior", "earthquake", "rockslide", "highhorsepower", "icepunch", item = "lifeorb")
+        // A Choice item is only suggested where players run it: every Pokémon of this test has two teams that do.
+        val base = BrainFixtures.brain()
+        val brain = app.pokihelp.core.domain.brain.DefaultTeamBrain(base.context.copy(played = listOf(rhyperior, chomp, roar).flatMap { s -> List(2) { s.copy(item = "choicescarf") } }))
         val setter = mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect", item = "focussash")
         val fast = six(rhyperior, chomp, roar)
         val tr = six(rhyperior, chomp, roar, setter)

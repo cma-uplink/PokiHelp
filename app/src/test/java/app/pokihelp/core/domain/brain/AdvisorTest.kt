@@ -146,8 +146,9 @@ class AdvisorTest {
         val taken = b.itemsFor(six(chomp, mon("incineroar", item = top)), 0)
         assertTrue(taken.suggested.none { it.itemId == top })
         assertTrue(taken.suggested.all { it.takenBySlot == null && it.reasons.isNotEmpty() })
-        // The holder changes the team's needs, so check the clause itself on fixed values.
-        val clause = b.items.advice(free.suggested, mapOf(top to 1), 3)
+        // The holder changes the team's needs, so check the clause itself on fixed values, without the items that tie with the top one.
+        val best = free.suggested.first().value
+        val clause = b.items.advice(free.suggested.filter { it.itemId == top || it.value < best }, mapOf(top to 1), 3)
         assertEquals(top, clause.betterButTaken?.itemId)
         assertEquals(1, clause.betterButTaken?.takenBySlot)
         assertTrue(clause.suggested.none { it.itemId == top })
@@ -156,7 +157,9 @@ class AdvisorTest {
     @Test fun resistBerriesOnlyForWeaknessesAndScarfNamesItsTargets() {
         val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide")
         val bare = b.member(chomp)!!
-        val values = b.items.values(bare, emptyList(), b.builds.needs(emptyList()), false)
+        assertTrue(b.items.values(bare, emptyList(), b.builds.needs(emptyList()), false).none { it.itemId in app.pokihelp.core.domain.damage.CHOICE_ITEMS }) // nobody is known to run one
+        val scarfed = DefaultTeamBrain(b.context.copy(played = List(2) { chomp.copy(item = "choicescarf") }))
+        val values = scarfed.items.values(bare, emptyList(), b.builds.needs(emptyList()), false)
         val berries = values.filter { it.itemId in RESIST_BERRY.values && it.itemId != "chilanberry" }.map { it.itemId }.toSet()
         assertEquals(setOf("yacheberry", "habanberry", "roseliberry"), berries)
         val scarf = values.first { it.itemId == "choicescarf" }
