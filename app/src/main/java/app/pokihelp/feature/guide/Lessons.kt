@@ -131,7 +131,7 @@ private val improve = Lesson(
         GuideCard("The team page", "This is an example team. Tap a Pokémon to open its set.", GuidePage.TEAM_SUMMARY, TourSpot.TeamSix),
         GuideCard("Six tabs", "Each tab answers one question about your team. Swipe to go to the next.", GuidePage.TEAM_SUMMARY, TourSpot.TeamTabs),
         GuideCard("The grade", "The grade with the strongest and the weakest part. Tap it to see every part.", GuidePage.TEAM_SUMMARY, TourSpot.TeamGrade),
-        GuideCard("The short answers", "Good, or something to look at. Tap a line to open that tab.", GuidePage.TEAM_SUMMARY, TourSpot.TeamChecks),
+        GuideCard("The short answers", "Good, or something to look at, like attackers that are all physical. Tap a line to open that tab.", GuidePage.TEAM_SUMMARY, TourSpot.TeamChecks),
         GuideCard("Defense", "The number is how many of your six are weak to that type. Red means too many. Tap a type to see who.", GuidePage.TEAM_DEFENSE, TourSpot.TeamDefense),
         GuideCard("Offense", "The number is how many of your six hit that type hard. Red means nobody does.", GuidePage.TEAM_OFFENSE, TourSpot.TeamOffense),
         GuideCard("Threats", "How many popular Pokémon your team can beat one against one. The ones without an answer come first.", GuidePage.TEAM_THREATS, TourSpot.TeamThreats),

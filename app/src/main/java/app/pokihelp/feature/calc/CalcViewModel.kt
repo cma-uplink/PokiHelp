@@ -496,8 +496,10 @@ class CalcViewModel(
     override fun onChange(way: DamageWay) = edit { withSingleChange(data, it, way.change) }
     /** Undo of one tap that turned [before] into [after] ([undoChange]). */
     fun undoTo(before: CalcInputs, after: CalcInputs) = edit { now -> undoChange(data, now, before, after).takeIf { withKnownIds(it, data) != null } ?: now }
-    override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? =
-        withContext(work) { maxDamageView(data, inputs) { ensureActive() } } // the card says when it fails
+    override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? {
+        val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
+        return withContext(work) { maxDamageView(data, inputs, usage) { ensureActive() } } // the card says when it fails
+    }
 
     override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit, keepMoves: Boolean): VsMetaView? {
         val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes

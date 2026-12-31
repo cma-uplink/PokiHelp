@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.megaTeamForm
@@ -24,6 +25,8 @@ class ItemAdvisor(
     private val threatTag: String = "Sample",
     /** Items never proposed. */
     private val bans: Bans = Bans.NONE,
+    /** The Choice items that are normal on a species ([ChoiceUse]); no other is suggested. */
+    private val choiceItems: (String) -> Set<String> = { CHOICE_ITEMS },
 ) {
     private fun name(id: String) = data.itemsById[id]?.name ?: id
 
@@ -39,7 +42,9 @@ class ItemAdvisor(
      * Specs on physical attacks, Assault Vest over Protect) is never one, however many players run it on another set.
      */
     fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage? = null): List<ItemSuggestion> =
-        ranked(bare, others, needs, otherMega, usage).filter { it.itemId !in bans.items && itemMakesSense(data, bare.slot, it.itemId) }
+        ranked(bare, others, needs, otherMega, usage).filter {
+            it.itemId !in bans.items && itemMakesSense(data, bare.slot, it.itemId) && (it.itemId !in CHOICE_ITEMS || it.itemId in choiceItems(bare.species.id))
+        }
 
     private fun ranked(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage?): List<ItemSuggestion> {
         val rules = ruleValues(bare, others, needs, otherMega)

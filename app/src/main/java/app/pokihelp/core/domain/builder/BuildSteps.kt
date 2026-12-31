@@ -18,6 +18,7 @@ import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.anchorTarget
+import app.pokihelp.core.domain.brain.attackMix
 import app.pokihelp.core.domain.brain.attackType
 import app.pokihelp.core.domain.brain.beatenBy
 import app.pokihelp.core.domain.brain.beats
@@ -367,7 +368,9 @@ private class Steps(
             Reason("gap:hit:${foe.id}", "Nobody can come in on ${foe.name}'s ${orWords(of.map { typedMoveName(foe.ability, it.attack) }.distinct())}", tone = Tone.BAD)
         }
         val open = n.answerGaps.map { x -> Reason("gap:foe:${x.foe.id}", "No strong hit on ${x.foe.name}" + if (x.would.isEmpty()) "" else ": ${orWords(x.would)} would do it", tone = Tone.WARN) }
-        return (holes + open).ifEmpty { listOf(Reason("gap:none", "Someone can take every top attack, and every top Pokémon takes a strong hit", tone = Tone.GOOD)) }
+        // The one gap a list of foes never shows: everybody attacks from the same side.
+        val mix = listOfNotNull(attackMix(b, b.membersOf(slots))?.let { Reason("gap:mix", it.text, tone = Tone.WARN) })
+        return (mix + holes + open).ifEmpty { listOf(Reason("gap:none", "Someone can take every top attack, and every top Pokémon takes a strong hit", tone = Tone.GOOD)) }
     }
 }
 

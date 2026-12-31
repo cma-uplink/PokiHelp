@@ -81,6 +81,7 @@ import app.pokihelp.core.domain.brain.PartScore
 import app.pokihelp.core.domain.brain.SetFlag
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.shiftHead
+import app.pokihelp.core.domain.brain.soundFlags
 import app.pokihelp.core.domain.brain.teamSetCheck
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.dateText
@@ -239,7 +240,7 @@ internal fun StatusRow(h: Headline, onOpen: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (waiting) 6.dp else 0.dp)) {
-            Text(h.tab.label, style = MaterialTheme.pokiType.cardTitle)
+            Text(h.title, style = MaterialTheme.pokiType.cardTitle)
             if (waiting) SkeletonBlock(Modifier.width(120.dp).height(8.dp), PixelShapes.c2)
             else FirstFitText(listOf(h.text) + h.shorter, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -294,14 +295,8 @@ internal fun FixAction(spoken: String, onClick: () -> Unit) = SmallAction(FIX_BU
 internal data class TeamCheck(val flag: SetFlag, val before: String, val after: String?, val gain: Double?)
 
 /** The whole team's set check, each fix scored by the brain ([checkRow]). Runs off the main thread. */
-internal fun teamChecks(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): List<TeamCheck> {
-    val flags = teamSetCheck(b, slots)
-    if (flags.isEmpty()) return emptyList()
-    val now = b.score(slots, checkCancel).total
-    return flags.map { f ->
-        checkRow(f, f.fix?.let { b.score(slots.mapIndexed { i, s -> if (i == f.slot) it else s }, checkCancel).total - now })
-    }
-}
+internal fun teamChecks(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): List<TeamCheck> =
+    soundFlags(b, slots, teamSetCheck(b, slots), checkCancel).map { (f, gain) -> checkRow(f, gain) }
 
 /** [f] as its row shows it: a fix that lowers the score ([gain]) is left out, and the row only says what was found. */
 internal fun checkRow(f: SetFlag, gain: Double?): TeamCheck {

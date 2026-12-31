@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.brain.SearchTuning
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TeamSearch
 import app.pokihelp.core.domain.brain.TeamStyle
+import app.pokihelp.core.domain.brain.attackMix
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.idleWeather
 import app.pokihelp.core.domain.brain.pickFit
@@ -186,7 +187,8 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         val plan = pickPlan(ms)
         val speed = main != null && r.style == BuilderStyle.ANY && (if (main.planSpeed <= SLOW_BASE_SPEED) plan != SpeedPlan.TRICK_ROOM && plan != SpeedPlan.DUAL
         else main.planSpeed >= app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST && plan == SpeedPlan.TRICK_ROOM)
-        return misfits + idle + (if (unset) 1 else 0) + (if (weather) 1 else 0) + (if (speed) 1 else 0)
+        return misfits + idle + (if (unset) 1 else 0) + (if (weather) 1 else 0) + (if (speed) 1 else 0) +
+            (if (attackMix(b, ms)?.oneSided == true) 1 else 0) // Intimidate or one screen would weaken everybody
     }
 
     // ---------------------------------------------------------------- the finished teams
@@ -230,7 +232,7 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
             val lead = plan?.leads?.firstOrNull()?.names?.replace(" + ", " and ")
             FinishedTeam(
                 slots, score, listOfNotNull(plays(slots), lead?.let { startLine(ms, it) }).joinToString(": "), if (i == 0) null else differs(first, slots),
-                listOf("Has an answer to $beaten of the top ${worst.size}, one against one") + listOfNotNull(ms.maxByOrNull { m -> m.cells.count { it >= 0.75 } }?.let { m -> "${m.name} beats the most: ${m.cells.count { it >= 0.75 }}" }), listOfNotNull(off) + risks, surprise,
+                listOf("Has an answer to $beaten of the top ${worst.size}, one against one") + listOfNotNull(ms.maxByOrNull { m -> m.cells.count { it >= 0.75 } }?.let { m -> "${m.name} beats the most: ${m.cells.count { it >= 0.75 }}" }), listOfNotNull(off, attackMix(b, ms)?.text) + risks, surprise,
             )
         }
         onProgress(BuilderProgress(1f))

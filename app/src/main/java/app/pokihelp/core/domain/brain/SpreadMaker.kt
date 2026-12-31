@@ -75,6 +75,9 @@ private fun hit(b: DefaultTeamBrain, att: Member, def: Member, move: Move) = cal
 private fun hitPercent(b: DefaultTeamBrain, att: Member, def: Member, move: Move): Pair<Double, Double> =
     hit(b, att, def, move).let { it.minPercent to it.maxPercent }
 
+/** The stat whose points make [m] hit harder: Final Gambit deals the user's HP. */
+private fun statFor(m: Move): Stat = when { m.id == FINAL_GAMBIT -> Stat.HP; m.category == "Physical" -> Stat.ATK; else -> Stat.SPA }
+
 private fun pct(v: Double) = "${v.roundToInt()}%"
 
 /** [slot] with Stat Points [sp] as a member; null when it is not in the data. */
@@ -168,6 +171,26 @@ fun spreadGoals(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, top: Int = SC
             )
         }
     }
+    // Final Gambit has no power of its own, so it is offered beside the best move: it deals the user's HP, once.
+    me.moves.firstOrNull { it.id == FINAL_GAMBIT }?.let { gambit ->
+        val full = withSp(b, slot, slot.sp.copy(hp = max)) ?: me
+        for (th in threats) {
+            // Held at 1 HP by its sash or Sturdy, it does not trade.
+            if (th.slot.item == "focussash" || th.ability == "sturdy") continue
+            val now = hitPercent(b, me, th, gambit).first
+            val best = hitPercent(b, full, th, gambit).first
+            val goal = SpreadGoal.Ko(th.id, gambit.id, 1)
+            val label = "OHKO ${th.name} with ${gambit.name}"
+            ko += when {
+                now >= 100.0 -> GoalOption(goal, label, "${pct(now)} from full HP", th.name, GoalState.MET, detail = gambit.name)
+                best >= 100.0 -> GoalOption(goal, label, "now ${pct(now)}", th.name, detail = gambit.name)
+                else -> GoalOption(
+                    goal, label, "now ${pct(now)}", th.name, GoalState.NO,
+                    if (best <= 0.0) "${th.name} is immune to ${gambit.name}" else "${gambit.name} does ${pct(best)} to ${th.name} at 32 HP", gambit.name,
+                )
+            }
+        }
+    }
     fun List<GoalOption>.ordered() = sortedBy { it.state.ordinal }
     return survive.ordered() + speed.ordered() + ko.ordered()
 }
@@ -258,7 +281,7 @@ private fun mostGoals(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals: Li
                 SpeedMode.PLAIN -> firstTrue(0, max) { (member(zero.copy(spe = it))?.speed ?: 0) > th.speed }
             }))
             is SpreadGoal.Ko -> b.data.movesById[g.moveId]?.let { move ->
-                val stat = if (move.category == "Physical") Stat.ATK else Stat.SPA
+                val stat = statFor(move)
                 Need(g, stat, weight, flat(firstTrue(0, max) { v -> member(zero.with(stat, v))?.let { hitPercent(b, it, th, move).first * g.hits >= 100.0 } == true }))
             }
             is SpreadGoal.Survive -> b.data.movesById[g.moveId]?.let { move ->
@@ -292,7 +315,8 @@ private fun mostGoals(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals: Li
         val bulkScore = IntArray(budget + 1) { -1 }
         val bulk = arrayOfNulls<Stats>(budget + 1)
         for (hp in floor.hp..max) {
-            val def = IntArray(max + 1) { gained(Stat.DEF, it, hp) }
+            val trade = gained(Stat.HP, hp)
+            val def = IntArray(max + 1) { trade + gained(Stat.DEF, it, hp) }
             val spd = IntArray(max + 1) { gained(Stat.SPD, it, hp) }
             for (d in floor.def..max) for (p in floor.spd..max) {
                 val sum = hp + d + p
@@ -339,12 +363,13 @@ private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals0: Li
     // KO: the least points in the move's stat.
     var atk = 0
     var spa = 0
+    var minHp = 0
     for (g in goals.filterIsInstance<SpreadGoal.Ko>()) {
         val th = threat(b, g.threatId) ?: return null
         val move = b.data.movesById[g.moveId] ?: return null
-        val stat = if (move.category == "Physical") Stat.ATK else Stat.SPA
+        val stat = statFor(move)
         val need = (0..max).firstOrNull { v -> member(zero.with(stat, v))?.let { hitPercent(b, it, th, move).first * g.hits >= 100.0 } == true } ?: return null
-        if (stat == Stat.ATK) atk = maxOf(atk, need) else spa = maxOf(spa, need)
+        when (stat) { Stat.HP -> minHp = maxOf(minHp, need); Stat.ATK -> atk = maxOf(atk, need); else -> spa = maxOf(spa, need) }
     }
     // Survive: for each HP, the least Def and Sp. Def that keep every hit under 100% at its top roll.
     val survive = goals.filterIsInstance<SpreadGoal.Survive>().map { g ->
@@ -352,7 +377,7 @@ private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals0: Li
         th to (b.data.movesById[g.moveId] ?: return null)
     }
     var bestSp: Stats? = null
-    for (hp in 0..max) {
+    for (hp in minHp..max) {
         var def = 0
         var spd = 0
         var ok = true
@@ -367,7 +392,7 @@ private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals0: Li
             if (stat == Stat.DEF) def = maxOf(def, need) else spd = maxOf(spd, need)
         }
         if (!ok) continue
-        var sp = Stats(if (survive.isEmpty() && two.isEmpty()) 0 else hp, atk, def, spa, spd, spe)
+        var sp = Stats(if (survive.isEmpty() && two.isEmpty()) minHp else hp, atk, def, spa, spd, spe)
         // S2: both hits together, from the defences the single goals already need.
         for ((a, ma, cm) in two) { sp = cheapestTwo(b, slot, sp, a, ma, cm.first, cm.second, hpOverride = hp) ?: break }
         if (two.isNotEmpty() && two.any { (a, ma, cm) -> memberFacts(b.data, slot.copy(sp = sp))?.let { m -> twoTop(b, m, a, ma, cm.first, cm.second).let { it.first + it.second >= 100.0 } } != false }) continue
@@ -460,7 +485,7 @@ private fun missHint(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, slot: Te
     val moves = b.data.movesById
     return when (g) {
         is SpreadGoal.Survive -> goalHint(b, team, i, slot, me, th, moves[g.moveId], null)
-        is SpreadGoal.Ko -> if (g.hits == 1) goalHint(b, team, i, slot, me, th, null, moves[g.moveId]) else null
+        is SpreadGoal.Ko -> if (g.hits == 1 && g.moveId != FINAL_GAMBIT) goalHint(b, team, i, slot, me, th, null, moves[g.moveId]) else null
         is SpreadGoal.LiveThenKo -> goalHint(b, team, i, slot, me, th, moves[g.moveId].takeIf { g.foeFirst }, moves[g.myMoveId])
         is SpreadGoal.TwoHits -> threat(b, g.partnerId)?.let { c -> moves[g.partnerMoveId]?.let { goalHint(b, team, i, slot, me, th, moves[g.moveId], null, c to it) } }
         is SpreadGoal.Outspeed -> null

@@ -27,9 +27,11 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.FLAG_GAIN_MIN
 import app.pokihelp.core.domain.brain.SetFlag
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.setCheck
+import app.pokihelp.core.domain.brain.soundFlags
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.teams.brainui.gainText
 
@@ -46,21 +48,18 @@ internal data class SlotCheck(val flags: List<SetFlag>, val gains: List<Double?>
 
 /** [setCheck] for slot [index] of [team], with what each fix is worth to the team's score ([scoreGain]). A fix that does not raise it is not offered. */
 internal fun slotCheck(b: DefaultTeamBrain, team: List<TeamSlot>, index: Int, checkCancel: () -> Unit = {}): SlotCheck {
-    val flags = setCheck(b, team, index)
-    if (flags.isEmpty()) return SlotCheck.NONE
-    checkCancel()
-    val now = b.score(team, checkCancel).total
-    val gains = flags.map { f -> f.fix?.let { scoreGain(b, team, index, it, now, checkCancel) } }
+    val sound = soundFlags(b, team, setCheck(b, team, index), checkCancel)
+    if (sound.isEmpty()) return SlotCheck.NONE
+    val flags = sound.map { it.first }
+    val gains = sound.map { (_, gain) -> gain?.takeIf { it >= FLAG_GAIN_MIN } }
     return SlotCheck(flags.zip(gains) { f, g -> if (g == null) f.copy(fix = null, fixText = null, gain = null, cost = emptyList()) else f }, gains, setCheckSource(b))
 }
 
 /** How many points of 100 the team gains when slot [index] becomes [slot]; null when nothing is gained (a loss is never shown as a reason to do it). */
 internal fun scoreGain(b: TeamBrain, team: List<TeamSlot>, index: Int, slot: TeamSlot, now: Double, checkCancel: () -> Unit = {}): Double? {
     checkCancel()
-    return (b.score(team.toMutableList().also { it[index] = slot }, checkCancel).total - now).takeIf { it >= SHOWN_GAIN }
+    return (b.score(team.toMutableList().also { it[index] = slot }, checkCancel).total - now).takeIf { it >= FLAG_GAIN_MIN }
 }
-/** Less than this rounds to +0.0. */
-private const val SHOWN_GAIN = 0.05
 
 /** What the check reads: "Checked against Battle data · updated 22 Dec 2026 top 20 and its move ranks". */
 internal fun setCheckSource(b: TeamBrain): String = "Checked against ${b.context.threatSource().line}"

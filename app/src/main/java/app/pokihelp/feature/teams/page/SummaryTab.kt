@@ -92,7 +92,7 @@ internal fun SummaryTab(
     val invited by rememberFound<Invites?>(null, coach, slots) { b -> invites(b, slots) { ensureActive() } }
     val combos by rememberFound(emptyList<Combo>(), coach, slots) { b -> combosOf(b, b.membersOf(slots)).take(PLAN_COMBO_LINES) }
 
-    val lines = headlines(analysis)
+    val lines = headlines(analysis).flatMap { h -> if (h.tab == TeamTab.OFFENSE && h.word != CHECKING) listOfNotNull(h, part.mix?.let(::mixHeadline)) else listOf(h) }
     val pending = part.score == null && part.brainPending
     val statusRows: @Composable (List<Headline>) -> Unit = { list -> list.forEachIndexed { i, h -> if (i > 0) PixelDivider(); StatusRow(h) { onTab(h.tab) } } }
     val buttons: @Composable () -> Unit = {

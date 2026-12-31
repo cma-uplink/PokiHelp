@@ -22,6 +22,8 @@ import app.pokihelp.core.domain.pro.prep.SpreadRole
 import app.pokihelp.core.domain.pro.prep.metaSecondLine
 import app.pokihelp.core.domain.pro.prep.metaSummary
 import app.pokihelp.core.domain.pro.prep.optimizeVsMeta
+import app.pokihelp.core.domain.brain.usualChoiceItems
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.pro.prep.slotUsageFromMon
 import app.pokihelp.feature.teams.megaTeamForm
 
@@ -32,8 +34,10 @@ data class MaxDamageRow(val label: String, val build: String, val result: String
 data class MaxDamageView(val title: String, val status: String?, val rows: List<MaxDamageRow>, val note: String?)
 
 /** The card's words for [inputs]. */
-fun maxDamageView(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}): MaxDamageView {
-    val r = maxDamage(data, inputs, checkCancel)
+fun maxDamageView(data: GameData, inputs: CalcInputs, usage: BestUsage? = null, checkCancel: () -> Unit = {}): MaxDamageView {
+    // Without a usage row nobody knows who runs what: every item is then tried, as a plain calculator does.
+    val mine = usage?.let { myUsageMon(data, inputs.attacker, setsWithFallback(it)) }?.let { slotUsageFromMon(data, it, live = false) }
+    val r = maxDamage(data, inputs, mine?.let(::usualChoiceItems) ?: CHOICE_ITEMS, checkCancel)
     val a = inputs.attacker
     val move = data.movesById.getValue(a.moveId!!).name
     val foe = displayName(data.speciesById.getValue(inputs.defender.speciesId))

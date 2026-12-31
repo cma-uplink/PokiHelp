@@ -81,7 +81,7 @@ class BrainHub(
                 .map { t ->
                     // Read again with each new threat source, so the added foes come from the same usage data as the rest.
                     val sets = if (join.isEmpty()) emptyList() else foeSets(data, i.doubles, join)
-                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets, i.blocks, library = topTournamentTeams(library(), data).map { it.team }))
+                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets, i.blocks, library = topTournamentTeams(library(), data).map { it.team }, played = playedSlots(library())))
                 }
         }.map { if (teamId == null) it else it.forTeam(teamId) }.distinctUntilChanged()
 

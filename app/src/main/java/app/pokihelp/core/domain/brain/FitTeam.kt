@@ -151,7 +151,17 @@ fun fitTeam(
         if (e is java.util.concurrent.CancellationException) throw e
         emptyList()
     }
-    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel, seeds, hold).run()
+    val held = if (FINAL_GAMBIT in now.moves) { x -> gambitHeld(b, now, hold(x)) } else hold
+    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel, seeds, held).run()
+}
+
+/** [x] with what [now]'s Final Gambit runs on put back: the move itself, and its nature, points and item when [x] has less HP or Speed. */
+private fun gambitHeld(b: DefaultTeamBrain, now: TeamSlot, x: TeamSlot): TeamSlot {
+    if (x.speciesId != now.speciesId) return x
+    val y = if (FINAL_GAMBIT in x.moves) x else x.copy(moves = now.moves)
+    val was = b.member(now) ?: return y
+    val m = b.member(y) ?: return y
+    return if (m.stats.hp >= was.stats.hp && m.speed >= was.speed) y else y.copy(nature = now.nature, sp = now.sp, item = now.item)
 }
 
 private class FitSearch(

@@ -92,6 +92,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.soundFlags
 import app.pokihelp.core.domain.brain.teamSetCheck
 import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.domain.builder.BuilderTask
@@ -114,6 +115,7 @@ import app.pokihelp.ui.mayShowPageBeside
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Where the page leads. Every default does nothing, for previews. */
@@ -211,7 +213,7 @@ fun TeamPage(
     // The slots with something in the set check, for the "!" on their sprites; the old answer stays until the next one is there.
     val coach = analysis?.input?.brain as? DefaultTeamBrain
     val flagged by produceState(emptySet<Int>(), coach, state.team.slots) {
-        value = if (coach == null) emptySet() else withContext(Dispatchers.Default) { runCatching { teamSetCheck(coach, state.team.slots).mapTo(HashSet()) { it.slot } }.getOrDefault(emptySet()) }
+        value = if (coach == null) emptySet() else withContext(Dispatchers.Default) { runCatching { soundFlags(coach, state.team.slots, teamSetCheck(coach, state.team.slots)) { ensureActive() }.mapTo(HashSet()) { it.first.slot } }.getOrDefault(emptySet()) }
     }
     // Several slots changed by an engine: only what it changed goes onto the team as it is now, and Undo takes back only that.
     val onSlots: SlotsApply = apply@{ message, from, to ->

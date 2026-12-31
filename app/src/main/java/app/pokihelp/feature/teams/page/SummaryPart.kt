@@ -2,7 +2,10 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.domain.brain.AttackMix
 import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.attackMix
+import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.designsystem.components.StatusTone
 import kotlinx.coroutines.CancellationException
@@ -16,6 +19,8 @@ data class SummaryPart(
     val plans: List<WinPlan> = emptyList(), val pilot: PilotLevel? = null,
     /** The Switch-ins row (pivot spec 4): the score's own switch-in cases; null without the real brain or a filled member. */
     val switchIns: app.pokihelp.core.domain.brain.SwitchInReport? = null,
+    /** The attackers all lean one way ([attackMix]); null when they are mixed. */
+    val mix: AttackMix? = null,
 )
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
@@ -42,11 +47,12 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
             null
         }
     }
-    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot, switchIns)
+    val mix = input.slots.mapNotNull { memberFacts(input.data, it) }.let { ms -> (input.brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain)?.let { attackMix(it, ms) } ?: attackMix(ms) }
+    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot, switchIns, mix)
 }
 
 /** One tab in a word and a sentence ([shorter]: the same with fewer names, for a narrow row); [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
-data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null, val shorter: List<String> = emptyList())
+data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null, val shorter: List<String> = emptyList(), /** The row's name when it isn't the tab's. */ val title: String = tab.label)
 
 private const val SHOWN = 3 // type names in a headline before "+2"
 
@@ -63,6 +69,9 @@ fun headlines(a: TeamAnalysis): List<Headline> = listOf(
 
 /** The word of a check that is still on its way. */
 internal const val CHECKING = "Checking"
+
+/** "Attackers: All physical": shown only when there is something to say, under Offense, whose tab it opens. */
+internal fun mixHeadline(m: AttackMix) = Headline(TeamTab.OFFENSE, m.word, StatusTone.WARN, m.short.first(), shorter = m.short.drop(1), title = "Attackers")
 
 private fun checking(tab: TeamTab) = Headline(tab, CHECKING, StatusTone.NEUTRAL, "One moment")
 private fun unavailable(tab: TeamTab) = Headline(tab, "Unknown", StatusTone.NEUTRAL, "This can't be worked out right now")

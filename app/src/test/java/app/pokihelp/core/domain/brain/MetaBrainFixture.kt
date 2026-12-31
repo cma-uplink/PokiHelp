@@ -33,7 +33,7 @@ object MetaBrainFixture {
         val threats = brainThreats(true, best, tournaments, sample.metaSample(), data, usageFile.doubles, topN)
         val usage = UsageInputs(usageFile, null, null)
         val meta = brainMetaTeams(tournaments, sample.metaSample()).first
-        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN, library = topTournamentTeams(tournaments, data).map { it.team }), cache)
+        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN, library = topTournamentTeams(tournaments, data).map { it.team }, played = playedSlots(tournaments)), cache)
     }
 
     val brain: DefaultTeamBrain by lazy { newBrain() }

@@ -101,7 +101,7 @@ fun answerWith(h: AnswerHit): String {
 /** Moves that are a member's job, never swapped out for a hit: Protect, Fake Out, speed setting, redirection, screens, pivots, Wide Guard. */
 private val KEY_MOVES = PROTECT_MOVES.toSet() + REDIRECT_MOVES + SCREEN_MOVES + setOf(
     FAKE_OUT, "trickroom", "tailwind", "partingshot", "wideguard", "icywind", "electroweb", "thunderwave", "snarl", "uturn", "voltswitch",
-    "spore", "helpinghand", "followme", "ragepowder", "taunt", "encore", "willowisp", "haze", "lifedew", "pollenpuff",
+    "spore", "helpinghand", "followme", "ragepowder", "taunt", "encore", "willowisp", "haze", "lifedew", "pollenpuff", FINAL_GAMBIT,
 )
 
 /**

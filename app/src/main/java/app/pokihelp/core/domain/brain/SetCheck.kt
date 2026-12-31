@@ -1,10 +1,14 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.CHOICE_ITEMS
+import app.pokihelp.feature.teams.battleSpecies
 
 /** What a set check flags (coach item 3). */
 enum class SetFlagKind { ITEM_CLASH, SPEED_NATURE, SPEED_SP, RARE_MOVE }
@@ -26,6 +30,44 @@ private const val RARE_LIST_MIN = 8
 /** Speed SP above the least that passes the same top threats counts as waste from this many points (a smaller gap is rounding). */
 const val SPEED_WASTE_MIN = 8
 
+/** This many tournament teams with the same Pokémon, item and move make it a played set, whatever the species' average says. */
+const val PLAYED_MIN = 2
+
+/** A fix must raise the team's score by at least this much (less rounds to +0.0). */
+const val FLAG_GAIN_MIN = 0.05
+
+/** Moves a Choice item is held for: they hand it to the foe. */
+private val ITEM_SWAPS = setOf("trick", "switcheroo")
+
+/** Flags that are only worth reading when the app can do better: a rare move or fast spread that no fix improves is a good one. */
+private val OPINIONS = setOf(SetFlagKind.SPEED_SP, SetFlagKind.RARE_MOVE)
+
+/** Every member of every team in [file], for [BrainContext.played]; none from the sample file. */
+fun playedSlots(file: TournamentFile?): List<TeamSlot> =
+    file?.takeIf { it.label != SAMPLE_LABEL }?.tournaments.orEmpty().flatMap { t -> t.teams.flatMap { it.slots } }.filter { it.speciesId != null }
+
+/** How many tournament teams run [moveId] on [slot]'s species with its item. */
+private fun playedOn(b: DefaultTeamBrain, slot: TeamSlot, moveId: String): Int =
+    b.context.played.count { it.speciesId == slot.speciesId && it.item == slot.item && moveId in it.moves }
+
+/** [slot]'s own row in the Smogon file: its battle form's (a Mega's), else its species'. */
+private fun fileUsage(b: DefaultTeamBrain, slot: TeamSlot): SlotUsage? =
+    (b.context.usageFor as? SlotUsageLookup)?.let { l -> battleSpecies(b.data, slot)?.let { l.fromFile(it.id) } ?: slot.speciesId?.let(l::fromFile) }
+
+/**
+ * The flags worth showing on [team] with what each fix is worth to its score (null without a fix). A rare move or Speed that the app can't
+ * improve on is left out: complaining about it with no better answer is wrong (owner 2026-12-31, Choice Scarf Final Gambit Staraptor).
+ */
+fun soundFlags(b: DefaultTeamBrain, team: List<TeamSlot>, flags: List<SetFlag>, checkCancel: () -> Unit = {}): List<Pair<SetFlag, Double?>> {
+    if (flags.none { it.fix != null }) return flags.filter { it.kind !in OPINIONS }.map { it to null }
+    val now = b.score(team, checkCancel).total
+    return flags.mapNotNull { f ->
+        checkCancel()
+        val gain = f.fix?.let { fix -> b.score(team.toMutableList().also { it[f.slot] = fix }, checkCancel).total - now }
+        if (f.kind in OPINIONS && (gain == null || gain < FLAG_GAIN_MIN)) null else f to gain
+    }
+}
+
 /** Every member's flags, in slot order. */
 fun teamSetCheck(b: DefaultTeamBrain, team: List<TeamSlot>): List<SetFlag> = team.indices.flatMap { setCheck(b, team, it) }
 
@@ -34,9 +76,11 @@ fun teamSetCheck(b: DefaultTeamBrain, team: List<TeamSlot>): List<SetFlag> = tea
  * - an item that clashes with the set: a Choice item or Assault Vest with a status move, Light Clay with no screen, Choice Scarf on a
  *   slow member of a Trick Room team;
  * - a nature that raises Speed on a slow member of a Trick Room team;
- * - Speed SP that pass no top threat the member would not pass anyway (on a Trick Room team, a slow member's Speed SP that pass none);
+ * - Speed SP that pass or tie no top threat the member would not pass or tie anyway (on a Trick Room team, a slow member's Speed SP that
+ *   pass none), never a Speed players run on it, a fast attacker's full Speed or a Final Gambit user's;
  * - a move almost nobody runs on that species (outside its 8 most used and under [RARE_MOVE_SHARE] of sets), never a key move (Protect, Fake
- *   Out, Trick Room…) and never a move in its live top moves.
+ *   Out, Trick Room…), never a move in its live top moves and never one tournament teams run with the same item ([PLAYED_MIN]).
+ * Show them through [soundFlags].
  */
 fun setCheck(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int): List<SetFlag> {
     val slot = team.getOrNull(i)?.takeIf { it.speciesId != null } ?: return emptyList()
@@ -89,7 +133,8 @@ private fun itemClash(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
     val slot = team[i]
     val item = slot.item ?: return null
     val name = itemName(b, item)
-    val statusMoves = m.status
+    // Trick with a Choice item is the plan, and so is what tournament teams run with this item.
+    val statusMoves = m.status.filter { !(it.id in ITEM_SWAPS && item in CHOICE_ITEMS) && playedOn(b, slot, it.id) < PLAYED_MIN }
     // A Choice item or Assault Vest with a status move: the status move locks the set (Choice) or can't be chosen (Assault Vest).
     if ((item in CHOICE_ITEMS || item == "assaultvest") && statusMoves.isNotEmpty()) {
         val mv = statusMoves.first()
@@ -139,6 +184,12 @@ internal fun speedToBulk(sp: Stats, keep: Int, maxPer: Int): Stats {
     return Stats(hp, sp.atk, def, sp.spa, spd, keep + left)
 }
 
+/** Top threats [slot] ties on Speed with [spe] Speed SP: a tie wins half the time, so it counts as something gained. */
+private fun ties(b: DefaultTeamBrain, slot: TeamSlot, spe: Int, tailwind: Boolean): Set<Int> {
+    val speed = memberFacts(b.data, slot.copy(sp = slot.sp.copy(spe = spe)))?.speed ?: return emptySet()
+    return b.threats.indices.filterTo(HashSet()) { k -> val s = b.threats[k].speed; speed == s || tailwind && speed * 2 == s }
+}
+
 /** Top threats [m] outspeeds with [spe] Speed SP (and, with [tailwind], under its own Tailwind): indices into the threats. */
 private fun passes(b: DefaultTeamBrain, slot: TeamSlot, spe: Int, tailwind: Boolean): Set<Int> {
     val speed = memberFacts(b.data, slot.copy(sp = slot.sp.copy(spe = spe)))?.speed ?: return emptySet()
@@ -164,11 +215,19 @@ private fun speedPoints(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Me
     if (spe < SPEED_WASTE_MIN || (trMember && slot.nature.plus == Stat.SPE)) return null
     // One of the species' 3 most used spreads is a proven benchmark even when it sits outside the top threats: never flagged.
     if (b.builds.usageOf(slot)?.spreads?.take(3)?.any { (n, sp) -> n == slot.nature && sp == slot.sp } == true) return null
+    // The live ladder never says which nature and points go together; the Smogon file does.
+    if (fileUsage(b, slot)?.spreads?.any { (n, sp) -> n == slot.nature && sp.spe == spe } == true) return null
+    if (!trMember) {
+        // Final Gambit only trades when it moves first, and a fast attacker's full Speed wins ties and foes outside the top list.
+        if (FINAL_GAMBIT in m.moveIds || spe == b.data.rules.maxSpPerStat && !m.support && !m.slow) return null
+    }
     val tailwind = !tr && b.membersOf(team).any { Role.TAILWIND in it.roles }
     val now = passes(b, slot, spe, tailwind)
+    val even = ties(b, slot, spe, tailwind)
     // The least Speed SP that pass the same top threats; a slow Trick Room member that passes none wants none.
-    val least = (0..spe).first { passes(b, slot, it, tailwind) == now }
-    if (spe - least < SPEED_WASTE_MIN) return null
+    val least = (0..spe).first { passes(b, slot, it, tailwind) == now && ties(b, slot, it, tailwind) == even }
+    // Nor is a fast attacker ever told to give up all of its Speed.
+    if (spe - least < SPEED_WASTE_MIN || least == 0 && !trMember && !m.support && !m.slow) return null
     val waste = spe - least
     val fix = slot.copy(sp = speedToBulk(slot.sp, least, b.data.rules.maxSpPerStat))
     val text = when {
@@ -186,6 +245,7 @@ private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
     if (ranked.size < RARE_LIST_MIN) return emptyList()
     val species = b.data.speciesById[slot.speciesId] ?: return emptyList()
     val others = ms.filter { it !== m }
+    val file = fileUsage(b, slot)?.moves.orEmpty().sortedByDescending { it.second }
     val src = if (usage.live) "live" else "Smogon"
     return slot.moves.withIndex().mapNotNull { (place, id) ->
         id ?: return@mapNotNull null
@@ -193,17 +253,35 @@ private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
         if ((id == PERISH_SONG || id in TRAP_MOVES) && perishPlan(ms) != null) return@mapNotNull null
         val rank = ranked.indexOfFirst { it.first.id == id }
         if (rank in 0 until 8 || (rank >= 0 && ranked[rank].second >= RARE_MOVE_SHARE)) return@mapNotNull null
+        // A list that stops above the threshold says nothing about what is below it.
+        if (rank < 0 && ranked.last().second >= RARE_MOVE_SHARE) return@mapNotNull null
+        // The form's own Smogon row (a live row can mix a Mega and its base form), and what tournament teams run with this very item.
+        val own = file.indexOfFirst { it.first.id == id }
+        if (own in 0 until 8 || own >= 0 && file[own].second >= RARE_MOVE_SHARE || playedOn(b, slot, id) >= PLAYED_MIN) return@mapNotNull null
         // The team's only source of a job (speed control, Fake Out…) is never rare enough to drop.
         val job = jobsOf(m).filter { it != Job.ATTACKER }
         val withoutMove = memberFacts(b.data, slot.copy(moves = slot.moves.toMutableList().also { it[place] = null }))?.let { jobsOf(it) } ?: emptySet()
         if (job.any { it !in withoutMove && others.none { o -> it in jobsOf(o) } }) return@mapNotNull null
         val name = moveName(b, id)
         val where = if (rank < 0) "not in ${m.name}'s ${ranked.size} most used moves ($src)" else "#${rank + 1} of ${m.name}'s moves ($src)"
-        val status = b.data.movesById[id]?.category == "Status"
-        val pick = ranked.map { it.first }.firstOrNull { mv -> mv.id in species.learnset && mv.id !in slot.moves && mv.id !in b.bans.moves && (mv.category == "Status") == status }
+        val was = b.data.movesById[id]
+        val pick = ranked.map { it.first }.firstOrNull { mv -> mv.id in species.learnset && mv.id !in slot.moves && mv.id !in b.bans.moves && was != null && standsInFor(m, was, mv) }
         val fix = pick?.let { slot.copy(moves = slot.moves.toMutableList().also { it[place] = pick.id }) }
         flag(b, team, i, SetFlagKind.RARE_MOVE, "$name is rare on ${m.name}: $where", fix, pick?.let { "$name → ${it.name} (most used)" }, listOf("Loses: $name"))
     }
+}
+
+/**
+ * Whether [new] does [was]'s work on [m]'s set: the same category (so the stat its points and nature are for), never the stat its nature
+ * lowers, no first-turn move on a Choice item, and the same type when [was] is its only attack of one of its own types.
+ */
+internal fun standsInFor(m: Member, was: Move, new: Move): Boolean {
+    if (new.category != was.category) return false
+    if (was.category == "Status") return true
+    val stat = if (new.category == "Physical") Stat.ATK else Stat.SPA
+    if (new.power <= 0 || m.slot.nature.minus == stat || new.id == FAKE_OUT && m.slot.item in CHOICE_ITEMS) return false
+    val onlyStab = was.type in m.types && m.damaging.none { it.id != was.id && it.type == was.type }
+    return !onlyStab || new.type == was.type
 }
 
 /**

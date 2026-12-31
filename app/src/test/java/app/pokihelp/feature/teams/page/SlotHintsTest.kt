@@ -140,6 +140,15 @@ class SlotHintsTest {
     @Test fun aSlotThatSurvivesEveryHitGetsNoHint() =
         assertNull(surviveHint(data, incineroar(Stats(32, 0, 32, 0, 0, 0)), listOf(garchomp), doubles = false))
 
+    /** A spread that survives by giving up HP is an answer for most sets, never for Final Gambit, which deals that HP. */
+    @Test fun finalGambitIsNeverAskedForItsHp() {
+        fun staraptor(last: String) = TeamSlot("staraptor", ability = "reckless", item = "choicescarf", nature = Nature.JOLLY, sp = Stats(32, 2, 0, 0, 0, 32), moves = listOf("closecombat", "bravebird", last, "uturn"))
+        val foes = app.pokihelp.core.data.meta.threatSets(app.pokihelp.core.domain.brain.MetaBrainFixture.usageFile.doubles!!, data, 50).map { ThreatPick(it.label, it.slot) }
+        val hints = foes.map { surviveHint(data, staraptor("doubleedge"), listOf(it), doubles = true) to surviveHint(data, staraptor("finalgambit"), listOf(it), doubles = true) }
+        assertTrue("some plan takes HP away", hints.any { (plain, _) -> plain is SurviveHint.Plan && plain.sp.hp < 32 })
+        assertTrue(hints.all { (_, gambit) -> gambit !is SurviveHint.Plan || gambit.sp.hp >= 32 })
+    }
+
     @Test fun noSpeciesNoHint() = assertNull(surviveHint(data, TeamSlot(), listOf(garchomp), doubles = false))
 
     // Tyranitar's Rock Slide is 4x on Charizard: no spread in the budget survives it.

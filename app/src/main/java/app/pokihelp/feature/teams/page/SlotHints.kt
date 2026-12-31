@@ -35,14 +35,16 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.META_SPEED_TOP
+import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.FINAL_GAMBIT
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.speedPlan
@@ -57,6 +59,7 @@ import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.usageSourceLabel
+import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -157,6 +160,8 @@ internal fun surviveHint(data: GameData, slot: TeamSlot, threats: List<ThreatPic
         val inputs = CalcInputs(them.copy(moveId = move.id), me, field)
         if (koWithin(data, inputs, 1) == 0.0) return@forEachIndexed
         val plan = bulkToSurvive(data, inputs, 1, me.nature, checkCancel = checkCancel)
+        // Final Gambit deals the user's HP: a spread that takes HP away is no help to it.
+        if (FINAL_GAMBIT in slot.moves && plan != null && plan.hp < me.sp.hp) return null
         return surviveOutcome(t.name, move.name, rank, me.sp, plan, defenseStat(move))
     }
     return null
@@ -168,15 +173,18 @@ private const val HINT_SETTLE_MS = 300L
 /** The lines under the Stat Points: the Speed line ([ahead]: it beats somebody), the survive hint, and the usage both read. */
 internal data class SlotHints(val speed: String? = null, val ahead: Boolean = false, val survive: SurviveHint? = null, val source: String? = null)
 
-/** [SlotHints] from the shown meta: live first (data policy), the ladder's top 50 as soon as its ranks are shown, from cached sets only. */
+/** [SlotHints] from the shown meta: live first (data policy), the user's Top N of the ladder as soon as its ranks are shown, from cached sets only. */
 @Composable
 internal fun rememberSlotHints(data: GameData, slots: List<TeamSlot>, index: Int, doubles: Boolean): SlotHints {
     val slot = slots.getOrNull(index) ?: return SlotHints()
-    val best = rememberSpeedUsage(data, doubles, META_SPEED_TOP) ?: return SlotHints()
+    val container = LocalAppContainer.current
+    // The user's own Top N, as the Set check beside it counts.
+    val top by remember(container) { container.preferences.teamFoeCount }.collectAsStateWithLifecycle(TEAM_FOE_COUNT_DEFAULT)
+    val best = rememberSpeedUsage(data, doubles, top) ?: return SlotHints()
     val format = best.format ?: return SlotHints()
     val trickRoom = remember(data, slots, index) { trickRoomSlot(data, slots, index) }
-    val share by produceState<MetaSpeedShare?>(null, data, slot, format) {
-        value = withContext(Dispatchers.Default) { slotSpeed(data, slot)?.let { s -> MetaSpeed.outspeedShare(s, data, format) } }
+    val share by produceState<MetaSpeedShare?>(null, data, slot, format, top) {
+        value = withContext(Dispatchers.Default) { slotSpeed(data, slot)?.let { s -> MetaSpeed.outspeedShare(s, data, format, top) } }
     }
     // Keyed on the slot itself: a change cancels the search under way (produceState's scope), and a new one waits for the slider to rest.
     val hint by produceState<SurviveHint?>(null, data, slot, format, doubles) {
