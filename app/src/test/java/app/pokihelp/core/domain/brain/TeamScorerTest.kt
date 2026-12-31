@@ -176,7 +176,8 @@ class TeamScorerTest {
         val unfinished = b.score(reviewTeam1)
         // Against the real top teams it is an A; the six made-up ones here leave it a third of a point under (74.7 since Pair play).
         assertEquals(Grade.A, MetaBrainFixture.brain.score(firstPlace).grade)
-        assertTrue("${unfinished.total} vs ${finished.total}", unfinished.total + 5 < finished.total)
+        // A little closer since 0.66.0: with no Stat Points in Speed the unfinished six are slow, so their Trick Room counts as a tool.
+        assertTrue("${unfinished.total} vs ${finished.total}", unfinished.total + 4 < finished.total)
         assertEquals(Grade.B, unfinished.grade)
     }
 

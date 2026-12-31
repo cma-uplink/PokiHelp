@@ -222,6 +222,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val mends = solo.mends
         val lum = solo.lum && m[foe0]?.ability != UNNERVE && m[foe0 + 1]?.ability != UNNERVE
         val selfKo = solo.selfKo
+        val gambit = solo.gambit
         /** What its Beat Up takes off a Justified partner, as a share of its HP; 0 when it has neither. */
         val beatUp: Double = moves.firstOrNull { it.id == BEAT_UP }?.let { move -> partner?.takeIf { it.ability == JUSTIFIED }?.let { table.beatUp(me, it, move) } } ?: 0.0
         val steeled = partner?.ability == STEELY_SPIRIT
@@ -260,7 +261,14 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
 
         private fun row(t: Int, spread: Boolean, screens: Boolean) = m[t]?.takeIf { t != i }?.let { table.row(me, it, weather, terrain, spread, screens, intimidated, hampered, id, ids[t]) }
         private val anySpread = spread.any { it }
-        private val one = Array(4) { t -> if (t shr 1 != i shr 1) row(t, false, false) else null }
+        /** Its partner gains from being hit or lowered: a Weakness Policy, Justified, Contrary, Defiant, Competitive. */
+        private val giving = partner?.raisable == true
+        private val one = Array(4) { t -> if (t shr 1 != i shr 1 || giving && t == i xor 1) row(t, false, false) else null }
+        /** The moves worth aiming at its own partner: what [handUp] finds, one target at a time. */
+        val gift = BooleanArray(moves.size) { mv ->
+            giving && play[mv] != Play.BEAT_UP && !spread[mv] && reachesPartner(moves[mv]) && (play[mv] == Play.DROP || play[mv] == Play.ATTACK && one[i xor 1]!!.first[mv] in EPS..HAND_UP_MAX_COST) &&
+                (drops[mv][i xor 1]?.let { d -> d.sum() > 0 } == true || play[mv] == Play.ATTACK && (partner!!.slot.item == WEAKNESS_POLICY && partner.ability != "contrary" && one[i xor 1]!!.weak[mv] || partner.ability == JUSTIFIED && solo.dark[mv]))
+        }
         private val many = Array(4) { t -> if (anySpread) row(t, true, false) else null }
         // Screens only ever stand on a side that has them.
         private val oneScreened = Array(4) { t -> if (t shr 1 != i shr 1 && screenSide(t)) row(t, false, true) else null }
@@ -456,7 +464,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val u = units[i]!!
         val mv = u.moves.indexOfFirst { it.id == act.moveId }
         require(mv >= 0) { "${u.me.name} has no ${act.moveId}" }
-        return codeOf(mv, if (act.target == null || u.spread[mv]) -1 else u.foe0 + act.target)
+        return codeOf(mv, if (act.target == null || u.spread[mv]) -1 else if (act.target == PARTNER) i xor 1 else u.foe0 + act.target)
     }
 
     // --- One turn --------------------------------------------------------------------------------------------------------------------
@@ -694,7 +702,8 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             if (at shr 1 != side && rest > EPS && s[ALIVE + (at xor 1)] > EPS) landed += hit(s, i, mv, at xor 1, w * rest, awake * rest, false, words)
         }
         if (own != null && !u.raisesFirst[mv] && landed >= LIKELY) change(s, i, own)
-        if (pays && u.cost[mv] > 0) harm(s, i, u.cost[mv], awake)
+        // Final Gambit that misses its mark leaves its user standing.
+        if (pays && u.cost[mv] > 0) harm(s, i, u.cost[mv], if (u.gambit[mv]) smaller(1.0, landed / stood) else awake)
         if (pays && u.orb[mv] > 0 && landed > EPS) harm(s, i, u.orb[mv], smaller(1.0, landed / stood))
         if (words != null) tellOwn(s, i, hp, stood, words)
     }
@@ -725,7 +734,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
 
     /** A status or stat-drop move reaches [t]. */
     private fun weaken(s: DoubleArray, u: Mon, mv: Int, t: Int, w: Double, words: MutableList<String>?) {
-        val p = if (u.statusStops[mv][t] || s[ALIVE + t] <= EPS) 0.0 else w * accuracy(u.i, mv, t) * (1.0 - shield(s, u, mv, t))
+        val p = if (u.statusStops[mv][t] && !(t == u.i xor 1 && u.gift[mv]) || s[ALIVE + t] <= EPS) 0.0 else w * accuracy(u.i, mv, t) * (1.0 - shield(s, u, mv, t))
         if (p <= EPS) { words?.add("it fails on ${who(t)}"); return }
         if (p >= LIKELY) u.drops[mv][t]?.let { change(s, t, it) }
         if (u.ails[mv][t] != 0) inflict(s, t, u.ails[mv][t], p, words)
@@ -778,7 +787,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
 
     /** Where a single-target move aimed at [t] lands: a Follow Me or Rage Powder that pulls it, then Lightning Rod or Storm Drain. */
     private fun aim(s: DoubleArray, i: Int, mv: Int, t: Int): Int {
-        if (t < 0 || bitsOf(i, mv) and STRAIGHT != 0) return t
+        if (t < 0 || t shr 1 == i shr 1 || bitsOf(i, mv) and STRAIGHT != 0) return t
         val u = units[i]!!
         for (r in u.foe0..u.foe0 + 1) if (s[PULL + r] >= LIKELY && s[ALIVE + r] >= LIKELY && u.pulls(r, mv)) return r
         val rod = u.drawnTo[mv]
@@ -1032,6 +1041,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val u = units[i]
         if (u != null && s[ALIVE + i] > EPS && s[RECHARGE + i] == 0.0) for (mv in u.order) {
             if (!allowed(s, i, u, mv)) continue
+            if (u.gift[mv] && giftOpen(s, i, u, mv)) add(i, codeOf(mv, i xor 1))
             when (u.play[mv]) {
                 Play.ATTACK -> if (u.spread[mv]) attack(i, codeOf(mv, -1)) else for (t in u.foe0..u.foe0 + 1) if (s[ALIVE + t] > EPS && !beaten(s, i, u, mv, t)) attack(i, codeOf(mv, t))
                 Play.NONE -> Unit
@@ -1065,6 +1075,14 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         // Nothing to do, or only a Protect: standing there is a choice too.
         if (allCounts[i] == 0 || allCounts[i] == 1 && isProtect(i, all[i][0])) add(i, IDLE)
         if (attackCounts[i] == 0) attacksOnly[i][attackCounts[i]++] = IDLE
+    }
+
+    /** The partner still gains from [mv]: it stands, its Weakness Policy is there, or its stages have room. */
+    private fun giftOpen(s: DoubleArray, i: Int, u: Mon, mv: Int): Boolean {
+        val p = i xor 1
+        if (s[ALIVE + p] <= EPS || now >= PAIR_TURNS) return false
+        if (u.play[mv] == Play.ATTACK && u.drops[mv][p] == null && traits[p] and HAS_POLICY != 0) return s[GONE + p] == 0.0
+        return s[STAGE + p] < STAGES / 2 && s[STAGE + 4 + p] < STAGES / 2
     }
 
     /** A foe of [u] that still stands has a move [which] picks. */

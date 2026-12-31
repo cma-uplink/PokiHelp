@@ -25,20 +25,29 @@ class BuilderFinishTest {
 
     private fun check(f: FinishedTeams, kept: Int = 1, b: DefaultTeamBrain = brain) {
         assertTrue(f.teams.isNotEmpty())
-        assertTrue(f.teams.size <= 3)
-        if (f.teams.size < 3) assertNotNull("fewer than three says why", f.fewer) else assertNull(f.fewer)
+        assertTrue(f.safe <= 3 && f.teams.size <= f.safe + 1)
+        assertTrue("the Surprise team comes last", f.teams.take(f.safe).all { it.surprise == null })
+        if (f.safe < 3) assertNotNull("fewer than three says why", f.fewer) else assertNull(f.fewer)
         f.teams.forEachIndexed { i, t ->
             val ids = t.slots.map { it.speciesId }
             assertEquals("six different Pokémon", TEAM_SIZE, ids.filterNotNull().distinct().size)
             val items = t.slots.mapNotNull { it.item }
             assertEquals("one of each item", items.size, items.distinct().size)
+            assertTrue("everybody holds an item", items.size == TEAM_SIZE || kept > 0 && items.size >= TEAM_SIZE - 1)
             assertEquals("the real score", b.score(t.slots).total, t.score.total, 1e-6)
             assertTrue(t.plays.isNotBlank())
             assertTrue(t.beats.isNotEmpty())
             if (i > 0) assertNotNull(t.differs) else assertNull(t.differs)
-            f.teams.drop(i + 1).forEach { o -> assertTrue("shares at most three", kept > 3 || ids.count { id -> o.slots.any { it.speciesId == id } } <= 3) }
+            if (t.surprise == null) f.teams.take(f.safe).drop(i + 1).forEach { o -> assertTrue("shares at most three", kept > 3 || ids.count { id -> o.slots.any { it.speciesId == id } } <= 3) }
         }
-        assertEquals("best first", f.teams.map { it.score.total }.sortedDescending(), f.teams.map { it.score.total })
+        val safe = f.teams.take(f.safe).map { it.score.total }
+        assertEquals("best first", safe.sortedDescending(), safe)
+        f.teams.drop(f.safe).forEach { t ->
+            val p = t.surprise!!
+            assertTrue("about as good: ${t.score.total} beside ${safe[0]}", t.score.total >= safe[0] - 12)
+            assertTrue(p.turns.isNotEmpty() && p.stops.isNotEmpty())
+            assertEquals("the plan it is shown with is the one it has", p, surprisePlan(b, t.slots, f.teams.take(f.safe).map { it.slots }))
+        }
     }
 
     @Test fun aStrongTeamFromNothing() {
@@ -64,6 +73,27 @@ class BuilderFinishTest {
         f.teams.forEach { t -> assertEquals("camerupt" to "cameruptite", t.slots.first { it.speciesId == "camerupt" }.let { it.speciesId to it.item }) }
         val first = f.teams.first()
         assertTrue("its best team sets Trick Room", pickPlan(brain.membersOf(first.slots)) in setOf(SpeedPlan.TRICK_ROOM, SpeedPlan.DUAL))
+    }
+
+    @Test fun aSurpriseHasBothHalvesOfItsPlan() {
+        val base = MetaBrainFixture.usualTeam("farigiraf", "incineroar", "garchomp", "sinistcha", "kingambit", "sylveon")
+        val s = surpriseTeam(brain, app.pokihelp.core.domain.brain.TeamSearch(brain), listOf(base), setOf("farigiraf"), null, emptySet()) {}!!
+        assertEquals("farigiraf", s.team[0].speciesId)
+        val plan = surprisePlan(brain, s.team, listOf(base))!!
+        assertTrue(plan.turns.last(), "sweeps" in plan.turns.last())
+        assertNull("the same team again is no surprise", surprisePlan(brain, s.team, listOf(s.team)))
+        assertNull("a usual team has none", surprisePlan(brain, base, listOf(base)))
+    }
+
+    /** Owner rule: a combo move never takes the place of the only attack of one of a Pokémon's own types (Mega Pinsir's Body Slam for Bulldoze). */
+    @Test fun aSurpriseKeepsEveryOwnTypeAttack() {
+        val pin = TeamSlot("pinsir", ability = "hypercutter", item = "pinsirite", nature = app.pokihelp.core.domain.Nature.ADAMANT, sp = app.pokihelp.core.data.Stats(15, 32, 0, 0, 0, 19), moves = listOf("bodyslam", "closecombat", "lunge", "highhorsepower"))
+        fun own(s: TeamSlot) = brain.member(s)!!.let { m -> m.coverage.map { app.pokihelp.core.domain.brain.AbilityEffects.typeAfterAbility(m.ability, it) }.filter { it in m.types }.toSet() }
+        val bases = listOf(listOf(pin) + MetaBrainFixture.usualTeam("whimsicott", "rillaboom", "metagross", "hydreigon", "gholdengo"), MetaBrainFixture.usualTeam("farigiraf", "incineroar", "garchomp", "sinistcha", "kingambit", "sylveon"))
+        for (base in bases) {
+            val s = surpriseTeam(brain, app.pokihelp.core.domain.brain.TeamSearch(brain), listOf(base), setOf(base[0].speciesId!!), null, emptySet()) {} ?: continue
+            for (x in s.team) base.firstOrNull { it.speciesId == x.speciesId }?.let { was -> assertTrue("${x.speciesId}: ${x.moves}", own(x).containsAll(own(was))) }
+        }
     }
 
     @Test fun whatIsPickedStaysInItsPlace() {

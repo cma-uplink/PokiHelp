@@ -12,7 +12,7 @@ import app.pokihelp.core.domain.damage.Weather
  * under all its sets' builds: it is weighted when read, so new shares never meet an old mean, and its top set as a real set is another key. LRU-capped; cleared when the game data changes.
  */
 class DuelCache(private val cap: Int = DUEL_CACHE) {
-    private data class Key(val a: TeamSlot, val b: TeamSlot, val sets: SetsKey?, val doubles: Boolean, val hamper: Boolean, val weather: Weather?)
+    private data class Key(val a: TeamSlot, val b: TeamSlot, val sets: SetsKey?, val doubles: Boolean, val hamper: Boolean, val weather: Weather?, val raise: Stages?)
 
     private var data: GameData? = null // guarded by this
     private val map = object : LinkedHashMap<Key, DoubleArray>(4096, 0.75f, true) {
@@ -24,7 +24,7 @@ class DuelCache(private val cap: Int = DUEL_CACHE) {
 
     /** [a]'s duel with [b]: [DuelResult.value] then [DuelResult.trValue], weighted over [b]'s sets when it has several. */
     fun cells(data: GameData, a: Member, b: Member, doubles: Boolean, hamper: Boolean = false, weather: Weather? = null): DoubleArray {
-        val key = Key(a.slot, b.slot, b.setsKey, doubles, hamper, weather)
+        val key = Key(a.slot, b.slot, b.setsKey, doubles, hamper, weather, a.raise)
         synchronized(this) {
             if (this.data !== data) { map.clear(); this.data = data }
             map[key]?.let { hits++; return weighted(it, b) }

@@ -30,6 +30,9 @@ const val SCARF_CREDIT = 0.3
 /** Base Speed at or below this is a slow member (Trick Room). */
 const val SLOW_BASE_SPEED = 60
 
+/** The real Speed of a base-60 Pokémon with no Speed points and a plain nature: anything at or under it moves early under Trick Room. */
+const val SLOW_SPEED = 80
+
 /** Halves Speed and grounds its holder (the calc reads the same item id). */
 const val IRON_BALL = "ironball"
 

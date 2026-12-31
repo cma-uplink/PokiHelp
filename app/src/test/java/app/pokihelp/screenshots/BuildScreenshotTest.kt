@@ -23,6 +23,7 @@ import app.pokihelp.core.domain.builder.BuilderStyle
 import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.core.domain.builder.FinishedTeam
 import app.pokihelp.core.domain.builder.FinishedTeams
+import app.pokihelp.core.domain.builder.SurprisePlan
 import app.pokihelp.feature.builder.BuildContent
 import app.pokihelp.feature.builder.BuildUi
 import org.junit.Assume.assumeTrue
@@ -50,6 +51,8 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun gaps() = shot("build_gaps") { step(BuildStep.GAPS) }
     @Test fun finish() = shot("build_finish") { step(BuildStep.FINISH, full = true) }
     @Test fun finished() = shot("build_finished") { step(BuildStep.HELP).copy(finished = teams) }
+    @Test fun surprise() = shot("build_surprise") { step(BuildStep.HELP).copy(finished = teams, shown = 2) }
+    @Config(qualifiers = "w320dp-h2400dp-mdpi") @Test fun surpriseTight() = tight("build_surprise_tight") { step(BuildStep.HELP).copy(finished = teams, shown = 2) }
     @Test fun progress() = shot("build_progress") { step(BuildStep.HELP).copy(progress = BuilderProgress(0.4f, "Trying Swampert")) }
 
     @Config(qualifiers = "w320dp-h1800dp-mdpi") @Test fun setTight() = tight("build_set_tight") { step(BuildStep.SET) }
@@ -89,6 +92,14 @@ class BuildScreenshotTest(look: Look) : ScreenshotTest(look) {
                 listOf(
                     team("Tailwind: start with Whimsicott and Incineroar", null, "whimsicott", "incineroar", "gholdengo", "garchomp", "milotic"),
                     team("Balance: start with Sneasler and Farigiraf", "Balance instead of Tailwind, with Sneasler, Farigiraf and Kingambit", "sneasler", "farigiraf", "kingambit", "garchomp", "milotic"),
+                    // The plan's words are the engine's own for a Bulldoze into a Weakness Policy under Trick Room.
+                    team("Trick Room: start with Farigiraf and Tyranitar", "Trick Room instead of Tailwind, with Farigiraf, Tyranitar and Excadrill", "farigiraf", "tyranitar", "excadrill", "incineroar", "milotic").copy(
+                        surprise = SurprisePlan(
+                            listOf("Farigiraf sets Trick Room", "Bulldoze from Farigiraf sets off Tyranitar's Weakness Policy (+2 Attack, +2 Sp. Atk, −1 Speed)", "Tyranitar sweeps: it beats 15 of the top 20, not 9"),
+                            listOf("Tyranitar loses about 18% of its HP to its own partner", "It takes Farigiraf's turn"),
+                            listOf("A Taunt on Farigiraf, though not a Prankster one", "A knockout on Tyranitar before it moves", "Knock Off, which takes its Weakness Policy, and Haze", "Their own Trick Room, or Protect until it ends"),
+                        ),
+                    ),
                 ),
                 "No third team is about as good and plays differently.", timedOut = true,
             )

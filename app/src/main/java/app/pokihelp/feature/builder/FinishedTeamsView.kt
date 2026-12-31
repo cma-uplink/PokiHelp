@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
@@ -46,6 +47,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.builder.FinishedTeams
+import app.pokihelp.core.domain.builder.SurprisePlan
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.EngineTimeout
@@ -56,19 +58,20 @@ import app.pokihelp.feature.teams.page.gradeLines
 import kotlin.math.roundToInt
 
 /**
- * Up to three finished teams, the one on screen with its grade, how it plays, what it beats, its risks and its six sets: the one place they
+ * Up to three finished teams and a Surprise one, the one on screen with its grade, how it plays, what it beats, its risks and its six sets: the one place they
  * show, whether the team was built around a Pokémon or from nothing. [onMore]: the search stopped at the time limit and can go on.
  */
 @Composable
 internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onShow: (Int) -> Unit, onMore: () -> Unit) = Column {
     val t = MaterialTheme.pokiType
-    Text(if (f.teams.size > 1) "${f.teams.size} teams that play differently" else if (f.teams.isEmpty()) "No team found" else "Your team", Modifier.padding(vertical = Spacing.xs).semantics { heading() }, style = t.title)
+    Text(headline(f), Modifier.padding(vertical = Spacing.xs).semantics { heading() }, style = t.title)
     if (f.teams.size > 1) TeamCells(f, shown, onShow)
     f.teams.getOrNull(shown)?.let { team ->
         Box(Modifier.tourSpot(TourSpot.FinishedGrade)) { GradeRow(team.score) }
         Column(Modifier.tourSpot(TourSpot.FinishedWhy)) {
             Text(team.plays, Modifier.padding(bottom = Spacing.xs), style = t.body)
             team.differs?.let { Text(it, Modifier.padding(bottom = Spacing.xs), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            team.surprise?.let { SurpriseLines(it) }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 team.beats.forEach { MarkedLine(it, StatusTone.GOOD) }
                 team.risks.forEach { MarkedLine(it, StatusTone.WARN) }
@@ -83,26 +86,57 @@ internal fun FinishedTeamsView(f: FinishedTeams, shown: Int, data: GameData, onS
 }
 
 @Composable
-private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.tourSpot(TourSpot.FinishedTeams).fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun TeamCells(f: FinishedTeams, shown: Int, onShow: (Int) -> Unit) {
+    // Large text: two in a row, so every name can be read whole.
+    val perRow = if (LocalDensity.current.fontScale > LARGE_TEXT) 2 else f.teams.size
+    Column(Modifier.tourSpot(TourSpot.FinishedTeams).fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        f.teams.indices.chunked(perRow).forEach { TeamRow(f, it, shown, onShow) }
+    }
+}
+
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+private fun TeamRow(f: FinishedTeams, places: List<Int>, shown: Int, onShow: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val pick = MaterialTheme.selection
     val c = MaterialTheme.colorScheme
-    f.teams.forEachIndexed { i, team ->
+    places.forEach { i ->
+        val team = f.teams[i]
         val on = i == shown
         val ink = if (on) pick.content else c.onSurface
         val view = gradeView(team.score)
+        val name = if (team.surprise != null) "Surprise" else "Team ${i + 1}"
         Box(
             Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).selectable(on, role = Role.RadioButton) { onShow(i) }
                 .pixelSurface(PixelShapes.c4, if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, if (on) pick.fill else c.outline)
-                .semantics(mergeDescendants = true) { contentDescription = "Team ${i + 1}, ${view.spoken}" },
+                .semantics(mergeDescendants = true) { contentDescription = "$name, ${view.spoken}" },
             contentAlignment = Alignment.Center,
         ) {
             if (on) Box(Modifier.matchParentSize()) { SelectedNotch(pick.notch) }
             Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Team ${i + 1}", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1)
+                Text(name, style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1)
                 Text("${view.square} · ${team.score.total.roundToInt()}", style = MaterialTheme.pokiType.cardTitle, color = ink, maxLines = 1)
             }
         }
     }
+}
+
+private fun headline(f: FinishedTeams): String = when {
+    f.teams.isEmpty() -> "No team found"
+    f.safe < f.teams.size -> "${f.safe} ${if (f.safe == 1) "team" else "teams"} and a surprise"
+    f.safe > 1 -> "${f.safe} teams that play differently"
+    else -> "Your team"
+}
+
+/** The plan of the Surprise team: the turns in order, what it costs and what stops it. */
+@Composable
+private fun SurpriseLines(p: SurprisePlan) = Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionLabel("The plan")
+    p.turns.forEachIndexed { i, line -> Text("${i + 1}. $line", style = MaterialTheme.pokiType.body) }
+    if (p.costs.isNotEmpty()) SectionLabel("What it costs")
+    p.costs.forEach { MarkedLine(it, StatusTone.WARN) }
+    SectionLabel("What stops it")
+    p.stops.forEach { MarkedLine(it, StatusTone.WARN) }
 }
 
 /** A member with its whole set in a line, and what its Stat Points are for. */

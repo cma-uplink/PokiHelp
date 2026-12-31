@@ -90,7 +90,7 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000, inter
         attacker.moves.forEachIndexed { i, move ->
             // A row for a spread hit holds only the moves that make one.
             if (only != null && !only.getOrElse(i) { false }) return@forEachIndexed
-            if (move !in attacker.damaging) {
+            if (move !in attacker.damaging && move.id != FINAL_GAMBIT) {
                 // Thunder Wave is the one status move here that a type's immunity to damage stops too.
                 row.accuracy[i] = if (move.id == "thunderwave" && multiplier(data.typeChart, move.type, target.types) == 0.0) 0.0 else (moveAccuracy(move, user, target.defender, field) ?: 100).coerceIn(0, 100) / 100.0
                 return@forEachIndexed

@@ -23,7 +23,10 @@ enum class PlanStop { NONE, SETTER_TAUNTED, SETTER_KO }
  */
 data class PairOutcome(val value: Double, val myHp: Double, val foeHp: Double, val turns: List<String>)
 
-/** One scripted action for [PairBattle.script]: [moveId] at the foe in place [target] (0 or 1), null for a move with no target. */
+/** [PairAct.target]: the user's own partner. */
+internal const val PARTNER = 2
+
+/** One scripted action for [PairBattle.script]: [moveId] at the foe in place [target] (0 or 1) or at its [PARTNER], null for a move with no target. */
 internal data class PairAct(val moveId: String, val target: Int? = null)
 
 /** Where a scripted battle ends: the expected HP share of each Pokémon, by place. */

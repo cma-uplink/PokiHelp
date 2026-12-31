@@ -34,8 +34,11 @@ class Combo(
     val members: List<Member> get() = listOf(giver, taker) + others
 }
 
-/** An engine may offer a combo half when players run it on at least this share of the Pokémon's sets. */
+/** An engine may offer a combo half when players run it on at least this share of the Pokémon's sets, or when it turns [COMBO_MIN_WINS] foes. */
 const val COMBO_MIN_SHARE = 0.05
+
+/** A combo the calc shows turning this many of the Top N is offered however few play it (plan-first grading, 0.66.0). */
+const val COMBO_MIN_WINS = 4
 
 /** Its holder takes nothing from its partner's attacks. The calc knows the other immunities. */
 private const val TELEPATHY = "telepathy"
@@ -70,7 +73,7 @@ internal fun comboReasons(b: DefaultTeamBrain, ms: List<Member>, i: Int, limit: 
 /** Whether an engine may offer [m] for [c]. */
 internal fun offered(b: DefaultTeamBrain, c: Combo, m: Member): Boolean {
     val mine = if (m === c.giver) c.half else if (m === c.taker) c.takerHalf else null
-    if (mine == null || playersRun(b, m, mine)) return true
+    if (mine == null || c.wins >= COMBO_MIN_WINS || playersRun(b, m, mine)) return true
     val (other, half) = if (m === c.giver) c.taker to c.takerHalf else c.giver to c.half
     return half != null && b.context.owned.any { o -> o.speciesId == other.id && o.builds.any { half in it.slot.moves || half == it.slot.item || half == it.slot.ability } }
 }
