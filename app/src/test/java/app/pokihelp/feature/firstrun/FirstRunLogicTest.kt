@@ -5,6 +5,7 @@ import org.junit.Test
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.core.data.BlocksStore
 import app.pokihelp.core.data.CollectionStore
+import app.pokihelp.core.data.FirstRunAnswers
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamsStore
@@ -19,20 +20,23 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 
 class FirstRunLogicTest {
-    @Test fun freshInstallStartsAtFormat() = assertEquals(FirstRunStep.FORMAT, firstRunStep(false, false, false))
+    private val all = FirstRunAnswers(format = true, look = true, view = true, sounds = true, alerts = true, pictures = true)
 
-    /** Order: format, then the view choice, then the pictures offer. */
-    @Test fun formatAnsweredAsksTheViewNext() = assertEquals(FirstRunStep.VIEW, firstRunStep(true, false, false))
+    @Test fun eachAnswerOpensTheNextQuestion() {
+        var a = FirstRunAnswers()
+        assertEquals(FirstRunStep.FORMAT, firstRunStep(a))
+        a = a.copy(format = true); assertEquals(FirstRunStep.LOOK, firstRunStep(a))
+        a = a.copy(look = true); assertEquals(FirstRunStep.VIEW, firstRunStep(a))
+        a = a.copy(view = true); assertEquals(FirstRunStep.SOUNDS, firstRunStep(a))
+        a = a.copy(sounds = true); assertEquals(FirstRunStep.ALERTS, firstRunStep(a))
+        a = a.copy(alerts = true); assertEquals(FirstRunStep.PICTURES, firstRunStep(a))
+        assertEquals(all, a.copy(pictures = true))
+        assertEquals(FirstRunStep.DONE, firstRunStep(all))
+        assertEquals(6, FIRST_RUN_QUESTIONS)
+    }
 
-    @Test fun viewAnsweredOfferPendingStartsAtOffer() = assertEquals(FirstRunStep.PICTURES, firstRunStep(true, true, false))
-
-    @Test fun allAnsweredIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, true, true))
-
-    /** A user who finished first run before this step existed (no view key) is never asked again. */
-    @Test fun finishedBeforeTheViewStepExistedIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, false, true))
-
-    @Test fun stepOrderIsFormatViewPicturesDone() =
-        assertEquals(listOf(FirstRunStep.FORMAT, FirstRunStep.VIEW, FirstRunStep.PICTURES, FirstRunStep.DONE), FirstRunStep.entries.toList())
+    /** A user who finished first run before the newer questions existed is never asked again. */
+    @Test fun finishedBeforeTheNewQuestionsIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(FirstRunAnswers(format = true, pictures = true)))
 
     /** Shortcuts wait under the overlay (and while the flags load); the conflated channel keeps them. */
     @Test fun externalNavWaitsForFirstRun() {
@@ -73,9 +77,9 @@ class FirstRunLogicTest {
     /** Back shows the question before; answering it goes on to the next one, and to the stored step once that is reached. */
     @Test fun backGoesOneQuestionBack() {
         assertEquals(null, stepBefore(FirstRunStep.FORMAT))
-        assertEquals(FirstRunStep.VIEW, stepBefore(FirstRunStep.PICTURES))
-        assertEquals(FirstRunStep.VIEW, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.PICTURES))
-        assertEquals(null, stepAfter(FirstRunStep.VIEW, stored = FirstRunStep.PICTURES))
+        assertEquals(FirstRunStep.ALERTS, stepBefore(FirstRunStep.PICTURES))
+        assertEquals(FirstRunStep.LOOK, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.PICTURES))
+        assertEquals(null, stepAfter(FirstRunStep.ALERTS, stored = FirstRunStep.PICTURES))
         assertEquals(null, stepAfter(FirstRunStep.FORMAT, stored = FirstRunStep.FORMAT)) // not stored yet: the flags move it on
     }
 

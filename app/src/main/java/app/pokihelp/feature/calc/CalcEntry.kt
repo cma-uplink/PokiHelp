@@ -54,7 +54,7 @@ internal fun calcQuestions(goal: ReverseGoal?): List<Pair<Ask, String>> = when (
 internal fun setLine(side: Side, view: SideView): String = listOf(view.itemName, side.nature.displayName, spOnly(side.sp)).joinToString(" · ")
 
 /** What the entry asks its page for. */
-internal class EntryActions(val pickPokemon: (CalcSide) -> Unit, val pickMove: () -> Unit, val openSet: (CalcSide?) -> Unit)
+internal class EntryActions(val pickPokemon: (CalcSide) -> Unit, val pickMove: () -> Unit, val openSet: (CalcSide?) -> Unit, val pickHelper: () -> Unit = {})
 
 /**
  * What goes in, as numbered questions one under the other: who attacks, with what, who gets hit. Each Pokémon has its set in one line
@@ -77,6 +77,7 @@ internal fun CalcEntry(
                     Ask.MOVE -> {
                         MoveRow(state, entry.pickMove)
                         MoveHits(state, actions)
+                        MoveAsks(state, actions, entry.pickHelper)
                     }
                     else -> {
                         val side = if (ask == Ask.ATTACKER) CalcSide.ATTACKER else CalcSide.DEFENDER

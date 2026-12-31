@@ -89,7 +89,7 @@ private fun undoSide(data: GameData, n: Side, b: Side, x: Side, attacker: Boolea
     fun <T> back(f: (Side) -> T): T = if (f(n) == f(x)) f(b) else f(n)
     val next = n.copy(
         speciesId = back(Side::speciesId), item = back(Side::item), ability = back(Side::ability), abilityOn = back(Side::abilityOn),
-        moveId = back(Side::moveId), setMoves = back(Side::setMoves), hits = back(Side::hits), nature = back(Side::nature), sp = undoSp(data, n.sp, b.sp, x.sp),
+        moveId = back(Side::moveId), moveOn = back(Side::moveOn), setMoves = back(Side::setMoves), hits = back(Side::hits), nature = back(Side::nature), sp = undoSp(data, n.sp, b.sp, x.sp),
         intimidate = back(Side::intimidate), stages = emptyMap(),
         // Kept as it is only for a move whose stepper is not one of its own stats (Foul Play); every other stage is set below.
         boost = if (attacker && boostStat(data, n) != null) b.boost else back(Side::boost),
@@ -106,7 +106,7 @@ private fun undoSp(data: GameData, n: Stats, b: Stats, x: Stats): Stats {
 
 /** What each of the attacker's supported attacks does to the defender now, by move id ("46.5\u201355.4%"), for the move picker. */
 fun moveDamages(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}): Map<String, Pair<Double, Double>> =
-    moveOptions(data, data.speciesById.getValue(inputs.attacker.speciesId)).filter { it.supported }.associate { o ->
+    moveOptions(data, data.speciesById.getValue(inputs.attacker.speciesId)).filter { it.usable }.associate { o ->
         checkCancel()
         val r = damageOf(data, inputs, withMove(data, inputs.attacker, o.move.id))
         o.move.id to (r.minPercent to r.maxPercent)

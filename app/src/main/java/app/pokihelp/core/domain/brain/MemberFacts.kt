@@ -91,6 +91,11 @@ class Member internal constructor(
     /** The same Pokémon with [by] on it. */
     internal fun raisedBy(by: Stages): Member = Member(slot, species, form, ability, stats, moves, data, by)
 
+    /** Its duels after one use of a set-up move of its own, by move. Empty when it has none. */
+    internal val afterSetUp: List<Pair<Move, Array<DoubleArray>>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        moves.mapNotNull { mv -> ownSetUp(mv)?.let(::cellsRaised)?.let { mv to it } }
+    }
+
     /** [cells] and [cellsTr] with [by] on it. */
     internal fun cellsRaised(by: Stages): Array<DoubleArray>? = raisedDuels?.let { duels -> raisedCells[by] ?: duels(raisedBy(by)).also { raisedCells[by] = it } }
 
@@ -212,6 +217,10 @@ class Member internal constructor(
         if (ability in TRAP_ABILITIES || TRAP_MOVES.any { it in moveIds }) add(Role.TRAP)
     }
     val support: Boolean get() = Role.SUPPORT in roles
+    /** An attacker with an attack of its own type that moves first (Extreme Speed, Sucker Punch, Gale Wings) and Stat Points behind it; with [strikesOnGrass], Grassy Glide in Grassy Terrain too. */
+    val strikesFirst: Boolean = strikes(Terrain.NONE)
+    val strikesOnGrass: Boolean = strikes(Terrain.GRASSY)
+    private fun strikes(terrain: Terrain): Boolean = !support && damaging.any { it.id != FAKE_OUT && it.type in form.types && (if (it.category == "Physical") slot.sp.atk else slot.sp.spa) > 0 && effectivePriority(it, ability, 100.0, terrain, grounded) > 0 }
     /** Its ability's drawback (Slow Start, Truant, Defeatist), or null. */
     val drawback: Drawback? = drawbackOf(ability)
     /** Its part of a team's fit ([pickPlan], [teamWeather]), worked out once: the picks and Best 6 read it for every team they weigh. */

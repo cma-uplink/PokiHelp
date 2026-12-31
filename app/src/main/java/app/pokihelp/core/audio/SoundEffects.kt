@@ -83,7 +83,7 @@ class SoundEffects(private val context: Context) {
         if (gain <= 0f) return
         scope.launch {
             runCatching {
-                if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return@launch
+                if (phoneSilent(audio?.ringerMode)) return@launch
                 val t = track(asset) ?: return@launch
                 try {
                     // A static track that already played must stop and rewind before it plays again.

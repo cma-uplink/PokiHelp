@@ -36,6 +36,8 @@ import app.pokihelp.core.domain.damage.allyBlocker
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.ASKING_MOVES
+import app.pokihelp.core.domain.damage.RETURN_MOVES
 import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.isGrounded
@@ -95,7 +97,7 @@ fun withItem(data: GameData, side: Side, id: String?): Side? {
     if (id != null && mega == null && id in megaStones(data)) return null
     val target = mega ?: calcBaseForm(data, species)
     if (target.id == species.id) return side.copy(item = id)
-    val supported = moveOptions(data, target).filter { it.supported }.mapTo(HashSet()) { it.move.id }
+    val supported = moveOptions(data, target).filter { it.usable }.mapTo(HashSet()) { it.move.id }
     val ability = side.ability?.takeIf { it in speciesAbilities(target) }
     return side.copy(
         speciesId = target.id, item = id, ability = ability, abilityOn = false,
@@ -146,6 +148,9 @@ data class Side(
     // Vs the meta: Icy Wind and Parting Shot drops this Pokémon took. Never saved: the calc page gets them as stages.
     @Transient val icyWinds: Int = 0,
     @Transient val partingShots: Int = 0,
+    val moveOn: Boolean = false,              // the move's own condition holds ([moveSwitch]): Stomping Tantrum after a failed move
+    val stockpiles: Int = 1,                  // Spit Up
+    val helpers: List<String> = emptyList(),  // Beat Up: the healthy Pokémon brought beside this one, by species id
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -165,7 +170,7 @@ fun withStage(data: GameData, side: Side, stat: Stat, value: Int, attacker: Bool
 /** [side] with another move: the stage of the stat it now attacks with comes to the stepper, and the old one stays with its own stat. */
 fun withMove(data: GameData, side: Side, moveId: String): Side {
     val from = boostStat(data, side)
-    val next = side.copy(moveId = moveId, hits = null)
+    val next = side.copy(moveId = moveId, hits = null, moveOn = false)
     val to = boostStat(data, next)
     // The first move of a set without one: a stage set by hand before it counts as that move's own.
     if (side.moveId == null && to != null) return next.copy(boost = next.stages[to] ?: side.boost, stages = next.stages - to)
@@ -196,7 +201,11 @@ data class SideView(
     // The item picker: the species' own Mega Stones (calcMegaStones), their Megas' types for the stone art, and its top items by rank.
     val stones: List<Item> = emptyList(), val megaTypes: Map<String, List<String>> = emptyMap(), val popular: List<String> = emptyList(),
 )
-data class MoveOption(val move: Move, val supported: Boolean)
+/** [supported]: worked out from the two Pokémon alone. [asks]: the Damage tab works it out once it knows more ([ASKING_MOVES]). */
+data class MoveOption(val move: Move, val supported: Boolean, val asks: Boolean = false) {
+    /** The Damage tab takes it. Whatever picks moves by itself reads [supported]. */
+    val usable: Boolean get() = supported || asks
+}
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String, val ko: KoResult? = null)
 data class Verdict(val text: String, val kind: VerdictKind)
 
@@ -254,6 +263,10 @@ data class CalcUiState(
     val metaSpeedNote: String? = null,    // how the meta speed list reads each Speed (metaSpeedSetsNote); null without it
     val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
     val noMove: Boolean = false,          // the attacker's set has no attack: [move] and [result] are a stand-in and are not shown
+    val moveSwitch: String? = null,       // the label of the move's own condition switch, when it has one
+    val moveNote: String? = null,         // what a returned hit gives back, or why there is nothing to give back
+    val helpers: List<Species>? = null,   // Beat Up: who helps; null for every other move
+    val maxHelpers: Int = 0,
     val nearMiss: String? = null,         // S3: "Near miss: +4 Atk SP → OHKO 16 of 16 · Incineroar: +3 HP SP → survives 16 of 16"
 )
 
@@ -261,8 +274,8 @@ data class CalcUiState(
 val CalcUiState.immune: Boolean get() = result.effectiveness == 0.0
 
 /** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
-enum class Counter(val label: String, val max: Int) {
-    FAINTED("Fainted allies", 5), TIMES_HIT("Times hit", 6), RAISES("Other stat raises", 30);
+enum class Counter(val label: String, val max: Int, val min: Int = 0) {
+    FAINTED("Fainted allies", 5), TIMES_HIT("Times hit", 6), RAISES("Other stat raises", 30), STOCKPILES("Stockpiles", 3, min = 1);
 }
 
 fun itemName(data: GameData, id: String?): String = if (id == null) "No item" else data.itemsById[id]?.name ?: id
@@ -276,11 +289,11 @@ fun calcRoster(data: GameData): List<Species> =
 
 fun attackerRoster(data: GameData, roster: List<Species>): List<Species> = roster.filter { defaultMoveId(data, it) != null }
 
-/** Damaging moves the species learns. The few the calc can't work out (Counter, Spit Up, Beat Up) are listed but unsupported. */
+/** Damaging moves the species learns; the ones the calc must ask about (Counter, Spit Up, Beat Up) say so. */
 fun moveOptions(data: GameData, species: Species): List<MoveOption> =
     species.learnset.mapNotNull(data.movesById::get)
         .filter { it.category != "Status" }
-        .map { MoveOption(it, supported = calcSupports(it)) }
+        .map { MoveOption(it, supported = calcSupports(it), asks = it.id in ASKING_MOVES) }
         .sortedWith(compareBy({ !it.supported }, { it.move.name }))
 
 /**
@@ -315,6 +328,8 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     abilityOn = false,
     shiny = false,
     setMoves = emptyList(),
+    moveOn = false,
+    helpers = emptyList(),
 )
 
 /** The species' abilities, in slot order. */
@@ -338,6 +353,70 @@ fun abilityToggle(ability: String): String? = when (ability) {
     "slowstart" -> "Slow Start is active"
     "unburden" -> "Unburden: item used up"
     else -> null
+}
+
+/** The switch label for a move that hits twice as hard when something happened first; null for other moves, and for Round without a partner. */
+fun moveSwitch(moveId: String?, doubles: Boolean): String? = when (moveId) {
+    "stompingtantrum", "temperflare" -> "Its move failed last turn"
+    "lashout" -> "Its stats were lowered this turn"
+    "assurance" -> "The target was already hit this turn"
+    "avalanche" -> "The target hit it first this turn"
+    "round" -> if (doubles) "Its partner used Round first" else null
+    "ficklebeam" -> "All out (30% of the time)"
+    else -> null
+}
+
+/** Beat Up: how many Pokémon can help the user, all the others a player brings. */
+fun maxHelpers(doubles: Boolean): Int = if (doubles) 3 else 2
+
+/** The powers of [side]'s Beat Up, the user's first: 5 and a tenth of each one's base Attack. A Mega counts as the form it came from. */
+internal fun beatUpPowers(data: GameData, side: Side, doubles: Boolean): List<Int> =
+    (listOf(side.speciesId) + side.helpers.take(maxHelpers(doubles))).mapNotNull(data.speciesById::get).map { calcBaseForm(data, it).baseStats.atk / 10 + 5 }
+
+/** The hit [attacker]'s returning move gives back: the HP it took by roll (0 where it did not live), how many turns running it lives it, and [why] there is none. */
+internal data class Taken(val rolls: List<Int>, val turns: Int, val why: String? = null)
+
+/**
+ * What the defender's own move ([Side.moveId]) does to [attacker] before [move] ([RETURN_MOVES]) answers it. Screens, Friend Guard and
+ * Helping Hand on the calc's field belong to the other direction, so this hit gets none of them.
+ */
+internal fun takenBy(data: GameData, inputs: CalcInputs, attacker: Side, move: Move): Taken {
+    fun none(why: String) = Taken(emptyList(), 1, why)
+    val foe = inputs.defender
+    val foeName = displayName(data.speciesById.getValue(foe.speciesId))
+    val me = displayName(data.speciesById.getValue(attacker.speciesId))
+    val hit = foe.moveId?.let(data.movesById::get) ?: return none("$foeName has no attack to give back.")
+    val change = "Swap the two to change $foeName's move."
+    val wanted = when (move.id) { "counter" -> "Physical"; "mirrorcoat" -> "Special"; else -> null }
+    if (wanted != null && hit.category != wanted) return none("${move.name} only gives back ${wanted.lowercase()} hits, and ${hit.name} is ${hit.category.lowercase()}. $change")
+    if (hit.id in ASKING_MOVES) return none("$foeName's ${hit.name} can't be given back here. $change")
+    val guards = (ALLY_ABILITIES + GUARD_ABILITIES).mapTo(HashSet()) { it.first }
+    val turned = inputs.copy(
+        attacker = asAttacker(data, foe), defender = asDefender(data, attacker), tailwind = false, compare = null, compareField = null, foe2 = null, ally = null,
+        field = inputs.field.copy(reflect = false, lightScreen = false, auroraVeil = false, friendGuard = false, helpingHand = false, crit = false, fieldAbilities = inputs.field.fieldAbilities - guards),
+    )
+    val mine = calcPriority(data, inputs, attacker, move)
+    val theirs = calcPriority(data, turned, turned.attacker, hit)
+    if (mine > theirs || mine == theirs && !attackerMovesLast(inputs, data, attacker)) return none("$me moves first, so there is no hit to give back yet.")
+    val r = damageOf(data, turned)
+    if (r.effectiveness == 0.0) return none("$foeName's ${hit.name} does nothing to $me. $change")
+    // It gives back the last hit alone, but has to live all of them.
+    val total = List(16) { i -> r.hits.sumOf { it.rolls[i] } }
+    val hp = r.startHp
+    val rolls = r.hits.last().rolls.mapIndexed { i, last -> if (total[i] < hp) last else if (r.holdsOn && r.hits.size == 1) hp - 1 else 0 }
+    if (rolls.none { it > 0 }) return none("$me doesn't live $foeName's ${hit.name}, so there is nothing to give back.")
+    return Taken(rolls, maxOf(1, (hp - 1) / total.max()))
+}
+
+/** "Gives back Flare Blitz: 82–97 HP, times 2. Swap the two to change Incineroar's move." */
+private fun givesBack(data: GameData, inputs: CalcInputs, move: Move, t: Taken): String {
+    t.why?.let { return it }
+    val lived = t.rolls.filter { it > 0 }
+    val times = RETURN_MOVES.getValue(move.id).let { if (it == 2.0) "2" else "$it" }
+    val foe = displayName(data.speciesById.getValue(inputs.defender.speciesId))
+    val dies = t.rolls.size - lived.size
+    val risk = if (dies == 0) "" else " In $dies of ${t.rolls.size} rolls ${displayName(data.speciesById.getValue(inputs.attacker.speciesId))} faints first."
+    return "Gives back ${data.movesById.getValue(inputs.defender.moveId!!).name}: ${lived.min()}\u2013${lived.max()} HP, times $times.$risk Swap the two to change $foe's move."
 }
 
 /** The field both Pokémon see: no ally in Singles, and no weather under Cloud Nine or Air Lock. */
@@ -457,7 +536,7 @@ fun attackerBattler(
     return battlerOf(data, side, speed).copy(
         stats = statsOf(data, side, attackForm(data, own)),
         boosts = boosts.mapValues { it.value.coerceIn(-6, 6) }, abilityOn = side.abilityOn, alliesFainted = side.fainted,
-        timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast,
+        timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast, moveOn = side.moveOn, stockpiles = side.stockpiles,
     )
 }
 
@@ -514,9 +593,15 @@ fun damageOf(
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
     if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = defender.boosts + (Stat.ATK to attacker.boost.coerceIn(-6, 6)))
     if (defenderBoosts.isNotEmpty()) defender = defender.copy(boosts = defender.boosts + defenderBoosts.mapValues { (stat, n) -> (n + (defender.boosts[stat] ?: 0)).coerceIn(-6, 6) })
-    val atk = attackerBattler(
+    val plain = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
+    val atk = when (move.id) {
+        "beatup" -> plain.copy(beatUp = beatUpPowers(data, attacker, inputs.field.doubles))
+        in RETURN_MOVES -> takenBy(data, inputs, attacker, move).let { plain.copy(taken = it.rolls, returns = it.turns) }
+        "round" -> plain.copy(moveOn = attacker.moveOn && inputs.field.doubles)
+        else -> plain
+    }
     return calcMoveDamage(atk, defender, move, calcField(inputs), data.typeChart, attacker.hits)
 }
 
@@ -747,10 +832,12 @@ fun buildState(
         moves = moveOptions(data, aSpecies),
         result = result,
         ko = ko,
-        verdict = verdictOf(ko, immune),
+        // It can't live that hit for ever, so there is no count of hits to name.
+        verdict = if (!immune && ko == null && result.uses < MAX_HITS) Verdict("No KO", VerdictKind.SURVIVES) else verdictOf(ko, immune),
         sentence = listOfNotNull(
             hitsSentence(result).takeIf { !immune },
-            koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result), isPriorityBlock(result.hits.first().blockedBy), uses = result.hits.size > 1),
+            if (!immune && ko == null && result.uses < MAX_HITS) "${displayName(dSpecies)} survives it."
+            else koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result), isPriorityBlock(result.hits.first().blockedBy), uses = result.hits.size > 1),
         ).joinToString(" "),
         sitrus = sitrus,
         itemStrip = strip,
@@ -797,7 +884,12 @@ fun buildState(
         },
         usage = best,
         attackerMovesLast = attackerMovesLast(inputs, data),
-        nearMiss = calcNearMiss(data, inputs, ko, immune, displayName(dSpecies)),
+        // Stat Points in its attack do nothing for a hit it gives back.
+        nearMiss = if (raw.id in RETURN_MOVES) null else calcNearMiss(data, inputs, ko, immune, displayName(dSpecies)),
+        moveSwitch = moveSwitch(raw.id, doubles),
+        moveNote = if (raw.id in RETURN_MOVES) givesBack(data, inputs, raw, takenBy(data, inputs, a, raw)) else null,
+        helpers = if (raw.id == "beatup") a.helpers.take(maxHelpers(doubles)).mapNotNull(data.speciesById::get) else null,
+        maxHelpers = maxHelpers(doubles),
     )
 }
 
@@ -820,6 +912,7 @@ fun abilityById(data: GameData, id: String): Ability = data.abilitiesById[id] ?:
 fun counterFor(moveId: String?, ability: String): Counter? = when {
     moveId == "ragefist" -> Counter.TIMES_HIT
     moveId == "storedpower" || moveId == "powertrip" -> Counter.RAISES
+    moveId == "spitup" -> Counter.STOCKPILES
     moveId == "lastrespects" || ability == "supremeoverlord" -> Counter.FAINTED
     else -> null
 }
@@ -829,14 +922,16 @@ fun counterValue(side: Side, counter: Counter): Int = when (counter) {
     Counter.FAINTED -> side.fainted
     Counter.TIMES_HIT -> side.timesHit
     Counter.RAISES -> side.otherRaises
+    Counter.STOCKPILES -> side.stockpiles
 }
 
 fun withCounter(side: Side, counter: Counter, value: Int): Side {
-    val v = value.coerceIn(0, counter.max)
+    val v = value.coerceIn(counter.min, counter.max)
     return when (counter) {
         Counter.FAINTED -> side.copy(fainted = v)
         Counter.TIMES_HIT -> side.copy(timesHit = v)
         Counter.RAISES -> side.copy(otherRaises = v)
+        Counter.STOCKPILES -> side.copy(stockpiles = v)
     }
 }
 

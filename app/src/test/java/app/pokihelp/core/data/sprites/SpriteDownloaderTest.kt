@@ -142,10 +142,12 @@ class SpriteDownloaderTest {
         assertEquals(0, urls.size)
     }
 
-    @Test fun atMostTwoInFlight() = runTest {
-        downloader().pass(five, manual = true)
-        assertEquals(fiveForms * 4, urls.size)
+    @Test fun theSilentPassSendsTwoAndDownloadNowTen() = runTest {
+        downloader().pass(forty, manual = false)
         assertEquals(MAX_IN_FLIGHT, maxInFlight)
+        maxInFlight = 0
+        downloader().pass(forty, manual = true)
+        assertEquals(MAX_IN_FLIGHT_NOW, maxInFlight)
     }
 
     @Test fun cancellingStopsWithoutHalfFilesAndTheNextPassResumes() = runTest {
@@ -381,17 +383,17 @@ class SpriteDownloaderTest {
 
     @Test fun stopEndsThePassUntilDownloadNow() = runTest {
         val d = downloader()
-        backgroundScope.launch { d.runInBackground(MutableStateFlow(five), open) }
+        backgroundScope.launch { d.runInBackground(MutableStateFlow(forty), open) }
         d.downloadNow()
-        advanceTimeBy(15) // two saved, two in flight
+        advanceTimeBy(15) // ten saved, ten in flight
         assertTrue(d.progress.value.running)
         d.stop()
         advanceTimeBy(MAX_RETRY_MS * 2)
-        assertEquals(2, savedCount()) // in-flight calls were cancelled, nothing ran after
+        assertEquals(MAX_IN_FLIGHT_NOW, savedCount()) // in-flight calls were cancelled, nothing ran after
         assertFalse(d.progress.value.running)
         d.downloadNow()
         settle()
-        assertEquals(fiveForms * 4, savedCount())
+        assertEquals(40 * 4, savedCount())
     }
 
     @Test fun stopHoldsUntilTheAppOpensAgain() = runTest {

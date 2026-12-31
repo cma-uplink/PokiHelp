@@ -66,7 +66,19 @@ val CONDITIONAL_MOVES = setOf(
     "lastrespects", "ragefist", "poltergeist", "solarbeam", "solarblade", "assurance",
 )
 
-/** Whether the calc can work out [move]'s damage. */
+/** Moves that hit twice as hard when something happened first this turn or the last one ([Battler.moveOn]). */
+val DOUBLED_MOVES = setOf("stompingtantrum", "temperflare", "lashout", "assurance", "avalanche", "round", "ficklebeam")
+
+/** Moves that give back what the foe's last hit took this turn, and how many times over. */
+val RETURN_MOVES: Map<String, Double> = mapOf("counter" to 2.0, "mirrorcoat" to 2.0, "metalburst" to 1.5, "comeuppance" to 1.5)
+
+/**
+ * Moves the calc can only work out once it knows more than the two Pokémon: the hit they return, who helps, how many Stockpiles.
+ * The Damage tab asks for it; everything that ranks moves by itself leaves them out ([calcSupports]).
+ */
+val ASKING_MOVES: Set<String> = RETURN_MOVES.keys + setOf("beatup", "spitup")
+
+/** Whether the calc can work out [move]'s damage from the two Pokémon alone. */
 fun calcSupports(move: Move): Boolean = move.category != "Status" && (move.power > 0 || move.id in VARIABLE_POWER)
 
 /** Weight after Heavy Metal, Light Metal and Float Stone (Showdown works in hectograms). */
@@ -103,7 +115,10 @@ internal fun basePower(move: Move, attacker: Battler, defender: Battler, defAbil
         }
         "storedpower", "powertrip" -> 20 + 20 * positiveStages(attacker)
         "acrobatics" -> if (attacker.item == null) p * 2 else p
-        "assurance" -> if (child) p * 2 else p
+        "assurance" -> if (child || attacker.moveOn) p * 2 else p
+        "stompingtantrum", "temperflare", "avalanche", "round" -> if (attacker.moveOn) p * 2 else p
+        "spitup" -> 100 * attacker.stockpiles
+        "beatup" -> attacker.beatUp.getOrElse(hit - 1) { p }
         "fling" -> attacker.flingPower
         "eruption", "waterspout", "dragonenergy" -> maxOf(1, 150 * attacker.curHp / attacker.stats.hp)
         "flail", "reversal" -> {
@@ -133,6 +148,7 @@ internal fun moveBpMod(
 ): Int? = when {
     move.id == "facade" && (attacker.status == Status.BURN || attacker.status == Status.PARALYSIS || attacker.status.poisoned) -> 8192
     move.id == "venoshock" && defender.status.poisoned -> 8192
+    (move.id == "lashout" || move.id == "ficklebeam") && attacker.moveOn -> 8192
     move.id == "brine" && defender.curHp * 2 <= defender.stats.hp -> 8192
     move.id == "expandingforce" && groundedAtk && field.terrain == Terrain.PSYCHIC -> 6144
     // Knock Off: ×1.5 while the target holds an item it can lose (not the Mega Stone it uses). Sticky Hold still takes the bonus.
@@ -175,6 +191,7 @@ internal fun afterHit(defender: Battler, move: Move, attackerAbility: String?): 
 
 /** Hit counts and their odds. 2–5 hit moves: Showdown's 35/35/15/15 unless a count is set; Skill Link 5; Loaded Dice 4 or 5. */
 fun hitCounts(move: Move, attacker: Battler, hits: Int?): Map<Int, Double> {
+    if (move.id == "beatup") return mapOf(maxOf(1, attacker.beatUp.size) to 1.0)
     val range = MULTI_HIT[move.id] ?: return mapOf(1 to 1.0)
     if (range.min == range.max) return mapOf(range.min to 1.0)
     if (move.id in MULTI_ACCURACY) {

@@ -225,7 +225,13 @@ import app.pokihelp.feature.dex.MovePage
 import app.pokihelp.feature.dex.ProvidePokemonPeek
 import app.pokihelp.feature.drills.DrillsScreen
 import app.pokihelp.feature.export.TeamSheetScreen
+import app.pokihelp.core.audio.SoundEvent
+import app.pokihelp.core.audio.rememberPhoneSilent
+import androidx.compose.runtime.DisposableEffect
 import app.pokihelp.feature.firstrun.FirstRunFormatScreen
+import app.pokihelp.feature.firstrun.FirstRunLookScreen
+import app.pokihelp.feature.firstrun.FirstRunSoundsScreen
+import app.pokihelp.feature.settings.FirstRunAlerts
 import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
 import app.pokihelp.feature.firstrun.FirstRunStep
 import app.pokihelp.feature.firstrun.FirstRunViewScreen
@@ -538,6 +544,7 @@ fun PokiHelpAppUi(
     val lit = remember(currentEntry, lastTab) { GuideRoutes.tabOf(currentEntry?.destination?.route) ?: litTab(route, lastTab, tabRoutes.filter { t -> runCatching { nav.getBackStackEntry(t) }.isSuccess }) }
     // Only a page that is really there: right after the phone is turned there is none yet, and Home would take the light.
     if (currentEntry != null && route in tabRoutes && !guide.running) SideEffect { lastTab = route }
+    var askingSounds by remember { mutableStateOf(false) } // the first run's sounds question is open: the music plays, so the switch is heard
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
     SideEffect { if (step != null) onFirstRunKnown() }
     val externalNav = shouldHandleExternalNav(step) && !guide.running // a shortcut or a notification waits for the lesson's end
@@ -770,7 +777,7 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberSoundEffects(container.audio, soundsPref, audioChoices)) { ProvideSkeletonClock {
           BuildDoneFeedback(container.buildSearch)
-          MusicHost(container.audio, soundsPref && !firstRun, audioChoices, musicZoneOf(route))
+          MusicHost(container.audio, soundsPref && (!firstRun || askingSounds), audioChoices, musicZoneOf(route))
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } },
@@ -1200,7 +1207,19 @@ fun PokiHelpAppUi(
                             var backTo by rememberSaveable { mutableStateOf<FirstRunStep?>(null) }
                             val at = current?.let { backTo ?: it }
                             val answered = { if (at != null && current != null) backTo = stepAfter(at, current) }
+                            DisposableEffect(at) { askingSounds = at == FirstRunStep.SOUNDS; onDispose { askingSounds = false } }
                             when (at) {
+                                FirstRunStep.LOOK -> FirstRunLookScreen(
+                                    dark, { d -> scope.launch { prefs.setThemeMode(if (d) ThemeMode.DARK else ThemeMode.LIGHT) } },
+                                    { answered(); scope.launch { prefs.setLookAsked() } }, { backTo = stepBefore(at) },
+                                )
+                                FirstRunStep.SOUNDS -> FirstRunSoundsScreen(
+                                    soundsPref && audioChoices.music, soundsPref && audioChoices.sounds, rememberPhoneSilent(),
+                                    { v -> scope.launch { if (v) prefs.setSounds(true); prefs.updateAudioChoices { it.copy(music = v) } } },
+                                    { v -> scope.launch { if (v) prefs.setSounds(true); prefs.updateAudioChoices { it.copy(sounds = v) }; if (v) container.audio.effects.preview(SoundEvent.ToggleOn, audioChoices) } },
+                                    { answered(); scope.launch { prefs.setSoundsAsked() } }, { backTo = stepBefore(at) },
+                                )
+                                FirstRunStep.ALERTS -> FirstRunAlerts(settingsVm, { answered(); scope.launch { prefs.setAlertsAsked() } }, { backTo = stepBefore(at) })
                                 FirstRunStep.FORMAT -> FirstRunFormatScreen({ f -> answered(); scope.launch { prefs.setFormat(f); prefs.setFormatAsked() } }, format)
                                 FirstRunStep.VIEW -> {
                                     val shown by remember(format) { container.meta.shownUsage(format == BattleFormat.DOUBLES) }.collectAsStateWithLifecycle(null)

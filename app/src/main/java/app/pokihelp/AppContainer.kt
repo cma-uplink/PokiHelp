@@ -35,6 +35,7 @@ import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.data.settingsDataStore
 import app.pokihelp.core.data.alertsDataStore
 import app.pokihelp.core.data.sprites.AndroidNetworkCheck
+import app.pokihelp.core.data.sprites.MAX_IN_FLIGHT_NOW
 import app.pokihelp.core.data.sprites.OkHttpSpriteFetcher
 import app.pokihelp.core.data.sprites.SpriteDownloader
 import app.pokihelp.core.data.sprites.SpriteStore
@@ -138,7 +139,10 @@ class AppContainer(context: Context) {
     val teams = TeamsStore(context.teamsDataStore, teamsFile)
     val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
     val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: up to 17 MB of its 25 MB quota
-    private val spriteFetcher by lazy { OkHttpSpriteFetcher(http) }
+    private val spriteFetcher by lazy {
+        // OkHttp sends five requests to one server at most unless told otherwise. The connections are still shared.
+        OkHttpSpriteFetcher(http.newBuilder().dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = MAX_IN_FLIGHT_NOW }).build())
+    }
     val sprites = SpriteDownloader(spriteStore, { url -> spriteFetcher.fetch(url) }, AndroidNetworkCheck(context))
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

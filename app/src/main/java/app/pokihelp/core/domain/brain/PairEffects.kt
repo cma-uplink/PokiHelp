@@ -57,7 +57,7 @@ internal const val BEAT_UP_HITS = 4
  * of the known.
  */
 internal fun beatUpHits(data: GameData, move: Move, giver: Member, taker: Member, helpers: List<Member>, hits: Int = BEAT_UP_HITS): List<DamageResult> {
-    val known = helpers.take(hits).map { it.form.baseStats.atk / 10 + 5 }
+    val known = helpers.take(hits).map { it.species.baseStats.atk / 10 + 5 } // a Mega counts as the form it came from
     val powers = known + List(hits - known.size) { known.average().toInt() }
     return powers.map { calcDamage(giver.attacker, taker.defender, move.copy(power = it), Field(doubles = true), data.typeChart) }
 }

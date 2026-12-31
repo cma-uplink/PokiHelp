@@ -165,12 +165,12 @@ class CalcViewModelTest {
         assertEquals(-6, vm.state.value!!.inputs.attacker.boost)
     }
 
-    @Test fun unsupportedMovesAreIgnored() = runTest(dispatcher) {
+    @Test fun movesItCannotLearnAreIgnored() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
         vm.onSpecies(CalcSide.ATTACKER, "machamp")
         vm.onMove("counter")
-        assertNotEquals("counter", vm.state.value!!.inputs.attacker.moveId)
+        assertEquals("counter", vm.state.value!!.inputs.attacker.moveId) // asks which hit it returns: supported since 0.67.0
         vm.onMove("lowkick") // weight-based: supported now
         assertEquals("lowkick", vm.state.value!!.inputs.attacker.moveId)
         vm.onMove("thunderbolt") // not in Machamp's learnset

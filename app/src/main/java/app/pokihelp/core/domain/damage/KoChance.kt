@@ -90,12 +90,12 @@ fun withAccuracy(counts: Map<Int, Double>, accuracy: Int?, multiAccuracy: Boolea
 
 /** [koByUse] for a whole [MoveDamage]: its own first and later hits, hit odds, starting HP and (when [accuracy]) misses. */
 fun MoveDamage.koByUse(maxUses: Int, sitrus: Boolean, accuracy: Boolean = false): List<Double> = koByUse(
-    hits.map { it.rolls }, later.map { it.rolls }, defenderHp, startHp, maxUses,
+    hits.map { it.rolls }, later.map { it.rolls }, defenderHp, startHp, minOf(maxUses, uses).coerceAtLeast(1),
     // A target already at half HP or less has eaten its Sitrus Berry.
     sitrus && startHp > defenderHp / 2,
     if (accuracy) withAccuracy(counts, this.accuracy, multiAccuracy) else counts,
     knockAt, sturdy, sash,
-)
+).let { it + List(maxUses - it.size) { _ -> it.last() } } // no more uses, no more chance
 
 /** The first use count with a KO chance above 0, and that chance (certain within [SURE_KO]); null when none within [maxUses]. */
 fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult? =

@@ -24,6 +24,15 @@ class AppAudio(context: Context) {
 /** How long the user is in another area before its music starts: a short visit changes nothing. */
 private const val ZONE_WAIT_MS = 20_000L
 
+/** Whether the phone is on silent, read again each time the app comes back. */
+@Composable
+fun rememberPhoneSilent(): Boolean {
+    val audio = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.media.AudioManager::class.java)
+    var silent by remember { mutableStateOf(phoneSilent(audio?.ringerMode)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(audio) { silent = phoneSilent(audio?.ringerMode); onPauseOrDispose { } }
+    return silent
+}
+
 /** The sound hook for ProvidePokiFeedback: plays every event's effect while [on]. */
 @Composable
 fun rememberSoundEffects(audio: AppAudio, on: Boolean, choices: AudioChoices): (Feedback) -> Unit {

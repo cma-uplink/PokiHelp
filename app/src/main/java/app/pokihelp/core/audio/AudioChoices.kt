@@ -56,11 +56,11 @@ enum class MusicZone(val label: String, val where: String, val tracks: List<Musi
 @Serializable
 data class EffectChoice(val on: Boolean, val pick: Int, val volume: Int = DEFAULT_EFFECT_VOLUME)
 
-/** Everything the Sounds and music page sets, but its main switch. [sounds]: the switch of all effects, off until the user wants them. [effects] and [zones] hold only what differs from the app's own, by enum name. */
+/** Everything the Sounds and music page sets, but its main switch. [sounds] and [music]: the switches of all effects and of the music, off until the user wants them. [effects] and [zones] hold only what differs from the app's own, by enum name. */
 @Serializable
 data class AudioChoices(
     val volume: Int = 8, val sounds: Boolean = false, val effects: Map<String, EffectChoice> = emptyMap(),
-    val music: Boolean = true, val musicVolume: Int = 3, val everywhere: Boolean = false, val zones: Map<String, List<String>> = emptyMap(),
+    val music: Boolean = false, val musicVolume: Int = 5, val everywhere: Boolean = false, val zones: Map<String, List<String>> = emptyMap(),
 ) {
     fun effect(e: SoundEvent): EffectChoice = effects[e.name]?.let { it.copy(pick = it.pick.coerceIn(1, SOUND_PICKS), volume = it.volume.coerceIn(0, VOLUME_MAX)) } ?: EffectChoice(e.on, e.pick)
     fun with(e: SoundEvent, c: EffectChoice) = copy(effects = if (c == EffectChoice(e.on, e.pick)) effects - e.name else effects + (e.name to c))
@@ -82,8 +82,10 @@ data class AudioChoices(
     private fun gain(own: Int) = volume.coerceIn(0, VOLUME_MAX) * own.coerceIn(0, VOLUME_MAX) / (VOLUME_MAX * VOLUME_MAX).toFloat()
 }
 
-/** Loud enough beside the music, which starts at 3. */
+/** Loud enough beside the music, which starts at 5. */
 const val DEFAULT_EFFECT_VOLUME = 8
+/** The phone is on silent: nothing plays. On vibrate it does, at the media volume, as in other games. Null: no audio at all. */
+internal fun phoneSilent(ringerMode: Int?): Boolean = ringerMode == null || ringerMode == android.media.AudioManager.RINGER_MODE_SILENT
 /** The folder of the audio in the APK. A build without the files is silent. */
 const val AUDIO_DIR = "audio"
 

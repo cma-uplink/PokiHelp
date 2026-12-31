@@ -119,6 +119,15 @@ private fun raiseBy(g: Member, t: Member, move: Move): HandUp? {
     return if (cost > HAND_UP_MAX_COST || d.max >= d.defenderHp) null else HandUp(g, t, move, Stages(by), cost)
 }
 
+/** What one use of set-up move [move] raises, when this Pokémon attacks with it: Calm Mind for a special attacker, Iron Defense beside Body Press. */
+internal fun Member.ownSetUp(move: Move): Stages? {
+    if (support || ability == CONTRARY || slot.item == "assaultvest" || slot.item?.startsWith("choice") == true) return null
+    val by = app.pokihelp.feature.calc.SETUP_MOVES[move.id] ?: return null
+    val hitsWith = buildSet { damaging.forEach { add(if (it.id == "bodypress") Stat.DEF else if (it.category == "Physical") Stat.ATK else Stat.SPA) } }
+    if (by.none { (stat, n) -> n > 0 && (stat in hitsWith || stat == Stat.SPE) }) return null
+    return Stages(IntArray(STAGED.size) { by[STAGED[it]] ?: 0 })
+}
+
 private fun raise(vararg by: Pair<Stat, Int>) = Stages(IntArray(STAGED.size) { k -> by.firstOrNull { it.first == STAGED[k] }?.second ?: 0 })
 
 /**

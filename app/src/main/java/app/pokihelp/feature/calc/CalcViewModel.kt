@@ -76,6 +76,11 @@ interface CalcActions {
     fun onAbilityOn(on: Boolean) {}
     fun onCounter(counter: Counter, value: Int) {}
     fun onHitsSet(hits: Int?) {}
+    /** The move's own condition ([moveSwitch]). */
+    fun onMoveOn(on: Boolean) {}
+    /** Beat Up: one more Pokémon that helps, or the one at [index] taken out. */
+    fun onAddHelper(id: String) {}
+    fun onRemoveHelper(index: Int) {}
     fun onIntimidate(on: Boolean) {}
     fun onField(field: Field) {}
     fun onTailwind(on: Boolean) {}
@@ -324,7 +329,7 @@ class CalcViewModel(
     // The checks below read the inputs, not the result card: that may still be the last attacker's while a build works.
     override fun onMove(id: String) {
         val attacker = _state.value?.inputs?.attacker ?: return
-        if (moveOptions(data, data.speciesById.getValue(attacker.speciesId)).none { it.move.id == id && it.supported }) return
+        if (moveOptions(data, data.speciesById.getValue(attacker.speciesId)).none { it.move.id == id && it.usable }) return
         editSide(CalcSide.ATTACKER) { withMove(data, it, id) }
     }
 
@@ -427,6 +432,12 @@ class CalcViewModel(
     override fun onHp(side: CalcSide, percent: Int) = editSide(side) { it.copy(hpPercent = percent.coerceIn(1, 100)) }
     override fun onAbilityOn(on: Boolean) = editSide(CalcSide.ATTACKER) { it.copy(abilityOn = on) }
     override fun onCounter(counter: Counter, value: Int) = editSide(CalcSide.ATTACKER) { withCounter(it, counter, value) }
+    override fun onMoveOn(on: Boolean) = editSide(CalcSide.ATTACKER) { it.copy(moveOn = on) }
+    override fun onAddHelper(id: String) {
+        if (data.speciesById[id] !in roster) return
+        edit { i -> i.copy(attacker = i.attacker.copy(helpers = (i.attacker.helpers + id).take(maxHelpers(i.field.doubles)))) }
+    }
+    override fun onRemoveHelper(index: Int) = editSide(CalcSide.ATTACKER) { it.copy(helpers = it.helpers.filterIndexed { i, _ -> i != index }) }
 
     /** A fixed hit count for a 2–5 hit move, or null for Showdown's odds. */
     override fun onHitsSet(hits: Int?) {

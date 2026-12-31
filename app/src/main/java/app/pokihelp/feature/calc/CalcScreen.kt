@@ -135,7 +135,7 @@ fun CalcScreen(
     }
     LaunchedEffect(vm, attackerSets) {
         vm.state.first { it != null }
-        attackerSets.collect { vm.onAttackerSide(it) }
+        attackerSets.collect { vm.onAttackerSide(withTeamHelpers(container.teams.teams.first().teams, it, data)) }
     }
     LaunchedEffect(vm, matchups) {
         if (matchups == null) return@LaunchedEffect
@@ -223,7 +223,7 @@ fun CalcScreen(
     }
 }
 
-private enum class Picker { ATTACKER, DEFENDER, MOVE, FOE2, ALLY }
+private enum class Picker { ATTACKER, DEFENDER, MOVE, FOE2, ALLY, HELPER }
 
 /** The result line stands under the tabs from the moment the number has scrolled under them. Pro never pins (Q30). */
 internal fun pinned(scrollPx: Int, numberBottomPx: Int, pro: Boolean): Boolean = !pro && scrollPx >= numberBottomPx
@@ -289,7 +289,7 @@ fun CalcContent(
         val to = (numberBottom - scroll.viewportSize / 3).coerceIn(0, scroll.maxValue)
         scope.launch { if (reduced) scroll.scrollTo(to) else scroll.animateScrollTo(to, tween(Motion.glideMs)) }
     }
-    val entry = EntryActions({ picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }, { picker = Picker.MOVE }, { openSet = it })
+    val entry = EntryActions({ picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }, { picker = Picker.MOVE }, { openSet = it }, { picker = Picker.HELPER })
     val sections = rememberCalcSections()
     CompositionLocalProvider(LocalCalcSections provides sections) { BoxWithConstraints(modifier.fillMaxSize()) {
         val two = maxWidth >= TWO_PANES_FROM && tool == CalcTool.DAMAGE && !pro
@@ -379,6 +379,7 @@ fun CalcContent(
         )
         Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null }, usage = state.usage?.format, source = state.usage?.label)
         Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null }, usage = state.usage?.format, source = state.usage?.label)
+        Picker.HELPER -> SpeciesPickerSheet(state.roster, { actions.onAddHelper(it); picker = null }, { picker = null }, title = "Choose a helper", usage = state.usage?.format, source = state.usage?.label)
         null -> {}
     }
 }

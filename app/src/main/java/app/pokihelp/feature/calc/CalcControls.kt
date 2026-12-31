@@ -22,7 +22,7 @@ fun filterRoster(roster: List<Species>, query: String): List<Species> {
 /** "100 BP · spread" (Doubles only: Singles has no spread penalty); unsupported moves (basePower 0, special formulas) read "Not supported yet". */
 fun moveLine(move: Move, supported: Boolean = move.power > 0, doubles: Boolean = true): String =
     if (!supported) "Not supported yet"
-    else "${move.power} BP" + if (doubles && move.target in SPREAD_TARGETS) " · spread" else ""
+    else (if (move.power > 0) "${move.power} BP" else "Power varies") + if (doubles && move.target in SPREAD_TARGETS) " · spread" else ""
 
 /** B15: the spread with the zeros dropped, then the stat it makes: "HP 2 · Atk 32 · Spe 32 → Atk 200" ("No SP → Atk 200" with none). */
 fun spOnly(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }
@@ -95,9 +95,8 @@ const val FOOTNOTE_TITLE = "What the calc doesn't count"
 /** What the calc still does not model, one help line each (the Damage tab's [CALC_FOOTNOTE_HELP]). */
 val CALC_FOOTNOTE_LINES = listOf(
     "Not counted yet: accuracy and evasion stages.",
-    "Also not counted yet: ally abilities other than the ones under Field (Friend Guard, Battery, Power Spot, Steely Spirit), " +
-        "moves that depend on the last turn (Stomping Tantrum, Lash Out, Assurance), and Rivalry.",
-    "Counter, Mirror Coat, Metal Burst, Comeuppance, Spit Up and Beat Up are not supported.",
+    "Also not counted yet: ally abilities other than the ones under Field (Friend Guard, Battery, Power Spot, Steely Spirit), and Rivalry.",
+    "Counter, Mirror Coat, Metal Burst and Comeuppance give back the other Pokémon's move as it is set in the calc.",
 )
 
 /** Under the rolls, with the speed line's details. */

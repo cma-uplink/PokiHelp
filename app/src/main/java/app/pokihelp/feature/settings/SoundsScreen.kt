@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.audio.AudioChoices
+import app.pokihelp.core.audio.rememberPhoneSilent
 import app.pokihelp.core.audio.MusicTrack
 import app.pokihelp.core.audio.MusicZone
 import app.pokihelp.core.audio.SMOOTH
@@ -99,7 +100,7 @@ internal fun SoundsPage(on: Boolean, c: AudioChoices, act: SoundsActions, onBack
     SettingsPage(SOUNDS_TITLE, onBack) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
             item("main") {
-                SwitchSettingRow(SOUNDS_TITLE, "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v && c.sounds) act.onHear(SoundEvent.ToggleOn, c) }
+                SwitchSettingRow(SOUNDS_TITLE, if (rememberPhoneSilent()) "Your phone is on silent, so nothing plays now" else "Quiet while your phone is on silent", on) { v -> act.onSounds(v); if (v && c.sounds) act.onHear(SoundEvent.ToggleOn, c) }
                 if (on) { VolumeRow("Volume", "Volume of everything", c.volume) { v -> act.onChange { it.copy(volume = v) } }; PixelDivider() }
             }
             if (!on) return@LazyColumn
