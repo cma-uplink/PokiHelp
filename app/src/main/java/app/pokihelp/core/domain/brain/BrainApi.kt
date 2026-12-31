@@ -45,6 +45,8 @@ data class BrainContext(
     val teamId: String? = null,
     /** The top tournament teams [invites] reads, more than [metaTeams] holds; empty with no tournament file. They never change a score. */
     val library: List<MetaTeam> = emptyList(),
+    /** Every member of every team in the tournament file, one entry per team: what the Set check calls a played set ([playedOn]). */
+    val played: List<TeamSlot> = emptyList(),
 )
 
 /** [baseThreats], its labels saying so when the user's own games add foes to them ([joinedFoes]). */

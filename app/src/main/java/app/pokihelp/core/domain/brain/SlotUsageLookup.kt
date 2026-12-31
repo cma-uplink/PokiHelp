@@ -34,6 +34,14 @@ class SlotUsageLookup(val inputs: UsageInputs, val doubles: Boolean, val data: G
         Box(slotUsageOf(it, if (doubles) inputs.liveDoubles else inputs.liveSingles, inputs.file, doubles, data))
     }.usage
 
+    private val files = ConcurrentHashMap<String, Box>()
+
+    /**
+     * [speciesId]'s row in the Smogon file whatever the live ladder has. Its spreads are whole ones that players run, and it keeps a Mega
+     * and its base form apart; the live rows do neither. Only for judging a set, never shown.
+     */
+    fun fromFile(speciesId: String): SlotUsage? = files.computeIfAbsent(speciesId) { Box(slotUsageOf(it, null, inputs.file, doubles, data)) }.usage
+
     override fun equals(other: Any?): Boolean =
         other is SlotUsageLookup && other.inputs === inputs && other.doubles == doubles && other.data === data
 

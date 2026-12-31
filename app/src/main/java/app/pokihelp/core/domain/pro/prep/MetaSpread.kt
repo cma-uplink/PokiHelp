@@ -281,6 +281,9 @@ private fun optimizeCore(
     val used = myMoves.filter { it.id !in TARGET_ATTACK }.mapTo(HashSet()) { offenseStat(it) }
     val locked = species.megaItem?.takeIf { species.isMega }
     val choiceOk = statusMoves.isEmpty()
+    // Final Gambit deals the user's HP and only trades when it moves first: every role keeps full HP and its Speed.
+    val gambit = setMoves.any { it.id == "finalgambit" } && s.speed != MetaSpeed.TRICK_ROOM
+    val hpKept = if (gambit) per else 0
 
     // --- Foes -------------------------------------------------------------------------------------------------------------------
     val myBaseSpeed = statsAt50(base, me0.sp, me0.nature, per).spe
@@ -586,9 +589,9 @@ private fun optimizeCore(
         if (!s.keepNature && (role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && primary != null && c.nature.plus != primary) return
         if (role == SpreadRole.BALANCED && (c.score.races < nowScore.races || c.score.ohko < nowScore.ohko || c.score.beaten < nowScore.beaten)) return
         // Hyper offense puts every point it can in the stat it attacks with (after the Speed it keeps).
-        if (role == SpreadRole.OFFENSE && primary != null && c.sp[primary] < minOf(per, total - c.sp.spe - fixed)) return
+        if (role == SpreadRole.OFFENSE && primary != null && c.sp[primary] < minOf(per, total - c.sp.spe - fixed - hpKept)) return
         // Outside Trick Room an attacker keeps the Speed it has: speed control, ties and creep matter in ways one-on-one counts miss.
-        if (!tr && (role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && statsAt50(base, Stats.ZERO.with(Stat.SPE, c.sp.spe), c.nature, per).spe < nowSpeed) return
+        if (!tr && (gambit || role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && statsAt50(base, Stats.ZERO.with(Stat.SPE, c.sp.spe), c.nature, per).spe < nowSpeed) return
         // Outside Trick Room no role gives up a foe it moves before now (a fast Pokémon kept slow for bulk loses its job);
         // Speed past the last of them may go to bulk.
         if (!tr && c.score.firstSet and nowScore.firstSet != nowScore.firstSet) return
@@ -657,7 +660,8 @@ private fun optimizeCore(
             for (spe in speValues) for (o in offValues) {
                 for (supportOnly in listOf(false, true)) {
                     if (supportOnly && SpreadRole.SUPPORT !in wanted) continue
-                    val offPts = if (supportOnly) 0 else minOf(o, total - spe - fixed)
+                    val offPts = if (supportOnly) 0 else minOf(o, total - spe - fixed - hpKept)
+                    if (offPts < 0) continue
                     if (supportOnly && o != 0) continue
                     val budget = total - offPts - spe - (if (supportOnly) 0 else fixed)
                     if (budget < 0) continue
@@ -666,7 +670,7 @@ private fun optimizeCore(
                             nature.minus != Stat.ATK && nature.minus != Stat.SPA && nature.minus != null && !(tr && nature.minus == Stat.SPE))) continue
                     var last: Stats? = null
                     for ((tableLong, offFirst) in variants) {
-                        val bulk = (if (tableLong) longT else shortT)[minOf(budget, longT.size - 1)]
+                        val bulk = if (gambit) Bulk(minOf(per, budget), 0, 0) else (if (tableLong) longT else shortT)[minOf(budget, longT.size - 1)]
                         val sp = spread(offPts, spe, bulk, offFirst, !supportOnly)
                         if (sp == last || Stat.entries.any { sp[it] !in 0..per } || sp.total > total) continue
                         last = sp

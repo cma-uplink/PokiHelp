@@ -401,7 +401,7 @@ open class VgcSanityTest {
 
     /**
      * Set check (coach): a move in the species' live top moves is never "rare"; no fix takes away the team's only Trick Room, Tailwind,
-     * Fake Out or screens, or the Mega Stone; every fix says what it costs; a Choice item or Assault Vest with a status move is always flagged.
+     * Fake Out or screens, or the Mega Stone; every fix says what it costs; a Choice item or Assault Vest with a status move is always flagged, but for Trick on a Choice item and sets tournament teams run.
      */
     @Test fun setCheckMakesVgcSense() {
         val teams = archetypes + TeamCoachTest.coachTeams().take(20).map { it.name to it.slots }
@@ -432,7 +432,8 @@ open class VgcSanityTest {
             }
             for (i in team.indices) {
                 val m = brain.member(team[i]) ?: continue
-                val clash = (team[i].item in app.pokihelp.core.domain.damage.CHOICE_ITEMS || team[i].item == "assaultvest") && m.status.isNotEmpty()
+                val clash = (team[i].item in app.pokihelp.core.domain.damage.CHOICE_ITEMS || team[i].item == "assaultvest") && 
+                    m.status.any { it.id !in setOf("trick", "switcheroo") && brain.context.played.count { p -> p.speciesId == team[i].speciesId && p.item == team[i].item && it.id in p.moves } < PLAYED_MIN }
                 if (clash) assertTrue("$label: ${team[i].speciesId} ${team[i].item} with ${m.status.map { it.id }} is flagged", flags.any { it.slot == i && it.kind == SetFlagKind.ITEM_CLASH })
             }
         }

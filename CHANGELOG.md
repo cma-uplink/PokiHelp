@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.69.0
+
+### 2026-12-31
+
+### New
+
+- Final Gambit is a goal in Tune this set: pick who it should KO and the app finds the HP it needs.
+
+### Better
+
+- Set check looks at how players run that very set, with its item, and not only at the Pokémon's average. It only warns about a rare move or your Speed when it has something better to offer.
+- The Speed line and Set check now count against the same number of top Pokémon: the one you picked.
+
+### Fixed
+
+- A Choice Scarf Final Gambit set is no longer told that its Speed is wasted, and the one-tap styles keep its HP and Speed.
+- Trick on a Choice item is no longer called a clash.
+- A suggested move swap now fits the set: no physical move on a special attacker, and never your only attack of your own type.
+
 ## 0.68.0
 
 ### 2026-12-31
