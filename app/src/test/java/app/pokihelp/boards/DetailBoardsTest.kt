@@ -1,5 +1,6 @@
 package app.pokihelp.boards
 
+import app.pokihelp.core.domain.inDex
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.platform.LocalInspectionMode
 import app.pokihelp.feature.dex.addRows
@@ -152,6 +153,14 @@ class DetailBoardsTest(look: String) : BoardTest(look) {
         TabPage(BarTab.Dex, DEX_HELP) { DexContent(data, DexFilters(), {}, {}, {}, {}, {}, {}, {}) }
         PokemonPeekSheet(data, peekCard(data.speciesById.getValue("garchomp"), data, smogon.shown, usage.label, true), {}, {}, {}, {}, onDontSuggest = {})
     }
+
+    private val ownChomp = TeamSlot("garchomp", ability = "roughskin", item = "choicescarf", moves = listOf("dragonclaw", "earthquake", "rockslide", "stompingtantrum"))
+    private fun peekAlone(own: TeamSlot? = null, id: String = "garchomp") = board { PokemonPeekSheet(data, peekCard(data.speciesById.getValue(id), data, smogon.shown, usage.label, true, own), {}, {}, {}, {}, onDontSuggest = {}) }
+    @Test @Board("P7-peek", extra = "own") fun peekOwn() = peekAlone(ownChomp)
+    @Test @Board("P7-peek", extra = "font-1.3", font = 1.3f) fun peekLargeText() = peekAlone()
+    @Test @Board("P7-peek", extra = "320", width = 320) fun peekNarrow() = peekAlone()
+    @Test @Board("P7-peek", extra = "seven-weak") fun peekManyWeak() = peekAlone(id = data.species.filter { it.inDex }.maxBy { s -> app.pokihelp.feature.dex.matchupGroups(data.typeChart, s).filter { it.first > 1 }.sumOf { it.second.size } }.id)
+    @Test @Board("D1-dex-pokemon", extra = "hold-hint") fun holdHint() = board { TabPage(BarTab.Dex, DEX_HELP) { DexContent(data, DexFilters(), {}, {}, {}, {}, {}, {}, {}, onCloseHoldHint = {}) } }
 
     private fun team(id: String, name: String, vararg ids: String) = Team(id, name, List(6) { i -> TeamSlot(ids.getOrNull(i)) })
     @Test @Board("P8-add-to-team") fun addToTeam() {

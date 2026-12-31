@@ -133,7 +133,7 @@ internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (In
                             Modifier.drawnHeight(Sprites.row).size(48.dp).semantics { contentDescription = listOfNotNull(displayName(h.form), exposureWord(h.multiplier), h.note).joinToString(", ") }
                                 .pixelClickable(role = Role.Button, onClickLabel = "Open its set") { onEdit(h.slot) },
                             contentAlignment = Alignment.Center,
-                        ) { SpriteSlot(h.form.spriteId, h.form.types.first(), Sprites.row, shiny = LocalSlotShiny.current(h.slot), contentDescription = null, peekable = false) }
+                        ) { SpriteSlot(h.form.spriteId, h.form.types.first(), Sprites.row, shiny = LocalSlotShiny.current(h.slot), ownSet = LocalSlotSet.current(h.slot), contentDescription = null) }
                     }
                 }
                 Text("${hits.size}", style = MaterialTheme.pokiType.numberMid)

@@ -173,6 +173,7 @@ internal fun SpeedLineView(rows: List<SpeedRow>, trickRoom: Boolean, width: Dp, 
     val ticks = remember(lo, hi, track, widest) { speedTicks(lo, hi, with(density) { (track.toPx() / (widest * 2.5f)).toInt() }.coerceAtLeast(1)) }
     val labels = remember(ticks, measurer, caption) { ticks.map { measurer.measure(it.toString(), caption, maxLines = 1) } }
     val shiny = LocalSlotShiny.current
+    val own = LocalSlotSet.current
     var picked by rememberSaveable { mutableIntStateOf(startPicked) }
     Box(modifier.width(width).height(above + band + below)) {
         Canvas(Modifier.matchParentSize()) {
@@ -207,7 +208,7 @@ internal fun SpeedLineView(rows: List<SpeedRow>, trickRoom: Boolean, width: Dp, 
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(size.sprite)) {
-                    SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), size.sprite, shiny = shiny(r.line.slot), contentDescription = null, peekable = false)
+                    SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), size.sprite, shiny = shiny(r.line.slot), ownSet = own(r.line.slot), contentDescription = null)
                     if (picked == s.index) SpeedLineCard(rows, r, trickRoom, { onEdit(it); picked = -1 }) { picked = -1 }
                 }
             }
@@ -229,7 +230,7 @@ private fun SpeedLineCard(rows: List<SpeedRow>, r: SpeedRow, trickRoom: Boolean,
         Column(Modifier.width(240.dp * density.fontScale.coerceIn(1f, 1.3f)).pixelSurface(PixelShapes.c6, MaterialTheme.pokiColors.cardFill, MaterialTheme.colorScheme.outline).padding(12.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), Sprites.row, shiny = LocalSlotShiny.current(r.line.slot), contentDescription = null)
+                    SpriteSlot(r.line.species.spriteId, r.line.species.types.first(), Sprites.row, shiny = LocalSlotShiny.current(r.line.slot), ownSet = LocalSlotSet.current(r.line.slot), contentDescription = null)
                     Column(Modifier.weight(1f)) {
                         Text(displayName(r.line.species), style = t.cardTitle)
                         Text(speedRowWho(r), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -240,7 +241,7 @@ private fun SpeedLineCard(rows: List<SpeedRow>, r: SpeedRow, trickRoom: Boolean,
                 (if (slot != null) movesBeforeText(rows, slot, trickRoom) else foeOrderWords(rows, r, trickRoom))?.let { Text(it, Modifier.padding(top = Spacing.sm, bottom = Spacing.xs), style = t.body) }
                 if (slot != null) SmallAction("Edit", "Edit ${displayName(r.line.species)}", { onEdit(slot) }, feedback = Feedback.Tap)
                 else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    movesBeforeFoe(rows, r, trickRoom).forEach { m -> SpriteSlot(m.line.species.spriteId, m.line.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.line.slot), contentDescription = displayName(m.line.species)) }
+                    movesBeforeFoe(rows, r, trickRoom).forEach { m -> SpriteSlot(m.line.species.spriteId, m.line.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.line.slot), ownSet = LocalSlotSet.current(m.line.slot), contentDescription = displayName(m.line.species)) }
                 }
             }
         }

@@ -240,7 +240,7 @@ internal fun DamageTab(
 /** Your team's sprites in one row; the picked one has the ink edge. */
 @Composable
 private fun MemberRow(members: List<DamageMember>, picked: Int?, onPick: (Int) -> Unit) = Row(Modifier.wider(PICK_SIDE).height(52.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-    members.forEach { m -> PickTile(m.species, LocalSlotShiny.current(m.slot), m.slot == picked, "${displayName(m.species)}, yours", Modifier.weight(1f, fill = false)) { onPick(m.slot) } }
+    members.forEach { m -> PickTile(m.species, LocalSlotShiny.current(m.slot), m.slot == picked, "${displayName(m.species)}, yours", Modifier.weight(1f, fill = false), LocalSlotSet.current(m.slot)) { onPick(m.slot) } }
 }
 
 /** As many foes as the width holds, and the last tile for the rest ([onMore]: the whole list and any other Pokémon; none in previews). */
@@ -268,10 +268,10 @@ private fun FoeRow(foes: List<Foe>, picked: String?, onPick: (String) -> Unit, o
  * over the sprite, so a sprite whose picture failed (it retries on a tap of its own) still picks; a long press still peeks.
  */
 @Composable
-internal fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoken: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoken: String, modifier: Modifier = Modifier, ownSet: TeamSlot? = null, onClick: () -> Unit) {
     val peek = LocalSpritePeek.current
     // The long press keeps its first lambda: read what the tile shows now.
-    val openPeek by rememberUpdatedState { peek?.invoke(species.spriteId, shiny) }
+    val openPeek by rememberUpdatedState { peek?.invoke(species.spriteId, shiny, ownSet) }
     Box(modifier.size(PICK_TARGET), contentAlignment = Alignment.Center) {
         SpriteSlot(species.spriteId, species.types.first(), PICK_TILE, shiny = shiny, contentDescription = null, peekable = false)
         if (selected) Box(Modifier.size(PICK_TILE + 6.dp).border(2.dp, MaterialTheme.selection.fill))

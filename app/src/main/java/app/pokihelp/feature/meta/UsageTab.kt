@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
 import androidx.activity.compose.BackHandler
@@ -196,7 +197,7 @@ internal fun UsageTab(
 private fun HeldRow(id: String, onOpen: () -> Unit, content: @Composable () -> Unit) {
     val menu = LocalPokemonMenu.current ?: return content()
     var held by remember(id) { mutableStateOf(false) }
-    val hold = remember(id) { { _: String, _: Boolean -> held = true } }
+    val hold = remember(id) { { _: String, _: Boolean, _: TeamSlot? -> held = true } }
     Box {
         CompositionLocalProvider(LocalSpritePeek provides hold, LocalLongPressName provides "Options", content = content)
         if (held) LongPressMenu(menu(id, onOpen)) { held = false }

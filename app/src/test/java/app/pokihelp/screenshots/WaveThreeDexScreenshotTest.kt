@@ -1,5 +1,6 @@
 package app.pokihelp.screenshots
 
+import app.pokihelp.feature.dex.PeekSet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,8 @@ class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
                 PeekCard(
                     "garchomp", "garchomp", "Garchomp", listOf("Dragon", "Ground"), Stats(108, 130, 95, 80, 85, 102),
                     neutralSpeed = 154, maxSpeed = 169, maxSp = 32, rank = PeekRank(4, doubles = true, live = false, source = "Smogon Nov 2026"),
+                    weak4 = listOf("Ice"), weak2 = listOf("Dragon", "Fairy"),
+                    set = PeekSet(yours = false, item = "Choice Scarf", ability = "Rough Skin", moves = listOf("Earthquake", "Dragon Claw", "Rock Slide", "Protect")),
                 ),
                 onOpenPage = {}, onAddToTeam = {}, onCompare = {},
             )

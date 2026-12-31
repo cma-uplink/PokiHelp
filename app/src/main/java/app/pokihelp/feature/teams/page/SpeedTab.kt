@@ -263,7 +263,7 @@ private fun SpeedRowView(r: SpeedRow, onOpen: (() -> Unit)?, open: Boolean = fal
             .then(if (onOpen != null) Modifier.pixelClickable(onClick = onOpen) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(r.line.slot), contentDescription = null)
+        SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(r.line.slot), ownSet = LocalSlotSet.current(r.line.slot), contentDescription = null)
         Column(Modifier.weight(1f)) {
             Text(breakAfterHyphen(displayName(species)), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {

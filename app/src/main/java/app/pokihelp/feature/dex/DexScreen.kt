@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import androidx.compose.foundation.layout.heightIn
+import app.pokihelp.core.designsystem.TourSpots
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.components.NotFoundPage
@@ -148,6 +152,8 @@ fun DexScreen(
     val ranks = rankSource?.ranks.orEmpty()
     val shownData = data ?: NO_DATA // while the game data loads, the tabs, the search and the controls work already
     val best = rememberBestUsage(shownData, doubles, fetch = false)
+    val hinted by container.preferences.holdHintDone.collectAsStateWithLifecycle(true)
+    val hintScope = rememberCoroutineScope()
     LaunchedEffect(vm, data, owned, favourites, ranks, best) { if (data != null) vm.setSources(data, owned, favourites, ranks, realUsage(best)) }
     DexContent(
         shownData, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
@@ -156,6 +162,7 @@ fun DexScreen(
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
         shinySpecies = shinySpecies, results = results, scrollToTop = scrollToTop,
+        onCloseHoldHint = if (hinted || TourSpots.showing) null else ({ hintScope.launch { container.preferences.setHoldHintDone() } }),
         onHighFirst = vm::onHighFirst, onShowForms = vm::onShowForms, rankSource = rankSource,
         onOpenMove = onOpenMove, onItemCategory = vm::onItemCategory, best = best, loading = data == null, onPicked = vm::onPicked, onColumn = vm::onColumn,
         codes = { pad, columns, grid ->
@@ -215,6 +222,7 @@ fun DexContent(
     onPicked: (String) -> Unit = {}, // the filters set in the pop-ups ([DexFilters.picked])
     onColumn: (DexColumn) -> Unit = {}, // the Sort pop-up's "Shown value"
     loading: Boolean = false, // no game data yet: the controls work, skeleton rows stand in for the list
+    onCloseHoldHint: (() -> Unit)? = null, // set while the hint that a Pokémon can be held is still to be shown
     codes: @Composable (pad: Dp, columns: Int, grid: LazyGridState) -> Unit = { _, _, _ -> }, // the Codes tab's page
 ) {
     val pokemonTab = f.tab == DexTab.POKEMON
@@ -339,6 +347,7 @@ fun DexContent(
                             RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, Modifier.padding(bottom = Spacing.sm), showHint = false)
                         }
                         DexActiveChips(activeChips(f, if (loading) filters.filter { it !is QueryFilter.Unknown } else filters, onTypes, onOwnedOnly, onFavouritesOnly, { change(f.removeFilter(it, data)) }), { sheet = FilterKind.ALL })
+                        if (onCloseHoldHint != null && pokemonTab && !loading && species.isNotEmpty()) HoldHint(onCloseHoldHint)
                         if (f.tab == DexTab.ABILITIES) Spacer(Modifier.height(Spacing.sm)) // no control row between the search and the heads
                         emptyStatRange(filters)?.let { stat ->
                             Row(Modifier.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -352,7 +361,9 @@ fun DexContent(
                 if (loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }, contentType = "loading") { SkeletonRows(count = 9, sprite = f.tab != DexTab.ABILITIES) }
                 else if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { empty() }
                 items(species, key = { it.id }, contentType = { "pokemon" }) { s ->
-                    DexPokemonRow(s, column, ranks, ownedKey(s) in owned, { openFromList(s.id) }, shiny = s.id in shinySpecies, hidden = rows.hiddenForms[s.id] ?: 0, pro = pro, last = s === species.last())
+                    Box(if (s === species.first()) Modifier.tourSpot(TourSpot.DexRow) else Modifier) {
+                        DexPokemonRow(s, column, ranks, ownedKey(s) in owned, { openFromList(s.id) }, shiny = s.id in shinySpecies, hidden = rows.hiddenForms[s.id] ?: 0, pro = pro, last = s === species.last())
+                    }
                 }
                 // A4/B6: where the ranks come from, once, as a quiet footer under the list.
                 if (showsRanks && species.isNotEmpty()) item(key = "rankSource", span = { GridItemSpan(maxLineSpan) }, contentType = "source") {
@@ -411,6 +422,15 @@ fun DexContent(
         null -> Unit
     }
 }
+
+/** Shown once over the list: what holding a Pokémon does. It goes for good once closed, or once one was held. */
+@Composable
+internal fun HoldHint(onClose: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(HOLD_HINT, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+    PixelIconButton(Glyphs.clear.icon, "Close the hint", onClose, boxed = false)
+}
+
+internal const val HOLD_HINT = "Hold any Pokémon for a quick look"
 
 /** Which pop-up is open. */
 private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, ALL, MOVE_FILTERS, ITEMS }

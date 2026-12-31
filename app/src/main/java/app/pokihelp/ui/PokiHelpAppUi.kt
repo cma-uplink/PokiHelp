@@ -782,7 +782,8 @@ fun PokiHelpAppUi(
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }, onAdded = onAdded,
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } },
-            onOpenInCalc = { id -> nav.currentBackStackEntry?.let { handoff(it, Routes.CALC) { calcRequests.trySend(id) } } }) {
+            onOpenInCalc = { id -> nav.currentBackStackEntry?.let { handoff(it, Routes.CALC) { calcRequests.trySend(id) } } },
+            onHeld = { id, doubles -> scope.launch { prefs.setHoldHintDone() }; container.meta.loadLiveSetsOf(doubles, listOf(id)) }) {
             DontSuggestHost(dontSuggest, blocks)
             if (step != null) BackupHost(container.backup) // over the first-run screens too: damaged data comes first
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }

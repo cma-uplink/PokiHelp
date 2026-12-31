@@ -105,6 +105,7 @@ class Preferences(
     private val lookAskedKey = booleanPreferencesKey("look_asked")
     private val soundsAskedKey = booleanPreferencesKey("sounds_asked")
     private val alertsAskedKey = booleanPreferencesKey("alerts_asked")
+    private val holdHintKey = booleanPreferencesKey("hold_hint_done")
     private val tourSeenKey = booleanPreferencesKey("tour_seen") // the guide's first lesson was offered; null: never decided
     private val guideFinishedKey = stringSetPreferencesKey("guide_finished") // ids of the lessons read to the end
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
@@ -245,6 +246,9 @@ class Preferences(
     /** The first-run tour: null until it is shown or skipped (an upgrading user never gets it unasked), false after "Show tour again", true once seen. */
     val tourSeen: Flow<Boolean?> = data.map { it[tourSeenKey] }.distinctUntilChanged()
     suspend fun setTourSeen(v: Boolean) = edit { it[tourSeenKey] = v }
+    /** The Dex list's hint that a Pokémon can be held is over: it was closed, or one was held. Per phone, not backed up. */
+    val holdHintDone: Flow<Boolean> = data.map { it[holdHintKey] ?: false }.distinctUntilChanged()
+    suspend fun setHoldHintDone() { if (data.first()[holdHintKey] != true) edit { it[holdHintKey] = true } }
     val finishedLessons: Flow<Set<String>> = data.map { it[guideFinishedKey].orEmpty() }.distinctUntilChanged()
     suspend fun addFinishedLesson(id: String) = edit { it[guideFinishedKey] = it[guideFinishedKey].orEmpty() + id }
 

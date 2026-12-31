@@ -170,6 +170,7 @@ private val dexAndMeta = Lesson(
         GuideCard("Four lists, and codes", "Pokémon, moves, abilities and items each have a list. Codes has the free gift codes for the game, ready to copy.", GuidePage.DEX, TourSpot.DexTabs),
         GuideCard("Search the list", "Type a name, or words such as \"fire\" to see all Fire types.", GuidePage.DEX, TourSpot.DexSearch),
         GuideCard("Sort and filter", "Sort by a stat, filter by type, ability or move, or show other forms.", GuidePage.DEX, TourSpot.DexFilters),
+        GuideCard("Hold for a quick look", "Hold any Pokémon, here or on a team, to see its weaknesses, usual set and stats.", GuidePage.DEX, TourSpot.DexRow),
         GuideCard("A Pokémon's page", "Stats, how players use it, its matchups and its moves. Tap a tab or swipe.", GuidePage.POKEMON_STATS, TourSpot.PokemonTabs),
         GuideCard("Usage", "How often it is played, with the moves, items and partners players choose.", GuidePage.POKEMON_USAGE, TourSpot.PokemonUsage),
         GuideCard("Matchups", "Which types hurt it, which popular Pokémon it beats, and who threatens it.", GuidePage.POKEMON_MATCHUPS, TourSpot.PokemonMatchups),

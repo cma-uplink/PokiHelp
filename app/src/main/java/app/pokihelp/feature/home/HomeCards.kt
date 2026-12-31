@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.data.TeamSlot
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -271,7 +272,7 @@ internal fun teamSpriteGapDp(rowDp: Float, sprite: Float): Float =
 class HomeMascot(val cue: MascotCue, val state: MascotState, val onShown: (MascotCue) -> Unit)
 
 /** What a sprite on the team card carries: the held item, and the "!" of a member weak to the team's weak spot. */
-private class SpriteMarks(val itemId: String?, val itemTypes: List<String>?, val watch: Boolean)
+private class SpriteMarks(val itemId: String?, val itemTypes: List<String>?, val watch: Boolean, val own: TeamSlot?)
 
 /** Home's one raised card: the middle container fill and the ink edge, 12dp of padding. */
 @Composable
@@ -316,7 +317,7 @@ private fun TeamPage(
                 val mark = marks(i)
                 SpriteSlot(
                     m.spriteId, m.primaryType, slot.dp, shiny = m.shiny, contentDescription = null,
-                    itemId = mark?.itemId, itemMegaTypes = mark?.itemTypes, watch = mark?.watch == true,
+                    itemId = mark?.itemId, itemMegaTypes = mark?.itemTypes, watch = mark?.watch == true, ownSet = mark?.own,
                 )
             }
         }
@@ -349,7 +350,7 @@ private fun YourTeamCard(
         spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
         tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), members = team.item.members, dots = dots,
-        marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots) },
+        marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots, team.slots.getOrNull(i)) },
         mascot = mascot,
         lines = {
             when {

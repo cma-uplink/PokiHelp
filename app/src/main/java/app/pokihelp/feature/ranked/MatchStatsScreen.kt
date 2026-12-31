@@ -232,7 +232,7 @@ private fun StatLine(title: String, r: StatRow, data: GameData? = null, onClick:
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (data != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            r.ids.forEach { id -> data.speciesById[id].let { SpriteSlot(it?.spriteId, it?.types?.first() ?: "normal", 28.dp, contentDescription = null, peekable = false, tapRetries = false) } }
+            r.ids.forEach { id -> data.speciesById[id].let { SpriteSlot(it?.spriteId, it?.types?.first() ?: "normal", 28.dp, contentDescription = null, tapRetries = false) } }
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = if (r.ids.size > 1) t.label else t.cardTitle, maxLines = if (r.ids.size > 1) 3 else 1, overflow = TextOverflow.Ellipsis)
@@ -255,7 +255,7 @@ private fun SeenLine(data: GameData, r: StatRow, of: Int, onClick: () -> Unit) =
         Modifier.fillMaxWidth().heightIn(min = 48.dp).dividerInside().pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = "$name, in ${r.wl.games} of $of battles, $share"; role = Role.Button; onClick { onClick(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 28.dp, contentDescription = null, peekable = false, tapRetries = false)
+        SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 28.dp, contentDescription = null, tapRetries = false)
         Text(name, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("${r.wl.games} of $of", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
         Text(share, Modifier.widthIn(min = 36.dp), style = t.numberDense, color = MaterialTheme.pokiColors.value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)

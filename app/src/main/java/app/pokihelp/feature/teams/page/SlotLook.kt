@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.data.TeamSlot
 import androidx.compose.runtime.compositionLocalOf
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.domain.displayName
@@ -16,6 +17,9 @@ fun slotLook(view: SlotView, own: Boolean = true): SlotLook? {
 
 /** Whether slot i of the open team is shiny, for the team page's sprites that only know a slot number. Foes pass null: never shiny. */
 val LocalSlotShiny = compositionLocalOf<(Int?) -> Boolean> { { false } }
+
+/** Slot i of the open team, for the peek card of the same sprites. Foes pass null: never the player's own set. */
+val LocalSlotSet = compositionLocalOf<(Int?) -> TeamSlot?> { { null } }
 
 /** The Mega form's fixed ability, as one plain line over the base abilities' rows: "After Mega Evolving: Mega Sol". */
 fun megaAbilityLabel(ability: Ability): String = "$MEGA_ABILITY_LEAD${ability.name}"

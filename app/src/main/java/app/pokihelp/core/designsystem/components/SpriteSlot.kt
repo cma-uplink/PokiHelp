@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.data.TeamSlot
 import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.compose.foundation.Image
@@ -113,6 +114,7 @@ fun SpriteSlot(
     onPicture: ((SlotPicture) -> Unit)? = null, // told what became of the picture asked for
     itemId: String? = null, // the held item, 16dp in the bottom end corner, 4dp outside; keep 8dp to the next thing
     itemMegaTypes: List<String>? = null,
+    ownSet: TeamSlot? = null, // the player's own team member: the peek card shows this set in place of the usual one
     watch: Boolean = false, // the "!" mark in the top start corner, 4dp outside; say why in words nearby
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
@@ -122,9 +124,10 @@ fun SpriteSlot(
     val fire by rememberUpdatedState(rememberFeedback())
     val latestPeek by rememberUpdatedState(peek)
     val latestShiny by rememberUpdatedState(shiny)
+    val latestOwn by rememberUpdatedState(ownSet)
     val pressName = LocalLongPressName.current
     val peekModifier = if (peek == null) Modifier else remember(spriteId, pressName) {
-        Modifier.peekOnLongPress(pressName) { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny) } }
+        Modifier.peekOnLongPress(pressName) { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!, latestShiny, latestOwn) } }
     }
     // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
     // its base form's sprite under a Mega badge, then the crystal drawn in code.
