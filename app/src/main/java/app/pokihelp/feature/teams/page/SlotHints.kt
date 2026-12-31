@@ -44,6 +44,7 @@ import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.FINAL_GAMBIT
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.speedPlan
@@ -159,6 +160,8 @@ internal fun surviveHint(data: GameData, slot: TeamSlot, threats: List<ThreatPic
         val inputs = CalcInputs(them.copy(moveId = move.id), me, field)
         if (koWithin(data, inputs, 1) == 0.0) return@forEachIndexed
         val plan = bulkToSurvive(data, inputs, 1, me.nature, checkCancel = checkCancel)
+        // Final Gambit deals the user's HP: a spread that takes HP away is no help to it.
+        if (FINAL_GAMBIT in slot.moves && plan != null && plan.hp < me.sp.hp) return null
         return surviveOutcome(t.name, move.name, rank, me.sp, plan, defenseStat(move))
     }
     return null

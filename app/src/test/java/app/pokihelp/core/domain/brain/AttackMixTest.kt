@@ -30,6 +30,7 @@ class AttackMixTest {
         println("MIX ${m.text}")
         assertEquals("All physical", m.word)
         assertTrue(m.oneSided)
+        assertEquals("Intimidate weakens 4 of 4: add a special attacker", m.short.first())
         assertTrue(m.text, m.text.startsWith("All 4 of your attackers are physical. One Intimidate (") && m.text.endsWith("weakens them all: add a special attacker."))
     }
 

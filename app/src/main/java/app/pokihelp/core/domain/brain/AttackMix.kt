@@ -43,10 +43,10 @@ fun attackMix(ms: List<Member>, intimidators: List<String> = emptyList()): Attac
             val lowered = physical.filter { it.ability !in NOT_LOWERED && it.slot.item != "clearamulet" }
             val by = if (intimidators.isEmpty()) "" else " (${inWords(intimidators.take(2))})"
             val why = if (lowered.size >= 2) "One Intimidate$by weakens ${if (lowered.size == n) "them all" else inWords(lowered.map { it.name })}" else "One Reflect halves what they do"
-            AttackMix("All physical", "All $n of your attackers are physical. $why: add a special attacker.", listOf("$why. Add a special attacker", "Add a special attacker"), true)
+            AttackMix("All physical", "All $n of your attackers are physical. $why: add a special attacker.", listOf("${if (lowered.size >= 2) "Intimidate weakens ${lowered.size} of $n" else "Reflect weakens all $n"}: add a special attacker", "Add a special attacker"), true)
         }
         special.size == n && n >= ONE_SIDED_MIN ->
-            AttackMix("All special", "All $n of your attackers are special. One Light Screen or a bulky Assault Vest holder stops them: add a physical attacker.", listOf("One Light Screen weakens them all. Add a physical attacker", "Add a physical attacker"), true)
+            AttackMix("All special", "All $n of your attackers are special. One Light Screen or a bulky Assault Vest holder stops them: add a physical attacker.", listOf("Light Screen weakens all $n: add a physical attacker", "Add a physical attacker"), true)
         physical.size >= LEAN_MIN && n - physical.size == 1 -> {
             val only = (attackers.map { it.first } - physical.toSet()).single().name
             AttackMix("Mostly physical", "Only $only hits from the special side. Without it, Intimidate and Reflect weaken the rest: a second special attacker helps.", listOf("Only $only hits from the special side", "Only one special attacker"), false)
