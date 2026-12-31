@@ -37,7 +37,7 @@ internal const val SIXTEENTH = 1.0 / 16
 /** Contact moves of these abilities hit through Protect for a quarter of their damage. */
 private val THROUGH_PROTECT = setOf("unseenfist", "piercingdrill")
 /** Their power falls with the user's HP. */
-private val HP_POWERED = setOf("eruption", "waterspout", "dragonenergy")
+private val HP_POWERED = setOf("eruption", "waterspout", "dragonenergy", FINAL_GAMBIT)
 private const val LIFE_ORB_COST = 1.0 / 10
 
 /** What a Pokémon and its moves are whoever else is out: worked out once per build and field ([PairTable.solo]). Arrays run along its moves. */
@@ -87,6 +87,8 @@ internal class PairSolo(private val me: Member, private val weather: Weather, te
     val cost = DoubleArray(moves.size) { if (moves[it].id in SELF_KO_MOVES) 1.0 else if (proof) 0.0 else HP_COST[moves[it].id] ?: 0.0 }
     /** Its user faints. */
     val selfKo = BooleanArray(moves.size) { moves[it].id in SELF_KO_MOVES }
+    /** Its user only faints when it hits. */
+    val gambit = BooleanArray(moves.size) { moves[it].id == FINAL_GAMBIT }
     val steel = BooleanArray(moves.size) { attacks[it] && type[it] == "Steel" }
     val dark = BooleanArray(moves.size) { type[it] == "Dark" }
     val orb = DoubleArray(moves.size) { if (me.slot.item == "lifeorb" && !proof && !(me.ability == "sheerforce" && moves[it].secondary)) LIFE_ORB_COST else 0.0 }
@@ -121,7 +123,7 @@ internal class PairSolo(private val me: Member, private val weather: Weather, te
         move.id == FAKE_OUT -> Play.FAKE_OUT
         move.id == BEAT_UP -> Play.BEAT_UP
         move.category != "Status" -> when {
-            move !in me.damaging || charges(move, weather, me.slot.item, me.ability) -> Play.NONE
+            move !in me.damaging && move.id != FINAL_GAMBIT || charges(move, weather, me.slot.item, me.ability) -> Play.NONE
             else -> Play.ATTACK
         }
         me.slot.item == "assaultvest" -> Play.NONE

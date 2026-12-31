@@ -15,23 +15,28 @@ import app.pokihelp.core.domain.damage.Weather
  * Duels come from the brain's shared [DuelCache]; the rows are cached per build here.
  */
 class MetaProof(private val data: GameData, private val doubles: Boolean, private val duels: DuelCache, val foes: List<Member>) {
-    private class Key(val slot: TeamSlot, val hamper: Boolean, val weather: Weather?) {
-        override fun equals(other: Any?) = other is Key && other.slot == slot && other.hamper == hamper && other.weather == weather
-        override fun hashCode() = (slot.hashCode() * 31 + hamper.hashCode()) * 31 + (weather?.hashCode() ?: 0)
+    private class Key(val slot: TeamSlot, val hamper: Boolean, val weather: Weather?, val raise: Stages?) {
+        override fun equals(other: Any?) = other is Key && other.slot == slot && other.hamper == hamper && other.weather == weather && other.raise == raise
+        override fun hashCode() = ((slot.hashCode() * 31 + hamper.hashCode()) * 31 + (weather?.hashCode() ?: 0)) * 31 + (raise?.hashCode() ?: 0)
     }
-    private class Rows(val normal: DoubleArray, val trickRoom: DoubleArray)
+    private class Rows(val normal: DoubleArray, val trickRoom: DoubleArray, val trades: BooleanArray?)
     private val rows = HashMap<Key, Rows>()
 
     /** [m]'s cells against every foe on [team] (Trick Room set when [trickRoom]). */
     fun cellsOn(m: Member, team: List<Member>, trickRoom: Boolean): DoubleArray {
         val hampered = m.drawback?.inDuels == true && !drawbackLifted(m, team, doubles)
         val weather = ownWeatherOn(m, team)
-        val key = Key(m.slot, hampered, weather)
-        val r = synchronized(rows) { rows[key] } ?: run {
-            val cells = arrayTogether(foes.size) { duels.cells(data, m, foes[it], doubles, hamper = hampered, weather = weather) }
-            Rows(DoubleArray(foes.size) { cells[it][0] }, DoubleArray(foes.size) { cells[it][1] }).also { synchronized(rows) { rows.putIfAbsent(key, it) } }
-        }
-        return if (trickRoom && m.slow) r.trickRoom else r.normal
+        val plain = rowsOf(m, hampered, weather)
+        fun Rows.now() = if (trickRoom && m.slow) this.trickRoom else normal
+        if (!doubles) return plain.now()
+        return withPlan(plain.now(), m.handUpFrom(team)?.let { rowsOf(m.raisedBy(it.stages), hampered, weather = null).now() }, plain.trades)
+    }
+
+    private fun rowsOf(m: Member, hampered: Boolean, weather: Weather?): Rows {
+        val key = Key(m.slot, hampered, weather, m.raise)
+        synchronized(rows) { rows[key] }?.let { return it }
+        val cells = arrayTogether(foes.size) { duels.cells(data, m, foes[it], doubles, hamper = hampered, weather = weather) }
+        return Rows(DoubleArray(foes.size) { cells[it][0] }, DoubleArray(foes.size) { cells[it][1] }, tradesOf(m, foes)).also { synchronized(rows) { rows.putIfAbsent(key, it) } }
     }
 }
 

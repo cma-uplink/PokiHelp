@@ -80,7 +80,7 @@ private fun styleMoves(style: BuilderStyle): List<String> = when (style) {
 private fun with(s: TeamSlot, place: Int, move: String) = s.copy(moves = s.moves.toMutableList().also { it[place] = move })
 
 /** The place of the move players run least on [s], never a kept one nor Protect; an empty one first. */
-private fun sparePlace(b: DefaultTeamBrain, s: TeamSlot): Int? {
+internal fun sparePlace(b: DefaultTeamBrain, s: TeamSlot): Int? {
     val shares = b.builds.usageOf(s)?.moves.orEmpty().associate { it.first.id to it.second }
     return s.moves.indices.filter { it !in s.keep && s.moves[it] !in PROTECT_MOVES }.minByOrNull { p -> s.moves[p]?.let { shares[it] ?: 0.0 } ?: -1.0 }
 }

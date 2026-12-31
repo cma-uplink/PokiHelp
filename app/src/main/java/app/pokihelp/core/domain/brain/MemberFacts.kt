@@ -41,14 +41,16 @@ fun battleName(data: GameData, slot: TeamSlot): String {
  * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves. Against a threat with
  * several sets ([foeSets]) it is their share-weighted mean, so read a cell with [beats], [loses] or [answerOf], never `== 0.0`.
  */
-class Member(
+class Member internal constructor(
     val slot: TeamSlot,
     val species: Species,
     val form: Species,
     val ability: String?,
     val stats: Stats,
     val moves: List<Move>,
-    data: GameData,
+    internal val data: GameData,
+    /** Stages a teammate handed it ([HandUp]), by [STAGED]; null as it comes in. */
+    internal val raise: Stages? = null,
 ) {
     /** Set once by the brain that owns this member; read only after that. */
     var cells: DoubleArray = DoubleArray(0)
@@ -78,6 +80,20 @@ class Member(
     /** The builds of [foeSets] for the shared duel cache; null with one set. */
     internal var setsKey: SetsKey? = null
         private set
+    /** What a teammate can hand it, by the teammate's build ([handUp]), and its duels once it has been handed that. */
+    internal val handUps = java.util.concurrent.ConcurrentHashMap<TeamSlot, java.util.Optional<HandUp>>()
+    private val raisedCells = java.util.concurrent.ConcurrentHashMap<Stages, Array<DoubleArray>>()
+    /** Works out [raisedCells]; set by the brain that owns this member. */
+    internal var raisedDuels: ((Member) -> Array<DoubleArray>)? = null
+    /** The foes, by place, its Final Gambit takes along ([tradesWith]); set by the brain that owns it, null without the move. */
+    internal var trades: BooleanArray? = null
+
+    /** The same Pokémon with [by] on it. */
+    internal fun raisedBy(by: Stages): Member = Member(slot, species, form, ability, stats, moves, data, by)
+
+    /** [cells] and [cellsTr] with [by] on it. */
+    internal fun cellsRaised(by: Stages): Array<DoubleArray>? = raisedDuels?.let { duels -> raisedCells[by] ?: duels(raisedBy(by)).also { raisedCells[by] = it } }
+
     /** Its numbers in [HitCache]. */
     @Volatile internal var hitId: HitCache.Id? = null
     @Volatile internal var hitIdIntimidated: HitCache.Id? = null
@@ -117,10 +133,16 @@ class Member(
     val ironBall: Boolean get() = slot.item == IRON_BALL
     /** Base Speed as the speed plan reads it: the battle form's, halved by an Iron Ball. */
     val planSpeed: Int get() = if (ironBall) form.baseStats.spe / 2 else form.baseStats.spe
-    val slow: Boolean get() = planSpeed <= SLOW_BASE_SPEED
+    /**
+     * It wants Trick Room: slow by base Speed, or built for it (a Speed-lowering nature with no Speed points), or no faster in battle than a
+     * plain base-60 Pokémon is ([SLOW_SPEED]).
+     */
+    val slow: Boolean get() = planSpeed <= SLOW_BASE_SPEED || builtSlow || speed <= SLOW_SPEED
+    /** A Speed-lowering nature and no Speed points: its Speed is given up on purpose. */
+    val builtSlow: Boolean get() = slot.nature.minus == app.pokihelp.core.domain.Stat.SPE && slot.sp.spe == 0
     val scarf: Boolean get() = slot.item == "choicescarf"
     /** Speed in battle: Choice Scarf and Iron Ball counted. */
-    val speed: Int = effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf", ironBall = slot.item == IRON_BALL))
+    val speed: Int = effectiveSpeed(stats.spe, SpeedMods(stage = raise?.of(app.pokihelp.core.domain.Stat.SPE) ?: 0, scarf = slot.item == "choicescarf", ironBall = slot.item == IRON_BALL))
     val grounded: Boolean get() = ironBall || "Flying" !in form.types && ability != "levitate"
     /** Flying type or Levitate: only an Iron Ball grounds it. */
     val airborne: Boolean get() = "Flying" in form.types || ability == "levitate"
@@ -204,10 +226,10 @@ class Member(
     private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
     private val grounded0 = "Flying" !in form.types // the calc's own rule for the type; Levitate and the rest are read from the ability below
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
-    val attacker: Battler = Battler(form.types, hitStats, item = calcItem, grounded = grounded0, ability = ability)
-    val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability))
+    val attacker: Battler = Battler(form.types, hitStats, boosts = raise?.map.orEmpty(), item = calcItem, grounded = grounded0, ability = ability)
+    val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability).let { raise?.plus(it) ?: it })
     /** The calc's defender (defenderBattler). */
-    val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0, ability = ability)
+    val defender: Battler = Battler(form.types, stats, boosts = raise?.map.orEmpty(), item = calcItem, grounded = grounded0, ability = ability)
 
     fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
 }
@@ -224,8 +246,11 @@ fun Member.cellsIn(trickRoom: Boolean, lifted: Boolean = false, weather: Boolean
 }
 
 /** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback; in its own weather when the team sets it. */
-fun Member.cellsOn(team: List<Member>, trickRoom: Boolean, doubles: Boolean): DoubleArray =
-    cellsIn(trickRoom, drawbackLifted(this, team, doubles), teamSetsOwnWeather(this, team))
+fun Member.cellsOn(team: List<Member>, trickRoom: Boolean, doubles: Boolean): DoubleArray {
+    val plain = cellsIn(trickRoom, drawbackLifted(this, team, doubles), teamSetsOwnWeather(this, team))
+    if (!doubles) return plain
+    return withPlan(plain, handUpFrom(team)?.let { cellsRaised(it.stages) }?.get(if (trickRoom && slow) 1 else 0), trades)
+}
 
 /** True when someone on [team] sets the weather that doubles [m]'s Speed. */
 fun teamSetsSpeedWeather(m: Member, team: List<Member>): Boolean {

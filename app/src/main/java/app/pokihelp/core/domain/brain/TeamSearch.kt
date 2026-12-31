@@ -264,6 +264,12 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         (holders + brain.roster.filter { PERISH_SONG in it.learnset }.map { it.id }).distinct()
     }
 
+    /** The slowest hard hitters of the dex, for a Trick Room team. */
+    private val slowHitters: List<String> by lazy {
+        brain.roster.filter { it.baseStats.spe <= SLOW_HITTER_SPEED && maxOf(it.baseStats.atk, it.baseStats.spa) >= SLOW_HITTER_POWER }
+            .sortedWith(compareBy({ -(maxOf(it.baseStats.atk, it.baseStats.spa) + it.baseStats.hp / 2 - it.baseStats.spe) }, { it.id })).take(SLOW_HITTERS).map { it.id }
+    }
+
     private fun fixedCand(slot: TeamSlot, fixed: Boolean = true): Cand? {
         val m = member(slot) ?: return null
         return Cand(slot, m, data.speciesById.getValue(slot.speciesId!!).num, null, fixed)
@@ -319,6 +325,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         c.only?.forEach { points.putIfAbsent(it, 0.0) }
         if (TeamStyle.PERISH_SONG in c.styles) perishIds.forEach { points.putIfAbsent(it, 0.0) }
+        // Trick Room makes slow hard hitters good that nobody brings otherwise: they are tried whatever their usage.
+        if (brain.doubles && (TeamStyle.TRICK_ROOM in c.styles || core.any { it.m.slow || Role.TRICK_ROOM in it.m.roles })) slowHitters.forEach { points.putIfAbsent(it, 0.0) }
         fun allowed(id: String): Boolean {
             val s = data.speciesById[id] ?: return false
             return id in rosterIds && s.num !in nums && id !in c.exclude && id !in brain.bans.pokemon && (c.only == null || id in c.only)
@@ -902,6 +910,11 @@ private const val TEAMMATE_RANKS = 10
 private const val CO_OCCUR_POINTS = 3.0
 /** Live top usage ranks in the pool, and the points the top one gets (down to 0 at the last). */
 private const val USAGE_POOL = 60
+
+/** Slow hard hitters a Trick Room search also tries, and what counts as one. */
+private const val SLOW_HITTERS = 12
+private const val SLOW_HITTER_SPEED = 50
+private const val SLOW_HITTER_POWER = 110
 private const val USAGE_POINTS = 3.0
 /** The pool gets the wider legal dex until it holds this many species. */
 private const val POOL_MIN = 40

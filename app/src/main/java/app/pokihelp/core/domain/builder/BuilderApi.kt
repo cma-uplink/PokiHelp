@@ -124,11 +124,14 @@ data class StepView(
     val choices: List<BuilderChoice> = emptyList(), /** Mega form the numbers are for: "Numbers after Mega Evolving". */ val formNote: String? = null,
 )
 
-/** One finished team. [plays]: how it plays, one line; [differs]: how it differs from the first. */
-data class FinishedTeam(val slots: List<TeamSlot>, val score: TeamScore, val plays: String, val differs: String? = null, val beats: List<String> = emptyList(), val risks: List<String> = emptyList())
+/** One finished team. [plays]: how it plays, one line; [differs]: how it differs from the first. [surprise]: the plan of the Surprise team. */
+data class FinishedTeam(val slots: List<TeamSlot>, val score: TeamScore, val plays: String, val differs: String? = null, val beats: List<String> = emptyList(), val risks: List<String> = emptyList(), val surprise: SurprisePlan? = null)
 
-/** Up to three teams that play differently, best first; [fewer] says why there are not three. */
-data class FinishedTeams(val teams: List<FinishedTeam>, val fewer: String? = null, val timedOut: Boolean = false)
+/** Up to three teams that play differently, best first, then a Surprise team when there is a good one; [fewer] says why there are not three. */
+data class FinishedTeams(val teams: List<FinishedTeam>, val fewer: String? = null, val timedOut: Boolean = false) {
+    /** How many are safe teams. */
+    val safe: Int get() = teams.count { it.surprise == null }
+}
 
 /** 0..1, and what is tried right now ("Trying Swampert"). */
 data class BuilderProgress(val share: Float, val trying: String? = null)

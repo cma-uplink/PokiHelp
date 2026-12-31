@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.66.0
+
+### 2026-12-30
+
+### New
+
+- Build a team: a Surprise team beside the safe ones, when a rare plan is about as good. It lists the turns, what the plan costs and what stops it.
+- The app plays moves aimed at your own partner: Bulldoze into a Weakness Policy, Beat Up into Justified, Charm on a Contrary Mega Staraptor, Low Sweep on a Defiant Kingambit.
+
+### Better
+
+- The grade counts what a team does with its plan. Trick Room, a raise from a partner, Final Gambit, Feint, Unnerve and Knock Off all count now, so the grades of your saved teams can change.
+- Trick Room teams: slow hard hitters that few people use are tried too, and so are quick Pokémon with an Iron Ball.
+- A Pokémon built to be slow, by its nature or an Iron Ball, counts as slow, whatever its base Speed.
+
+### Fixed
+
+- A Pokémon the app adds to a team always holds an item, also when a teammate has its usual one.
+
 ## 0.65.0
 
 ### 2026-12-30

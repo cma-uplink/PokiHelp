@@ -43,6 +43,9 @@ internal fun restoreLocked(brain: DefaultTeamBrain, from: TeamSlot, to: TeamSlot
     )
 }
 
+/** Items that help whoever holds them, for a Pokémon whose own ones are all taken. */
+private val ANYBODYS = listOf("sitrusberry", "leftovers", "lumberry", "focussash")
+
 /** The set in place [i] with its empty parts filled from what players run on it; what the player put there stays. */
 internal fun filledSet(b: DefaultTeamBrain, slots: List<TeamSlot>, i: Int): TeamSlot {
     val now = slots[i]
@@ -54,13 +57,15 @@ internal fun filledSet(b: DefaultTeamBrain, slots: List<TeamSlot>, i: Int): Team
     val form = battleSpecies(data, now) ?: species
     val live = GuidedBuild(b).anchorSlot(form.id) ?: b.proposed(species)
     val held = slots.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.item }
-    val item = now.item ?: live.item?.takeIf { !now.locks.item && it !in held && it !in b.megaStones }
+    val used = b.usageFor(form.id) ?: b.usageFor(species.id)
+    // Its usual item may be taken by a teammate: then the next one players run, then one that suits anybody, rather than none.
+    val item = now.item ?: if (now.locks.item) null else (listOfNotNull(live.item) + used?.items.orEmpty().map { it.first.id } + ANYBODYS)
+        .firstOrNull { it !in held && it !in b.megaStones && it !in b.bans.items && it in data.itemsById && it !in data.notInChampionsItems }
     val ability = now.ability ?: live.ability
     // A nature the player set stays; the points then come from the usual spread.
     val nature = if (spend && !now.locks.nature && now.nature == DEFAULT_NATURE) live.nature else now.nature
     val base = now.copy(item = item, ability = ability, nature = nature, sp = if (spend) live.sp else now.sp)
-    val used = (b.usageFor(form.id) ?: b.usageFor(species.id))?.moves.orEmpty()
-    val moves = filledMoves(b, base, used.filterNot { (m, share) -> misplacedMove(m.id, share, null, item) }.map { it.first } + live.moves.mapNotNull { it?.let(data.movesById::get) })
+    val moves = filledMoves(b, base, used?.moves.orEmpty().filterNot { (m, share) -> misplacedMove(m.id, share, null, item) }.map { it.first } + live.moves.mapNotNull { it?.let(data.movesById::get) })
     val whole = b.refilled(base.copy(moves = moves))
     val own = now.moves.filterNotNullTo(HashSet())
     val sound = repairSet(data, whole, SetContext(taken = held + b.bans.items, keepItem = now.item != null, ownMoves = own, bannedMoves = b.bans.moves))

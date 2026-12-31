@@ -246,7 +246,7 @@ class TeamScorer(
 
     /** Why some answers to threat [k] count half: a speed tie, or a win over only part of its sets. */
     private fun halfWords(cells: List<DoubleArray>, k: Int): String =
-        if (cells.map { it.getOrElse(k) { 0.0 } }.filter { answerOf(it) == 0.5 }.all { it == 0.5 }) "speed ties" else "not against all its sets"
+        if (cells.map { it.getOrElse(k) { 0.0 } }.filter { answerOf(it) == 0.5 }.all { it == 0.5 }) "a Speed tie, a trade or a raise first" else "not against all its sets"
 
     private fun metaFoeName(j: Int): String = metaProof?.foes?.get(j)?.name ?: threats[j].name
 
@@ -323,27 +323,39 @@ class TeamScorer(
     private fun disruption(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         val speedSetters = setters.filter { k -> Role.TRICK_ROOM in threats[k].roles || Role.TAILWIND in threats[k].roles }
         val boosters = setters.filter { k -> threats[k].moveIds.any { it in SETUP_MOVES } }
+        // The team's own plan answers set-up too: its Trick Room ends theirs and turns a Tailwind round, a Final Gambit takes the setter along.
+        val room = doubles && ms.count { it.slow } >= 2
+        fun rooms(m: Member, k: Int) = room && Role.TRICK_ROOM in m.roles && k in speedSetters
+        fun trades(m: Member, k: Int) = doubles && m.trades?.getOrNull(k) == true
         fun answers(m: Member, k: Int): Boolean {
             val e = stopEffects(m)
-            return k in speedSetters && StopEffect.SPEED in e || k in boosters && StopEffect.BOOSTS in e
+            return k in speedSetters && StopEffect.SPEED in e || k in boosters && StopEffect.BOOSTS in e || rooms(m, k) || trades(m, k)
         }
         val live = if (hasThreats) setters else emptyList()
         val tools = ms.filter { m -> if (hasThreats) live.any { answers(m, it) } else stopEffects(m).isNotEmpty() }
-        val s = when { tools.size >= 3 -> 1.0; tools.size == 2 -> 0.85; tools.size == 1 -> 0.5; else -> 0.0 }
+        // Feint, Unnerve and Knock Off open the way for a team with a plan: half a tool each.
+        val planned = doubles && (room && ms.any { Role.TRICK_ROOM in it.roles } || ms.any { it.handUpFrom(ms) != null })
+        val openers = if (planned) ms.filter { m -> m !in tools && opensTheWay(m) } else emptyList()
+        val s = toolShare(tools.size + openers.size / 2.0)
         val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / (DISRUPT_SHARE * weightSum))
         val points = max * (1 - pressure * (1 - s))
         if (r != null) {
             // Each tool with the move that does the job and the setters that move stops; a setter no tool stops is named as open.
             fun what(m: Member): String {
                 val stopped = live.filter { answers(m, it) }
+                if (stopped.isNotEmpty() && stopped.none { k -> val e = stopEffects(m); k in speedSetters && StopEffect.SPEED in e || k in boosters && StopEffect.BOOSTS in e }) {
+                    val by = if (stopped.any { rooms(m, it) }) "trickroom" else FINAL_GAMBIT
+                    return "${m.name}'s ${m.moves.first { it.id == by }.name} vs ${inWords(stopped.filter { if (by == FINAL_GAMBIT) trades(m, it) else rooms(m, it) }.take(2).map { threatJob(threats[it]) })}"
+                }
                 if (stopped.isEmpty()) return "${m.name}'s ${m.moves.first { mv -> stopEffectOf(m, mv.id) != null }.name}"
-                val need = buildSet { if (stopped.any { it in speedSetters }) add(StopEffect.SPEED); if (stopped.any { it in boosters }) add(StopEffect.BOOSTS) }
+                val need = buildSet { if (stopped.any { it in speedSetters }) add(StopEffect.SPEED); if (stopped.any { it in boosters }) add(StopEffect.BOOSTS) }.intersect(stopEffects(m))
                 val move = m.moves.firstOrNull { mv -> stopEffectOf(m, mv.id).orEmpty().containsAll(need) } ?: m.moves.first { mv -> stopEffectOf(m, mv.id).orEmpty().any { it in need } }
                 return "${m.name}'s ${move.name} vs ${inWords(stopped.take(2).map { threatJob(threats[it]) })}"
             }
             val open = setters.filter { k -> tools.none { answers(it, k) } }.take(2).map { threatJob(threats[it]) }
             val openTail = if (open.isEmpty()) "" else "; nothing vs ${inWords(open)}"
             when {
+                tools.isEmpty() && openers.isNotEmpty() -> r += Reason("disrupt:open", "Only ${names(openers)} to open the way for your plan$openTail", points - max, Tone.WARN)
                 pressure <= 0.0 -> r += Reason("disrupt:calm", "Few top threats set Trick Room, Tailwind or stat boosts", 0.0, Tone.INFO)
                 tools.size >= 3 -> r += Reason("disrupt:ok", "Answers set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
                 tools.size == 2 -> r += Reason("disrupt:2", "Two answers to set-up: ${tools.joinToString(", ") { what(it) }}$openTail", points - max, Tone.INFO)
@@ -419,6 +431,9 @@ class TeamScorer(
         val fast = attackers.filter { it !== tw }
         val perish = perishPlan(ms)
         val dual = dualModes(ms)
+        // A raised Pokémon that then beats most of the top threats is a way to win of its own.
+        val raised = if (!doubles || !hasThreats) null else ms.mapNotNull { m -> m.handUpFrom(ms)?.let { up -> m.cellsRaised(up.stages)?.let { up to it[if (tr != null && m.slow) 1 else 0] } } }
+            .filter { (_, c) -> threats.indices.sumOf { k -> if (beats(c[k])) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }.maxByOrNull { (_, c) -> c.count(::beats) }
         val window = when {
             perish != null -> "Perish Song: ${perish.singer.name} sings, ${if (perish.singer === perish.trapper) "and keeps the foes in" else "${perish.trapper.name} keeps ${if (perish.holdsBoth) "the foes" else "one foe"} in"}"
             dual != null -> "Two speed windows: Tailwind from ${dual.tailwind.setter.name}, Trick Room from ${dual.trickRoom.setter.name}"
@@ -430,6 +445,10 @@ class TeamScorer(
         val anchor = if (!hasThreats) null else ms.indices.filter { !ms[it].support }
             .filter { i -> threats.indices.sumOf { k -> if (beats(cells[i].getOrElse(k) { 0.0 })) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
             .map { it to (cells[it].count(::beats)) }.maxByOrNull { it.second }
+        if (window == null && anchor == null && raised != null) {
+            r?.add(Reason("win:ok", "${handUpText(raised.first)}: it then beats ${raised.second.count(::beats)} of ${threats.size} top threats", 0.0, Tone.GOOD))
+            return max
+        }
         if (window == null && anchor == null) {
             r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
             return 0.0
@@ -674,6 +693,17 @@ fun stopEffectOf(m: Member, moveId: String): Set<StopEffect>? = when (moveId) {
     "haze", "clearsmog", "roar", "whirlwind" -> setOf(StopEffect.BOOSTS)
     else -> null
 }
+
+/** What [n] disruption tools are worth, 0..1: 1 is half, 2 most of it, 3 all; half tools in between. */
+internal fun toolShare(n: Double): Double = when {
+    n >= 3 -> 1.0
+    n >= 2 -> 0.85 + 0.15 * (n - 2)
+    n >= 1 -> 0.5 + 0.35 * (n - 1)
+    else -> 0.5 * n
+}
+
+/** Feint gets through Protect, Unnerve and Knock Off take the Berry or Sash a foe would live with: they clear the way for a plan. */
+internal fun opensTheWay(m: Member): Boolean = "feint" in m.moveIds || KNOCK_OFF in m.moveIds || m.ability == UNNERVE
 
 /** Every effect [m]'s moves have on setters ([stopEffectOf]). */
 fun stopEffects(m: Member): Set<StopEffect> = m.moveIds.flatMapTo(HashSet()) { stopEffectOf(m, it).orEmpty() }

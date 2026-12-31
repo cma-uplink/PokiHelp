@@ -114,7 +114,7 @@ internal val BuildHelp = HelpTopic(
     BUILD_TITLE,
     listOf(
         "Start with a Pokémon you like. Each step shows what it needs next and who could bring it. You choose, and the next step answers to that.",
-        "Build me a strong team needs no Pokémon: it shows up to three teams that play differently.",
+        "Build me a strong team needs no Pokémon: it shows up to three teams that play differently, and a Surprise team when a rare plan is about as good.",
         "Finish it for me works at any step: it keeps what you chose and fills the rest. It goes on when you leave the page, and a message says when it is done.",
         "Locked things never change. Tap a move, the item, the ability, the nature or the Stat Points on the first step to lock them.",
         "Not for me leaves a Pokémon out of this team. Pick any Pokémon by hand takes every Pokémon, owned or not, and says what fits.",

@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.readTogether
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BEST_KINDS_SHARED
 import app.pokihelp.core.domain.brain.BestSixOptions
@@ -190,7 +191,14 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
 
     // ---------------------------------------------------------------- the finished teams
 
-    private fun finished(teams: List<List<TeamSlot>>): FinishedTeams {
+    private fun finished(safe: List<List<TeamSlot>>): FinishedTeams {
+        val only = if (r.ownedOnly) b.ownedIds else null
+        // All six chosen: the player wants these Pokémon, so nothing is swapped for a surprise.
+        val odd = if (kept.size == TEAM_SIZE) null else {
+            progress(SEARCH_PART, null)
+            surpriseTeam(b, search, safe, kept.mapNotNullTo(HashSet()) { it.speciesId }, only, r.exclude, cancel)?.team
+        }
+        val teams = safe + listOfNotNull(odd)
         val end = System.nanoTime() + SETS_BUDGET_MS * 1_000_000
         // The teams have nothing to do with each other, so their sets are finished side by side; the bar counts the members of all of them.
         val begun = java.util.concurrent.atomic.AtomicInteger()
@@ -205,10 +213,13 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
                 }
                 sets to b.score(sets, cancel)
             }
-        }.map { it.getOrThrow() }.sortedByDescending { it.second.total }
+        }.map { it.getOrThrow() }.let { all -> all.take(safe.size).sortedByDescending { it.second.total } + all.drop(safe.size) }
         val first = done.first().first
         val wished = wish()
-        val out = done.mapIndexed { i, (slots, score) ->
+        val out = done.mapIndexedNotNull { i, (tuned, score) ->
+            // The halves of the plan were locked for the search alone.
+            val slots = if (i < safe.size) tuned else tuned.map { s -> start.firstOrNull { it.speciesId != null && it.speciesId == s.speciesId }.let { own -> s.copy(keep = own?.keep.orEmpty(), locks = own?.locks ?: SlotLocks.NONE) } }
+            val surprise = if (i < safe.size) null else surprisePlan(b, slots, safe)?.takeIf { score.total >= done[0].second.total - WITHIN } ?: return@mapIndexedNotNull null
             val ms = b.membersOf(slots)
             val worst = worstMatchups(b, slots)
             val beaten = worst.count { it.beatenBy.isNotEmpty() }
@@ -219,11 +230,11 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
             val lead = plan?.leads?.firstOrNull()?.names?.replace(" + ", " and ")
             FinishedTeam(
                 slots, score, listOfNotNull(plays(slots), lead?.let { startLine(ms, it) }).joinToString(": "), if (i == 0) null else differs(first, slots),
-                listOf("Has an answer to $beaten of the top ${worst.size}, one against one") + listOfNotNull(ms.maxByOrNull { m -> m.cells.count { it >= 0.75 } }?.let { m -> "${m.name} beats the most: ${m.cells.count { it >= 0.75 }}" }), listOfNotNull(off) + risks,
+                listOf("Has an answer to $beaten of the top ${worst.size}, one against one") + listOfNotNull(ms.maxByOrNull { m -> m.cells.count { it >= 0.75 } }?.let { m -> "${m.name} beats the most: ${m.cells.count { it >= 0.75 }}" }), listOfNotNull(off) + risks, surprise,
             )
         }
         onProgress(BuilderProgress(1f))
-        return FinishedTeams(out, fewer(out.size), timedOut)
+        return FinishedTeams(out, fewer(out.count { it.surprise == null }), timedOut)
     }
 
     /** "start with Whimsicott and Garchomp"; when the one that sets the team's speed mode is not in that lead, who sets it comes first. */
