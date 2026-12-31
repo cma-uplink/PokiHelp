@@ -1,6 +1,6 @@
 package app.pokihelp.feature.builder
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
@@ -34,7 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w393dp-h1200dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w393dp-h1200dp-mdpi", application = TestApp::class)
 class BuilderSheetTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

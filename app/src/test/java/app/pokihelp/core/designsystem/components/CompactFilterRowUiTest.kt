@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** A filter row never scrolls sideways: what does not fit is behind "+N ▾", which opens a centred pop-up with every option. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp-mdpi", application = TestApp::class)
 class CompactFilterRowUiTest {
     @get:Rule val compose = createComposeRule()
     private val types = listOf("Normal", "Fire", "Water", "Grass", "Electric", "Ice", "Fighting", "Poison", "Ground", "Flying")

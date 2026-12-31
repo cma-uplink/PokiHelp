@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.share
 
-import android.app.Application
+import app.pokihelp.TestApp
 import android.graphics.Bitmap
 import android.graphics.Color
 import app.pokihelp.boards.TeamFixtures
@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The team picture as it leaves the app: drawn by the real renderer with the phone's own faces. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class SharePictureTest {
     private val f = TeamFixtures
     private val app get() = RuntimeEnvironment.getApplication()

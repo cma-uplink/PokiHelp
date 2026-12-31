@@ -1,6 +1,6 @@
 package app.pokihelp.feature.calc
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 
 /** The Damage tab on one and two panes: what is open stays open, and one column is never wider than a page. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w1280dp-h900dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w1280dp-h900dp-xhdpi", application = TestApp::class)
 class CalcSectionsTest {
     @get:Rule val compose = createComposeRule()
     private val state = buildState(defaultInputs(RealData.data), RealData.data)

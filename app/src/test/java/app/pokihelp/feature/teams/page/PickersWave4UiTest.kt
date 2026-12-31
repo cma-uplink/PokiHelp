@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -45,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Wave 4 pickers on screen: the pinned choice and its ×, the nature tiles, the long presses and the ability chooser. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class PickersWave4UiTest {
     @get:Rule val compose = createComposeRule()
 

@@ -1,7 +1,7 @@
 package app.pokihelp.screenshots
 
 import androidx.compose.ui.test.hasClickAction
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -20,7 +20,7 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /** The long-press peek with its shiny toggle off and on, and the big picture it opens. A made-up creature stands in for the sprite. */
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-xhdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-xhdpi", application = TestApp::class)
 class PeekShinyScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val data = RealData.data
 

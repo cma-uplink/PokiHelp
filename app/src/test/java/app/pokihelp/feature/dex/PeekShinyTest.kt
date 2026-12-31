@@ -1,6 +1,6 @@
 package app.pokihelp.feature.dex
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +61,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The long-press peek's shiny toggle and its big picture, with and without a shiny sprite to show. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = TestApp::class)
 class PeekShinyTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

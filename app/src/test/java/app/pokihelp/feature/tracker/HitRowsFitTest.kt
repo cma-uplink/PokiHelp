@@ -4,7 +4,7 @@ import app.pokihelp.boards.TrackerSample
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 /** A move's name is read in full in the live calcs and in the pair pop-up, on the smallest phone with large text too. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class HitRowsFitTest {
     @get:Rule val compose = createComposeRule()
 

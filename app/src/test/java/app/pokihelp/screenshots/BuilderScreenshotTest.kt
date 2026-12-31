@@ -4,7 +4,7 @@ import app.pokihelp.feature.teams.page.TuneWays
 import app.pokihelp.feature.teams.page.TuneSetSheet
 import app.pokihelp.feature.teams.page.BuilderButtons
 import app.pokihelp.feature.teams.page.BuilderPage
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -61,7 +61,7 @@ enum class BuilderLook(val tag: String, val window: String, val dark: Boolean = 
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = TestApp::class)
 class BuilderScreenshotTest(private val look: BuilderLook) {
     private val compose = createComposeRule()
 

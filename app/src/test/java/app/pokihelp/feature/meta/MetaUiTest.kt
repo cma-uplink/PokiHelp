@@ -1,6 +1,6 @@
 package app.pokihelp.feature.meta
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Column
@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Meta's lists on small phones and with large text, the search field and Back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h740dp-mdpi", application = TestApp::class)
 class MetaUiTest {
     @get:Rule val compose = createComposeRule()
     private val data = RealData.data

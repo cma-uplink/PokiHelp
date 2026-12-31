@@ -1,6 +1,6 @@
 package app.pokihelp.screenshots
 
-import android.app.Application
+import app.pokihelp.TestApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -51,7 +51,7 @@ import app.pokihelp.feature.settings.SettingsActions
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = Application::class)
+@Config(sdk = [35], qualifiers = "w360dp-h1600dp-mdpi", application = TestApp::class)
 class LargeTextSpotCheckTest {
     @get:Rule val compose = createComposeRule()
 
