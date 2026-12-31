@@ -108,7 +108,7 @@ fun jobBreak(team: List<TeamSlot>, i: Int, incoming: TeamSlot, facts: (TeamSlot)
  */
 val KEY_MOVE_GROUPS: List<Set<String>> = listOf(
     (PROTECT_MOVES + listOf("silktrap", "burningbulwark", "obstruct")).toSet(),
-    setOf(FAKE_OUT), setOf("trickroom"), setOf("tailwind"), SCREEN_MOVES, REDIRECT_MOVES.toSet(), setOf("wideguard"), setOf("partingshot"),
+    setOf(FAKE_OUT), setOf("trickroom"), setOf("tailwind"), SCREEN_MOVES, REDIRECT_MOVES.toSet(), setOf("wideguard"), setOf("partingshot"), setOf(FINAL_GAMBIT),
 )
 
 fun keyMoveGroup(id: String): Set<String>? = KEY_MOVE_GROUPS.firstOrNull { id in it }

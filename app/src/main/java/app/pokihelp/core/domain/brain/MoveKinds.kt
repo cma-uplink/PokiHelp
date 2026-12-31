@@ -49,6 +49,6 @@ object MoveKinds {
     /** A move the tips keep: the slot runs it for its job, not its damage. */
     fun isRoleMove(move: Move, doubles: Boolean): Boolean {
         val kinds = of(move)
-        return kinds.any { it in ROLE_KINDS } || doubles && kinds.any { it in DOUBLES_ROLE_KINDS }
+        return move.id == FINAL_GAMBIT || kinds.any { it in ROLE_KINDS } || doubles && kinds.any { it in DOUBLES_ROLE_KINDS }
     }
 }

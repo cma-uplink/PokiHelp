@@ -115,6 +115,27 @@ class ProvenSetsTest {
         assertTrue(SpreadRole.OFFENSE in found.plans)
     }
 
+    /** "Tune it for your team" once traded Final Gambit and its HP for Double-Edge and +0.4 points (seen on the emulator, 2026-12-31). */
+    @Test fun tuningKeepsTheFinalGambitSet() {
+        val team = listOf(
+            staraptor,
+            TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "dragonclaw", "rockslide", "protect")),
+            TeamSlot("rillaboom", "grassysurge", "assaultvest", Nature.ADAMANT, Stats(32, 32, 0, 0, 0, 2), listOf("fakeout", "woodhammer", "grassyglide", "uturn")),
+            TeamSlot("sneasler", "unburden", "focussash", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("closecombat", "direclaw", "fakeout", "protect")),
+            TeamSlot("basculegion", "adaptability", "mysticwater", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("wavecrash", "lastrespects", "aquajet", "protect")),
+            TeamSlot("whimsicott", "prankster", "sitrusberry", Nature.TIMID, Stats(32, 0, 0, 0, 2, 32), listOf("tailwind", "moonblast", "encore", "protect")),
+        )
+        val speed = brain.member(staraptor)!!.speed
+        val sets = listOfNotNull(fitTeam(brain, team, 0)?.slot, wholeFit(brain, team, only = setOf(0))?.slots?.get(0))
+        assertTrue(sets.isNotEmpty())
+        for (s in sets) {
+            println("TUNED $s")
+            assertTrue("$s", FINAL_GAMBIT in s.moves)
+            assertEquals(32, s.sp.hp)
+            assertTrue(brain.member(s)!!.speed >= speed)
+        }
+    }
+
     private val teams by lazy {
         MetaBrainFixture.tournaments.tournaments.flatMap { t -> t.teams.map { it.slots } }.filter { t -> t.count { it.speciesId in data.speciesById } == 6 }
     }
