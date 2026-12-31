@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.map
  * functions are the defaults here, and nowhere else.
  */
 class DefaultTeamBuilder(
-    private val brain: DefaultTeamBrain,
+    internal val brain: DefaultTeamBrain,
     private val checks: (DefaultTeamBrain, BuilderRequest) -> BuilderCheck = ::builderCheck,
     private val chooses: (DefaultTeamBrain, BuilderRequest, place: Int?, cancel: () -> Unit) -> BuilderChoice = ::builderChoose,
     private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { b, r, cancel, onProgress -> builderImprove(b, r, cancel, onProgress) { q, place, stop -> chooses(b, q, place, stop) } },

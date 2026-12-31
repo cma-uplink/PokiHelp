@@ -19,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -49,8 +49,9 @@ class FirstTeamTest {
     }
 
     private val fake = Fake()
+    private val engines by lazy { MutableStateFlow(BuildEngine(brain.data, fake)) }
     private val store = TeamsStore(MemoryPrefsStore())
-    private val vm by lazy { FirstTeamViewModel(flowOf(BuildEngine(brain.data, fake)), store, settleMs = 0, newId = { "new" }) }
+    private val vm by lazy { FirstTeamViewModel(engines, store, settleMs = 0, newId = { "new" }) }
 
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
     @After fun tearDown() { fake.hold?.countDown(); vm.viewModelScope.cancel(); Thread.sleep(50); releaseMain() }
@@ -100,6 +101,17 @@ class FirstTeamTest {
         assertTrue(end() is FirstTeamUi.Found)
         vm.look("nosuchmon")
         assertEquals(FirstTeamUi.Failed, end())
+    }
+
+    /** Newer ranks: the same six again, never another team under the reader's eyes. */
+    @Test fun newerDataGradesTheSameSixAgain() = runBlocking {
+        vm.look("garchomp")
+        end()
+        val newer = Fake().apply { answer = { FinishedTeams(listOf(team.copy(plays = "Newer"))) } }
+        engines.value = BuildEngine(brain.data, newer)
+        withTimeout(20_000) { vm.ui.first { (it as? FirstTeamUi.Found)?.team?.plays == "Newer" } }
+        assertEquals(six, newer.asked.single().slots)
+        assertEquals(1, fake.asked.size)
     }
 
     @Test fun threeLinesSayHowToPlayIt() {

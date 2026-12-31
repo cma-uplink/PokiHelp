@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.brain.anchorTarget
 import app.pokihelp.core.domain.builder.BuilderProgress
 import app.pokihelp.core.domain.builder.BuilderRequest
 import app.pokihelp.core.domain.builder.BuilderTask
+import app.pokihelp.core.domain.builder.DefaultTeamBuilder
 import app.pokihelp.core.domain.builder.FinishedTeam
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.builder.BuildEngine
@@ -29,8 +30,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -86,19 +91,29 @@ class FirstTeamViewModel(
     fun retry() { val id = pick ?: return; if (_ui.value == FirstTeamUi.Failed) { _ui.value = FirstTeamUi.Looking(); job = viewModelScope.launch { search(id) } } }
 
     private suspend fun search(id: String) {
-        val found = try {
-            val e = withTimeoutOrNull(SETTLE_LIMIT_MS) { engines.debounce(settleMs).first() } ?: engines.first()
-            data = e.data
-            val t = anchorTarget(e.data, id)
-            if (t == null) null else {
-                val slots = listOf(TeamSlot(t.speciesId, item = t.megaStone, locks = SlotLocks(pokemon = true))) + List(TEAM_SIZE - 1) { TeamSlot() }
-                withContext(dispatcher) {
-                    e.builder.finish(BuilderRequest(BuilderTask.AROUND, slots, t.speciesId), { ensureActive() }) { p -> if (job?.isActive == true && pick == id) _ui.value = FirstTeamUi.Looking(p) }
-                }.teams.firstOrNull { it.surprise == null }
-            }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        if (pick == id) _ui.value = found?.let { FirstTeamUi.Found(it) } ?: FirstTeamUi.Failed
+        val e = withTimeoutOrNull(SETTLE_LIMIT_MS) { engines.debounce(settleMs).first() } ?: engines.first()
+        data = e.data
+        val t = anchorTarget(e.data, id)
+        val open = t?.let { listOf(TeamSlot(it.speciesId, item = it.megaStone, locks = SlotLocks(pokemon = true))) + List(TEAM_SIZE - 1) { TeamSlot() } }
+        val found = open?.let { finish(e, it, t.speciesId) { p -> if (job?.isActive == true && pick == id) _ui.value = FirstTeamUi.Looking(p) } }
+        if (pick != id) return
+        _ui.value = found?.let { FirstTeamUi.Found(it) } ?: FirstTeamUi.Failed
+        if (found == null) return
+        // The ranks of today often arrive while the first search runs: the same six are then finished and graded again, so the team's page says the same.
+        engines.debounce(settleMs).distinctUntilChangedBy { it.key }.filter { it.key != e.key }.collectLatest { new ->
+            val now = _ui.value as? FirstTeamUi.Found ?: return@collectLatest
+            val again = finish(new, now.team.slots, t.speciesId) {} ?: return@collectLatest
+            data = new.data
+            _ui.update { if (it is FirstTeamUi.Found && !it.saving) it.copy(team = again) else it }
+        }
     }
+
+    /** What tells one engine from another: a new builder over the same data and usage says the same. */
+    private val BuildEngine.key: Any get() = (builder as? DefaultTeamBuilder)?.brain ?: builder
+
+    private suspend fun finish(e: BuildEngine, slots: List<TeamSlot>, main: String, onProgress: (BuilderProgress) -> Unit): FinishedTeam? = try {
+        withContext(dispatcher) { e.builder.finish(BuilderRequest(BuilderTask.AROUND, slots, main), { ensureActive() }, onProgress) }.teams.firstOrNull { it.surprise == null }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
 
     /** Saves the team under the name the builder gives such teams and hands its id to [onSaved]; a second tap while it saves does nothing. */
     fun keep(onSaved: suspend (String) -> Unit) {
@@ -112,7 +127,7 @@ class FirstTeamViewModel(
             val ok = try {
                 store.update { teams -> listOf(Team(id, freeTeamName(builtAroundName(displayName(d, main)), teams.map { it.name }), s.team.slots, main = anchorTarget(d, main)?.speciesId)) + teams }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
-            if (ok) onSaved(id) else _ui.value = s.copy(saveFailed = true)
+            if (ok) { job?.cancel(); onSaved(id) } else _ui.value = s.copy(saveFailed = true)
         }
     }
 }
