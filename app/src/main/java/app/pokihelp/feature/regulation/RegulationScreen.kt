@@ -45,6 +45,7 @@ import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelVerticalDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -58,6 +59,7 @@ internal val RegulationHelp = HelpTopic(
     listOf(
         "A regulation is the list of Pokémon and items you may use in ranked battles.",
         "The days left show only when the end date is known.",
+        "Your teams says whether every saved team is allowed in it. Tap a team that needs a change to open it.",
         "Tap a regulation for what it added and removed, and for all its legal Pokémon.",
     ),
 )
@@ -76,6 +78,7 @@ internal val RegulationDetailHelp = HelpTopic(
 @Composable
 fun RegulationScreen(
     regulation: String, rules: Rules, file: RegulationFile?, onOpen: (String) -> Unit, modifier: Modifier = Modifier, today: LocalDate = remember { LocalDate.now() },
+    teams: List<TeamUnder> = emptyList(), onOpenTeam: (String) -> Unit = {},
 ) {
     val t = MaterialTheme.pokiType
     val reg = remember(file, regulation, today) { file?.regulations?.firstOrNull { it.name == regulation } ?: file?.let { currentRegulation(it, today) } }
@@ -96,6 +99,7 @@ fun RegulationScreen(
             RuleValue("${rules.maxSpTotal}", "SP total", Modifier.weight(1f))
         }
         PixelDivider()
+        if (teams.isNotEmpty()) YourTeams(teams, onOpenTeam)
         if (file != null) {
             SectionLabel("All regulations", Modifier.padding(top = Rhythm.block))
             rows.forEachIndexed { i, r ->
@@ -105,6 +109,32 @@ fun RegulationScreen(
             val source = "${file.source} · updated ${regulationDay(file.generatedAt)}"
             LinkedSource(source, source, file.sourceUrl.ifEmpty { null }, "Open the source", Modifier.padding(top = Rhythm.block))
         }
+    }
+}
+
+/** Whether the saved teams are allowed: one line, then a row for each that needs a change. */
+@Composable
+private fun YourTeams(teams: List<TeamUnder>, onOpen: (String) -> Unit) = Column {
+    val changed = teams.filter { it.out.isNotEmpty() }
+    SectionLabel("Your teams", Modifier.padding(top = Rhythm.block))
+    if (changed.isEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        StatusMark(StatusTone.GOOD)
+        Text(teamsUnderText(teams).orEmpty(), style = MaterialTheme.pokiType.body)
+    }
+    changed.forEachIndexed { i, team ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Open team") { onOpen(team.id) }
+                .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusMark(StatusTone.WARN)
+            Column(Modifier.weight(1f)) {
+                OneLineText(team.name, style = MaterialTheme.pokiType.cardTitle)
+                Text("Not allowed: ${team.out.joinToString()}", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (i < changed.lastIndex) PixelDivider()
     }
 }
 

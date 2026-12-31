@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { goneNames, legalSets, mergeRegulations, readRecorded, regulationProblems, type Found } from "../src/meta/build-regulations.ts";
+import { regulationMoved } from "../src/meta/regulation-moved.ts";
 import type { GameData } from "../src/types.ts";
 import type { Regulation, RegulationFile } from "../src/meta/types.ts";
 
@@ -100,4 +101,11 @@ test("regulations: an unreadable file stops the build, and so does a history tha
   } finally { rmSync(dir, { recursive: true }); }
   const late = mergeRegulations([], [found("Reg M-C", ["x"])], startOf);
   assert.deepEqual(regulationProblems(regFile(late), champions(["x"], ["lifeorb"])), ["history starts at Reg M-C, not Reg M-A"]);
+});
+
+test("a daily check publishes only for a new regulation or a changed newest list", () => {
+  const old = regFile(mergeRegulations([], [found("Reg M-A", ["x"]), found("Reg M-B", ["x", "y"])], startOf));
+  assert.equal(regulationMoved(old, { ...old, version: 2, generatedAt: "later" }), false);
+  assert.equal(regulationMoved(old, regFile(mergeRegulations(old.regulations, [found("Reg M-B", ["x", "y", "z"])], startOf))), true);
+  assert.equal(regulationMoved(old, regFile(mergeRegulations(old.regulations, [found("Reg M-C", ["x", "y"])], startOf))), true);
 });

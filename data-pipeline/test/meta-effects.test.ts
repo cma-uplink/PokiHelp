@@ -37,7 +37,8 @@ test("workflows: published files are checked by App CI and before a data commit,
   assert.ok(app.includes("run: npm run test:data"));
   assert.ok(!data.includes("test:data") && !meta.includes("test:data"));
   assert.equal(JSON.parse(read("data-pipeline/package.json")).scripts.test, "tsx --test test/*.test.ts");
+  assert.match(data, /id: regulations\n\s+run: npm run build-regulations\n\s+- id: news\n\s+run: npm run regulation-moved/);
   // Runs after a failed effects build too, and the commit waits for it.
-  assert.match(data, /- id: effects_fit\n\s+if: \$\{\{ !cancelled\(\) && steps\.regulations\.outcome == 'success' \}\}\n\s+run: npm run check-effects/);
+  assert.match(data, /- id: effects_fit\n\s+if: \$\{\{ !cancelled\(\) && steps\.news\.outcome == 'success' && \(env\.FULL == 'true' \|\| steps\.news\.outputs\.moved == 'true'\) \}\}\n\s+run: npm run check-effects/);
   assert.match(data, /name: Commit if changed\n\s+if: \$\{\{ !cancelled\(\) && steps\.effects_fit\.outcome == 'success' \}\}/);
 });

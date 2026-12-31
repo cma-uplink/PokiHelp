@@ -7,15 +7,22 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "0 6 * * 1"      # weekly: everything
+    - cron: "0 18 * * *"     # daily: published only when the regulation changed
+    - cron: "0 6,12 * * 3"   # regulations have always changed on a Wednesday
 permissions:
   contents: write
+concurrency:
+  group: champions-data
+  cancel-in-progress: false
 jobs:
   refresh:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: data-pipeline
+    env:
+      FULL: ${{ github.event_name != 'schedule' || github.event.schedule == '0 6 * * 1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,11 +39,15 @@ jobs:
       # Must match champions.json, so a failure here stops the commit.
       - id: regulations
         run: npm run build-regulations
+      - id: news
+        run: npm run regulation-moved
       # Fails when Showdown's numbers no longer match our text, and the old file stays. The job ends red so the text gets fixed.
-      - run: npm run build-effects
+      # A daily check that found the same regulation stops here: the steps below are skipped, so nothing is committed.
+      - if: ${{ env.FULL == 'true' || steps.news.outputs.moved == 'true' }}
+        run: npm run build-effects
       # After such a failure the rest is still committed, but only if the old effects.json fits the new champions.json.
       - id: effects_fit
-        if: ${{ !cancelled() && steps.regulations.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.news.outcome == 'success' && (env.FULL == 'true' || steps.news.outputs.moved == 'true') }}
         run: npm run check-effects
       - name: Commit if changed
         if: ${{ !cancelled() && steps.effects_fit.outcome == 'success' }}

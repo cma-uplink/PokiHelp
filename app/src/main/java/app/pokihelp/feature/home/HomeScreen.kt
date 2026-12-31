@@ -85,7 +85,14 @@ import app.pokihelp.feature.tracker.TrackerStore
 import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
+import app.pokihelp.feature.regulation.RegulationNews
+import app.pokihelp.feature.regulation.currentRegulation
+import app.pokihelp.feature.regulation.regulationNews
+import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -131,6 +138,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
     val mascot = rememberHomeMascot()
+    val news = rememberRegulationNews(data)
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
@@ -153,7 +161,22 @@ fun HomeScreen(
         onWhatsNew = onWhatsNew, onRetryTeams = vm::onRetryTeams, offline = !rememberOnline(),
         mascot = mascot,
         onMascotShown = { if (homeGreetedBy(it, spotShown = true)) homeGreeted = true },
+        news = news, onNewsSeen = { id -> scope.launch { container.preferences.setRegulationSeen(id) } },
     )
+}
+
+/** A regulation that started lately and was not opened or closed yet. The first look only stores the one being played. */
+@Composable
+private fun rememberRegulationNews(data: GameData): RegulationNews? {
+    val container = LocalAppContainer.current
+    val today = remember { LocalDate.now() }
+    val news by remember(data) {
+        combine(container.meta.regulations.filterNotNull(), container.preferences.regulationSeen, container.teams.teams) { file, seen, teams ->
+            if (seen == null) { currentRegulation(file, today)?.let { container.preferences.setRegulationSeen(it.id) }; null }
+            else regulationNews(file, seen, teams.teams, today) { id -> file.nameOf(id, data) }
+        }.flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(null)
+    return news
 }
 
 /**
@@ -192,6 +215,7 @@ fun HomeContent(
     mascot: MascotCue? = null, // the docked mascot's cue; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
     list: LazyListState = rememberLazyListState(),
+    news: RegulationNews? = null, onNewsSeen: (String) -> Unit = {}, // a regulation that just started
 ) {
     RevealTourSpots(list, TourSpot.AllTools)
     // Kept here, not in the card, so scrolling back never replays a reaction.
@@ -204,6 +228,7 @@ fun HomeContent(
         val h = Modifier.padding(horizontal = pad)
         if (offline) item(key = "offline") { OfflineLine(homeDataDate(credits), h, divider = false) }
         else state.update.shownRelease()?.let { release -> item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, { onWhatsNew(release) }, h, wide) } }
+        if (news != null) item(key = "regulation") { RegulationCard(news, { onNewsSeen(news.id); onOpen(Routes.REGULATION) }, { onNewsSeen(news.id) }, h) }
         if (page == null) item(key = "loading") { HomeSkeleton(h) }
         else doNext(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onRetryTeams, docked)
     }

@@ -378,7 +378,7 @@ internal fun AlertRows(s: SettingsState, a: SettingsActions) {
     )
     @Composable fun row(kind: NotifyKind, title: String, caption: String) = SwitchSettingRow(title, caption, kind in s.notify) { a.onNotify(kind, it) }
     if (s.updaterEnabled) row(NotifyKind.UPDATE, "New version", "When a new ${AppIdentity.APP_NAME} is out") // debug builds have no updater to announce
-    row(NotifyKind.REGULATION, "New regulation", "When a new regulation starts")
+    row(NotifyKind.REGULATION, "New regulation", "When one starts, and which of your teams need a change")
     row(NotifyKind.CODES, "New codes", "When there is a new Mystery Gift code")
     row(NotifyKind.WATCHLIST, "Watchlist", "Big rank moves of Pokémon you follow, plus a Monday summary")
     row(NotifyKind.TEAMS, "Team alerts", "When a new top threat beats one of your teams")

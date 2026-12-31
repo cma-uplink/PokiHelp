@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
+import app.pokihelp.feature.regulation.RegulationNews
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -168,6 +169,19 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> U
         Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
     }
 }
+
+/** A regulation that just started: what changed and whether the teams are still allowed. A tap opens the Regulation page. */
+@Composable
+fun RegulationCard(news: RegulationNews, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) =
+    PixelCard(modifier, contentPadding = PaddingValues(start = 12.dp), contentGap = 0.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open Regulation", onClick = onOpen).semantics(mergeDescendants = true) {}.padding(vertical = 8.dp)) {
+                Text(news.title, style = MaterialTheme.pokiType.cardTitle)
+                Text(news.text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            PixelIconButton(Glyphs.clear.icon, "Dismiss", onDismiss, boxed = false)
+        }
+    }
 
 /** Under the update button in Settings. */
 const val UPDATE_HOW_TO = "It downloads here, then ${AppIdentity.APP_NAME} restarts on the new version. Your teams stay."

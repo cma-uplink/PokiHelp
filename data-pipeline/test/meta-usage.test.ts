@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STATS, buildUsage, chooseCurrent } from "../src/meta/build-usage.ts";
-import { formatLetters, letterOf, overall, parseMonths, parseSpread, parseTable, round4, toID } from "../src/meta/smogon.ts";
+import { KINDS, formatNamed, formatLetters, letterOf, overall, parseMonths, parseSpread, parseTable, round4, toID } from "../src/meta/smogon.ts";
 import { MAX_BYTES, decideWrites, sameMeta, usageProblems } from "../src/meta/validate-meta.ts";
 import type { UsageFile } from "../src/meta/types.ts";
 
@@ -224,4 +224,11 @@ test("writes: real files always replace a stale or Sample asset; versions only g
   const high = meta(202612160, "Sample");
   const above = meta(202612161, "Smogon");
   assert.deepEqual(decideWrites(real, high, true, above), { data: above, asset: above });
+});
+
+test("usage: a new year in Showdown's format name is read like the old one", () => {
+  const html = listing(["gen9championsvgc2026regmd-1630.txt", "gen9championsvgc2027regmd-1630.txt", "gen9championsvgc2027regmebo3-1630.txt"]);
+  assert.deepEqual(formatLetters(html, KINDS.doubles), ["d"]);
+  assert.equal(formatNamed(html, KINDS.doubles, "d"), "gen9championsvgc2027regmd");
+  assert.equal(formatNamed(html, KINDS.doubles, "e"), null);
 });

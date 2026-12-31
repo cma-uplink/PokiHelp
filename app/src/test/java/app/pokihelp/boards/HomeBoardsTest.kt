@@ -22,6 +22,7 @@ import app.pokihelp.feature.home.HomePage
 import app.pokihelp.feature.home.HomeTeams
 import app.pokihelp.feature.home.HomeUiState
 import app.pokihelp.feature.home.WhatsNewSheet
+import app.pokihelp.feature.regulation.RegulationNews
 import app.pokihelp.feature.regulation.regulationDates
 import app.pokihelp.ui.BarTab
 import app.pokihelp.ui.BattleFormatDialog
@@ -35,6 +36,11 @@ class HomeBoardsTest(look: String) : BoardTest(look) {
         TabPage(BarTab.Home, newsDot = news, rail = rail, bars = bars) { HomeContent(f.data, HomeUiState(update), page, {}, onOpenUpdate = {}, offline = offline, mascot = mascot) }
 
     @Test @Board("H1-home") fun home() = board { Home(f.page, f.update, news = true) }
+    @Test @Board("H1-home", extra = "regulation") fun newRegulation() = board {
+        TabPage(BarTab.Home) {
+            HomeContent(f.data, HomeUiState(UpdateState.Idle), f.page, {}, onOpenUpdate = {}, news = RegulationNews("regme", "Regulation M-E has started", "12 new Pokémon, 1 removed. Rain Balance needs a change: Incineroar."))
+        }
+    }
     @Test @Board("H1-home-font-1.3") fun largeText() = board { Home(f.page.copy(meta = f.smogon), f.update, news = true) }
     @Test @Board("H1-home-tablet") fun tablet() = board {
         CompositionLocalProvider(LocalWidthClass provides WidthClass.Expanded, LocalWindowHeight provides 800.dp) { Home(f.page.copy(meta = f.smogon), f.update, news = true, rail = true) }

@@ -39,6 +39,7 @@ import app.pokihelp.feature.pro.ProHubContent
 import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.regulation.RegulationDetailContent
 import app.pokihelp.feature.regulation.RegulationScreen
+import app.pokihelp.feature.regulation.TeamUnder
 import app.pokihelp.feature.rules.RULES_ASSET
 import app.pokihelp.feature.rules.RulesContent
 import app.pokihelp.feature.rules.filled
@@ -156,6 +157,14 @@ class ToolsBoardsTest(look: String) : BoardTest(look) {
 
     private fun regulation() = page("Regulation") { RegulationScreen("Reg M-D", data.rules, regs, {}, today = today) }
     @Test @Board("X6-regulation") fun regulationHub() { regulation(); save() }
+    @Test @Board("X6-regulation", extra = "teams") fun regulationTeams() {
+        page("Regulation") {
+            RegulationScreen("Reg M-D", data.rules, regs, {}, today = today, teams = listOf(TeamUnder("a", "Rain Balance", listOf("Incineroar", "White Herb")), TeamUnder("b", "Sun", emptyList())))
+        }; save()
+    }
+    @Test @Board("X6-regulation", extra = "legal") fun regulationTeamsLegal() {
+        page("Regulation") { RegulationScreen("Reg M-D", data.rules, regs, {}, today = today, teams = List(3) { TeamUnder("$it", "Sun", emptyList()) }) }; save()
+    }
     @Test @Board("X6a-regulation-detail") fun regulationDetail() {
         page("Regulation") { RegulationDetailContent(regs.regulations.last { it.start != null && it.start!! <= today.toString() }.id, regs, data, best, {}, today = today) }; save()
     }

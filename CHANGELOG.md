@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.68.0
+
+### 2026-12-31
+
+### New
+
+- Ready for the next regulation: the Regulation page says whether each of your saved teams is allowed, and names the Pokémon or item to change. Tap the team to open it.
+- When a new regulation starts, Home tells you what changed and which of your teams need a change. The card goes away once you open or close it.
+
+### Better
+
+- The New regulation alert says which of your teams need a change.
+- New regulations reach the app within a day. Before, it could take until the next Monday.
+
+### Fixed
+
+- Usage numbers keep coming when the ranked format gets a new year in its name.
+
 ## 0.67.0
 
 ### 2026-12-31
