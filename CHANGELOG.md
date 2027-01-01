@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.71.0
+
+### 2026-12-31
+
+### Better
+
+- Suggested sets follow what players really run. Items that almost nobody uses on a Pokémon are only suggested when its usual ones are taken, or as part of a Surprise team's plan.
+- A Pokémon that holds its Mega Stone starts with the ability players give it, such as Chlorophyll on Venusaur.
+- For a Pokémon the ladder has no numbers on, the app uses its sets from tournament teams.
+
+### Fixed
+
+- Built teams no longer get a move or a seed that needs a terrain nobody on the team sets, or a Speed nature on a slow Pokémon in a Trick Room team.
+- Small phones and large text: the "vs Top 20" button no longer covers your team's grade, lines on the team Summary and in All tools are no longer cut off, and the headings in Stat tiers stand over their numbers.
+- Damage that is always the same shows as one number on the Board.
+
 ## 0.70.0
 
 ### 2026-12-31
