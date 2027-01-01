@@ -44,7 +44,10 @@ import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.FixKind
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.brainui.gainText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +79,33 @@ internal fun HowToFix(part: DefensePart, host: WeaknessHost, onOpen: (String) ->
             }
             FixAction("Fix the weakness to ${tile.type}") { onOpen(tile.type) }
         }
+    }
+}
+
+/** The type that takes the most of [bare] with the fewest of them (and of [open]) against it, and which it takes. */
+internal fun bestTaker(bare: List<String>, open: List<String>, chart: TypeChart): Pair<String, List<String>>? = ALL_TYPES.map { t ->
+    Triple(t, bare.filter { multiplier(chart, it, listOf(t)) < 1.0 }, (bare + open).distinct().count { multiplier(chart, it, listOf(t)) > 1.0 })
+}.filter { it.second.isNotEmpty() }.maxWithOrNull(compareBy({ it.second.size - it.third }, { it.second.size }))?.let { it.first to it.second }
+
+/** The types somebody is weak to and nobody takes, in one row with Fix: a Pokémon for the free place ([onAdd]), else the worst type with its best swaps. */
+@Composable
+internal fun NobodyTakes(part: DefensePart, host: WeaknessHost, onAdd: (slot: Int) -> Unit, onOpen: (type: String) -> Unit) {
+    val bare = part.bare.filter { !it.open }.map { it.type }
+    if (bare.isEmpty()) return
+    val t = MaterialTheme.pokiType
+    val act = { host.free?.let(onAdd) ?: onOpen(bare.first()) }
+    SectionLabel("Nobody can switch into", Modifier.padding(top = Spacing.md))
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) {}.pixelClickable(role = Role.Button, onClickLabel = "Show how to fix it") { act() }.padding(vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(nameList(bare), style = t.cardTitle)
+            bestTaker(bare, part.open.map { it.type }, host.data.typeChart)?.let { (type, takes) ->
+                Text("Best: $type, takes ${nameList(takes)}", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        FixAction("Fix the types nobody can switch into") { act() }
     }
 }
 
@@ -191,6 +221,7 @@ internal fun noSwapWhy(m: Mends): String {
     val why = when {
         r.fix.gain < 0 -> "makes the team worse (${gainText(r.fix.gain)} points)"
         r.opens.isNotEmpty() -> "brings a new shared weakness to ${nameList(r.opens)}"
+        r.fix.gain >= MEND_WORTH -> "leaves nobody to take ${nameList(r.bares, 3)}"
         else -> "gains almost nothing (${gainText(r.fix.gain)} points)"
     }
     return "No swap is worth it: the best one, ${r.fix.change.to} for ${r.fix.change.from}, $why."
@@ -207,8 +238,10 @@ internal fun noSwapWords(tile: DefenseTile, m: Mends): String {
 internal fun fixLines(m: Mend): List<Pair<StatusTone, String>> = buildList {
     m.solved?.let { add(StatusTone.GOOD to it) }
     if (m.also.isNotEmpty()) add(StatusTone.GOOD to "No longer weak to ${nameList(m.also)} as a team")
+    if (m.takes.isNotEmpty()) add(StatusTone.GOOD to "Takes ${nameList(m.takes)}, which nobody did")
     m.gains.forEach { add(StatusTone.GOOD to it) }
     if (m.opens.isNotEmpty()) add(StatusTone.WARN to "New shared weakness: ${nameList(m.opens)}")
+    if (m.bares.isNotEmpty()) add(StatusTone.WARN to "Nobody takes ${nameList(m.bares)} any more")
     m.costs.forEach { add(StatusTone.WARN to it) }
 }
 
@@ -217,8 +250,10 @@ internal fun mendLines(type: String, m: Mend): List<Pair<StatusTone, String>> = 
     val closed = listOfNotNull(type.takeIf { m.closes }) + m.also
     if (!m.closes) add(StatusTone.GOOD to if (m.weak < m.wasWeak) "${m.weak} weak to $type instead of ${m.wasWeak}" else "One more takes $type attacks well")
     if (closed.isNotEmpty()) add(StatusTone.GOOD to "No longer weak to ${nameList(closed)} as a team")
+    if (m.takes.isNotEmpty()) add(StatusTone.GOOD to "Takes ${nameList(m.takes)}, which nobody did")
     m.gains.forEach { add(StatusTone.GOOD to it) }
     if (m.opens.isNotEmpty()) add(StatusTone.WARN to "New shared weakness: ${nameList(m.opens)}")
+    if (m.bares.isNotEmpty()) add(StatusTone.WARN to "Nobody takes ${nameList(m.bares)} any more")
     m.costs.forEach { add(StatusTone.WARN to it) }
 }
 

@@ -50,6 +50,30 @@ class ThreatGroupsTest {
         assertEquals("Garchomp and Heatran beat it", beatenLine(r.copy(answers = 2, duels = listOf("garchomp", "heatran").map(::duel))))
     }
 
+    /**
+     * Owner 2027-01-01: Gholdengo's Make It Rain did 140% to Mega Froslass under "Nobody beats it". It moves second. The row says who wins
+     * when Gholdengo moves first and who when Mega Froslass does, for a team with Tailwind, with Trick Room, with both and with neither.
+     */
+    @Test fun aRowSaysWhoWinsByWhoMovesFirst() {
+        val gold = TeamSlot("gholdengo", item = "metalcoat", ability = "goodasgold", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32), moves = listOf("makeitrain", "shadowball", "protect", "nastyplot"))
+        val wind = TeamSlot("whimsicott", ability = "prankster", nature = Nature.TIMID, moves = listOf("tailwind"))
+        val room = TeamSlot("farigiraf", ability = "armortail", nature = Nature.SASSY, moves = listOf("trickroom"))
+        val foe = TeamSlot("froslass", item = "froslassite", ability = "snowwarning", nature = Nature.TIMID, sp = Stats(2, 0, 0, 32, 0, 32), moves = listOf("shadowball", "blizzard"))
+        fun row(vararg mine: TeamSlot) = threatsPart(AnalysisInput(data, emptySet(), mine.toList(), true, null, Foes.Team("Foe", listOf(foe))), AnalysisCache()) {}.rows.single()
+        fun lines(vararg mine: TeamSlot) = row(*mine).speed.map { it.text }.onEach(::println)
+        val inRoom = "Under your Trick Room, Gholdengo is slower, so it moves first and knocks it out in 1 hit."
+        val inWind = "With your Tailwind, Gholdengo moves first and knocks it out in 1 hit."
+        val without = "Without it, Mega Froslass moves first and knocks out Gholdengo in 1 hit."
+        assertEquals(listOf("Mega Froslass moves first and knocks out Gholdengo in 1 hit. Your team has no Tailwind or Trick Room to change that."), lines(gold))
+        assertEquals(listOf(inWind, without), lines(gold, wind))
+        assertEquals(listOf(inRoom, without), lines(gold, room))
+        assertEquals(listOf(inRoom, inWind, without), lines(gold, wind, room))
+        assertEquals(ThreatLevel.DANGER, row(gold).level)
+        assertEquals(ThreatLevel.SPEED, row(gold, wind).level)
+        assertEquals("It comes down to who moves first", beatenLine(row(gold, wind)))
+        assertEquals("Beats 0 of 1 foe", threatHeadline(threatsPart(AnalysisInput(data, emptySet(), listOf(gold, wind), true, null, Foes.Team("Foe", listOf(foe))), AnalysisCache()) {}))
+    }
+
     /** Owner 2027-01-01: Torkoal had "No answer" beside Staraptor's 108%. Final Gambit takes Staraptor out too, and the row says so. */
     @Test fun aTradeIsNamedAsOne() {
         val gambit = TeamSlot("staraptor", item = "choicescarf", ability = "reckless", nature = Nature.JOLLY, sp = Stats(32, 0, 0, 0, 0, 32), moves = listOf("finalgambit"))

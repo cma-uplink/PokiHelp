@@ -236,11 +236,11 @@ fun riserNow(data: GameData, team: HomeTeam, doubles: Boolean, brain: TeamBrain,
     val foes = Foes.Top(rising.map { it.id }, top.label, top.format, updated = top.updated)
     val judged = threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, foes)) { checkCancel() }.rows.associateBy { it.foe }
     val rows = rising.mapNotNull { r -> judged[r.id]?.let { r to it } }
-    val (riser, threat) = rows.firstOrNull { it.second.level == ThreatLevel.DANGER } ?: rows.firstOrNull { it.second.level == ThreatLevel.WATCH } ?: return null
+    val (riser, threat) = rows.firstOrNull { it.second.level == ThreatLevel.DANGER } ?: rows.firstOrNull { it.second.level == ThreatLevel.SPEED } ?: rows.firstOrNull { it.second.level == ThreatLevel.WATCH } ?: return null
     val name = team.item.name.ifBlank { "Your team" }
     return RiserNow(
         team, riser.species, "${riser.name} is up ${riser.mover!!.delta.roundToInt()} places since ${dateText(movers.since).substringBeforeLast(' ')}", // a month ago at most, so the year says nothing
-        if (threat.level == ThreatLevel.DANGER) "$name has no answer to it" else "Only ${displayName(threat.best.species)} answers it on $name",
+        if (threat.level == ThreatLevel.DANGER) "$name has no answer to it" else if (threat.level == ThreatLevel.SPEED) "$name beats it only if you move first" else "Only ${displayName(threat.best.species)} answers it on $name",
     )
 }
 

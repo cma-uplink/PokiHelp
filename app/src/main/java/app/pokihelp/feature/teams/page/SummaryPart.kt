@@ -129,6 +129,10 @@ internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline = wh
     noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this")
     part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet")
     part.unanswered > 0 -> Headline(TeamTab.THREATS, if (part.unanswered == 1) "1 threat" else "${part.unanswered} threats", StatusTone.BAD, threatHeadline(part), foesLabel(part.foes))
+    part.safe && part.ifFirst > 0 -> Headline(
+        TeamTab.THREATS, if (part.ifFirst == 1) "1 needs speed" else "${part.ifFirst} need speed", StatusTone.WARN, "${threatHeadline(part)}, ${part.ifFirst} more if you move first", foesLabel(part.foes),
+        shorter = listOf(threatHeadline(part)),
+    )
     !part.safe -> Headline(TeamTab.THREATS, "${part.thin} at risk", StatusTone.WARN, "Only one of yours beats ${part.thin} of ${part.rows.size} foes", foesLabel(part.foes))
     else -> Headline(TeamTab.THREATS, THREATS_HANDLED, StatusTone.GOOD, threatHeadline(part), foesLabel(part.foes))
 }

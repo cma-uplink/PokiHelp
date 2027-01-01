@@ -145,7 +145,8 @@ class PickerSortsTest {
             val m = memberFacts(data, fill.getValue(id).candidate.slot)!!
             val pays = sharedWeakCost(m, others) > 0
             if (pays) paid++
-            assertEquals(id, pays, n.notes.any { it.key.startsWith("cost:") })
+            // "Ice: 3 weak, nobody takes it" says it where no teammate resists the type either.
+            assertEquals(id, pays, n.notes.any { it.key.startsWith("cost:") } || pays && n.notes.any { it.key.startsWith("bare:") })
             assertFalse(n.notes.any { data.speciesById.getValue(id).name in it.text })
         }
         assertTrue(paid > 0)

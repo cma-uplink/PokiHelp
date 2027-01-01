@@ -74,9 +74,14 @@ internal fun stoppingSet(brain: DefaultTeamBrain, s: TeamSlot, attack: String): 
 internal data class Mend(
     val fix: GapFix, val closes: Boolean, val also: List<String>, val opens: List<String>, val gains: List<String>, val costs: List<String>, val weak: Int = 0, val wasWeak: Int = 0,
     val solved: String? = null, val was: Int? = null, val now: Int? = null,
+    /** Types somebody can switch into again, and types nobody can any more; [bare]: what that costs ([bareCost]), below 0 when it helps. */
+    val takes: List<String> = emptyList(), val bares: List<String> = emptyList(), val bare: Double = 0.0,
 ) {
+    /** What the change is worth: the grade's gain less what it leaves nobody to take. */
+    val worth: Double get() = fix.gain - bare * BARE_SHARE
+
     /** Worth a place on the team: it gains something, and never brings as many shared weaknesses as it closes. */
-    val worthIt: Boolean get() = fix.gain >= MEND_WORTH && (opens.isEmpty() || opens.size < also.size + if (closes && solved == null) 1 else 0)
+    val worthIt: Boolean get() = fix.gain >= MEND_WORTH && worth >= MEND_WORTH && (opens.isEmpty() || opens.size < also.size + if (closes && solved == null) 1 else 0)
 }
 
 /** [swaps] and [sets] (a move, an item or an ability) that are worth it, best first; [out]: who makes room first; [rejected]: the best swap when none is worth it. */
@@ -89,13 +94,17 @@ internal const val MEND_SWAPS = 3
 /** A swap that gains less than this is no reason to change a team. */
 internal const val MEND_WORTH = 0.5
 
+/** How much of [bareCost] counts beside the grade, which reads most of a weakness already. */
+private const val BARE_SHARE = 0.5
+
 /** The fixes for a full team's weakness to [type]. The main Pokémon, a locked one, the only Mega and the only speed setter stay. Heavy: not for the main thread. */
 internal fun mends(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?, type: String, checkCancel: () -> Unit): Mends {
     val found = fixSearch(brain, slots, main).weakness(type, MEND_BUDGET_MS, checkCancel)
     fun weakIn(part: DefensePart) = part.types.first { it.type == type }.counts.weak
     val wasWeak = weakIn(defenseOf(brain, slots))
-    val order = compareBy<Mend>({ !it.closes }, { it.opens.size - it.also.size }, { -it.fix.gain })
-    return judged(brain, slots, found, order, checkCancel) { m, _, part -> m.copy(closes = part.open.none { it.type == type }, also = m.also - type, weak = weakIn(part), wasWeak = wasWeak) }
+    val order = compareBy<Mend>({ !it.closes }, { it.opens.size - it.also.size }, { -it.worth })
+    val shared = defenseOf(brain, slots).open.any { it.type == type }
+    return judged(brain, slots, found, order, checkCancel) { m, _, part -> m.copy(closes = shared && part.open.none { it.type == type }, also = m.also - type, takes = m.takes - type, weak = weakIn(part), wasWeak = wasWeak) }
 }
 
 internal fun fixSearch(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): GapSearch {
@@ -110,7 +119,9 @@ internal fun judged(
     brain: DefaultTeamBrain, slots: List<TeamSlot>, found: TypeMend, order: Comparator<Mend>, checkCancel: () -> Unit,
     judge: (Mend, after: List<TeamSlot>, part: DefensePart) -> Mend?,
 ): Mends {
-    val before = defenseOf(brain, slots).open.map { it.type }
+    val start = defenseOf(brain, slots)
+    val before = start.open.map { it.type }
+    val bare = start.bare.map { it.type }
     val now = brain.score(slots)
     fun mend(f: GapFix): Mend? {
         checkCancel()
@@ -123,7 +134,9 @@ internal fun judged(
         val graded = now.grade != null && then.grade != null
         return judge(
             Mend(f, true, before.filter { it !in open }, open - before.toSet(), why.filter { it.points > 0 }.map { it.text }.take(MEND_LINES),
-                why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES), was = now.total.roundToInt().takeIf { graded }, now = then.total.roundToInt().takeIf { graded }),
+                why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES), was = now.total.roundToInt().takeIf { graded }, now = then.total.roundToInt().takeIf { graded },
+                takes = part.bare.map { it.type }.let { b -> bare.filter { it !in b && it !in before } }, bares = part.bare.map { it.type }.filter { it !in bare && it !in open },
+                bare = part.bare.sumOf { bareCost(it.counts.weak) } - start.bare.sumOf { bareCost(it.counts.weak) }),
             after, part,
         )
     }

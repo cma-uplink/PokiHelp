@@ -46,18 +46,21 @@ data class SetCount(val beaten: Int, val of: Int, val lost: List<String>)
  * [sets]: what [best] does against the foe's other common sets, when they don't all go the same way ([setsLine]). [trouble]: how badly
  * the foe is handled, by its usage in a top list, as the team score weighs it ([handledShare], [threatWeight]); 0 = fully answered.
  * [place]: its place in the foes' own order (a top list: by usage). [duels]: the whole team against it, those that win first.
- * [setCount]: [best] against its common sets, null when only one is known.
+ * [setCount]: [best] against its common sets, null when only one is known. [speed]: what moving first changes, in
+ * sentences ([firstLines]), for a foe whose duel turns on it.
  */
 data class ThreatRow(
     val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null, val sets: String? = null, val trouble: Double = 0.0,
-    val place: Int = 0, val duels: List<MemberDuel> = emptyList(), val setCount: SetCount? = null,
+    val place: Int = 0, val duels: List<MemberDuel> = emptyList(), val setCount: SetCount? = null, val speed: List<FirstLine> = emptyList(),
 ) {
-    val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
+    val level: ThreatLevel get() = when (answers) { 0 -> if (speed.any { it.win }) ThreatLevel.SPEED else ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
 }
 
 /** The [foes] with no answer first, then those with one, the worst first in each group ([ThreatRow.trouble]; ties in the foes' own order). Empty without a team ([hasTeam] false) or a known foe. */
 data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>, val assumed: List<String> = emptyList()) {
     val unanswered: Int get() = rows.count { it.level == ThreatLevel.DANGER }
+    /** Foes the team beats only with its Tailwind or Trick Room up. */
+    val ifFirst: Int get() = rows.count { it.level == ThreatLevel.SPEED }
     /** Foes with a single answer. */
     val thin: Int get() = rows.count { it.level == ThreatLevel.WATCH }
     /** Nobody is unanswered, and fewer than a third hang on one Pokémon. */
@@ -125,7 +128,13 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
         // Trick Room is named only when the duel turns on it.
         val byTrickRoom = known != null && scored!!.underTrickRoom(m.build) && best.bout.matchup !=
             cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, broughtField(data, m.threat.side, foe.threat.side, input.doubles)) }.bout.matchup
-        ThreatRow(foe.key, foe.species, known?.beatenBy?.size ?: duels.count { beats(share(it.first)) }, duelist(m.slot, m.species, best).copy(trickRoom = byTrickRoom),
+        val answers = known?.beatenBy?.size ?: duels.count { beats(share(it.first)) }
+        // Plain Speed order for everyone: what the team's own help changes is the whole point of the lines.
+        val plain = team.associateWith { w -> broughtField(data, w.threat.side, foe.threat.side, input.doubles).let { f -> f to cache.pair(w.build, foe.slot, input.doubles) { judge(data, w.threat, foe.threat, f) }.bout } }
+        val speed = if (answers >= 2 && !byTrickRoom) emptyList() else firstLines(
+            data, displayName(foe.species), foe.threat, team.map { w -> Racer(w.slot, displayName(w.species), w.build, w.threat, plain.getValue(w).first, plain.getValue(w).second) }, m.slot, answers,
+        )
+        ThreatRow(foe.key, foe.species, answers, duelist(m.slot, m.species, best).copy(trickRoom = byTrickRoom),
             turnNote(duels, turn, mine, foe.species.id),
             if (known != null) scored!!.setsLine(m.build, known) else setsLine(data, values.getValue(m.slot), builds.map { it.set }),
             // A team's foes weigh the same: only the top list is in usage order.
@@ -133,9 +142,60 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
             duels = duels.sortedWith(compareBy<Triple<Member, Judged, TurnDuel?>> { -answerOf(share(it.first)) }.thenComparing({ it.second }, BEST_DUEL))
                 .map { (who, honest) -> MemberDuel(duelist(who.slot, who.species, honest), share(who).let { s -> if (beats(s)) true else if (loses(s)) false else null }) },
             setCount = setCount(data, if (known != null) scored!!.setResults(m.build, known) else builds.map { it.set }.zip(values.getValue(m.slot))),
+            speed = speed,
             trouble = known?.trouble ?: (if (input.foes is Foes.Top) threatWeight(place) else 1.0) *
                 (1 - handledShare(duels.sumOf { answerOf(share(it.first)) }, duels.count { loses(share(it.first)) }, team.size)))
     }.sortedWith(compareBy({ it.level }, { -it.trouble })), assumedAbilities(data, input.slots))
+}
+
+/** One sentence on what moving first does to a duel; [win]: yours wins that way. */
+data class FirstLine(val win: Boolean, val text: String)
+
+/** A member in a race with the foe: its duel in plain Speed order is [bout]. */
+private class Racer(val slot: Int, val name: String, val build: TeamSlot, val threat: Threat, val field: Field, val bout: Bout)
+
+private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
+private fun List<Racer>.names() = nameList(map { it.name }, 2)
+
+/**
+ * Who wins when yours moves first and who when [foe] does, in plain sentences (owner 2027-01-01): one line for each speed help the team has
+ * that turns the duel, then what happens without it. Whoever sets Tailwind or Trick Room spends its turn on that, so it only counts when a
+ * teammate can set it. With nothing that helps, one line says the foe moves first and what the team lacks. Empty when Speed decides nothing.
+ */
+private fun firstLines(data: GameData, foe: String, theirs: Threat, team: List<Racer>, best: Int, answers: Int): List<FirstLine> {
+    fun setters(move: String) = team.filter { move in it.build.moves }
+    val lines = ArrayList<FirstLine>()
+    var told: Racer? = null
+    for (move in listOf("trickroom", "tailwind")) {
+        val turned = team.filter { r -> r.bout.matchup != Matchup.WINS && setters(move).any { it.slot != r.slot } }
+            .map { it to helpedBout(data, it.threat, theirs, it.field, move == "tailwind") }.filter { it.second.matchup == Matchup.WINS }
+            .sortedWith(compareBy({ it.second.mine?.turns ?: Int.MAX_VALUE }, { it.first.slot != (told?.slot ?: best) }))
+        val (r, b) = turned.firstOrNull() ?: continue
+        val ko = b.mine?.turns?.let { "knocks it out in ${hits(it)}" } ?: "beats it"
+        val also = turned.drop(1).map { it.first }.let { if (it.isEmpty()) "" else " ${it.names()} ${if (it.size == 1) "wins" else "win"} too." }
+        val first = b.order == Order.FIRST
+        lines += FirstLine(true, when {
+            move == "trickroom" && first && r.bout.order == Order.LAST -> "Under your Trick Room, ${r.name} is slower, so it moves first and $ko.$also"
+            first -> "${if (move == "trickroom") "Under your Trick Room" else "With your Tailwind"}, ${r.name} moves first and $ko.$also"
+            else -> "${if (move == "trickroom") "Under your Trick Room" else "With your Tailwind"}, ${r.name} $ko.$also"
+        })
+        if (told == null) told = r
+    }
+    val r = told ?: if (answers == 0) team.firstOrNull { it.slot == best } else null
+    if (r == null || r.bout.matchup == Matchup.WINS) return lines
+    val without = if (lines.isEmpty()) "" else "Without it, "
+    val ko = r.bout.theirs?.turns?.let { "knocks out ${r.name} in ${hits(it)}" } ?: "wins"
+    val mine = r.bout.mine?.turns
+    when {
+        r.bout.matchup == Matchup.SPEED_TIE -> lines += FirstLine(false, "${without}both have the same Speed, so either can move first and win.".replaceFirstChar(Char::uppercase))
+        // Nothing to say when it would lose either way.
+        lines.isEmpty() && (r.bout.order != Order.LAST || mine == null || mine > (r.bout.theirs?.turns ?: Int.MAX_VALUE)) -> {}
+        else -> {
+            val lacks = if (lines.isNotEmpty()) "" else if (setters("tailwind").isEmpty() && setters("trickroom").isEmpty()) " Your team has no Tailwind or Trick Room to change that." else " Your speed control does not change that."
+            lines += FirstLine(false, (without + if (r.bout.order == Order.LAST) "$foe moves first and $ko.$lacks" else "$foe $ko.$lacks").replaceFirstChar(Char::uppercase))
+        }
+    }
+    return lines
 }
 
 /** [results] as a count; null for a foe with one known set. */
@@ -172,7 +232,7 @@ fun duelist(slot: Int, species: Species, j: Judged) =
 fun threatLabel(r: ThreatRow): String = if (r.level == ThreatLevel.HANDLED) "${r.answers} of yours beat it" else r.level.label
 
 /** "Beats 17 of 20 foes": those at least one of the six beats. */
-fun threatHeadline(part: ThreatsPart): String = "Beats ${part.rows.size - part.unanswered} of ${part.rows.size} ${if (part.rows.size == 1) "foe" else "foes"}"
+fun threatHeadline(part: ThreatsPart): String = "Beats ${part.rows.size - part.unanswered - part.ifFirst} of ${part.rows.size} ${if (part.rows.size == 1) "foe" else "foes"}"
 
 /** "Only Garchomp beats 5 of them": the member most foes hang on, from three foes up. */
 fun onlyAnswer(part: ThreatsPart): String? {
