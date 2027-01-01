@@ -396,6 +396,38 @@ class SpriteDownloaderTest {
         assertEquals(40 * 4, savedCount())
     }
 
+    @Test fun downloadNowCarriesOnAfterTheAppWasClosed() = runTest {
+        val d = downloader()
+        val app = backgroundScope.launch { d.runInBackground(MutableStateFlow(forty), open) }
+        d.downloadNow()
+        advanceTimeBy(15)
+        app.cancel() // closed halfway
+        runCurrent()
+        val before = savedCount()
+        assertTrue("$before", before in 1 until 40 * 4)
+        net = NetworkKind.Metered // also away from Wi-Fi: it was asked for
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(forty), open) }
+        settle()
+        assertEquals(40 * 4, savedCount())
+        assertFalse(store.askedForAll) // done: nothing left to remember
+    }
+
+    @Test fun aStoppedDownloadNowStaysStoppedAfterTheAppWasClosed() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        val app = backgroundScope.launch { d.runInBackground(MutableStateFlow(forty), open) }
+        d.downloadNow()
+        advanceTimeBy(15)
+        assertTrue(store.askedForAll)
+        d.stop()
+        runCurrent()
+        app.cancel()
+        val before = savedCount()
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(forty), open) }
+        settle()
+        assertEquals(before, savedCount())
+    }
+
     @Test fun stopHoldsUntilTheAppOpensAgain() = runTest {
         val d = downloader()
         backgroundScope.launch { d.runInBackground(MutableStateFlow(five), open) }

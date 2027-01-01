@@ -150,6 +150,13 @@ class SpriteStore(private val dir: File) {
         for (set in SpriteSet.entries) folder(set).listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
     }
 
+    private val askedFile = File(dir, "download-all")
+
+    /** True from Download now until it finishes or is stopped, also after the app was closed halfway. */
+    var askedForAll: Boolean
+        get() = askedFile.exists()
+        set(asked) { runCatching { if (asked) { dir.mkdirs(); askedFile.createNewFile() } else askedFile.delete() } }
+
     fun bytesSaved(): Long = SpriteSet.entries.sumOf { set ->
         folder(set).listFiles { f -> f.name.endsWith(".${set.ext}") }?.sumOf { it.length() } ?: 0L
     }

@@ -15,6 +15,7 @@
 - Built teams no longer get a move or a seed that needs a terrain nobody on the team sets, or a Speed nature on a slow Pokémon in a Trick Room team.
 - Small phones and large text: the "vs Top 20" button no longer covers your team's grade, lines on the team Summary and in All tools are no longer cut off, and the headings in Stat tiers stand over their numbers.
 - Damage that is always the same shows as one number on the Board.
+- The download of all pictures carries on by itself when you closed the app before it was done.
 
 ## 0.70.0
 
