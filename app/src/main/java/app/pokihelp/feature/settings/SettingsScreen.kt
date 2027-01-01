@@ -36,7 +36,7 @@ import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.CodeProgressBar
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.notify.Notifier
@@ -391,7 +391,7 @@ internal fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, o
     }
     val p = status.progress
     if (p == null) { ActionSettingRow("Offline pictures", status.text, button, RowMark.Good.takeIf { status.saved }); return }
-    SettingsLine("Offline pictures", caption = p.text, under = { PixelProgressBar(p.fraction, Modifier.padding(top = 2.dp, bottom = 8.dp)) }) {
+    SettingsLine("Offline pictures", caption = p.text, under = { CodeProgressBar(p.fraction, Modifier.padding(top = 2.dp, bottom = 8.dp)) }) {
         Text("${p.percent}%", style = MaterialTheme.pokiType.cardTitle)
         if (button != null) SettingButtonView(button)
     }

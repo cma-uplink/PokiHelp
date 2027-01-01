@@ -39,11 +39,11 @@ class AppViewModel(
     val messages: Flow<String> = _messages.receiveAsFlow()
 
     init {
+        launchAppUpdateCheck() // beside the data, not after it: the answer is then there when the first page is
         viewModelScope.launch {
             withContext(ioDispatcher) { repo.load() }
             // State follows the repository, so updates from Settings show up too.
             repo.data.filterNotNull().onEach { _state.value = DataState.Ready(it) }.launchIn(this)
-            launchAppUpdateCheck()
             if (launchCheck(false) == UpdateResult.UPDATED) _messages.send("Data updated")
         }
     }

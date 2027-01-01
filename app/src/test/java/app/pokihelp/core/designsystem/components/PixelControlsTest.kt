@@ -30,14 +30,15 @@ class PixelControlsTest {
         assertEquals(0f, sliderThumbX(32, 32, 116f, 16f, rtl = true), 0f)
     }
 
-    @Test fun indeterminateChunkWalksAndWraps() {
-        assertEquals(0, progressChunkStart(0, 10))
-        assertEquals(7, progressChunkStart(7, 10))
-        assertEquals(0, progressChunkStart(8, 10))
-        assertEquals(0, progressChunkStart(5, 2))
+    @Test fun theCodeIsMixedAndRunsOn() {
+        for (row in 0..1) {
+            val ones = (-200..200).count { isOne(row, it) }
+            assertEquals(200.0, ones.toDouble(), 60.0) // neither nearly all 0 nor nearly all 1
+            assertEquals(true, codeShift(row, 5) > codeShift(row, 4))
+        }
     }
 
-    @Test fun reducedMotionStillStepsTheChunkJustSlower() {
+    @Test fun reducedMotionStillMovesTheCodeJustSlower() {
         // Parked in the middle, the update's Installing bar looked frozen on phones with animations off.
         assertEquals(120L, progressFrameMs(reduced = false))
         assertEquals(500L, progressFrameMs(reduced = true))

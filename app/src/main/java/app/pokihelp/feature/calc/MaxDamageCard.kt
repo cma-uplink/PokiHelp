@@ -48,7 +48,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.CodeProgressBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -118,7 +118,7 @@ internal fun VsMetaBody(
                     LoadingDots()
                     Text("Checking ${checkedFoes(progress(), foes)} of $foes", style = t.body)
                 }
-                PixelProgressBar(progress(), Modifier.padding(bottom = 16.dp))
+                CodeProgressBar(progress(), Modifier.padding(bottom = 16.dp))
             }
             view.isFailure -> TryAgainRow("Could not finish", onRetry)
             v == null -> Text("No usage data yet, or no damaging move to check.", Modifier.padding(vertical = 15.dp), style = t.body, color = muted)

@@ -34,7 +34,7 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDialogMaxWidth
-import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.CodeProgressBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -113,7 +113,7 @@ fun FirstRunTeamScreen(
                     is FirstTeamUi.Found -> FoundTeam(ui, data)
                     FirstTeamUi.Failed -> Text("Try again, or pick another Pokémon. You can also build one later under Teams.", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, textAlign = TextAlign.Center)
                     is FirstTeamUi.Looking -> {
-                        PixelProgressBar(ui.progress.share, Modifier.fillMaxWidth())
+                        CodeProgressBar(ui.progress.share, Modifier.fillMaxWidth())
                         Text(ui.progress.trying ?: "Looking for partners", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
                     FirstTeamUi.None -> Unit

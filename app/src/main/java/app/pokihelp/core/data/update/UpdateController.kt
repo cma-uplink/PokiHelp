@@ -21,13 +21,17 @@ class UpdateController(
     private val scope: CoroutineScope,
     /** The cached newer release, for when the network check fails (AppUpdateChecker.cachedNewer). */
     private val cachedRelease: suspend () -> AppRelease? = { null },
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    private var lastCheck = 0L
+
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     fun check(force: Boolean = false) {
         if (!enabled || _state.value is UpdateState.Checking) return
         _state.value = UpdateState.Checking
+        lastCheck = now()
         scope.launch {
             _state.value = when (val r = checkForUpdate(force)) {
                 is AppUpdateResult.Available -> UpdateState.Available(r.release)
@@ -35,6 +39,13 @@ class UpdateController(
                 AppUpdateResult.Failed -> if (force) UpdateState.Failed("Couldn't check for updates") else UpdateState.Idle
             }
         }
+    }
+
+    /** Back in the app: asks again, at most every [RECHECK_MS]. Only a newer release changes anything, so what is shown never blinks or goes. */
+    fun recheck() {
+        if (!enabled || _state.value is UpdateState.Checking || now() - lastCheck in 0 until RECHECK_MS) return
+        lastCheck = now()
+        scope.launch { (checkForUpdate(true) as? AppUpdateResult.Available)?.let { _state.value = UpdateState.Available(it.release) } }
     }
 
     /**
@@ -51,4 +62,6 @@ class UpdateController(
     fun dismiss() {
         _state.value = UpdateState.Idle
     }
+
+    companion object { const val RECHECK_MS = 15 * 60 * 1000L }
 }

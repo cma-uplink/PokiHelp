@@ -21,7 +21,7 @@ class SettingsEverythingPlacedTest {
             "FeedbackSheet(", "LAST_CRASH_TITLE", "dataVersionText(", "Terms", "Plain-language terms of use", "Privacy", "What the app sends, and to whom", "CREDITS_TITLE",
             "Alerts", "Backup", "Save or restore your teams", "DATA_STATUS_TITLE", "DONT_SUGGEST",
             "Your saved calcs can't be read, so calcs can't be saved.", "Your settings can't be read, so changes can't be saved.", "StartFreshButton(",
-            "PixelProgressBar(", "status.progress", "\"Stop\"", "Stop downloading pictures",
+            "CodeProgressBar(", "status.progress", "\"Stop\"", "Stop downloading pictures",
         )) assertTrue(s, s in src)
     }
 

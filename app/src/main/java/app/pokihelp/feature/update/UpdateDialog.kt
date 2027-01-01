@@ -37,12 +37,12 @@ import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.updateNotes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.components.CodeProgressBar
 import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDialog
 import app.pokihelp.core.designsystem.components.PixelDialogSurface
-import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.home.NoteHeading
 import app.pokihelp.feature.home.NoteLine
@@ -115,7 +115,7 @@ internal fun ColumnScope.UpdateDialogBody(release: AppRelease, settled: UpdateDi
             }
         }
         UpdateDialogState.Installing -> {
-            PixelProgressBar(null, Modifier.padding(top = 4.dp))
+            CodeProgressBar(null, Modifier.padding(top = 4.dp))
             SoftLine(INSTALLING_LINE, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         is UpdateDialogState.Failed -> {
@@ -164,7 +164,7 @@ private fun DownloadProgress(state: () -> UpdateDialogState) {
             if (d.percent != null) Text(d.percentText, Modifier.weight(1f).alignByBaseline(), style = t.numberHero, maxLines = 1)
             Text(d.line, Modifier.alignByBaseline(), style = t.caption.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        PixelProgressBar(d.percent?.let { it / 100f })
+        CodeProgressBar(d.percent?.let { it / 100f })
     }
 }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.76.1
+
+### 2027-01-01
+
+### New
+
+- Loading bars are now a pipe that fills with green 1s and 0s.
+
+### Better
+
+- The update pop-up opens as soon as a new version is found, and shows the download instead of waiting for it to finish.
+- Coming back to the app looks for a new version too, not only a fresh start.
+
 ## 0.76.0
 
 ### 2027-01-01
