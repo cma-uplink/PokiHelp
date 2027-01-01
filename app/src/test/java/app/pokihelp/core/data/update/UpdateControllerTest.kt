@@ -57,6 +57,26 @@ class UpdateControllerTest {
         assertEquals(1, calls)
     }
 
+    /** 0.76.1: coming back to the app asks again, but not each time, and a failed answer takes nothing away. */
+    @Test fun comingBackAsksAgainAtMostEveryQuarterHour() = runTest {
+        var calls = 0
+        var time = 1_000_000L
+        var answer: AppUpdateResult = AppUpdateResult.UpToDate
+        val c = UpdateController(true, { calls++; answer }, TestScope(StandardTestDispatcher(testScheduler)), now = { time })
+        c.check(force = true); advanceUntilIdle()
+        c.recheck(); advanceUntilIdle()
+        assertEquals(1, calls)
+        time += UpdateController.RECHECK_MS
+        answer = AppUpdateResult.Available(release)
+        c.recheck(); advanceUntilIdle()
+        assertEquals(UpdateState.Available(release), c.state.value)
+        time += UpdateController.RECHECK_MS
+        answer = AppUpdateResult.Failed
+        c.recheck(); advanceUntilIdle()
+        assertEquals(3, calls)
+        assertEquals(UpdateState.Available(release), c.state.value)
+    }
+
     @Test fun dismissHidesTheCard() = runTest {
         val c = controller()
         c.check(); advanceUntilIdle()

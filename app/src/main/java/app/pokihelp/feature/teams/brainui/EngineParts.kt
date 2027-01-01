@@ -45,7 +45,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCheckbox
-import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.CodeProgressBar
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.deltaSpoken
 import app.pokihelp.core.designsystem.components.drawnSize
@@ -229,7 +229,7 @@ fun EngineProgress(words: String, count: String?, share: Float?, onStop: (() -> 
         } else Text(words, Modifier.weight(1f), style = t.body)
         if (!countAfterWords && count != null) Text(count, Modifier.clearAndSetSemantics {}, style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
-    PixelProgressBar(share, Modifier.padding(bottom = 12.dp))
+    CodeProgressBar(share, Modifier.padding(bottom = 12.dp))
     if (onStop != null) EngineWayOn(stop, onStop, stopSpoken)
 }
 

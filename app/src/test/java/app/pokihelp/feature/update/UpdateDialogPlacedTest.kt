@@ -31,8 +31,11 @@ class UpdateDialogPlacedTest {
         assertTrue("if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect" in auto)
         assertTrue("shouldShowUpdateDialog(" in auto)
         // The quiet download comes first, only on a network that does not count data, and an opened pop-up is not opened twice.
-        assertTrue(auto.indexOf("startQuietly(r, fetch = onFreeNetwork(context))") in 0 until auto.indexOf("shouldShowUpdateDialog("))
+        assertTrue(auto.indexOf("startQuietly(r, fetch = free)") in 0 until auto.indexOf("shouldShowUpdateDialog("))
         assertTrue("if (requests.shownThisLaunch) return@LaunchedEffect // opened by hand" in auto)
+        // 0.76.1: on Wi-Fi it opens over the running download instead of after it.
+        assertTrue("withTimeoutOrNull(if (free) READY_FILE_MS" in auto)
+        assertTrue("controller.recheck()" in host.substringAfter("LifecycleResumeEffect(updater) {").substringBefore("onPauseOrDispose"))
         assertTrue("rememberSaveable(saver = UpdateDialogRequests.Saver)" in host)
     }
 

@@ -36,6 +36,10 @@ import app.pokihelp.core.data.update.shouldShowUpdateDialog
 import app.pokihelp.core.notify.Notifier
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long the pop-up waits for a finished file to be checked before it shows the download. */
+private const val READY_FILE_MS = 600L
 
 /**
  * Who asked for the update dialog, and the release it shows. Kept across rotation; [shownThisLaunch] makes the automatic
@@ -124,7 +128,12 @@ fun UpdateDialogHost(
             }
         }
     }
-    LaunchedEffect(latest) { if (latest != null) requests.release = latest }
+    LaunchedEffect(latest) {
+        if (latest == null) return@LaunchedEffect
+        // Found while the app stayed open: a version newer than the one already offered gets its own pop-up.
+        if (latest.versionCode > (requests.release?.versionCode ?: latest.versionCode)) requests.shownThisLaunch = false
+        requests.release = latest
+    }
     val state = remember(run, canInstall) { { updateDialogState(run.value, canInstall.value) } }
 
     LifecycleResumeEffect(updater) {
@@ -133,15 +142,19 @@ fun UpdateDialogHost(
             awaitingAllow = false
             updater.install()
         }
+        // Nothing open or on its way: look for a version that came out while the app was in the background.
+        if (!requests.open && updater.state.value == UpdateRun.Idle) controller.recheck()
         onPauseOrDispose { }
     }
     LaunchedEffect(dataReady, available, answers) {
         val a = answers ?: return@LaunchedEffect // not loaded yet: a skipped version must never flash up
         if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect
-        // On Wi-Fi the update downloads by itself, so the pop-up comes once and only asks for the restart. On mobile data it asks first.
+        // On Wi-Fi the update downloads by itself and the pop-up shows how far it is (owner 2027-01-01: waiting for the whole file looked like
+        // nothing happened). The short wait is for a file an earlier launch finished. On mobile data the pop-up asks first.
         available?.takeIf { mayGetReady(it, BuildConfig.VERSION_CODE, a.skippedCode) }?.let { r ->
-            updater.startQuietly(r, fetch = onFreeNetwork(context))
-            updater.state.first { it !is UpdateRun.Downloading }
+            val free = onFreeNetwork(context)
+            updater.startQuietly(r, fetch = free)
+            withTimeoutOrNull(if (free) READY_FILE_MS else Long.MAX_VALUE) { updater.state.first { it !is UpdateRun.Downloading } }
             if (requests.shownThisLaunch) return@LaunchedEffect // opened by hand meanwhile
         }
         if (shouldShowUpdateDialog(System.currentTimeMillis(), a.lastPrompt, a.skippedCode, available, BuildConfig.VERSION_CODE, a.laterCode)) requests.show()

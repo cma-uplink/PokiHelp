@@ -82,7 +82,9 @@ class AppViewModelTest {
     }
 
     @Test fun appUpdateCheckRunsOncePerLaunch() = runTest(dispatcher) {
-        vm(UpdateResult.UP_TO_DATE); advanceUntilIdle()
+        vm(UpdateResult.UP_TO_DATE)
+        assertEquals(1, appChecks) // before the data is there
+        advanceUntilIdle()
         assertEquals(1, appChecks)
     }
 }
