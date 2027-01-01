@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -66,7 +67,7 @@ internal fun HowToFix(part: DefensePart, host: WeaknessHost, onOpen: (String) ->
             TypeIcon(tile.type, size = 24.dp)
             Column(Modifier.weight(1f)) {
                 Text("Weak to ${tile.type}", style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(nameList(tile.hits.filter { it.multiplier > 1.0 }.map { displayName(it.form) }, 3), style = t.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(nameList(tile.hits.filter { it.multiplier > 1.0 }.map { displayName(it.form) }, TEAM_SIZE), style = t.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 best?.let { Text(listOfNotNull("Best: ${it.type}", helpNote(it)?.replaceFirstChar(Char::lowercase)).joinToString(", "), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             FixAction("Fix the weakness to ${tile.type}") { onOpen(tile.type) }
@@ -169,7 +170,8 @@ internal fun noSwapWords(tile: DefenseTile, m: Mends): String {
 /** What a change does, one line each: the weaknesses first, then the grade's reasons. */
 internal fun mendLines(type: String, m: Mend): List<Pair<StatusTone, String>> = buildList {
     val closed = listOfNotNull(type.takeIf { m.closes }) + m.also
-    add(StatusTone.GOOD to if (closed.isEmpty()) "Less weak to $type" else "No longer weak to ${nameList(closed)} as a team")
+    if (!m.closes) add(StatusTone.GOOD to if (m.weak < m.wasWeak) "${m.weak} weak to $type instead of ${m.wasWeak}" else "One more takes $type attacks well")
+    if (closed.isNotEmpty()) add(StatusTone.GOOD to "No longer weak to ${nameList(closed)} as a team")
     m.gains.forEach { add(StatusTone.GOOD to mendWords(it)) }
     if (m.opens.isNotEmpty()) add(StatusTone.WARN to "New shared weakness: ${nameList(m.opens)}")
     m.costs.forEach { add(StatusTone.WARN to mendWords(it)) }
@@ -179,8 +181,12 @@ internal fun mendLines(type: String, m: Mend): List<Pair<StatusTone, String>> = 
 internal fun mendWords(reason: String): String = when {
     reason.startsWith("Answers ") -> "New answer to ${reason.removePrefix("Answers ")}"
     reason.startsWith("Now: ") -> reason.removePrefix("Now: ").replaceFirstChar(Char::uppercase)
+    reason.startsWith("Better into ") -> "Does better against " + PLACED.replace(reason.removePrefix("Better into "), "the $1-place team of $2")
     else -> reason
 }
+
+/** A tournament team's name: "3rd · Friday Fight Night 87". */
+private val PLACED = Regex("""^(\d+(?:st|nd|rd|th)) · (.+)$""")
 
 @Composable
 private fun MendRow(tile: DefenseTile, m: Mend, host: WeaknessHost) {

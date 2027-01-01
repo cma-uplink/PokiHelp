@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.GapFix
 import app.pokihelp.core.domain.brain.GapSearch
 import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.diffReasons
+import app.pokihelp.core.domain.brain.usualSlot
 import app.pokihelp.core.domain.builder.BuilderRequest
 import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.core.domain.builder.LockGuard
@@ -49,6 +50,10 @@ internal fun stops(data: GameData, s: Species, attack: String): Boolean {
     return byType < 1.0 || abilityIds(s).any { byType * (abilityTypeModifier(it, attack, byType) ?: 1.0) < 1.0 }
 }
 
+/** [id] for place [i] with its most used set. Whoever stands there is leaving, so nothing is built on it: no Grassy Seed for Rillaboom's own place. */
+internal fun readyAgainst(brain: DefaultTeamBrain, id: String, slots: List<TeamSlot>, i: Int, attack: String): TeamSlot? =
+    usualSlot(brain, id, slots.mapIndexed { at, s -> if (at == i) TeamSlot() else s }, i)?.let { stoppingSet(brain, it, attack) }
+
 /** [s], with the ability that stops [attack] when its usual one doesn't and its types don't. */
 internal fun stoppingSet(brain: DefaultTeamBrain, s: TeamSlot, attack: String): TeamSlot {
     val data = brain.data
@@ -61,9 +66,9 @@ internal fun stoppingSet(brain: DefaultTeamBrain, s: TeamSlot, attack: String): 
 
 /**
  * One change that helps against the weakness. [closes]: the team no longer shares it. [also]: other shared weaknesses it closes; [opens]: new
- * ones it brings. [gains] and [costs] are the grade's own reasons, in words.
+ * ones it brings. [gains] and [costs] are the grade's own reasons, in words. [weak]: how many are weak to the type after it, of [wasWeak] before.
  */
-internal data class Mend(val fix: GapFix, val closes: Boolean, val also: List<String>, val opens: List<String>, val gains: List<String>, val costs: List<String>)
+internal data class Mend(val fix: GapFix, val closes: Boolean, val also: List<String>, val opens: List<String>, val gains: List<String>, val costs: List<String>, val weak: Int = 0, val wasWeak: Int = 0)
 
 /** [swaps] and [sets] (an item or an ability) that are worth it, best first; [out]: who makes room first; [rejected]: the best swap when none is worth it. */
 internal data class Mends(val swaps: List<Mend>, val sets: List<Mend>, val out: Int?, val rejected: Mend?)
@@ -78,17 +83,20 @@ internal fun mends(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?
     val request = BuilderRequest(BuilderTask.FIX, slots, main = main?.takeIf { id -> slots.any { it.speciesId == id } })
     val search = GapSearch(brain, slots, request.main, LockGuard.of(data, request))
     val found = search.weakness(type, MEND_BUDGET_MS, checkCancel)
-    fun openTypes(team: List<TeamSlot>) = defensePart(AnalysisInput(data, emptySet(), team, brain.doubles, null, Foes.Top(emptyList()))).open.map { it.type }
-    val before = openTypes(slots)
+    fun defense(team: List<TeamSlot>) = defensePart(AnalysisInput(data, emptySet(), team, brain.doubles, null, Foes.Top(emptyList())))
+    fun weakIn(part: DefensePart) = part.types.first { it.type == type }.counts.weak
+    val start = defense(slots)
+    val before = start.open.map { it.type }
     val now = brain.score(slots)
     fun mend(f: GapFix): Mend {
         checkCancel()
         val after = applyChanges(slots, listOf(f.change))
-        val open = openTypes(after)
+        val part = defense(after)
+        val open = part.open.map { it.type }
         // The weaknesses have lines of their own, so the grade's reasons about them would say it twice.
         val why = diffReasons(now, brain.score(after), 12).filter { !it.key.startsWith("weak:") }
         return Mend(f, type !in open, (before - type).filter { it !in open }, open - before.toSet(),
-            why.filter { it.points > 0 }.map { it.text }.take(MEND_LINES), why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES))
+            why.filter { it.points > 0 }.map { it.text }.take(MEND_LINES), why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES), weakIn(part), weakIn(start))
     }
     val order = compareBy<Mend>({ !it.closes }, { it.opens.size - it.also.size }, { -it.fix.gain })
     val (good, bad) = found.swaps.map(::mend).partition { it.fix.gain >= 0.0 }

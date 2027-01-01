@@ -96,7 +96,6 @@ import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.soundFlags
 import app.pokihelp.core.domain.brain.teamSetCheck
-import app.pokihelp.core.domain.brain.usualSlot
 import app.pokihelp.feature.builder.speciesName
 import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.domain.builder.BuilderTask
@@ -350,7 +349,7 @@ fun TeamPage(
         PageSheet.PICK -> if (data != null) PokemonPicker(
             state.roster, owned, data, state.team.slots, slot, brain, picker, { id ->
                 // Picked to stop an attack: it comes with its most used set, so its ability and item are there at once.
-                val ready = against?.let { (attack, _) -> coach?.let { c -> usualSlot(c, id, state.team.slots, slot)?.let { s -> stoppingSet(c, s, attack) } } }
+                val ready = against?.let { (attack, _) -> coach?.let { c -> readyAgainst(c, id, state.team.slots, slot, attack) } }
                 if (ready != null) onSlot(slot, "${speciesName(data, id)} is on the team") { ready } else actions.onSpecies(slot, id)
                 against = null; field = null; incoming = null; sheet = PageSheet.POKEMON }, close,
             onWhyNot = { why -> why.slots?.let { actions.onReplaceTeam(state.team.copy(slots = it)) }; close() },

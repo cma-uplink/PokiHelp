@@ -44,6 +44,14 @@ class WeaknessFixerTest {
         assertEquals("New answer to Rotom-Wash", mendWords("Answers Rotom-Wash"))
         assertEquals("Few good answers to Torkoal", mendWords("Now: few good answers to Torkoal"))
         assertEquals("Adds Fake Out", mendWords("Adds Fake Out"))
+        assertEquals("Does better against the 3rd-place team of Friday Fight Night 87", mendWords("Better into 3rd · Friday Fight Night 87"))
+        assertEquals("Does better against Rain", mendWords("Better into Rain"))
+    }
+
+    /** Rillaboom sets Grassy Terrain; whoever takes its place must not hold the seed that needs it. */
+    @Test fun aPickIsNotBuiltOnWhoeverLeaves() {
+        val slots = team("staraptor", "garchomp", "rillaboom", "sneasler", "basculegion", "whimsicott")
+        for (id in listOf("gholdengo", "tinkaton", "heatran")) assertFalse(id, readyAgainst(brain, id, slots, 2, "Ice")!!.item == "grassyseed")
     }
 
     /** A type tapped before the swaps are found: the main Pokémon and the only Trick Room user never make room by themselves. */

@@ -15,6 +15,10 @@
 - A Pokémon you add against a weakness comes with a ready set, and with the ability that stops that type.
 - If no swap is worth it, Defense says so and keeps your team as it is.
 
+### Fixed
+
+- A ready set no longer comes with a terrain seed, such as Grassy Seed, when nobody on the team sets that terrain.
+
 ## 0.73.0
 
 ### 2027-01-01
