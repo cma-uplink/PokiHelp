@@ -262,7 +262,7 @@ private class Steps(
     private fun help(): StepView {
         val open = open()
         val lines = stoppers.map { s ->
-            if (s in open) Reason("help:open:${s.type}", "${s.type} is still open: ${nameList(s.foes)}", tone = Tone.WARN)
+            if (s in open) Reason("help:open:${s.type}", "Nobody handles ${s.type} yet: ${nameList(s.foes)}", tone = Tone.WARN)
             else {
                 val by = others.minByOrNull { it.takesFrom(s.type) }
                 val how = by?.let { m -> m.takesFrom(s.type).let { x -> if (x == 0.0) "${m.name} is immune" else if (x < 1.0) "${m.name} resists it" else null } } ?: "a partner takes or blocks it"

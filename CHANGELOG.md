@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.73.0
+
+### 2027-01-01
+
+### Better
+
+- Threats is easier to follow: foes stand under Nobody beats it, Only one beats it, or Two or more beat it, and each row says who does.
+- Each foe shows what you deal and what you take, with how many hits a knockout needs.
+- Threats says when your best attack is only a trade, such as a Final Gambit that knocks out its own user.
+- Defense and Offense open with one clear line, and the types to work on stand right under it in rows of their own.
+- Clearer words across the app: shared weakness, no super effective move and safe switch-ins instead of open, not hit hard and no answer.
+
 ## 0.72.0
 
 ### 2027-01-01

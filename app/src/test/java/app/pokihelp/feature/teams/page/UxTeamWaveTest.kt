@@ -22,9 +22,9 @@ class UxTeamWaveTest {
 
     // A5: one status system, fixed words per dimension.
     @Test fun eachDimensionHasItsFixedWords() {
-        assertEquals(listOf("Solid", "Open to 1", "Open to 2", "Open to 3+", "Open to 3+"), listOf(0, 1, 2, 3, 5).map(::defenseWord))
-        assertEquals(listOf("Covered", "1 gap", "2 gaps", "3+ gaps"), listOf(0, 1, 2, 4).map(::offenseWord))
-        assertEquals(listOf("No answer", "1 answer", "Handled"), listOf(ThreatLevel.DANGER, ThreatLevel.WATCH, ThreatLevel.HANDLED).map(::threatWord))
+        assertEquals(listOf("Solid", "1 weakness", "2 weaknesses", "3 weaknesses", "5 weaknesses"), listOf(0, 1, 2, 3, 5).map(::defenseWord))
+        assertEquals(listOf("Covered", "1 gap", "2 gaps", "4 gaps"), listOf(0, 1, 2, 4).map(::offenseWord))
+        assertEquals(listOf("Nobody beats it", "Only one beats it", "Two or more beat it"), listOf(ThreatLevel.DANGER, ThreatLevel.WATCH, ThreatLevel.HANDLED).map(::threatWord))
         assertEquals(listOf(StatusTone.BAD, StatusTone.WARN, StatusTone.GOOD), listOf(ThreatLevel.DANGER, ThreatLevel.WATCH, ThreatLevel.HANDLED).map(::threatTone))
         assertEquals(listOf("Good", "Watch", "Problem", null), listOf(StatusTone.GOOD, StatusTone.WARN, StatusTone.BAD, StatusTone.NEUTRAL).map(::statusName))
     }
@@ -117,7 +117,7 @@ class UxTeamWaveTest {
 
     // B21: all covered is one line; a type opened offers the moves the team can learn against it.
     @Test fun offenseSaysAllCoveredOnceAndOffersMoves() {
-        assertEquals("All 18 types hit hard", ALL_COVERED)
+        assertEquals("All 18 types covered", ALL_COVERED)
         val brain = BrainFixtures.usageBrain()
         val slots = pageInput().slots
         val moves = hardMoves(brain, slots, "Normal")
@@ -145,10 +145,6 @@ class UxTeamWaveTest {
     @Test fun againstReadsAsAChipAndAPickerRow() {
         assertEquals("vs Top 20", foesChipText(Foes.Top(List(20) { "garchomp" })))
         assertEquals("vs Rain Balance", foesChipText(Foes.Team("Rain Balance", emptyList())))
-        assertTrue(isFallsNote("falls first"))
-        assertTrue(isFallsNote("may fall first"))
-        assertFalse(isFallsNote("charges first"))
-        assertFalse(isFallsNote(null))
         // The credit line is each tab's footer, never under the control.
         assertFalse(source("FoesControl.kt").contains("    FoesSource(foes)"))
         listOf("ThreatsTab.kt", "SpeedTab.kt", "DamageTab.kt").forEach { assertTrue(it, source(it).contains("FoesSource(part.foes")) }

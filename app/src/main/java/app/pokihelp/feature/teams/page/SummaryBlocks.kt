@@ -436,8 +436,8 @@ private fun jobTone(status: JobStatus): StatusTone = when (status) {
     JobStatus.MISSING -> StatusTone.BAD
 }
 
-/** "8 of 10 jobs covered": the jobs that count for this team, as [jobsShown]'s cells. */
-internal fun jobsTitle(cells: List<Job>): String = "${cells.count { it.status == JobStatus.DONE }} of ${cells.size} jobs covered"
+/** "8 of 10 team roles filled": the jobs that count for this team, as [jobsShown]'s cells. */
+internal fun jobsTitle(cells: List<Job>): String = "${cells.count { it.status == JobStatus.DONE }} of ${cells.size} team roles filled"
 
 /**
  * T3 9: closed, only the jobs that are not done yet; open, every job. Two columns of short cells, one with large text. A cell opens who

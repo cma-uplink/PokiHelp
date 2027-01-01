@@ -103,7 +103,7 @@ import app.pokihelp.feature.teams.weakness.timesText
 val TypeChartHelp = HelpTopic(
     "Type chart",
     listOf(
-        "Defending: pick one or two types to see what hits them hard and what they resist.",
+        "Defending: pick one or two types to see what they are weak to and what they resist.",
         "Attacking: pick up to four types, like the moves of one Pokémon. The best one counts.",
         "Full chart: tap a cell, or slide your finger. Tap a line of the result to see the moves of its types.",
     ),

@@ -118,8 +118,8 @@ fun glanceSourceKind(g: TeamGlance): GlanceSourceKind? = when {
     else -> GlanceSourceKind.SMOGON
 }
 
-const val FINE = "No open weakness, answers all top threats"
-const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
+const val FINE = "No shared weakness, beats all top threats"
+const val FINE_UNCHECKED = "No shared weakness" // no list of top threats to check against
 
 /** Types the merged weak-spot line names before it ends in "+N more". */
 internal const val MAX_OPEN_TYPES = 3

@@ -38,4 +38,4 @@ fun teamOffense(data: GameData, slots: List<TeamSlot>): List<OffenseCoverage> {
     }.sortedWith(compareBy({ !it.gap }, { if (it.gap) it.best else 0.0 }))
 }
 
-enum class ThreatLevel(val label: String) { DANGER("No answer"), WATCH("One answer"), HANDLED("Handled") }
+enum class ThreatLevel(val label: String) { DANGER("Nobody beats it"), WATCH("Only one beats it"), HANDLED("Two or more beat it") }

@@ -65,6 +65,6 @@ fun builderOwnChoice(brain: DefaultTeamBrain, r: BuilderRequest, speciesId: Stri
         else -> OwnFit.CATCH
     }
     val shown = sorted.map { it.reason }.take(CATCH_LINES + 1)
-        .ifEmpty { if (fit == OwnFit.CATCH) listOf(Reason("own:little", "It adds little here: it answers nothing your team is still open to", 0.0, Tone.WARN)) else emptyList() }
+        .ifEmpty { if (fit == OwnFit.CATCH) listOf(Reason("own:little", "It adds little here: it covers none of the gaps your team still has", 0.0, Tone.WARN)) else emptyList() }
     return OwnVerdict(speciesId, fit, good, shown, at, team, gain)
 }

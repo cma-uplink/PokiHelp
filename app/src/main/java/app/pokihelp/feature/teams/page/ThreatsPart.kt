@@ -168,14 +168,14 @@ private class Member(val slot: Int, val species: Species, val build: TeamSlot, v
 fun duelist(slot: Int, species: Species, j: Judged) =
     Duelist(slot, species, j.mine, j.mineHp, j.theirs, j.theirsHp, j.bout.order, j.bout.matchup, j.needs)
 
-/** "No answer", "One answer" or "Handled, 3 answers". */
-fun threatLabel(r: ThreatRow): String = if (r.level == ThreatLevel.HANDLED) "Handled, ${r.answers} answers" else r.level.label
+/** "Nobody beats it", "Only one beats it" or "3 of yours beat it". */
+fun threatLabel(r: ThreatRow): String = if (r.level == ThreatLevel.HANDLED) "${r.answers} of yours beat it" else r.level.label
 
-/** "17 of 20 answered": the foes at least one of the six beats. */
-fun threatHeadline(part: ThreatsPart): String = "${part.rows.size - part.unanswered} of ${part.rows.size} answered"
+/** "Beats 17 of 20 foes": those at least one of the six beats. */
+fun threatHeadline(part: ThreatsPart): String = "Beats ${part.rows.size - part.unanswered} of ${part.rows.size} ${if (part.rows.size == 1) "foe" else "foes"}"
 
-/** "Garchomp is your only answer to 5 of them": the member most foes hang on, from three foes up. */
+/** "Only Garchomp beats 5 of them": the member most foes hang on, from three foes up. */
 fun onlyAnswer(part: ThreatsPart): String? {
     val (_, rows) = part.rows.filter { it.level == ThreatLevel.WATCH }.groupBy { it.best.slot }.maxByOrNull { it.value.size } ?: return null
-    return if (rows.size < 3) null else "${displayName(rows.first().best.species)} is your only answer to ${rows.size} of them."
+    return if (rows.size < 3) null else "Only ${displayName(rows.first().best.species)} beats ${rows.size} of them. Keep it healthy, or add a second one that does."
 }

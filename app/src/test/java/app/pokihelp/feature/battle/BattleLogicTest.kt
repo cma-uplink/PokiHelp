@@ -52,9 +52,9 @@ class BattleLogicTest {
         fun tag(best: Int?, m: Matchup?) = answerTag(data, OpponentAnswer(0, best, m, "x"), sun)
         assertEquals(AnswerTag("Beaten by Venusaur", StatusTone.GOOD), tag(1, Matchup.WINS))
         assertEquals(AnswerTag("Speed tie with Garchomp", StatusTone.WARN), tag(4, Matchup.SPEED_TIE))
-        assertEquals(AnswerTag("No answer", StatusTone.BAD), tag(1, Matchup.LOSES))
-        assertEquals(AnswerTag("No answer", StatusTone.BAD), tag(null, null))
-        assertEquals(AnswerTag("No answer", StatusTone.BAD), tag(9, Matchup.WINS))
+        assertEquals(AnswerTag("Nobody beats it", StatusTone.BAD), tag(1, Matchup.LOSES))
+        assertEquals(AnswerTag("Nobody beats it", StatusTone.BAD), tag(null, null))
+        assertEquals(AnswerTag("Nobody beats it", StatusTone.BAD), tag(9, Matchup.WINS))
     }
 
     @Test fun planViewSortsReasonsIntoSectionsAndMembers() {

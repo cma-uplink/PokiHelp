@@ -85,8 +85,8 @@ class TabAdviceTest {
     @Test fun offenseNamesAMoveTypeThatClosesTheGaps() {
         val part = offensePart(pageInput(listOf(handTeam[3])))
         val line = offenseAdvice(part, chart)!!
-        val type = line.substringAfter(" ").substringBefore(" move")
-        val closes = ALL_TYPES.filter { it in line.substringAfter("hits ") }
+        val type = line.substringBefore(" move").substringAfterLast(" ")
+        val closes = ALL_TYPES.filter { it in line.substringAfter("effective on ") }
         assertTrue(line, type in ALL_TYPES && closes.isNotEmpty())
         closes.forEach { t -> assertTrue("$type $t", multiplier(chart, type, listOf(t)) > 1.0 && part.gaps.any { it.type == t }) }
         assertNull(offenseAdvice(OffensePart(part.types.filter { !it.gap }), chart))

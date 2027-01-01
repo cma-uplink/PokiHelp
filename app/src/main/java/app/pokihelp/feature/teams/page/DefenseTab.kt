@@ -58,7 +58,7 @@ internal val DEFENSE_HELP = HelpTopic(
     "Defense",
     listOf(
         "Each tile is an attacking type. The number is how many of your team are weak to it.",
-        "Red edge, first in the list: your team is open to it. Two or more are weak and fewer resist.",
+        "Red edge, first in the list: a shared weakness. Two or more are weak and fewer resist.",
         "Check mark: two or more resist it and fewer than two are weak.",
         "Abilities and held items count. Tap a type to see who is weak, neutral or resists it, and to find fixes.",
     ),
@@ -71,7 +71,7 @@ internal fun gridTiles(part: DefensePart): List<DefenseTile> = part.types
 /** A Defense tile as the shared grid shows it: how many are weak, its edge, and the counts in words for TalkBack. */
 internal fun defenseCell(tile: DefenseTile): GridCell {
     val edge = tileEdge(tile)
-    val spoken = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.OPEN -> ". Your team is open to it"; TileEdge.SOLID -> ". Two or more resist"; TileEdge.PLAIN -> "" }
+    val spoken = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.OPEN -> ". A shared weakness"; TileEdge.SOLID -> ". Two or more resist"; TileEdge.PLAIN -> "" }
     return GridCell(tile.type, tile.counts.weak, "weak", edge, spoken)
 }
 
@@ -90,7 +90,7 @@ internal fun exposureNote(h: Exposure): String? {
 }
 
 /**
- * Defense (T4): "Open to" and its types, then the 18 attacking types as tiles with how many of the six are weak: a red edge with a
+ * Defense (T4): how many weaknesses the team shares, then the 18 attacking types as tiles with how many of the six are weak: a red edge with a
  * triangle for a shared weakness, a teal one with a check for a shared resist. A tile opens who is weak, neutral or resists (T4a);
  * a picture there opens that Pokémon's slot ([onEdit]), "Fix this weakness" the builder with the type filled in ([onFix], null while it is not
  * there), and the row under it the weakness page: who carries the type and who walls it.
@@ -99,17 +99,17 @@ internal fun exposureNote(h: Exposure): String? {
 internal fun DefenseTab(part: DefensePart, updating: Boolean, advice: String? = null, onEdit: (Int) -> Unit = {}, onFix: ((type: String) -> Unit)? = null, onOpenWeakness: (type: String) -> Unit) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (part.filled == 0) {
-        Muted("Add Pokémon to see which types your team is open to.", Modifier.padding(top = Spacing.lg))
+        Muted("Add Pokémon to see which types your team is weak to.", Modifier.padding(top = Spacing.lg))
         return
     }
     UpdatingText(updating)
     val open = part.open
     TypeHeadRow(
-        if (open.isEmpty()) "No shared weak spot" else "Open to", open.map { it.type }, defenseWord(open.size),
+        when (open.size) { 0 -> NO_WEAKNESS; 1 -> "1 shared weakness"; else -> "${open.size} shared weaknesses" },
         if (open.isEmpty()) StatusTone.GOOD else if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, DEFENSE_HELP,
     )
     AdviceLine(advice)
-    Box(Modifier.tourSpot(TourSpot.TeamDefense)) { TypeCountGrid(gridTiles(part).map(::defenseCell)) { type -> opened = type } }
+    Box(Modifier.tourSpot(TourSpot.TeamDefense)) { TypeCountGrid(gridTiles(part).map(::defenseCell), "Other types") { type -> opened = type } }
     if (part.noAbility.isNotEmpty()) Muted("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", Modifier.padding(top = Spacing.sm))
     part.types.firstOrNull { it.type == opened }?.let { tile -> ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }) { opened = null; onOpenWeakness(tile.type) } }
 }

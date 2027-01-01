@@ -103,21 +103,21 @@ class PairDuelTest {
         fun row(answers: Int, slot: Int, id: String = "garchomp") = ThreatRow("x", data.speciesById.getValue("sneasler"), answers, Duelist(slot, data.speciesById.getValue(id), null, 100, null, 100, Order.FIRST, Matchup.WINS))
         fun part(vararg r: ThreatRow) = ThreatsPart(Foes.Top(emptyList()), true, r.toList())
         val thin = part(row(1, 0), row(1, 0), row(1, 0), row(1, 1, "kingambit"), row(2, 0))
-        assertEquals("5 of 5 answered", threatHeadline(thin))
-        assertEquals("Garchomp is your only answer to 3 of them.", onlyAnswer(thin))
+        assertEquals("Beats 5 of 5 foes", threatHeadline(thin))
+        assertEquals("Only Garchomp beats 3 of them. Keep it healthy, or add a second one that does.", onlyAnswer(thin))
         assertEquals(false, thin.safe)
         val good = part(row(2, 0), row(3, 0), row(2, 1), row(1, 0))
         assertTrue(good.safe)
         assertNull(onlyAnswer(good))
-        assertEquals("2 of 2 answered", threatHeadline(part(row(2, 0), row(2, 0))))
-        assertEquals("2 of 3 answered", threatHeadline(part(row(0, 0), row(1, 0), row(2, 0))))
-        assertEquals("0 of 2 answered", threatHeadline(part(row(0, 0), row(0, 0))))
+        assertEquals("Beats 2 of 2 foes", threatHeadline(part(row(2, 0), row(2, 0))))
+        assertEquals("Beats 2 of 3 foes", threatHeadline(part(row(0, 0), row(1, 0), row(2, 0))))
+        assertEquals("Beats 0 of 2 foes", threatHeadline(part(row(0, 0), row(0, 0))))
     }
 
     @Test fun aHitThatMayNeverComeSaysHowSureThatIs() {
         val j = judge(garchomp, sneasler)
-        assertEquals("falls first", hitNote(j.theirs!!, 0, j.mine)) // Earthquake does 135% at least
-        assertEquals("may fall first", hitNote(j.mine!!, 0, j.theirs)) // Close Combat 63.8% at least
+        assertEquals(KO_BEFORE, hitNote(j.theirs!!, 0, j.mine)) // Earthquake does 135% at least
+        assertEquals(KO_MAYBE, hitNote(j.mine!!, 0, j.theirs)) // Close Combat 63.8% at least
         assertEquals("at 47% HP", hitNote(j.mine!!, 47, j.theirs))
         assertNull(hitNote(j.mine!!, 100, j.theirs))
     }

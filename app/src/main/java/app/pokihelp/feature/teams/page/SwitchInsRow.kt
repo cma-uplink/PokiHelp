@@ -54,13 +54,13 @@ import app.pokihelp.core.domain.brain.typedMoveName
 import kotlin.math.roundToInt
 
 /** The row's name, as the Summary's other checks (Defense, Offense, Threats). */
-internal const val SWITCH_INS = "Switch-ins"
+internal const val SWITCH_INS = "Safe switch-ins"
 
 /** Threats with an attack that has no switch-in or cover. */
 internal fun switchInsOpen(r: SwitchInReport): Int = r.threatsTotal - r.threatsCovered
 
-/** "Covered", or how many threats are open: "3 open". */
-internal fun switchInsWord(r: SwitchInReport): String = switchInsOpen(r).let { if (it == 0) "Covered" else "$it open" }
+/** "Covered", or how many foes have an attack nobody can switch into safely: "Missing vs 3 foes". */
+internal fun switchInsWord(r: SwitchInReport): String = switchInsOpen(r).let { if (it == 0) "Covered" else if (it == 1) "Missing vs 1 foe" else "Missing vs $it foes" }
 
 /**
  * One row of the open list: a foe's [attack] and the member who takes it best. [safe]: it can switch in and still take a second hit.

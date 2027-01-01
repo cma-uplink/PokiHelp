@@ -15,19 +15,20 @@ import org.junit.Test
 class TeamReviewTest {
     private val data = RealData.data
 
-    /** With five or more, two types are named, then "+N"; four fit as they are. */
-    @Test fun manyTypesAreNamedShort() {
-        assertEquals(listOf("A", "B", "C", "D"), typesNamed(listOf("A", "B", "C", "D")))
-        assertEquals(listOf("A", "B"), typesNamed(listOf("A", "B", "C", "D", "E")))
+    /** The problem types fill their own rows: four make two rows of two, never three and one. */
+    @Test fun problemTilesFillTheirRows() {
+        assertEquals(listOf(1, 2, 3, 2, 3, 3), (1..6).map { problemColumns(it, 3) })
+        assertEquals(listOf(1, 2, 2, 2), (1..4).map { problemColumns(it, 2) })
+        assertEquals(listOf(4, 6, 6), listOf(4, 6, 8).map { problemColumns(it, 6) })
     }
 
     @Test fun theDefenseLineHasShorterWordsForLittleRoom() {
         // Four Pokémon weak to Ice and Ground.
         val h = defenseHeadline(defensePart(pageInput(listOf("garchomp", "salamence", "dragonite", "tyranitar", "excadrill", "archaludon").map { TeamSlot(it) })))
-        assertTrue(h.text, h.text.startsWith("Open to "))
+        assertTrue(h.text, h.text.startsWith("Weak to "))
         val all = listOf(h.text) + h.shorter
         assertEquals("each is shorter than the one before: $all", all.map { it.length }.sortedDescending(), all.map { it.length })
-        assertTrue("$all", h.shorter.isEmpty() || Regex("Open to [A-Z][a-z]+ [+]\\d+").matches(all.last()))
+        assertTrue("$all", h.shorter.isEmpty() || Regex("Weak to [A-Z][a-z]+ [+]\\d+").matches(all.last()))
     }
 
     @Test fun theClosedPlanNamesTheWinShortly() {
