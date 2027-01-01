@@ -34,7 +34,10 @@ private const val CELL = 4
 private const val PIPE = 17
 
 /** Whether the digit in [cell] of [row] is a 1. [cell] counts along the stream, so a digit stays itself while it moves. */
-internal fun isOne(row: Int, cell: Int): Boolean = ((cell * 73 + row * 151) xor (cell * cell * 31 + row)).let { it xor (it shr 3) } and 1 == 1
+internal fun isOne(row: Int, cell: Int): Boolean {
+    val h = (cell * 374761393 + row * 668265263).let { (it xor (it ushr 13)) * 1274126177 }
+    return (h xor (h ushr 16)) and 1 == 1
+}
 
 /** How many pixels [row] has moved at [frame]: the upper row runs twice as fast. */
 internal fun codeShift(row: Int, frame: Int): Int = frame * (2 - row)
