@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -121,6 +122,11 @@ internal fun pinConfigParts(kind: StatKind, pin: PinConfig, rush: Weather? = nul
 /** "x2" beside a Pokémon the weather or the terrain doubles. */
 private const val BOOST = "x2"
 
+/** Two-line rows: the rank, the sprite and the gaps round them. The numbers, and the heads over them, start after these. */
+private val RANK_LARGE = 32.dp
+private val SPRITE_LARGE = 32.dp
+private val GAP_LARGE = 10.dp
+
 /** The column heads. With "You" the whole line is one target: a tap compares with 32 SP and back. */
 @Composable
 internal fun TierHead(i: SpeedInputs, cols: TierColumns, onVersus32: () -> Unit) = Row(
@@ -134,7 +140,28 @@ internal fun TierHead(i: SpeedInputs, cols: TierColumns, onVersus32: () -> Unit)
 ) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(tableNote(i), Modifier.weight(1f), style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val heads: @Composable () -> Unit = { TierHeadCells(i, cols) }
+    val note: @Composable (Modifier) -> Unit = { Text(tableNote(i), it, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (cols.twoLines) Column(Modifier.fillMaxWidth()) {
+        // "Level 50" fits beside the heads; a longer note goes over them.
+        val beside = tableNote(i).length <= NOTE_BESIDE
+        if (!beside) note(Modifier)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(RANK_LARGE + GAP_LARGE + SPRITE_LARGE + GAP_LARGE)) { if (beside) note(Modifier) }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) { heads() }
+        }
+    } else {
+        note(Modifier.weight(1f))
+        heads()
+    }
+}
+
+private const val NOTE_BESIDE = 8
+
+@Composable
+private fun TierHeadCells(i: SpeedInputs, cols: TierColumns) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     cols.labels.forEach { Text(it, Modifier.width(cols.width).clearAndSetSemantics {}, style = t.caption, color = soft, textAlign = TextAlign.End, maxLines = 1, softWrap = false) }
     if (cols.you) Text(
         "You", Modifier.width(cols.youWidth).clearAndSetSemantics {},
@@ -169,10 +196,10 @@ internal fun TierRow(e: SpeedTier, cols: TierColumns, pinned: Boolean, boosted: 
             .clearAndSetSemantics { contentDescription = spoken }
             .padding(horizontal = BLEED).then(if (pinned) Modifier else Modifier.rowLine(c.outlineVariant)).padding(bottom = 1.dp)
             .heightIn(min = if (cols.twoLines) 55.dp else 47.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (cols.twoLines) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (cols.twoLines) GAP_LARGE else 6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("${e.rank}", Modifier.widthIn(min = if (cols.twoLines) 24.dp else 20.dp), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-        SpriteSlot(s.spriteId, s.types.first(), if (cols.twoLines) 32.dp else 28.dp, contentDescription = null, peekable = false) // long press: Compare as You
+        Text("${e.rank}", Modifier.widthIn(min = if (cols.twoLines) RANK_LARGE else 20.dp), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+        SpriteSlot(s.spriteId, s.types.first(), if (cols.twoLines) SPRITE_LARGE else 28.dp, contentDescription = null, peekable = false) // long press: Compare as You
         if (cols.twoLines) Column(Modifier.weight(1f)) {
             NameWithBoost(name, boosted, t.cardTitle, Modifier)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, content = cells)

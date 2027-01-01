@@ -143,7 +143,7 @@ private fun partPoints(p: PartScore) = "${p.part.label} ${pointsText(p.points)}/
  * how many are missing; [pending] shows the boxes to come, and no score at all says that suggestions are unavailable.
  */
 @Composable
-internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit, against: @Composable () -> Unit) {
+internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit, against: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val counted = countingGrade(score?.let(::gradeView), SCORE_CHANGE_MS) // the score counts to its new value after a change
@@ -155,7 +155,7 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
                 Text(UNAVAILABLE, style = t.body, color = soft)
             }
         }
-        return
+        return@Column
     }
     val exact = gradeView(score)
     val full = score.grade != null

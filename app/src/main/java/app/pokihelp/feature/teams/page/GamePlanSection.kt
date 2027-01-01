@@ -112,8 +112,8 @@ internal fun GamePlanBlock(
         if (!open) {
             Column(Modifier.padding(bottom = Spacing.sm)) {
                 PlanLine("Style", style, Modifier.padding(vertical = 3.dp))
-                plan?.leads?.firstOrNull()?.let { PlanLine("Lead", it.names, Modifier.padding(vertical = 3.dp)) }
-                plan?.let { PlanLine("Win", winShort(it.winCondition), Modifier.padding(vertical = 3.dp)) }
+                plan?.leads?.firstOrNull()?.let { PlanLine("Lead", it.names, Modifier.padding(vertical = 3.dp), lines = 2) }
+                plan?.let { PlanLine("Win", winShort(it.winCondition), Modifier.padding(vertical = 3.dp), lines = 2) }
                 if (plan == null && working) Text(GAME_PLAN_WORKING, Modifier.padding(vertical = 3.dp), style = MaterialTheme.pokiType.caption, color = soft)
             }
             return@Column
