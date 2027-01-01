@@ -31,7 +31,7 @@ class HomeCardsTest {
         val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
         val card = cards.substringAfter("private fun YourTeamCard(").substringBefore("\n}\n")
         assertEquals(1, Regex("PixelButton\\(").findAll(card).count())
-        assertTrue("PixelButton(\"Open team\"" in card)
+        assertTrue("if (empty) BUILD_THIS_TEAM else OPEN_TEAM" in card) // an empty team's one action is to build it, on its own page
         assertFalse("Build a team" in card || "onBuild" in card)
         // With no team, building one is a real starting point, so the first-team card keeps it.
         assertTrue("PixelButton(\"Build a team\"" in cards.substringAfter("fun FirstTeamCard(").substringBefore("\n}\n"))

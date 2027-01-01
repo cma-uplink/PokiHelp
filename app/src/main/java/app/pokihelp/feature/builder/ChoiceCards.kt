@@ -56,6 +56,7 @@ import app.pokihelp.core.domain.builder.BuilderChoice
 import app.pokihelp.core.domain.builder.BuilderPick
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.brainui.AccentToggle
 import app.pokihelp.feature.teams.brainui.EngineGain
 import app.pokihelp.feature.teams.brainui.EngineLinkRow
 import app.pokihelp.feature.teams.brainui.MarkedLine
@@ -181,7 +182,13 @@ private fun PickCard(p: BuilderPick, data: GameData, best: Boolean, onAdd: () ->
         }
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (!best) p.betterWhen?.let { MarkedLine(betterWhenLine(it), StatusTone.GOOD) }
-            Column(Modifier.tourSpot(TourSpot.BuilderWhy.takeIf { best }), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { BothSides(p.good, p.catches) }
+            Column(Modifier.tourSpot(TourSpot.BuilderWhy.takeIf { best }), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                // The top reasons first; the rest behind a tap. What speaks against it always shows.
+                var more by rememberSaveable(p.speciesId, p.place) { mutableStateOf(false) }
+                val rest = p.good.size - LINES_SHOWN
+                BothSides(if (more || rest <= 0) p.good else p.good.take(LINES_SHOWN), p.catches)
+                if (rest > 0) AccentToggle(if (more) "Show less" else "+$rest more", more, if (rest == 1) "1 more reason" else "$rest more reasons") { more = !more }
+            }
             if (!best && (p.betterAt.isNotEmpty() || p.worseAt.isNotEmpty())) {
                 Text(COMPARED, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = t.cardTitle)
                 p.betterAt.forEach { MarkedLine("Better: $it", StatusTone.GOOD) }

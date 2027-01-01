@@ -30,7 +30,7 @@ class SummaryLayoutTest {
     /** T3: the blocks in the design's order, the source as the one line at the very end. */
     @Test fun theSummaryKeepsEveryBlockInTheDesignOrder() {
         val body = src.substringAfter("internal fun SummaryTab(").substringBefore("\n}")
-        val at = listOf("GradeRow(", "add(Block(0) { learn() })", "add(Block(0, buttons))", "statusRows(lines)", "MetaShiftBlock(", "ChecksBlock(", "GamePlanBlock(", "SwitchInsBlock(", "JobsBlock(", "HowItWinsRow(", "TodoBlock(", "megaInfo(", "summarySources(").map { body.indexOf(it) }
+        val at = listOf("GradeRow(", "add(Block(0, next))", "statusRows(lines)", "MetaShiftBlock(", "ChecksBlock(", "GamePlanBlock(", "SwitchInsBlock(", "JobsBlock(", "HowItWinsRow(", "TodoBlock(", "{ learn() }", "megaInfo(", "summarySources(").map { body.indexOf(it) }
         assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
     }
 

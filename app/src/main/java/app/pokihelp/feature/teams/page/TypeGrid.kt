@@ -97,6 +97,12 @@ internal fun TypeHeadRow(title: String, types: List<String>, word: String, tone:
     HelpButton(help, Modifier.offset(x = Spacing.md), boxed = false)
 }
 
+/** A tab's one line of advice under its first line; nothing when there is none. */
+@Composable
+internal fun AdviceLine(text: String?, modifier: Modifier = Modifier) {
+    if (text != null) Text(text, modifier.fillMaxWidth().padding(bottom = Spacing.sm), style = MaterialTheme.pokiType.body)
+}
+
 /** All 18 tiles, [typeGridColumns] to a row. */
 @Composable
 internal fun TypeCountGrid(cells: List<GridCell>, onOpen: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -116,18 +122,19 @@ internal fun TypeCountGrid(cells: List<GridCell>, onOpen: (String) -> Unit) = Bo
 private fun TypeCountTile(cell: GridCell, modifier: Modifier, onOpen: () -> Unit) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val problem = cell.edge == TileEdge.OPEN
     Box(
         modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = cell.spoken; role = Role.Button; onClick("Show the team") { onOpen(); true } }
             .pixelClickable(onClick = onOpen),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 40.dp).pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill, edgeColour(cell.edge)).padding(horizontal = Spacing.sm),
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).pixelSurface(PixelShapes.c4, if (problem) MaterialTheme.pokiColors.raisedFill else MaterialTheme.colorScheme.background, if (problem) edgeColour(cell.edge) else MaterialTheme.colorScheme.outlineVariant).padding(horizontal = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             TypeIcon(cell.type, size = 16.dp)
             Column(Modifier.weight(1f)) {
-                FitText(cell.type, t.caption.copy(fontWeight = FontWeight.SemiBold))
+                FitText(cell.type, t.caption.copy(fontWeight = if (problem) FontWeight.SemiBold else FontWeight.Normal, color = if (problem) MaterialTheme.colorScheme.onSurface else soft))
                 OneLineText(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("${cell.count}") }; withStyle(SpanStyle(color = soft)) { append(" ${cell.word}") } }, style = t.caption)
             }
             when (cell.edge) {

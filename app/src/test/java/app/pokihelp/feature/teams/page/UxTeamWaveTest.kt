@@ -60,6 +60,9 @@ class UxTeamWaveTest {
         assertEquals("Pelipper · No item", todoWords(Todo(0, SheetField.ITEM, "Item", "Not chosen"), "Pelipper"))
         assertEquals("Pelipper · 12 Stat Points left", todoWords(Todo(0, SheetField.STAT_POINTS, "Stat Points", "12 left"), "Pelipper"))
         assertEquals("Slot 5 · Empty", todoWords(Todo(4, null, "Slot 5", "Empty"), null))
+        val rows = todoRows(listOf(Todo(1, SheetField.ITEM, "Item", "Not chosen"), Todo(2, null, "Slot 3", "Empty"), Todo(3, null, "Slot 4", "Empty")))
+        assertEquals(listOf(1, 2), rows.map { it.slot })
+        assertEquals("2 places · Empty", todoWords(rows[1], null))
         assertEquals("Item Clause: x.", todoWords(Todo(0, SheetField.ITEM, "Item Clause: x.", broken = true), "Pelipper"))
     }
 
@@ -89,7 +92,7 @@ class UxTeamWaveTest {
         val part = defensePart(pageInput())
         val grid = gridTiles(part)
         assertEquals(18, grid.size)
-        assertEquals("Normal", grid.first().type) // type order, not open first
+        assertEquals(grid.sortedBy { !it.open }, grid) // what the team is open to first
         grid.forEach { tile ->
             val expected = when { tile.open -> TileEdge.OPEN; tile.resists >= 2 && tile.counts.weak < 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
             assertEquals(tile.type, expected, tileEdge(tile))

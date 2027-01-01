@@ -106,6 +106,7 @@ internal fun SpeedTab(
         Text(speedPairsText(rows, switches.trickRoom), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
         UpdatingText(updating)
     }
+    AdviceLine(remember(part, switches) { speedAdvice(part, switches) })
     PixelDivider()
     rows.forEachIndexed { i, r ->
         val m = r.line.slot?.let { s -> part.members.firstOrNull { it.slot == s } }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,8 @@ import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.components.ChangeNumber
@@ -74,8 +77,10 @@ import app.pokihelp.core.designsystem.components.statusGlyph
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.mascot.mascotSpotShown
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.PartScore
 import app.pokihelp.core.domain.brain.SetFlag
@@ -139,11 +144,12 @@ private fun partPoints(p: PartScore) = "${p.part.label} ${pointsText(p.points)}/
 
 /**
  * The first row (T3 1): the grade tile, "Grade A · 82 of 100" with the strongest and weakest part, which open the score details
- * ([onDetails]), and [against] ("vs Top 20") at the end, or on a line of its own with large text. Fewer than six show their count and
+ * ([onDetails]), and [against] ("vs Top 20") at the end, or on a line of its own with large text. Under the grade stand what it means and
+ * the weakest part. [cheer]: the grade just went up, so the mascot cheers on the tile for a moment ([onCheered]). Fewer than six show their count and
  * how many are missing; [pending] shows the boxes to come, and no score at all says that suggestions are unavailable.
  */
 @Composable
-internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit, against: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
+internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit, cheer: Boolean = false, onCheered: () -> Unit = {}, against: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val counted = countingGrade(score?.let(::gradeView), SCORE_CHANGE_MS) // the score counts to its new value after a change
@@ -161,9 +167,9 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
     val full = score.grade != null
     val large = isLargeText() || LocalNarrowWindow.current // no room beside the grade: the button goes under it
     GradeRowFrame(gap = if (full) 10.dp else Spacing.md) {
-        GradeTile(if (full) score.grade!!.name else "${score.filled}/$TEAM_SIZE", if (full) exact.tone else StatusTone.NEUTRAL, GradeSize.Large)
+        GradeCheer(cheer && full, onCheered) { GradeTile(if (full) score.grade!!.name else "${score.filled}/$TEAM_SIZE", if (full) exact.tone else StatusTone.NEUTRAL, GradeSize.Large) }
         Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = exact.spoken + gradeLines(score).joinToString("") { ". $it" } }
+            Modifier.weight(1f).heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = exact.spoken + score.grade?.let { ". ${gradeMeaning(it)}" }.orEmpty() + gradeLines(score).joinToString("") { ". $it" } }
                 .pixelClickable(role = Role.Button, onClickLabel = "Open the score details", onClick = onDetails),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
@@ -174,12 +180,46 @@ internal fun GradeRow(score: TeamScore?, pending: Boolean, onDetails: () -> Unit
                     PixelGlyph(Glyphs.chevronRight, tint = soft)
                     ScoreDelta(score.total) // after Apply or Undo: the change, fading out
                 }
-                gradeLines(score).forEach { Text(it, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                (listOf(gradeMeaning(score.grade!!)) + gradeLines(score).takeLast(1)).forEach { Text(it, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         if (full && !large) against()
     }
     if (full && large) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { against() }
+}
+
+/** The [tile], with the mascot cheering in its place for a moment when [cheer]; never with the mascot off, in Pro mode or with reduced motion. */
+@Composable
+private fun GradeCheer(cheer: Boolean, onCheered: () -> Unit, tile: @Composable () -> Unit) {
+    val shown = cheer && mascotSpotShown() && !rememberReducedMotion() && !LocalInspectionMode.current
+    if (!cheer) return tile()
+    var frame by remember { mutableIntStateOf(0) }
+    LaunchedEffect(shown) {
+        if (shown) repeat(CHEER_STEPS) { delay(CHEER_STEP_MS); frame++ }
+        onCheered()
+    }
+    if (shown) BittoImage(BittoPose.Cheering, 56.dp, frame = frame) else tile()
+}
+
+private const val CHEER_STEPS = 8
+private const val CHEER_STEP_MS = 300L
+
+/** The Summary's next step: what to do first, in one line that leads there ([onOpen]); [step] null while the checks it needs are still on their way. */
+@Composable
+internal fun NextStepRow(step: NextStep?, onOpen: (StepGo) -> Unit) {
+    val go = step?.go
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) {}
+            .then(if (go == null) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = "Do this") { onOpen(go) }).padding(vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SectionWords("Next step")
+            if (step == null) Text("Checking your team…", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text(step.text, style = MaterialTheme.pokiType.cardTitle)
+        }
+        if (go != null) PixelGlyph(Glyphs.chevronRight, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -396,12 +436,21 @@ private fun jobTone(status: JobStatus): StatusTone = when (status) {
     JobStatus.MISSING -> StatusTone.BAD
 }
 
-/** T3 9: two columns of short cells, one with large text. A cell opens who does the job and how, with its fixes when it is not done ([onOpen]). */
+/** "8 of 10 jobs covered": the jobs that count for this team, as [jobsShown]'s cells. */
+internal fun jobsTitle(cells: List<Job>): String = "${cells.count { it.status == JobStatus.DONE }} of ${cells.size} jobs covered"
+
+/**
+ * T3 9: closed, only the jobs that are not done yet; open, every job. Two columns of short cells, one with large text. A cell opens who
+ * does the job and how, with its fixes when it is not done ([onOpen]).
+ */
 @Composable
-internal fun JobsBlock(jobs: List<Job>, team: Int, onOpen: (Job) -> Unit) {
-    val (cells, none) = jobsShown(jobs)
-    Column(Modifier.padding(top = Spacing.sm)) {
-        SectionLabel("What your team brings")
+internal fun JobsBlock(jobs: List<Job>, team: Int, startOpen: Boolean = false, onOpen: (Job) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(startOpen) }
+    val (all, others) = jobsShown(jobs)
+    val cells = if (open) all else all.filter { it.status != JobStatus.DONE }
+    val none = if (open) others else emptyList()
+    Column {
+        FoldRow(jobsTitle(all), open, { open = !open })
         val columns = if (isLargeText()) 1 else 2
         cells.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -468,8 +517,12 @@ internal fun HowItWinsSheet(plans: List<WinPlan>, pilot: PilotLevel, onDismiss: 
 /** Members but no plan the section can name yet. */
 internal const val NO_PLAN_YET = "No clear plan yet."
 
-/** Left to do once every choice is made. */
-internal const val ALL_CHOSEN = "All chosen"
+/** Several empty places are one row, in the first one's place: it opens that one. */
+internal fun todoRows(todo: List<Todo>): List<Todo> {
+    val empty = todo.filter { it.field == null && !it.broken }
+    if (empty.size < 2) return todo
+    return todo.mapNotNull { t -> if (t !in empty) t else if (t === empty[0]) t.copy(label = "${empty.size} places", value = "Empty") else null }
+}
 
 /** One thing left as its row says it: "Pelipper · No item", "Incineroar · Moves 1 of 4"; a rule break is its own sentence. */
 internal fun todoWords(t: Todo, name: String?): String {
@@ -483,16 +536,15 @@ internal fun todoWords(t: Todo, name: String?): String {
     return "$name · $what"
 }
 
-/** T3 11: "✓ All chosen", or the count and a row for each thing left: rule breaks first, then what is not chosen yet. */
+/** T3 11: the count and a row for each thing left: rule breaks first, then what is not chosen yet. Nothing at all once every choice is made. */
 @Composable
-internal fun TodoBlock(todo: List<Todo>, nameOf: (Int) -> String?, onOpen: (Todo) -> Unit) {
+internal fun TodoBlock(all: List<Todo>, nameOf: (Int) -> String?, onOpen: (Todo) -> Unit) {
+    val todo = todoRows(all)
+    if (todo.isEmpty()) return
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SectionWords("Left to do", Modifier.weight(1f))
-        if (todo.isEmpty()) {
-            PixelGlyph(Glyphs.check, tint = statusInk(StatusTone.GOOD))
-            Text(ALL_CHOSEN, style = t.label)
-        } else Text("${todo.size}", style = t.numberDense)
+        Text("${todo.size}", style = t.numberDense)
     }
     todo.forEachIndexed { i, x ->
         if (i > 0) PixelDivider()

@@ -88,6 +88,8 @@ import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.teams.brainui.MostUsedPicks
+import app.pokihelp.feature.teams.brainui.QUICK_PICKS
 import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
 import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
 import app.pokihelp.feature.teams.page.judge
@@ -239,7 +241,7 @@ fun buildCounterState(
     val itemB = if (choice.itemBSet) choice.itemB else items.firstOrNull { it.first.id != build?.item }?.first?.id
     val quick = choice.quick.mapNotNull { prefillBuild(data, it, format)?.first }
     val all = teams + listOfNotNull(Team(QUICK_TEAM_ID, "Quick team", quick).takeIf { quick.isNotEmpty() })
-    val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull()
+    val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull { t -> t.slots.any { it.speciesId != null } } ?: all.firstOrNull() // an empty team answers nothing
     val rows = if (threat != null && team != null) judged(data, team.slots, threat, doubles, countersAgainst(data, team.slots, threat, doubles, checkCancel)) else emptyList()
     val threatB = if (choice.compare && build != null && team != null) threatOf(data, build.copy(item = itemB)) else null
     val rowsB = if (threatB != null && team != null) {
@@ -487,6 +489,7 @@ fun CounterContent(
                 BittoPose.Thinking, "Pick the Pokémon you worry about", "It gets its most used real set, and you can change any part.",
                 action = { PixelButton("Pick threat", { over = CounterOver.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat") },
             )
+            MostUsedPicks(state.ranked.take(QUICK_PICKS).map { it.species }, Modifier.padding(top = Spacing.sm)) { actions.onThreat(it.id) }
         } else {
             ThreatCard(data, t, build, { over = CounterOver.SET }, { over = CounterOver.THREAT })
             LeadRow("Compare 2 items", { actions.onCompare(!state.compare) }, open = state.compare)

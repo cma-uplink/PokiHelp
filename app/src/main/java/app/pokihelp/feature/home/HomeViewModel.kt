@@ -146,7 +146,7 @@ class HomeViewModel(
 
     private val teams: Flow<HomeTeams> = combine(teamReads.flatMapLatest { from.teams.catch { emit(TeamsState(emptyList(), error = true)) } }, from.pending, from.editedAt.catch { emit(emptyMap()) }) { s, pending, editedAt ->
         if (s.error) HomeTeams.Error
-        else recentTeams(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, editedAt).let { list -> HomeTeams.Loaded(teamListItems(list, data).zip(list) { i, t -> HomeTeam(i, t.slots) }) }
+        else homeTeams(recentTeams(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, editedAt)).let { list -> HomeTeams.Loaded(teamListItems(list, data).zip(list) { i, t -> HomeTeam(i, t.slots) }) }
     }.catch { emit(HomeTeams.Error) }.distinctUntilChanged()
 
     /** The battle to go on with, and the last calc or Pokémon. */

@@ -61,6 +61,12 @@ class CodesTabTest {
         assertEquals(null, codeLeft(quick.copy(end = null), day("2026-12-30")))
     }
 
+    @Test fun theLastDaysStandOut() {
+        assertEquals(listOf(false, true, true, false), listOf("2026-12-27", "2026-12-28", "2026-12-31", "2027-01-01").map { codeEndsSoon(quick, day(it)) })
+        assertEquals(false, codeEndsSoon(quick.copy(end = null), day("2026-12-30")))
+        assertEquals(false, codeEndsSoon(quick.copy(start = "2026-12-30"), day("2026-12-29"))) // not started yet
+    }
+
     @Test fun aBadFileIsRefused() {
         assertEquals(emptyList<String>(), codeProblems(file(quick, worlds)))
         listOf(file(), file(quick, quick), file(quick.copy(code = "http://x")), file(quick.copy(end = "soon")), file(quick.copy(reward = "")), file(quick).copy(schema = 2))

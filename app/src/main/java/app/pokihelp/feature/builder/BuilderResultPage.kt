@@ -99,6 +99,7 @@ fun BuilderResultPage(ui: BuilderUi, data: GameData, act: BuilderActions, modifi
             is BuilderUi.AllLocked -> Page { AllLockedBody(ui, data, act) }
             is BuilderUi.Working -> Page {
                 EngineProgress(ui.progress.trying ?: "Looking at your team", null, ui.progress.share, act.onCancel, stop = "Cancel", stopSpoken = "Cancel the search. Your team is not changed")
+                BattleTip(ui.request.slots.map { it.speciesId })
             }
             is BuilderUi.Failed -> Page { EngineFailed(BUILDER_FAILED, act.onKeepLooking) }
             is BuilderUi.Done -> DonePage(ui, data, act, usage)

@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.ALL_TYPES
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,7 +12,8 @@ class TypeTilesTest {
         val part = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2])))
         val grid = gridOffense(part)
         assertEquals(18, grid.size)
-        assertEquals("Normal", grid.first().type) // type order, as on Defense
+        assertEquals(grid.sortedBy { !it.gap }, grid) // the gaps first, as the open types on Defense
+        assertEquals(ALL_TYPES.filter { t -> grid.any { it.type == t && !it.gap } }, grid.filter { !it.gap }.map { it.type })
         grid.forEach { tile ->
             val cell = offenseCell(tile)
             assertEquals(tile.hard, cell.count)

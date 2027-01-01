@@ -91,7 +91,7 @@ private val buildATeam = Lesson(
         GuideCard("The speed plan", "Who moves first often wins. Tailwind makes your side faster, Trick Room lets the slow move first. Advised is what fits best.", GuidePage.BUILD_SPEED, TourSpot.BuilderSpeed),
         GuideCard("What stops it", "The types that hurt it, and the popular Pokémon that bring them. Your partners must answer these.", GuidePage.BUILD_STOPS, TourSpot.BuilderStops),
         GuideCard("Who helps: the best pick", "The partner that solves the most. Under the name you see how it helps. Add puts it on the team.", GuidePage.BUILD_HELP, TourSpot.BuilderBest),
-        GuideCard("Why this one", "Checks say what it does for you. A red mark says what it can't do. Read both before you add it.", GuidePage.BUILD_HELP, TourSpot.BuilderWhy),
+        GuideCard("Why this one", "The top reasons come first; tap More for the rest. A red mark says what it can't do. Read both before you add it.", GuidePage.BUILD_HELP, TourSpot.BuilderWhy),
         GuideCard("Not for me", "Don't like it or don't own it? Say so and the next best one takes its place.", GuidePage.BUILD_HELP, TourSpot.BuilderNotForMe),
         GuideCard("Also good", "Others that help in another way, and when they are the better choice. Tap one to compare it with the best pick.", GuidePage.BUILD_HELP, TourSpot.BuilderAlso),
         GuideCard("Pick by hand", "You want a certain Pokémon? Pick any one here, owned or not. The app tells you how it fits first.", GuidePage.BUILD_HELP, TourSpot.BuilderOwn),
@@ -130,14 +130,14 @@ private val improve = Lesson(
     listOf(
         GuideCard("The team page", "This is an example team. Tap a Pokémon to open its set.", GuidePage.TEAM_SUMMARY, TourSpot.TeamSix),
         GuideCard("Six tabs", "Each tab answers one question about your team. Swipe to go to the next.", GuidePage.TEAM_SUMMARY, TourSpot.TeamTabs),
-        GuideCard("The grade", "The grade with the strongest and the weakest part. Tap it to see every part.", GuidePage.TEAM_SUMMARY, TourSpot.TeamGrade),
+        GuideCard("The grade", "What the letter means, and the weakest part of your team. Tap it to see every part.", GuidePage.TEAM_SUMMARY, TourSpot.TeamGrade),
         GuideCard("The short answers", "Good, or something to look at, like attackers that are all physical. Tap a line to open that tab.", GuidePage.TEAM_SUMMARY, TourSpot.TeamChecks),
-        GuideCard("Defense", "The number is how many of your six are weak to that type. Red means too many. Tap a type to see who.", GuidePage.TEAM_DEFENSE, TourSpot.TeamDefense),
-        GuideCard("Offense", "The number is how many of your six hit that type hard. Red means nobody does.", GuidePage.TEAM_OFFENSE, TourSpot.TeamOffense),
+        GuideCard("Defense", "The number is how many of your six are weak to that type. Red means too many, and those come first. Tap a type to see who.", GuidePage.TEAM_DEFENSE, TourSpot.TeamDefense),
+        GuideCard("Offense", "The number is how many of your six hit that type hard. Red means nobody does, and those come first.", GuidePage.TEAM_OFFENSE, TourSpot.TeamOffense),
         GuideCard("Threats", "How many popular Pokémon your team can beat one against one. The ones without an answer come first.", GuidePage.TEAM_THREATS, TourSpot.TeamThreats),
         GuideCard("Speed", "Your six and the foes from fast to slow. Conditions above it adds Tailwind, Trick Room and more.", GuidePage.TEAM_SPEED, TourSpot.TeamSpeed),
         GuideCard("Damage", "Pick one of yours and a foe. Under them you see what each attack does, both ways.", GuidePage.TEAM_DAMAGE, TourSpot.TeamDamage),
-        GuideCard("Improve this team", "Finds better Pokémon, sets or answers to one problem. You see each change and tick the ones you want.", GuidePage.TEAM_SUMMARY, TourSpot.TeamImprove),
+        GuideCard("Improve this team", "The next step above it says what helps most. This finds the change: you see each one and tick what you want.", GuidePage.TEAM_SUMMARY, TourSpot.TeamImprove),
     ),
 )
 
