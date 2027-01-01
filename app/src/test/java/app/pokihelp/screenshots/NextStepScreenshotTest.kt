@@ -40,5 +40,5 @@ class NextStepScreenshotTest(look: Look) : ScreenshotTest(look) {
         CounterContent(data, s, object : CounterActions {})
     }
 
-    @Test fun battleTip() = snap("battle_tip") { Column { BattleTip() } }
+    @Test fun battleTip() = snap("battle_tip") { Column { BattleTip(listOf("garchomp")) } }
 }

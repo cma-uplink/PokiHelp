@@ -81,7 +81,7 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
     ui.progress?.let { p ->
         EngineProgress(p.trying ?: if (ui.main == null) "Trying teams…" else "Filling the rest…", "${(p.share * 100).roundToInt()}%", p.share, null, countAfterWords = true)
         Text("It goes on when you leave this page.", Modifier.padding(vertical = Spacing.xs), style = t.caption, color = soft)
-        BattleTip()
+        BattleTip(ui.slots.map { it.speciesId })
         return
     }
     ui.trouble?.let { EngineFailed("Couldn't work this out. Your picks are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm)) }

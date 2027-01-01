@@ -517,6 +517,13 @@ internal fun HowItWinsSheet(plans: List<WinPlan>, pilot: PilotLevel, onDismiss: 
 /** Members but no plan the section can name yet. */
 internal const val NO_PLAN_YET = "No clear plan yet."
 
+/** Several empty places are one row, in the first one's place: it opens that one. */
+internal fun todoRows(todo: List<Todo>): List<Todo> {
+    val empty = todo.filter { it.field == null && !it.broken }
+    if (empty.size < 2) return todo
+    return todo.mapNotNull { t -> if (t !in empty) t else if (t === empty[0]) t.copy(label = "${empty.size} places", value = "Empty") else null }
+}
+
 /** One thing left as its row says it: "Pelipper · No item", "Incineroar · Moves 1 of 4"; a rule break is its own sentence. */
 internal fun todoWords(t: Todo, name: String?): String {
     if (t.broken) return t.label
@@ -531,7 +538,8 @@ internal fun todoWords(t: Todo, name: String?): String {
 
 /** T3 11: the count and a row for each thing left: rule breaks first, then what is not chosen yet. Nothing at all once every choice is made. */
 @Composable
-internal fun TodoBlock(todo: List<Todo>, nameOf: (Int) -> String?, onOpen: (Todo) -> Unit) {
+internal fun TodoBlock(all: List<Todo>, nameOf: (Int) -> String?, onOpen: (Todo) -> Unit) {
+    val todo = todoRows(all)
     if (todo.isEmpty()) return
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

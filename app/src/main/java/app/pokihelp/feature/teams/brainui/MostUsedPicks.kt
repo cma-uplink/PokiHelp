@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,15 +16,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.displayName
-import androidx.compose.material3.MaterialTheme
 
 /** How many of the most used Pokémon stand ready for one tap. */
 internal const val QUICK_PICKS = 6
@@ -44,9 +39,7 @@ internal fun MostUsedPicks(picks: List<Species>, modifier: Modifier = Modifier, 
                         .clearAndSetSemantics { contentDescription = name; role = Role.Button; onClick("Pick it") { onPick(s); true } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.size(44.dp).pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.raisedFill, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
-                        SpriteSlot(s.spriteId, s.types.first(), 40.dp, contentDescription = null, peekable = false)
-                    }
+                    SpriteSlot(s.spriteId, s.types.first(), 44.dp, contentDescription = null, peekable = false)
                 }
             }
         }

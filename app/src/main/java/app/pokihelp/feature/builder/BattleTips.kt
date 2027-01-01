@@ -36,11 +36,11 @@ internal val BATTLE_TIPS = listOf(
 /** Long enough to read twice. */
 private const val TIP_MS = 7000L
 
-/** One battle tip, the next after a while. In a preview or a picture the first one stands still. */
+/** One battle tip, the next after a while. [team] picks the first one, so another team starts with another tip. In a preview it stands still. */
 @Composable
-internal fun BattleTip(modifier: Modifier = Modifier) {
+internal fun BattleTip(team: List<String?>, modifier: Modifier = Modifier) {
     val still = LocalInspectionMode.current
-    var at by rememberSaveable { mutableIntStateOf(if (still) 0 else BATTLE_TIPS.indices.random()) }
+    var at by rememberSaveable { mutableIntStateOf(team.hashCode().mod(BATTLE_TIPS.size)) }
     LaunchedEffect(still) { while (!still) { delay(TIP_MS); at++ } }
     Column(modifier.fillMaxWidth().padding(top = Spacing.md)) {
         SectionLabel("Battle tip")

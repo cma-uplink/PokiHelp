@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.72.0
+
+### 2026-12-31
+
+### New
+- Every team shows its next step first: the one change that helps most, with the button that makes it
+- One line of advice on each team tab, such as which type closes a shared weakness
+- The grade says what its letter means, and Fourteen cheers when your team earns a better one
+- Type chart and Counters offer the six most used Pokémon as one-tap picks
+- A battle tip while the builder works on a team
+
+### Better
+- The team Summary is shorter: only the jobs that are missing show, the rest opens with a tap
+- Game plan reads as Turn 1, Turn 2 and Late game; the reasons open with a tap
+- Defense and Offense put the problems first and keep the types that are fine quiet
+- Who helps shows the top three reasons for a Pokémon, the rest behind More
+- Home shows your last real team first; an empty team says so once and offers to be built
+- A gift code with three days or less left stands out
+
 ## 0.71.0
 
 ### 2026-12-31
