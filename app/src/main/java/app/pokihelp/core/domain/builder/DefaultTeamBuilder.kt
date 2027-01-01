@@ -22,9 +22,11 @@ import kotlinx.coroutines.flow.map
  */
 class DefaultTeamBuilder(
     internal val brain: DefaultTeamBrain,
+    /** The n most used foes as they are now, for "Beat the meta" against more of them than the app is set to. Never a request. */
+    private val topSets: (Int) -> List<TeamSlot> = { emptyList() },
     private val checks: (DefaultTeamBrain, BuilderRequest) -> BuilderCheck = ::builderCheck,
     private val chooses: (DefaultTeamBrain, BuilderRequest, place: Int?, cancel: () -> Unit) -> BuilderChoice = ::builderChoose,
-    private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { b, r, cancel, onProgress -> builderImprove(b, r, cancel, onProgress) { q, place, stop -> chooses(b, q, place, stop) } },
+    private val improves: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> BuilderResult = { b, r, cancel, onProgress -> builderImprove(b, r, cancel, onProgress, topSets) { q, place, stop -> chooses(b, q, place, stop) } },
     private val owns: (DefaultTeamBrain, BuilderRequest, speciesId: String, place: Int?, cancel: () -> Unit) -> OwnVerdict = ::builderOwnChoice,
     private val steps: (DefaultTeamBrain, BuilderRequest, BuildStep, cancel: () -> Unit) -> StepView = { b, r, step, cancel -> builderStep(b, r, step, { q, place, stop -> chooses(b, q, place, stop) }, cancel) },
     private val finishes: (DefaultTeamBrain, BuilderRequest, cancel: () -> Unit, onProgress: (BuilderProgress) -> Unit) -> FinishedTeams = ::builderFinish,

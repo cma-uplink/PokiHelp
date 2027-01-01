@@ -137,7 +137,7 @@ private val improve = Lesson(
         GuideCard("Threats", "How many popular Pokémon your team beats one against one. Those nobody beats come first, then those only one of yours beats. Fix shows the best changes.", GuidePage.TEAM_THREATS, TourSpot.TeamThreats),
         GuideCard("Speed", "Your six and the foes from fast to slow. Conditions above it adds Tailwind, Trick Room and more. If you are too slow, Fix shows how to move first more often.", GuidePage.TEAM_SPEED, TourSpot.TeamSpeed),
         GuideCard("Damage", "Pick one of yours and a foe. Under them you see what each attack does, both ways.", GuidePage.TEAM_DAMAGE, TourSpot.TeamDamage),
-        GuideCard("Improve this team", "The next step above it says what helps most. This finds the change: you see each one and tick what you want.", GuidePage.TEAM_SUMMARY, TourSpot.TeamImprove),
+        GuideCard("Improve this team", "Tap what you want: a better team, one that beats the top Pokémon, or better sets for the same six. You see every change and tick what you like.", GuidePage.TEAM_SUMMARY, TourSpot.TeamImprove),
     ),
 )
 

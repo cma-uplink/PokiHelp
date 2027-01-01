@@ -51,6 +51,15 @@ class BuilderViewModelTest {
         assertFalse("known already", "score" in fake.calls)
     }
 
+    @Test fun `what a search needs is fetched first and a failure does not stop it`() = scope.runTest {
+        val asked = ArrayList<Int?>()
+        val vm = BuilderViewModel(flowOf(fake), SavedStateHandle(), main, prepare = { asked += it.top; error("offline") })
+        vm.start(request.copy(task = BuilderTask.META, top = 50))
+        advanceUntilIdle()
+        assertEquals(listOf<Int?>(50), asked)
+        assertTrue(vm.ui.value is BuilderUi.Done)
+    }
+
     @Test fun `ticking off shows the score of exactly the rest and never the old number`() = scope.runTest {
         val vm = started()
         val asked = ArrayList<List<String>>()

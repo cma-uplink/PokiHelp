@@ -46,6 +46,12 @@ class ReasonDiffTest {
         assertEquals(listOf("Does better against the 1st-place team of Worlds"), diffReasons(of(behind), of(closer)).map { it.text })
     }
 
+    @Test fun fastMembersAreNotSpeedControl() {
+        fun of(key: String, points: Double) = score(PartScore(Part.SPEED_CONTROL, 5.0, 10.0, listOf(Reason(key, if (key == "speed:none") "No speed control" else "No speed control, but 3 fast members", points, Tone.WARN))))
+        assertEquals(listOf("Now 3 fast members, still no speed control"), diffReasons(of("speed:none", -10.0), of("speed:fast", -4.0)).map { it.text })
+        assertEquals(listOf("Now nothing that moves first and no speed control"), diffReasons(of("speed:fast", -4.0), of("speed:none", -10.0)).map { it.text })
+    }
+
     @Test fun twoMembersFactsNeverPairUp() {
         val before = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:a", "A has low base stats", -1.0, Tone.WARN))))
         val after = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:b", "B has low base stats", -1.0, Tone.WARN))))

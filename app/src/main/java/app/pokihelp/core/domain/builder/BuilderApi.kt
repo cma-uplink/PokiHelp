@@ -36,7 +36,7 @@ sealed interface BuilderProblem {
 
 /**
  * One request. [slots]: the team's six places, the locks on them ([TeamSlot.keep], [TeamSlot.locks]). [main]: the main Pokémon's team species,
- * null for the Mega. [foes]: Pokémon picked by hand for "Beat the meta" (empty: the app-wide Top N). [ownedOnly]: only the player's own.
+ * null for the Mega. [foes]: Pokémon picked by hand for "Beat the meta", on top of the [top] ones. [ownedOnly]: only the player's own.
  * [exclude]: species left out for this run only.
  */
 data class BuilderRequest(
@@ -47,6 +47,8 @@ data class BuilderRequest(
     val onlySlot: Int? = null,
     /** Protected places (the main Pokémon, the only speed setter) the player allowed to go: "Allow it" on a [StyleNeed]. Their locks still hold. */
     val release: Set<Int> = emptySet(),
+    /** How many of the top Pokémon "Beat the meta" goes after, besides [foes]; null: the app-wide Top N. */
+    val top: Int? = null,
 )
 
 /** Two locks that can't both hold, or a lock the game doesn't allow; [text] is the whole line the player reads. */

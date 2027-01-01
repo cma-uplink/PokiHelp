@@ -74,6 +74,7 @@ import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.feature.teams.share.teamCodeToCopy
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -117,7 +118,7 @@ fun TeamEditorScreen(
         key = "builder-$teamId",
         factory = viewModelFactory {
             initializer {
-                BuilderViewModel(container.builderHub.builders(vm.data, teamId), createSavedStateHandle()) { id ->
+                BuilderViewModel(container.builderHub.builders(vm.data, teamId), createSavedStateHandle(), prepare = { r -> r.top?.let { container.meta.loadLiveSets(container.preferences.format.first() == BattleFormat.DOUBLES, vm.data, it) } }) { id ->
                     container.appScope.launch { container.blocks.update { withBlock(it, Block(BlockKind.POKEMON, id, teamId)) } }
                 }
             }

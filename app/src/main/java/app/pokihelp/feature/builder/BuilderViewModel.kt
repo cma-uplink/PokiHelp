@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the builder shows. [request] is what it was asked; null only while nothing was. */
 sealed interface BuilderUi {
@@ -88,6 +89,8 @@ class BuilderViewModel(
     builder: Flow<TeamBuilder>,
     private val saved: SavedStateHandle = SavedStateHandle(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Gets what a search needs first, such as the sets of a longer top list. What fails or takes longer than [PREPARE_MS] is left out. */
+    private val prepare: suspend (BuilderRequest) -> Unit = {},
     private val onDislike: (String) -> Unit = {},
 ) : ViewModel() {
     private val engine = builder.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -138,6 +141,7 @@ class BuilderViewModel(
         _ui.value = BuilderUi.Working(request, before = before, place = at)
         job = viewModelScope.launch {
             val me = coroutineContext[Job]
+            try { withTimeoutOrNull(PREPARE_MS) { prepare(request) } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the sets held are used */ }
             val next = attempt { b ->
                 val check = b.check(request)
                 if (check.conflicts.isNotEmpty() || check.style != null && !settled) return@attempt BuilderUi.Settle(request, check)
@@ -321,6 +325,7 @@ class BuilderViewModel(
         const val OFF = "builderOff"
         const val ON = "builderOn"
         const val PLACE = "builderPlace"
+        const val PREPARE_MS = 8000L
     }
 }
 

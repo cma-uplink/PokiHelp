@@ -15,8 +15,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.domain.builder.BuilderRequest
@@ -49,65 +49,83 @@ class BuilderSheetTest {
     private fun node(text: String) = compose.onNode(hasText(text) and hasClickAction())
     private fun none(text: String) = assertTrue("$text is shown", compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty())
 
-    @Test fun `five choices each with one line of help`() {
+    private fun open() = node(MORE_OPTIONS).performClick()
+
+    @Test fun `each choice says what it does and starts with one tap`() {
         sheet()
-        listOf(
-            "Make it better overall" to "Raise the grade", "Beat the meta" to "The top Pokémon, or the ones you pick", "Build around a Pokémon" to "Start from your favourite",
-            "Fix a weakness" to "“I keep losing to Trick Room”", "Only tune the sets" to "Same Pokémon; new points, items and moves",
-        ).forEach { (title, help) -> compose.onNode(hasText(title) and hasText(help)).assertIsEnabled() }
-        compose.onNode(hasText("Make it better overall")).assertIsSelected()
+        compose.onNode(hasText("Make the team better") and hasText("Swaps up to 2 Pokémon")).performClick()
+        compose.onNode(hasText(KEEP_POKEMON) and hasText("Only better moves, items and points")).performClick()
+        assertEquals(listOf(BuilderTask.BETTER to ChangeLimit.FEW, BuilderTask.TUNE to ChangeLimit.SETS), started.map { it.task to it.limit })
+        none("Start"); none("Style"); none("Change")
+        node(ONLY_OWNED).assertHasClickAction()
     }
 
-    @Test fun `an empty team is offered a strong team and nothing to fix or tune`() {
+    @Test fun `free places are named`() {
+        sheet(request.copy(slots = BuilderSamples.team.take(4) + List(2) { TeamSlot() }))
+        compose.onNode(hasText("Fills 2 places, swaps up to 2 Pokémon")).assertIsEnabled()
+    }
+
+    @Test fun `the meta asks how many and adds the picked ones`() {
+        sheet(request.copy(foes = setOf("rillaboom")))
+        node(BEAT_META).performClick()
+        assertTrue(started.isEmpty())
+        compose.onNodeWithContentDescription("Top 20").assertIsSelected()
+        compose.onNodeWithContentDescription("Top 50").performClick()
+        compose.onNodeWithContentDescription("Rillaboom, take off the list").assertHasClickAction()
+        node(FIND_CHANGES).performClick()
+        assertEquals(Triple(BuilderTask.META, 50, setOf("rillaboom")), started.single().run { Triple(task, top, foes) })
+    }
+
+    @Test fun `an empty team can only be built`() {
         sheet(request.copy(slots = BuilderSamples.empty, task = BuilderTask.TUNE))
-        compose.onNode(hasText(STRONG_TEAM)).assertIsSelected()
-        compose.onNode(hasText("Fix a weakness") and hasText(NEEDS_POKEMON)).assertIsNotEnabled()
-        compose.onNode(hasText("Only tune the sets") and hasText(NEEDS_MOVES)).assertIsNotEnabled()
-        node("Start").performClick()
+        none(KEEP_POKEMON); none(BEAT_META)
+        node("Build around a Pokémon").assertHasClickAction()
+        node(STRONG_TEAM).performClick()
         assertEquals(BuilderTask.BETTER, started.single().task)
     }
 
     @Test fun `tuning needs moves`() {
         sheet(request.copy(slots = BuilderSamples.team.map { it.copy(moves = List(4) { null }) }))
-        compose.onNode(hasText("Only tune the sets") and hasText(NEEDS_MOVES)).assertIsNotEnabled()
-        compose.onNode(hasText("Fix a weakness")).assertIsEnabled()
+        compose.onNode(hasText(KEEP_POKEMON) and hasText(NEEDS_MOVES)).assertIsNotEnabled()
+        compose.onNode(hasText(BEAT_META)).assertIsEnabled()
     }
 
     @Test fun `only the styles that can be built are shown`() {
         sheet()
+        open()
         node("Tailwind").assertHasClickAction()
-        none("Perish Song"); none("Trick Room"); none("Weather")
+        none("Perish Song"); none("Trick Room"); none("Weather"); none("Sets only")
     }
 
-    @Test fun `limit and style go into the request and tuning never swaps`() {
+    @Test fun `the options go into the request and the fold names them`() {
         sheet()
-        node("Sets only").performClick()
-        node("Tailwind").performClick()
-        node("Start").performClick()
-        assertEquals(ChangeLimit.SETS to BuilderStyle.TAILWIND, started.last().run { limit to style })
+        open()
         node("Anything").performClick()
-        compose.onNode(hasText("Only tune the sets")).performClick()
-        none("Anything")
-        node("Start").performClick()
+        node("Tailwind").performClick()
+        compose.onNodeWithText("$MORE_OPTIONS: may change anything, Tailwind").assertExists()
+        node("Make the team better").performClick()
+        assertEquals(ChangeLimit.ANY to BuilderStyle.TAILWIND, started.last().run { limit to style })
+        node(KEEP_POKEMON).performClick()
         assertEquals(ChangeLimit.SETS to BuilderStyle.ANY, started.last().run { limit to style })
     }
 
-    @Test fun `a weakness must be chosen before it starts`() {
-        sheet(request.copy(task = BuilderTask.FIX))
-        compose.onNode(hasContentDescription("Start", substring = true) or hasText("Start")).assertIsNotEnabled()
-        node("A type…").performClick()
-        node("Rock").performScrollTo().performClick()
-        node("Start").performClick()
-        assertEquals(BuilderProblem.Type("Rock"), started.single().problem)
+    @Test fun `a problem it was opened with comes first`() {
+        val p = BuilderProblem.Type("Rock")
+        sheet(request.copy(task = BuilderTask.FIX, problem = p))
+        node("Fix: Rock attacks").performClick()
+        assertEquals(p, started.single().problem)
+        node("Make the team better").performClick()
+        assertEquals(null, started.last().problem)
     }
 
     @Test fun `what must stay is locked from here`() {
         sheet()
+        open()
         compose.onNodeWithContentDescription("Choose what must stay").performClick()
         compose.onNodeWithContentDescription("Lock the whole set of Mega Pinsir").performClick()
         node("Done").performClick()
         compose.onNodeWithContentDescription("Mega Pinsir, locked: Whole set").assertHasClickAction()
-        node("Start").performClick()
+        node("Make the team better").performClick()
         assertTrue(wholeLocked(started.single().slots[0]))
     }
 

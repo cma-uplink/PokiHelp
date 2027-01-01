@@ -23,6 +23,7 @@ import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.domain.builder.BuilderHub
+import app.pokihelp.core.domain.builder.DefaultTeamBuilder
 import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
@@ -274,7 +275,7 @@ class AppContainer(context: Context) {
         )
     }
     /** The one builder, for every screen that asks it. */
-    val builderHub by lazy { BuilderHub({ data, teamId -> brainHub.brains(data, teamId) }) }
+    val builderHub by lazy { BuilderHub({ data, teamId -> brainHub.brains(data, teamId) }, { b -> DefaultTeamBuilder(b, { n -> meta.topFoeSets(b.data, b.context.doubles, samples, n) }) }) }
     /** The finishing of teams goes on when its page is left, so it lives here. */
     val buildSearch by lazy { BuildSearch(appScope) }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

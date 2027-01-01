@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.77.0
+
+### 2027-01-01
+
+### New
+
+- Improve this team is one tap now: each choice starts right away, with no settings to fill in first.
+- Beat the meta goes after the top 10 to 50, and any Pokémon you add to them. It looks for an answer to each one your team does not beat yet.
+
+### Better
+
+- Beat the meta keeps Protect and support moves. It no longer turns a set into four attacks, unless players really run it so.
+- Style, locks and other limits are behind More options, which names whatever you have set.
+
 ## 0.76.1
 
 ### 2027-01-01
