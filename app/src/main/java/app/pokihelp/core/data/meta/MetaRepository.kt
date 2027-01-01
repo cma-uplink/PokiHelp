@@ -383,6 +383,10 @@ class MetaRepository(
             .distinctUntilChanged().flowOn(Dispatchers.Default)
     }
 
+    /** The sets of the top [n] as they are now, from the same source as [brainThreats]. Never a request: [loadLiveSets] asks for them. */
+    fun topFoeSets(data: GameData, doubles: Boolean, samples: SampleRepository, n: Int): List<TeamSlot> =
+        brainThreats(doubles, bestUsage(doubles, data, n), tournaments.value, runCatching { samples.metaSample() }.getOrNull(), data, liveNow(doubles)?.format, n).slots
+
     /**
      * The most used usable set of each of [ids] (team species) that has one, for foes outside the top list: the live ladder's when its
      * set is held, else the Smogon file's (never the sample file's). A species with neither, or with no damaging move, is left out.

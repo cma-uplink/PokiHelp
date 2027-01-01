@@ -132,7 +132,7 @@ private fun DonePage(ui: BuilderUi.Done, data: GameData, act: BuilderActions, us
         if (ui.teamChanged) TeamChanged(act.onAgain)
         if (ui.place == null && r.changes.isEmpty()) r.verdict.let { MarkedLine(it ?: NOTHING_BETTER, StatusTone.GOOD, Modifier.padding(bottom = Spacing.xs)) }
         if (ui.place == null) GradeChange(r.before, ui.score, ui.scoreFailed)
-        r.beaten?.let { (won, of) -> MarkedLine("Beats $won of your $of", if (won == of) StatusTone.GOOD else StatusTone.WARN) }
+        r.beaten?.let { (won, of) -> MarkedLine("Beats $won of the $of you chose", if (won == of) StatusTone.GOOD else StatusTone.WARN) }
         r.lockCost?.let { MarkedLine(it, StatusTone.WARN) }
         // These lines are about all the changes together, so they step back when some are off.
         val note = ALL_TICKED.takeIf { !ui.asFound }

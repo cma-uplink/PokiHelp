@@ -6,6 +6,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.TeamMatchups
 import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest.Companion.ownerTeam
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.WHOLE_FIT_MIN
@@ -13,6 +14,7 @@ import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.fitTeam
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.wholeFit
+import app.pokihelp.core.domain.displayName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -26,7 +28,7 @@ class BuilderImproveTest {
     private val brain = MetaBrainFixture.brain
     private val none = { _: BuilderRequest, _: Int?, _: () -> Unit -> BuilderChoice("", null, emptyList()) }
 
-    private fun run(r: BuilderRequest, on: DefaultTeamBrain = brain): BuilderResult = builderImprove(on, r, choose = none).also { log(r, it) }
+    private fun run(r: BuilderRequest, on: DefaultTeamBrain = brain): BuilderResult = builderImprove(on, r, topSets = { n -> MetaBrainFixture.brainAt(n).allThreats }, choose = none).also { log(r, it) }
 
     private fun log(r: BuilderRequest, o: BuilderResult) {
         println("== ${r.task} ${r.limit} ${r.style} ${r.problem ?: ""} ${r.foes}: ${"%.1f".format(o.before.total)} ${o.before.grade} -> ${"%.1f".format(o.after.total)} ${o.after.grade} timedOut=${o.timedOut} beaten=${o.beaten}")
@@ -48,6 +50,9 @@ class BuilderImproveTest {
         assertTrue("$swaps swaps", swaps <= r.limit.members)
         assertTrue("an honest word when nothing changes", o.changes.isNotEmpty() || !o.verdict.isNullOrBlank())
         for (m in o.more) assertTrue("the limit holds for ${m.to} too", applyChanges(end, listOf(m)).indices.count { i -> r.slots[i].speciesId != null && applyChanges(end, listOf(m))[i].speciesId != r.slots[i].speciesId } <= r.limit.members)
+        // A row for a Pokémon that is not on the team would change somebody else's set.
+        for (m in o.more.filter { it.kind != ChangeKind.SWAP && it.kind != ChangeKind.ADD && !it.who.startsWith("Slot") })
+            assertTrue("${m.who} is there for ${m.from} -> ${m.to}", displayName(data.speciesById.getValue(end[m.slot].speciesId!!)).substringBefore('-') in m.who)
         for (line in o.gains + o.costs + listOfNotNull(o.verdict, o.lockCost)) assertFalse("no win chance: $line", "%" in line && "hit" !in line)
     }
 
@@ -117,10 +122,31 @@ class BuilderImproveTest {
         val r = BuilderRequest(BuilderTask.META, ownerTeam, foes = foes)
         val o = run(r)
         sound(r, o)
-        assertEquals(foes.size, o.beaten!!.second)
-        assertTrue(o.beaten!!.first in 0..foes.size)
+        o.beaten?.let { (won, of) -> assertTrue("$won of $of", won in 0..of && of >= 20) }
+        assertEquals("a count only for changes", o.changes.isEmpty(), o.beaten == null)
         assertTrue("at most a point for them", o.after.total >= o.before.total - 1.0)
-        assertNull("without a pick there is no such count", run(BuilderRequest(BuilderTask.META, ownerTeam)).beaten)
+    }
+
+    /** Owner 2027-01-01: beat as many of the chosen top as it can, "dont just give them all attack moves". */
+    @Test fun theMetaIsBeatenFurtherAndNoSetIsOnlyAttacks() {
+        fun beaten(slots: List<TeamSlot>, n: Int) = TeamMatchups(MetaBrainFixture.brainAt(n), slots).all.count { it.beatenBy.isNotEmpty() }
+        fun attacksOnly(s: TeamSlot) = s.moves.size == 4 && s.moves.all { it != null && it != "fakeout" && brain.data.movesById[it]?.category != "Status" }
+        val weak = MetaBrainFixture.usualTeam("torkoal", "venusaur", "vivillon", "sylveon", "espeon", "slowbro")
+        for ((slots, n, also) in listOf(Triple(ownerTeam, 10, emptySet()), Triple(ownerTeam, 50, emptySet()), Triple(weak, 20, setOf("noivern")), Triple(weak, 50, setOf("noivern", "golisopod")), Triple(MetaBrainFixture.usualTeam("garchomp", "dragonite", "gholdengo", "rillaboom", "politoed", "basculegionf"), 50, setOf("golisopod")))) {
+            val r = BuilderRequest(BuilderTask.META, slots, top = n, foes = also)
+            val o = run(r)
+            sound(r, o)
+            val end = applyChanges(slots, o.changes)
+            println("top $n: ${beaten(slots, n)} -> ${beaten(end, n)}")
+            assertTrue("never fewer of the chosen ones", beaten(end, n) >= beaten(slots, n))
+            if (slots === weak) assertTrue("more of them", beaten(end, n) > beaten(slots, n))
+            if (n == 50) assertTrue("the whole top 50 counts: ${o.gains} ${o.verdict}", listOfNotNull(o.beaten?.let { "of the ${it.second}" }, o.verdict).any { "of the ${MetaBrainFixture.brainAt(n).allThreats.let { top -> top.size + also.count { id -> top.none { it.speciesId == id } } }}" in it || "of the top $n" in it })
+            assertTrue("at most a point of the grade", o.after.total >= o.before.total - 1.0)
+            end.forEachIndexed { i, s ->
+                if (s.moves != slots[i].moves && s.item != "assaultvest" && s.item?.startsWith("choice") != true && !attacksOnly(slots[i]))
+                    assertFalse("${s.speciesId} ${s.moves}", attacksOnly(s) && brain.allThreats.none { it.speciesId == s.speciesId && attacksOnly(it) })
+            }
+        }
     }
 
     @Test fun fixGivesTheChoiceAndSetFixes() {
@@ -193,7 +219,7 @@ class BuilderImproveTest {
     @Test fun cancelEndsItAndProgressNeverGoesBack() {
         var calls = 0
         val shares = ArrayList<Float>()
-        val stopped = runCatching { builderImprove(brain, BuilderRequest(BuilderTask.BETTER, ownerTeam), { if (++calls > 20) throw CancellationException("stop") }, { shares += it.share }, none) }
+        val stopped = runCatching { builderImprove(brain, BuilderRequest(BuilderTask.BETTER, ownerTeam), { if (++calls > 20) throw CancellationException("stop") }, { shares += it.share }, choose = none) }
         assertTrue(stopped.exceptionOrNull() is CancellationException)
         shares.clear()
         builderImprove(brain, BuilderRequest(BuilderTask.TUNE, ownerTeam), onProgress = { shares += it.share }, choose = none)

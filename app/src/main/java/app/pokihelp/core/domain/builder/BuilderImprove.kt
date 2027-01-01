@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.brain.setCheck
 import app.pokihelp.core.domain.brain.SetFlagKind
 import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.BlockKind
+import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.CHANGE_MIN
@@ -18,6 +19,7 @@ import app.pokihelp.core.domain.brain.GAP_BUDGET_MS
 import app.pokihelp.core.domain.brain.GapCheck
 import app.pokihelp.core.domain.brain.IMPROVE_BUDGET_MS
 import app.pokihelp.core.domain.brain.ImproveWatch
+import app.pokihelp.core.domain.brain.MatchupFix
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.OPTION_MIN
 import app.pokihelp.core.domain.brain.Role
@@ -50,6 +52,8 @@ private const val PICKED_SLACK = 1.0
 /** Foes of one problem looked at, and fixes given for them. */
 private const val PROBLEM_FOES = 4
 private const val PROBLEM_FIXES = 3
+/** The time one unbeaten foe may take of "Beat the meta", so a hard one leaves some for the rest. */
+private const val CHASE_ONE_MS = 2500L
 /** Rows of "More you could do", and lines of "now beats" and "gives up", at most. */
 private const val MORE_MAX = 6
 private const val LINES_MAX = 4
@@ -68,9 +72,11 @@ private class Meter(private val cancel: () -> Unit, private val onProgress: (Bui
     private var budget = 1L
     private var said: String? = null
     var trying: String? = null
+    /** How much of the whole the parts to come may take: less when another search follows them. */
+    var most = 1f
 
     /** The next part: up to [end] of the whole, about [budgetMs] long. */
-    fun part(end: Float, budgetMs: Long) { from = maxOf(share, to); to = end; began = System.nanoTime(); budget = budgetMs.coerceAtLeast(1); show(from) }
+    fun part(end: Float, budgetMs: Long) { from = maxOf(share, to); to = end * most; began = System.nanoTime(); budget = budgetMs.coerceAtLeast(1); show(from) }
     fun show(at: Float) { if (at > share + 0.01f || trying != said) { share = maxOf(share, at); said = trying; onProgress(BuilderProgress(share, trying)) } }
     val tick: () -> Unit = {
         cancel()
@@ -80,22 +86,25 @@ private class Meter(private val cancel: () -> Unit, private val onProgress: (Bui
 }
 
 /** What a task found, on the team without lock marks. [note]: words of its own when it found nothing. */
-private class Found(val changes: List<Change>, val more: List<Change> = emptyList(), val choice: BuilderChoice? = null, val beaten: Pair<Int, Int>? = null, val note: String? = null, val timedOut: Boolean = false, val gains: List<String> = emptyList())
+private class Found(val changes: List<Change>, val more: List<Change> = emptyList(), val choice: BuilderChoice? = null, val note: String? = null, val timedOut: Boolean = false, val gains: List<String> = emptyList(),
+    /** The brain that knows the foes this was about, when they are not the app's own top: the counts are read from it. */
+    val on: DefaultTeamBrain? = null)
 
 
 
 /**
  * BETTER, META, FIX and TUNE. Each uses the brain's own searches ([improveTeam], [GapCheck], [FixSearch], [wholeFit][app.pokihelp.core.domain.brain.wholeFit])
  * with the request's [LockGuard] inside them, so locks and the limit cost no search time and no answer breaks them. Every score is the full
- * team score. [choose]: the three-part choice for a place, FIX's own part.
+ * team score. [choose]: the three-part choice for a place, FIX's own part. [topSets]: the n most used foes, for a chosen top that is longer
+ * than the brain's own.
  */
 fun builderImprove(
-    brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {},
+    brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}, topSets: (Int) -> List<TeamSlot> = { emptyList() },
     choose: (BuilderRequest, Int?, () -> Unit) -> BuilderChoice,
-): BuilderResult = ImproveRun(brain, r.copy(slots = sixPlaces(r.slots)), cancel, Meter(cancel, onProgress), choose).run()
+): BuilderResult = ImproveRun(brain, r.copy(slots = sixPlaces(r.slots)), cancel, Meter(cancel, onProgress), topSets, choose).run()
 
 private class ImproveRun(
-    brain: DefaultTeamBrain, private val r: BuilderRequest, private val cancel: () -> Unit, private val meter: Meter,
+    brain: DefaultTeamBrain, private val r: BuilderRequest, private val cancel: () -> Unit, private val meter: Meter, private val topSets: (Int) -> List<TeamSlot>,
     private val choose: (BuilderRequest, Int?, () -> Unit) -> BuilderChoice,
 ) {
     /** The brain with the species left out of this run on its "Don't suggest" list. It gives the same scores. */
@@ -140,7 +149,7 @@ private class ImproveRun(
         meter.part(0.75f, IMPROVE_BUDGET_MS)
         val watch = ImproveWatch()
         val done = team.indices.filterTo(HashSet()) { it !in open }
-        val found = improveTeam(on, start, done, null, IMPROVE_BUDGET_MS, watch, guard) { meter.trying = watch.trying?.name; meter.tick() }
+        val found = improveTeam(on, start, done, null, IMPROVE_BUDGET_MS, watch, guard) { meter.trying = watch.trying?.let { "Trying ${it.name}" }; meter.tick() }
         meter.trying = null
         timedOut = timedOut || found.timedOut
         val styled = start !== team
@@ -174,24 +183,75 @@ private class ImproveRun(
         return Found(changes, left, timedOut = timedOut, note = found.verdict)
     }
 
-    /** [better] against the meta: the app's Top N, or foes picked by hand, which then weigh more in the search but not in the score shown. */
+    /**
+     * [better] against the chosen top Pokémon and the ones picked by hand, which weigh more in the search but not in the score shown; then
+     * [chase] goes after each one that nobody on the team beats yet.
+     */
     private fun meta(): Found {
         val picked = r.foes.mapTo(LinkedHashSet()) { foeSpecies(data, it) }
-        if (picked.isEmpty()) return better(b)
-        val on = brainFor(picked)
+        val on = brainFor(picked, r.top ?: b.context.topN)
+        meter.most = 0.6f
         val found = better(on)
+        meter.most = 1f
         val now = b.score(team).total
-        // What helps against the picked foes may cost a little elsewhere, never more than the slack.
-        var changes = found.changes
+        val had = count(on, team)
+        // What helps against the chosen foes may cost a little elsewhere, never more than the slack; and a better grade that beats fewer of
+        // them is no answer here.
+        var changes = found.changes.filterNot { onlyAttacks(team, it) }
         while (changes.isNotEmpty()) {
-            val total = b.score(applyChanges(team, changes)).total
-            if (total >= now - PICKED_SLACK) break
-            changes = changes.minus(changes.filter { fits(team, applyChanges(team, changes - it)) }.maxByOrNull { b.score(applyChanges(team, changes - it)).total } ?: changes.last())
+            val next = applyChanges(team, changes)
+            if (b.score(next).total >= now - PICKED_SLACK && count(on, next) >= had) break
+            changes = changes.minus(
+                changes.filter { fits(team, applyChanges(team, changes - it)) }.maxWithOrNull(compareBy({ minOf(count(on, applyChanges(team, changes - it)), had) }, { b.score(applyChanges(team, changes - it)).total })) ?: changes.last(),
+            )
         }
-        if (beats(on, applyChanges(team, changes), picked) < beats(on, team, picked) && b.score(applyChanges(team, changes)).total <= now) changes = emptyList()
-        val end = applyChanges(team, changes)
-        val won = beats(on, end, picked)
-        return Found(regained(b, changes), found.more, beaten = won to picked.size, note = null, timedOut = found.timedOut)
+        if (picked.isNotEmpty() && beats(on, applyChanges(team, changes), picked) < beats(on, team, picked) && b.score(applyChanges(team, changes)).total <= now) changes = emptyList()
+        val (all, late) = chase(on, changes, picked, now - PICKED_SLACK)
+        val end = applyChanges(team, all)
+        return Found(regained(b, all), stillFor(found, all).filterNot { onlyAttacks(end, it) }, timedOut = found.timedOut || late, on = on)
+    }
+
+    /**
+     * [changes] and, one by one, a change for each foe of [on] that nobody beats after them: [picked] ones first, then the most used. One is
+     * taken only when the team then beats more of them and its normal score stays above [floor]. True: the time ran out.
+     */
+    private fun chase(on: DefaultTeamBrain, changes: List<Change>, picked: Set<String>, floor: Double): Pair<List<Change>, Boolean> {
+        meter.part(0.97f, FIX_BUDGET_MS)
+        val stop = System.nanoTime() + FIX_BUDGET_MS * 1_000_000
+        val anchor = r.main ?: mainSlotOf(data, team, null)?.let { team[it].speciesId }
+        val tried = HashSet<Int>()
+        var got = changes
+        var late = false
+        while (true) {
+            val now = applyChanges(team, got)
+            val all = TeamMatchups(on, now).all
+            val m = all.filter { it.beatenBy.isEmpty() && it.rank !in tried }.minWithOrNull(compareBy({ it.foe.id !in picked }, { it.rank })) ?: break
+            tried += m.rank
+            val left = (stop - System.nanoTime()) / 1_000_000
+            if (left <= 0) { late = true; break }
+            meter.trying = "Looking for an answer to ${m.foe.name}"
+            val done = team.indices.filterTo(HashSet()) { i -> i !in open || got.any { it.slot == i } }
+            val f = FixSearch(on, now, anchor, judge = b, slack = PICKED_SLACK, guard = guard).fix(m, meter.tick, done, minOf(left, CHASE_ONE_MS)) { late = true } ?: continue
+            val next = applyChanges(now, listOf(f.change))
+            if (!fits(now, next) || !played(b, now, f.change) || onlyAttacks(now, f.change) || b.score(next).total < floor) continue
+            if (count(on, next) <= all.count { it.beatenBy.isNotEmpty() }) continue
+            got = got + f.change.copy(reason = fixReason(f))
+        }
+        meter.trying = null
+        return got to late
+    }
+
+    /** What the fix does, then what it costs as "Loses: …" lines. */
+    private fun fixReason(f: MatchupFix): String =
+        listOfNotNull(f.fixes, f.costs?.let { c -> c.lines().joinToString("\n") { if (it.startsWith("Loses:")) it else "Loses: ${it.removePrefix("You lose ")}" } }).joinToString("\n")
+
+    /** [c] leaves a set with nothing but attacks: no Protect, no support, no Fake Out. Fine when it was so, its item asks for it, or players run it so. */
+    private fun onlyAttacks(from: List<TeamSlot>, c: Change): Boolean {
+        fun bare(s: TeamSlot) = s.moves.size == MOVES_PER_SLOT && s.moves.all { id -> id != null && id != "fakeout" && data.movesById[id]?.category != "Status" }
+        val was = from[c.slot]
+        val now = applyChanges(from, listOf(c))[c.slot]
+        if (!bare(now) || now.item == "assaultvest" || now.item?.startsWith("choice") == true) return false
+        return !(was.speciesId == now.speciesId && bare(was)) && now.speciesId?.let(::usual)?.let(::bare) != true
     }
 
     /** The choice for the place that helps most, and what the team's own sets can do about the problem. */
@@ -222,7 +282,7 @@ private class ImproveRun(
                 // A fix made for one foe may beat the next one too.
                 if (changes.isNotEmpty() && TeamMatchups(board, now).all.first { it.rank == m.rank }.beatenBy.isNotEmpty()) continue
                 val f = FixSearch(board, now, anchor, judge = b, slack = PICKED_SLACK, guard = sets).fix(m, meter.tick, team.indices.filterTo(HashSet()) { it !in open }, left) { late = true } ?: continue
-                val row = f.change.copy(reason = listOfNotNull(f.fixes, f.costs?.let { c -> c.lines().joinToString("\n") { if (it.startsWith("Loses:")) it else "Loses: ${it.removePrefix("You lose ")}" } }).joinToString("\n"), gain = f.after - f.before)
+                val row = f.change.copy(reason = fixReason(f), gain = f.after - f.before)
                 if (!played(b, now, row)) continue
                 if (row.gain > EPS && changes.none { it.slot == row.slot }) changes = changes + row else more += row
             }
@@ -244,7 +304,7 @@ private class ImproveRun(
     private fun tune(): Found {
         meter.part(0.9f, FIT_BUDGET_MS * open.count { team[it].speciesId != null })
         val end = tunedTeam(b, team, guard, r.onlySlot, open, meter.tick) { n, _ ->
-            meter.trying = filled.filter { it in open }.getOrNull(n - 1)?.let { displayName(data, team[it].speciesId!!) }
+            meter.trying = filled.filter { it in open }.getOrNull(n - 1)?.let { "Tuning ${displayName(data, team[it].speciesId!!)}" }
         }
         meter.trying = null
         // Fitted one after the other, a set may no longer pay once the later ones are in: then it stays as it was, unless it made no sense.
@@ -267,13 +327,16 @@ private class ImproveRun(
         return open.allThreats.firstOrNull { it.speciesId == id } ?: usualSlot(open, id, sixPlaces(emptyList()), 0)
     }
 
-    /** The brain that weighs [picked] more, those outside the Top N included. It searches; it never shows a score. */
-    private fun brainFor(picked: Set<String>): DefaultTeamBrain {
-        val top = b.allThreats.take(b.context.topN)
+    /** The brain that knows the top [n] and weighs [picked] more, those outside the top [n] included. It searches; it never shows a score. */
+    private fun brainFor(picked: Set<String>, n: Int): DefaultTeamBrain {
+        val longer = if (n > b.allThreats.size) topSets(n).filter { it.speciesId in data.speciesById } else emptyList()
+        val top = longer.takeIf { it.size > b.allThreats.size } ?: b.allThreats.take(n)
         val rest = picked.filter { id -> top.none { it.speciesId == id } }.mapNotNull(::usual)
         val learned = b.context.learned + picked.associateWith { PICKED_WEIGHT }
         return DefaultTeamBrain(b.context.copy(threats = b.threatSource.copy(slots = top + rest), topN = top.size + rest.size, learned = learned, learnedFoes = emptyList()), b.duels, b.pairCache)
     }
+
+    private fun count(on: DefaultTeamBrain, slots: List<TeamSlot>): Int = TeamMatchups(on, slots).all.count { it.beatenBy.isNotEmpty() }
 
     private fun beats(on: DefaultTeamBrain, slots: List<TeamSlot>, picked: Set<String>): Int =
         TeamMatchups(on, slots).all.filter { it.foe.id in picked && it.beatenBy.isNotEmpty() }.distinctBy { it.foe.id }.size
@@ -314,6 +377,21 @@ private class ImproveRun(
     private fun fits(now: List<TeamSlot>, next: List<TeamSlot>) = guard.allows(next) && improveClash(data, next, now) == null && (r.style == BuilderStyle.ANY || !styled(now) || styled(next))
 
     private fun styled(slots: List<TeamSlot>) = hasStyle(data, slots, r.style) { memberFacts(data, it) }
+
+    /**
+     * [found]'s other rows for the team with [now] instead of its own changes: none on a place whose change went or is new (it was about
+     * another set, or another Pokémon), and the gains of the rest worked out again.
+     */
+    private fun stillFor(found: Found, now: List<Change>): List<Change> {
+        val was = found.changes.associateBy { it.key }
+        val kept = now.associateBy { it.key }
+        val moved = (was - kept.keys).values + (kept - was.keys).values
+        if (moved.isEmpty()) return found.more
+        val places = moved.mapTo(HashSet()) { it.slot }
+        val end = applyChanges(team, now)
+        val total = b.score(end).total
+        return found.more.filter { it.slot !in places }.map { c -> cancel(); c.copy(gain = b.score(applyChanges(end, listOf(c))).total - total) }.sortedByDescending { it.gain }
+    }
 
     /** [rows] with what each adds to the team with all of them, in the full score of [on]. */
     private fun regained(on: DefaultTeamBrain, rows: List<Change>): List<Change> {
@@ -384,20 +462,25 @@ private class ImproveRun(
         val bare = end.map { it.copy(locks = SlotLocks.NONE) }
         val after = if (changes.isEmpty()) before else b.score(bare)
         val more = f.more.map(guard::safe).filter { it.apply(end[it.slot]) != end[it.slot] && fits(end, applyChanges(end, listOf(it))) }
-        val foes = TeamMatchups(b, team).all
-        val foesNow = if (changes.isEmpty()) foes else TeamMatchups(b, bare).all
+        val on = f.on ?: b
+        val foes = TeamMatchups(on, team).all
+        val foesNow = if (changes.isEmpty()) foes else TeamMatchups(on, bare).all
         val had = foes.filter { it.beatenBy.isNotEmpty() }.mapTo(HashSet()) { it.rank }
         val has = foesNow.filter { it.beatenBy.isNotEmpty() }.mapTo(HashSet()) { it.rank }
         fun names(ranks: Set<Int>) = ranks.sorted().map { k -> foesNow.first { it.rank == k }.foe.name }.distinct().let { l -> if (l.size > LINES_MAX) l.take(LINES_MAX - 1) + "${l.size - LINES_MAX + 1} more" else l }
         val diff = if (changes.isEmpty()) emptyList() else diffReasons(before, after, 2 * LINES_MAX + LINES_MAX)
         val gains = buildList {
             if (changes.isEmpty()) return@buildList
-            if (has.size > had.size) add("Beats ${has.size} of the top ${foesNow.size}, up from ${had.size}")
+            if (has.size > had.size && r.task != BuilderTask.META) add("Beats ${has.size} of ${foeWords(foesNow.size)}, up from ${had.size}")
             (has - had).takeIf { it.isNotEmpty() }?.let { add("Now beats ${wordList(names(it))}") }
             addAll(diff.filter { it.points > 0 && !it.text.startsWith("New answer to ") && !it.text.startsWith(NOW) }.map { it.text })
         }.distinct().take(LINES_MAX)
         val costs = buildList {
             if (changes.isEmpty()) return@buildList
+            if (r.task == BuilderTask.META) {
+                val picked = r.foes.mapTo(HashSet()) { foeSpecies(data, it) }
+                foesNow.filter { it.foe.id in picked && it.beatenBy.isEmpty() }.map { it.foe.name }.distinct().takeIf { it.isNotEmpty() }?.let { add("Still nobody beats ${wordList(it)}") }
+            }
             (had - has).takeIf { it.isNotEmpty() }?.let { add("No longer beats ${wordList(names(it))}") }
             if (after.total < before.total - 0.05) add("Costs ${points(before.total - after.total)} points against the usual top foes")
             addAll(diff.filter { it.points < 0 && !(it.key.startsWith("weak:") && it.text.startsWith(NOW)) }.map { d -> d.text.removePrefix(NOW).replaceFirstChar { it.uppercase() } })
@@ -405,10 +488,13 @@ private class ImproveRun(
         val lockCost = if (blocked) null else lockCost(bare)
         meter.done()
         return BuilderResult(
-            r, before, after, changes, gains, costs, more, lockCost, f.choice, f.beaten,
+            r, before, after, changes, gains, costs, more, lockCost, f.choice, if (r.task == BuilderTask.META && changes.isNotEmpty()) has.size to foesNow.size else null,
             verdict = if (changes.isNotEmpty()) null else verdict(f, blocked, more.any { it.gain >= CHANGE_MIN }, has.size, foesNow), timedOut = f.timedOut,
         )
     }
+
+    /** "the top 20", or "the 23 you chose" with Pokémon picked on top of them. */
+    private fun foeWords(n: Int) = if (r.task == BuilderTask.META && r.foes.isNotEmpty()) "the $n you chose" else "the top $n"
 
     /** "Nothing is clearly better within these limits. The team beats 16 of the top 20. Its biggest risk: their Sylveon beats 5 of your 6." */
     private fun verdict(f: Found, blocked: Boolean, trades: Boolean, beaten: Int, foes: List<app.pokihelp.core.domain.brain.FoeMatchup>): String {
@@ -421,7 +507,7 @@ private class ImproveRun(
         }
         if (foes.isEmpty()) return head
         val risk = foes.maxByOrNull { it.losesTo.size }?.takeIf { it.losesTo.size * 2 > filled.size }?.let { " Its biggest risk: their ${it.foe.name} beats ${it.losesTo.size} of your ${filled.size}." }.orEmpty()
-        return "$head The team beats $beaten of the top ${foes.size}.$risk"
+        return "$head The team beats $beaten of ${foeWords(foes.size)}.$risk"
     }
 
     /**

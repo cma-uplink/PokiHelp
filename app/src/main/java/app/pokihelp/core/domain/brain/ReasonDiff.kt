@@ -27,11 +27,15 @@ fun diffReasons(before: TeamScore, after: TeamScore, limit: Int = 3): List<Reaso
 
 /** "weak:Ice" for "weak:Ice:2.0": only keys that end in a level (a number, "n/m", "ok") pair up, never two members' facts. */
 private fun family(key: String): String? {
+    if (key in NO_CONTROL) return "speed:none"
     val cut = key.lastIndexOf(':')
     if (cut <= 0) return null
     val level = key.substring(cut + 1)
     return if (level == "ok" || level.matches(Regex("[0-9./]+"))) key.substring(0, cut) else null
 }
+
+/** No Tailwind, Trick Room or the like, each time: what stands in for it changed, so none of these is "Adds speed control". */
+private val NO_CONTROL = setOf("speed:none", "speed:fast", "speed:first")
 
 /** Start of a "this gap is gone" line that has no shorter verb ("Fixes: only one spread move"). */
 const val FIXES = "Fixes: "
@@ -75,6 +79,9 @@ internal fun levelLine(key: String, old: String, new: String, better: Boolean): 
             return "${new.substringBefore(": ")}: " + moved.mapIndexed { i, k -> "${now[k] ?: 0}\u00A0$k${if (i == 0) " now" else ""} (was ${was[k] ?: 0})" }.joinToString(" · ")
         }
     }
+    if (key == "speed:fast") return "Now 3 fast members, still no speed control"
+    if (key == "speed:first") return "Now attacks with priority, still no speed control"
+    if (key == "speed:none") return "Now nothing that moves first and no speed control"
     if (key.startsWith("threat:") && better) answeredName(old)?.let { return "New answer to $it" }
     if ((key.startsWith("disrupt:") || key.startsWith("pair:")) && better) return fixedLine(key, old)
     // "only" would make a gain read as a loss.

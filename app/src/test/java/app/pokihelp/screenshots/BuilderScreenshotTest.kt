@@ -26,6 +26,7 @@ import app.pokihelp.core.domain.builder.BuilderProgress
 import app.pokihelp.core.domain.builder.BuilderRequest
 import app.pokihelp.core.domain.builder.BuilderResult
 import app.pokihelp.core.domain.builder.BuilderStyle
+import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.domain.builder.BuilderTask
 import app.pokihelp.feature.builder.BuilderActions
 import app.pokihelp.feature.builder.BuilderResultPage
@@ -98,8 +99,9 @@ class BuilderScreenshotTest(private val look: BuilderLook) {
     private fun click(text: String) = compose.onAllNodesWithText(text)[0].performClick()
 
     @Test fun popUp() = snap("popup") { PopUp(request) }
-    @Test fun popUpFix() = snap("popup_fix", { click("More limits") }) {
-        PopUp(request.copy(task = BuilderTask.FIX, slots = BuilderSamples.put(0, lockWhole(BuilderSamples.pinsir, true))))
+    @Test fun popUpMeta() = snap("popup_meta", { click("Beat the meta") }) { PopUp(request.copy(foes = setOf("rillaboom"))) }
+    @Test fun popUpFix() = snap("popup_fix", { compose.onAllNodesWithText("More options", substring = true)[0].performClick() }) {
+        PopUp(request.copy(task = BuilderTask.FIX, problem = BuilderProblem.Type("Rock"), slots = BuilderSamples.put(0, lockWhole(BuilderSamples.pinsir, true))))
     }
     @Test fun emptyTeam() = snap("popup_empty") { PopUp(request.copy(slots = BuilderSamples.empty)) }
     @Test fun result() = snap("result") { Page(done(BuilderSamples.result)) }
