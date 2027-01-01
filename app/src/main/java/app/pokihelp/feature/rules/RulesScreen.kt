@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,6 +122,7 @@ internal fun RulesContent(
 }
 
 /** One rule, without a box: its title, two or three lines, then "Used by" and its source. The arrow opens the full note where there is more to say. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RuleEntry(rule: Rule, users: List<RuleUser>, open: Boolean, onToggle: () -> Unit, onOpenPokemon: (String) -> Unit) = Column(Modifier.fillMaxWidth()) {
     val t = MaterialTheme.pokiType
@@ -141,7 +144,8 @@ private fun RuleEntry(rule: Rule, users: List<RuleUser>, open: Boolean, onToggle
             }
             Text(if (open || rule.brief == null) rule.body else rule.brief, Modifier.padding(top = 2.dp), style = t.body)
         }
-        if (foot) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        // The source goes to a line of its own where the sprites leave it no room (a narrow phone, large text).
+        if (foot) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (users.isNotEmpty()) UsedBy(rule.title, users, onOpenPokemon)
             Spacer(Modifier.weight(1f))
             rule.sources.firstOrNull()?.let { SourceMark(it) }

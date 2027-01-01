@@ -119,7 +119,7 @@ internal fun offenseHeadline(part: OffensePart): Headline {
     return when {
         part.filled == 0 -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this")
         !part.attacks -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Pick attacking moves to see this")
-        gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively$guess")
+        gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively$guess", shorter = listOf("Hits all 18 types$guess", "Hits all 18 types"))
         else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), StatusTone.BAD, "${typesShort(gaps.map { it.type })} ${if (gaps.size == 1) "is" else "are"} not hit hard$guess")
     }
 }
