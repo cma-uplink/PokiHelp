@@ -207,6 +207,7 @@ fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
 
 private const val NO_POKEMON_YET = "No Pokémon yet"
 internal const val BUILD_THIS_TEAM = "Build this team"
+private const val OPEN_TEAM = "Open team"
 
 /** A team with a name and nothing else. */
 internal fun isEmptyTeam(team: HomeTeam): Boolean = team.item.members.all { it.spriteId == null }
@@ -356,7 +357,7 @@ private fun YourTeamCard(
     val empty = isEmptyTeam(team)
     val grade = countingGrade(glance?.grade) // the score beside the tile counts up (item 12)
     TeamPage(
-        spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
+        spoken, OPEN_TEAM, paging, { onOpen(Routes.team(team.id)) },
         tile = { if (empty) Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) } else if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), members = team.item.members, dots = dots,
         marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots, team.slots.getOrNull(i)) },
@@ -378,7 +379,12 @@ private fun YourTeamCard(
                 }
             }
         },
-    ) { if (empty) PixelButton(BUILD_THIS_TEAM, { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Build"), spokenText = "Build ${team.item.name}") else PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}") }
+    ) {
+        PixelButton(
+            if (empty) BUILD_THIS_TEAM else OPEN_TEAM, { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf(if (empty) "Build" else "Open"),
+            spokenText = "${if (empty) "Build" else "Open"} ${team.item.name}",
+        )
+    }
 }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
