@@ -142,7 +142,7 @@ internal fun answerWhy(data: app.pokihelp.core.data.GameData, team: List<app.pok
 internal fun answerPlace(b: DefaultTeamBrain, team: List<Member>, s: app.pokihelp.core.data.TeamSlot, m: Member): Int? {
     val data = b.data
     val needs = b.builds.needs(team.filter { it !== m })
-    return s.moves.indices.filter { p -> p !in s.keep && !keyMove(data, m, s, p) }
+    return s.moves.indices.filter { p -> p !in s.keep && !keyMove(data, m, s, p) && !stapleMove(b, team, s, m, p) }
         .minByOrNull { p -> s.moves[p]?.let(data.movesById::get)?.let { b.builds.valueOnSlot(s, it, needs) } ?: Double.NEGATIVE_INFINITY }
 }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.77.1
+
+### 2027-01-01
+
+### Fixed
+
+- No suggestion takes away a move that nearly everyone runs, such as Grassy Glide on Rillaboom, or the only attack that moves first.
+- Attacks that move first count as a backup for your speed setter, Grassy Glide in Grassy Terrain too.
+- Beat the meta no longer lists changes that cost your team more than a point.
+
 ## 0.77.0
 
 ### 2027-01-01

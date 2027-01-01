@@ -490,8 +490,9 @@ class TeamScorer(
     fun speedScore(ms: List<Member>, plan: SpeedPlan = speedPlan(ms)): Double {
         if (plan == SpeedPlan.NONE) dualModes(ms)?.let { d -> return (modeScore(d.tailwind, SpeedPlan.TAILWIND) + modeScore(d.trickRoom, SpeedPlan.TRICK_ROOM)) / 2 }
         val plain = setterScore(ms, plan)
-        if (plan == SpeedPlan.TRICK_ROOM || plain >= FIRST_STRIKE_MAX) return plain
-        return minOf(FIRST_STRIKE_MAX, plain + FIRST_STRIKE * firstStrikers(ms).size)
+        if (plan == SpeedPlan.TRICK_ROOM) return plain
+        // Next to a setter they are its backup: they still move first when it is stopped, and when its turns are over.
+        return minOf(maxOf(plain, if (ms.any { m -> m.speedSources.any(plan::counts) }) 1.0 else FIRST_STRIKE_MAX), plain + FIRST_STRIKE * firstStrikers(ms).size)
     }
 
     /** Attackers whose own-type attack moves first whatever the Speed: Grassy Glide only beside Grassy Terrain, none beside Psychic Terrain. */
@@ -566,6 +567,7 @@ class TeamScorer(
                 val tr = sources.maxBy { it.second.second }.second.first.trickRoom && slow < 2
                 val text = when {
                     tr -> if (slow == 0) "Trick Room with no slow members" else "Trick Room with only $slow slow member${if (slow == 1) "" else "s"}"
+                    sources.size == 1 && first.isNotEmpty() -> "One speed setter, backed up by attacks that move first"
                     sources.size == 1 -> "Only one way to control speed"
                     else -> "Only light speed control"
                 }

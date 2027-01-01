@@ -46,6 +46,24 @@ class ProvenPlansTest {
         assertEquals("Psychic Terrain stops priority", 0.0, part(listOf(kingambit, indeedee), Part.SPEED_CONTROL).points, 1e-9)
     }
 
+    /** Owner 2027-01-01: "Why would u suggest to remove grassy glide when its basically a staple and it's a form of speed control". */
+    @Test fun grassyGlideBacksUpASpeedSetterAndIsNeverTakenAway() {
+        val setter = talonflame.copy(ability = "flamebody") // no move of its own goes first
+        val wind = part(listOf(setter, regidrago), Part.SPEED_CONTROL)
+        val backed = part(listOf(setter, regidrago, rillaboom), Part.SPEED_CONTROL)
+        assertTrue("${backed.points} against ${wind.points}", backed.points > wind.points)
+        println("speed: ${wind.points} -> ${backed.points} ${backed.reasons.map { it.key to it.text }}")
+        assertTrue("${backed.reasons}", backed.reasons.any { it.text == "One speed setter, backed up by attacks that move first" })
+        val live = MetaBrainFixture.brain
+        val team = MetaBrainFixture.usualTeam("garchomp", "dragonite", "gholdengo", "rillaboom", "politoed", "sneasler")
+        val members = live.membersOf(team)
+        fun stays(i: Int, id: String) = stapleMove(live, members, team[i], live.member(team[i])!!, team[i].moves.indexOf(id).also { assertTrue("$id in ${team[i].moves}", it >= 0) })
+        assertTrue(stays(3, "grassyglide"))
+        for (f in GapCheck.fresh(live, team, null, null).swaps(20_000L).gaps.flatMap { it.fixes }.filter { it.change.slot == 3 && it.kind != FixKind.SWAP })
+            assertTrue("${f.change.from} -> ${f.change.to}", "grassyglide" in applyChanges(team, listOf(f.change))[3].moves)
+        assertTrue("grassyglide" in fitTeam(live, team, 3)!!.slot.moves)
+    }
+
     @Test fun setUpRaisesWhatThePokemonAttacksWith() {
         val moves = b.data.movesById
         val fists = b.member(mon("cobalion", "justified", "leftovers", Nature.IMPISH, Stats(32, 0, 32, 0, 2, 0), "ironhead", "bodypress", "irondefense", "protect"))!!
