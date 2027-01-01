@@ -39,7 +39,7 @@ internal fun MostUsedPicks(picks: List<Species>, modifier: Modifier = Modifier, 
                         .clearAndSetSemantics { contentDescription = name; role = Role.Button; onClick("Pick it") { onPick(s); true } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    SpriteSlot(s.spriteId, s.types.first(), 44.dp, contentDescription = null, peekable = false)
+                    SpriteSlot(s.spriteId, s.types.first(), 44.dp, contentDescription = null, peekable = false, tapRetries = false)
                 }
             }
         }
