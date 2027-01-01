@@ -42,8 +42,8 @@ class ReasonDiffTest {
         val closer = Reason("pair:1st · Worlds:44", "Behind 1st · Worlds's likely leads even with Garchomp, Rillaboom", -0.2, Tone.WARN)
         val taunt = Reason("planb:farigiraf:4", "If Farigiraf is Taunted, your best lead is ahead against 4 of 12 top teams, not 9", -1.0, Tone.WARN)
         val rare = Reason("rare:pelipper", "Rarely brought: Pelipper, 1 of 12 top teams", -0.3, Tone.WARN)
-        assertEquals(listOf("Less open to Taunt", "Better into 1st · Worlds", "Fixes: a rarely brought member"), diffReasons(of(behind, taunt, rare), of()).map { it.text })
-        assertEquals(listOf("Better into 1st · Worlds"), diffReasons(of(behind), of(closer)).map { it.text })
+        assertEquals(listOf("Your plan holds up better against Taunt", "Does better against the 1st-place team of Worlds", "Fixes: a rarely brought member"), diffReasons(of(behind, taunt, rare), of()).map { it.text })
+        assertEquals(listOf("Does better against the 1st-place team of Worlds"), diffReasons(of(behind), of(closer)).map { it.text })
     }
 
     @Test fun twoMembersFactsNeverPairUp() {

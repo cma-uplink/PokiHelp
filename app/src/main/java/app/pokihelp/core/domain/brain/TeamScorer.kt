@@ -192,11 +192,11 @@ class TeamScorer(
             val best = attackers.maxOf { it.offense[t] }
             when {
                 best > 1.0 -> sum += 1.0
-                best >= 1.0 -> { sum += 0.5; r?.add(Reason("gap:${ALL_TYPES[t]}", "Nothing hits ${ALL_TYPES[t]} super-effectively", -max / 18 * 0.5, Tone.WARN)) }
-                else -> r?.add(Reason("resisted:${ALL_TYPES[t]}", "Every move is resisted by ${ALL_TYPES[t]}", -max / 18, Tone.BAD))
+                best >= 1.0 -> { sum += 0.5; r?.add(Reason("gap:${ALL_TYPES[t]}", "No super effective move vs ${ALL_TYPES[t]}", -max / 18 * 0.5, Tone.WARN)) }
+                else -> r?.add(Reason("resisted:${ALL_TYPES[t]}", "${ALL_TYPES[t]} resists every move you have", -max / 18, Tone.BAD))
             }
         }
-        if (sum == ALL_TYPES.size.toDouble()) r?.add(Reason("gap:none", "Your moves hit every type super-effectively", 0.0, Tone.GOOD))
+        if (sum == ALL_TYPES.size.toDouble()) r?.add(Reason("gap:none", "Super effective moves against every type", 0.0, Tone.GOOD))
         return max * sum / ALL_TYPES.size
     }
 
@@ -301,7 +301,7 @@ class TeamScorer(
             val behind = play.matches.filter { it.outcome.value < 0.5 }.sortedBy { it.outcome.value }
             r += Reason("pairs:${play.matches.size - behind.size}", "Your best lead holds its own against ${play.matches.size - behind.size} of ${play.matches.size} top teams", 0.0, if (behind.isEmpty()) Tone.GOOD else Tone.INFO)
             behind.take(2).forEach { m ->
-                r += Reason("pair:${m.team.name}:${(m.outcome.value * 100).roundToInt()}", "Behind ${m.team.name}'s likely leads even with ${names(m.lead)}", -max * (1 - m.outcome.value / PAIR_FULL) / play.matches.size, Tone.WARN)
+                r += Reason("pair:${m.team.name}:${(m.outcome.value * 100).roundToInt()}", "Even your best lead, ${m.lead.joinToString(" and ") { it.name }}, is behind against ${teamWords(m.team.name)}", -max * (1 - m.outcome.value / PAIR_FULL) / play.matches.size, Tone.WARN)
             }
         }
         return max * minOf(1.0, play.value / PAIR_FULL)
@@ -361,9 +361,9 @@ class TeamScorer(
                 tools.isEmpty() && wind != null -> r += Reason("disrupt:wind", "Only ${wind.name}'s own Tailwind to meet ${inWords(live.filter { Role.TAILWIND in threats[it].roles }.take(2).map { "${threats[it].name}'s" })}${if (boosters.isEmpty()) "" else "; nothing vs ${inWords(boosters.take(2).map { threatJob(threats[it]) })}"}", points - max, Tone.WARN)
                 tools.isEmpty() && openers.isNotEmpty() -> r += Reason("disrupt:open", "Only ${names(openers)} to open the way for your plan$openTail", points - max, Tone.WARN)
                 pressure <= 0.0 -> r += Reason("disrupt:calm", "Few top threats set Trick Room, Tailwind or stat boosts", 0.0, Tone.INFO)
-                tools.size >= 3 -> r += Reason("disrupt:ok", "Answers set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
-                tools.size == 2 -> r += Reason("disrupt:2", "Two answers to set-up: ${tools.joinToString(", ") { what(it) }}$openTail", points - max, Tone.INFO)
-                tools.size == 1 -> r += Reason("disrupt:1", "One answer to set-up: ${what(tools[0])}$openTail", points - max, Tone.WARN)
+                tools.size >= 3 -> r += Reason("disrupt:ok", "Stops set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
+                tools.size == 2 -> r += Reason("disrupt:2", "Two ways to stop set-up: ${tools.joinToString(", ") { what(it) }}$openTail", points - max, Tone.INFO)
+                tools.size == 1 -> r += Reason("disrupt:1", "One way to stop set-up: ${what(tools[0])}$openTail", points - max, Tone.WARN)
                 else -> r += Reason("disrupt:0", "No Taunt, Encore, Haze or Fake Out vs ${inWords(setters.take(3).map { threatJob(threats[it]) })}", points - max, Tone.BAD)
             }
         }

@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
@@ -32,6 +34,7 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.LoadingDots
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -40,6 +43,7 @@ import app.pokihelp.core.designsystem.components.statusGlyph
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.FixKind
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.brainui.gainText
 import kotlinx.coroutines.CancellationException
@@ -116,55 +120,96 @@ internal fun WhatStopsIt(tile: DefenseTile, open: List<String>, host: WeaknessHo
     }
 }
 
-/** What the search for a full team's fixes says: still looking, its answer, or that it failed. */
+/** What the search for fixes says: still looking, its answer, or that it failed. */
 internal sealed interface Looking {
     data object Busy : Looking
     data object Failed : Looking
     data class Found(val mends: Mends) : Looking
 }
 
+/** What [find] says about [problem], worked out off the main thread while [on]; null while it is not. */
+@Composable
+internal fun rememberLooking(problem: Any, find: Any?, on: Boolean, work: (checkCancel: () -> Unit) -> Mends?): Looking? =
+    produceState<Looking?>(if (on) Looking.Busy else null, problem, find, on) {
+        value = if (on) Looking.Busy else null
+        if (on) value = withContext(Dispatchers.Default) {
+            try { work { ensureActive() }?.let { Looking.Found(it) } ?: Looking.Failed } catch (e: CancellationException) { throw e } catch (e: Exception) { Looking.Failed }
+        }
+    }.value
+
 @Composable
 internal fun rememberMends(type: String, host: WeaknessHost?, on: Boolean): Looking? {
     val find = host?.find
-    return produceState<Looking?>(if (on) Looking.Busy else null, type, find, on) {
-        value = if (on) Looking.Busy else null
-        if (on && find != null) value = withContext(Dispatchers.Default) {
-            try { Looking.Found(find(type) { ensureActive() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { Looking.Failed }
-        }
-    }.value
+    return rememberLooking(type, find, on && find != null) { cancel -> find?.invoke(type, cancel) }
 }
 
-/** The best changes for a full team: a set change first, as it costs no Pokémon, then the swaps; or why none is worth it. */
+/** The best changes for a full team's weakness, or why none is worth it. */
 @Composable
-internal fun MendRows(tile: DefenseTile, looking: Looking, host: WeaknessHost) {
+internal fun MendRows(tile: DefenseTile, looking: Looking, host: WeaknessHost) =
+    MendList(looking, "Pick a type above instead.", true, { mendLines(tile.type, it) }, { noSwapWords(tile, it) }, host.data, { s -> tile.hits.firstOrNull { it.slot == s }?.form }, host.onApply)
+
+/** A set change first, as it costs no Pokémon, then with [swaps] the best swaps; or why there is none ([none]). [failed]: what to do when the search fails. */
+@Composable
+internal fun MendList(
+    looking: Looking, failed: String, swaps: Boolean, lines: (Mend) -> List<Pair<StatusTone, String>>, none: (Mends) -> String,
+    data: GameData, formAt: (slot: Int) -> Species?, onApply: (Mend) -> Unit,
+) {
     val t = MaterialTheme.pokiType
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     when (looking) {
         Looking.Busy -> Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             LoadingDots()
-            Text("Looking for the best swaps", style = t.body, color = soft)
+            Text("Looking for the best changes", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Looking.Failed -> Text("The best swaps can't be worked out right now. Pick a type above instead.", Modifier.padding(vertical = Spacing.md), style = t.body)
+        Looking.Failed -> Text("The best changes can't be worked out right now. $failed", Modifier.padding(vertical = Spacing.md), style = t.body)
         is Looking.Found -> {
             val m = looking.mends
             if (m.sets.isNotEmpty()) {
-                SectionLabel("Without a swap", Modifier.padding(top = Spacing.md))
-                m.sets.forEachIndexed { i, s -> if (i > 0) PixelDivider(); MendRow(tile, s, host) }
+                SectionLabel(if (swaps) "Without a swap" else "Best changes", Modifier.padding(top = Spacing.md))
+                m.sets.forEachIndexed { i, s -> if (i > 0) PixelDivider(); MendRow(s, lines(s), data, formAt(s.fix.change.slot), onApply) }
             }
-            SectionLabel("Best swaps", Modifier.padding(top = Spacing.md))
-            if (m.swaps.isEmpty()) Text(noSwapWords(tile, m), Modifier.padding(bottom = Spacing.sm), style = t.body)
-            m.swaps.forEachIndexed { i, s -> if (i > 0) PixelDivider(); MendRow(tile, s, host) }
+            if (swaps) {
+                SectionLabel("Best swaps", Modifier.padding(top = Spacing.md))
+                if (m.swaps.isEmpty()) Text(none(m), Modifier.padding(bottom = Spacing.sm), style = t.body)
+                m.swaps.forEachIndexed { i, s -> if (i > 0) PixelDivider(); MendRow(s, lines(s), data, formAt(s.fix.change.slot), onApply) }
+            } else if (m.sets.isEmpty()) Text("No change to your sets solves it.", Modifier.padding(vertical = Spacing.md), style = t.body)
         }
     }
+}
+
+/** The best changes for a problem of Threats, Offense or Speed, then the builder: for a free place, or for more ideas. */
+@Composable
+internal fun FixBody(looking: Looking, host: FixHost) {
+    MendList(looking, "The builder below can still look.", host.full, ::fixLines, ::noSwapWhy, host.data, host.formAt, host.onApply)
+    if (looking != Looking.Busy) host.onBuilder?.let {
+        PixelButton(if (host.full) "More ideas in the builder" else "Add a Pokémon with the builder", it, Modifier.fillMaxWidth().padding(top = Spacing.md), if (host.full) PixelButtonStyle.Secondary else PixelButtonStyle.Primary)
+    }
+}
+
+/** "No swap is worth it" and what is wrong with the best one. */
+internal fun noSwapWhy(m: Mends): String {
+    val r = m.rejected ?: return "No swap is worth it: none fits this team better than what you have."
+    val why = when {
+        r.fix.gain < 0 -> "makes the team worse (${gainText(r.fix.gain)} points)"
+        r.opens.isNotEmpty() -> "brings a new shared weakness to ${nameList(r.opens)}"
+        else -> "gains almost nothing (${gainText(r.fix.gain)} points)"
+    }
+    return "No swap is worth it: the best one, ${r.fix.change.to} for ${r.fix.change.from}, $why."
 }
 
 /** Why no swap is offered, and how to play around the weakness instead. */
 internal fun noSwapWords(tile: DefenseTile, m: Mends): String {
     val takes = tile.hits.filter { it.multiplier < 1.0 }.sortedBy { it.multiplier }.map { displayName(it.form) }
     val weak = tile.hits.filter { it.multiplier > 1.0 }.map { displayName(it.form) }
-    val why = m.rejected?.let { "No swap is worth it: the best one, ${it.fix.change.to} for ${it.fix.change.from}, makes the team worse (${gainText(it.fix.gain)} points)." }
-        ?: "No swap is worth it: none fits this team better than what you have."
-    return why + if (takes.isNotEmpty()) " Switch in ${nameList(takes, 2)} against ${tile.type} attacks." else if (weak.size > 1) " Don't bring ${nameList(weak, 3)} together against ${tile.type} attackers." else ""
+    return noSwapWhy(m) + if (takes.isNotEmpty()) " Switch in ${nameList(takes, 2)} against ${tile.type} attacks." else if (weak.size > 1) " Don't bring ${nameList(weak, 3)} together against ${tile.type} attackers." else ""
+}
+
+/** What a change does for a problem of Threats, Offense or Speed, one line each: how it solves it, the weaknesses, then the grade's reasons. */
+internal fun fixLines(m: Mend): List<Pair<StatusTone, String>> = buildList {
+    m.solved?.let { add(StatusTone.GOOD to it) }
+    if (m.also.isNotEmpty()) add(StatusTone.GOOD to "No longer weak to ${nameList(m.also)} as a team")
+    m.gains.forEach { add(StatusTone.GOOD to it) }
+    if (m.opens.isNotEmpty()) add(StatusTone.WARN to "New shared weakness: ${nameList(m.opens)}")
+    m.costs.forEach { add(StatusTone.WARN to it) }
 }
 
 /** What a change does, one line each: the weaknesses first, then the grade's reasons. */
@@ -172,29 +217,17 @@ internal fun mendLines(type: String, m: Mend): List<Pair<StatusTone, String>> = 
     val closed = listOfNotNull(type.takeIf { m.closes }) + m.also
     if (!m.closes) add(StatusTone.GOOD to if (m.weak < m.wasWeak) "${m.weak} weak to $type instead of ${m.wasWeak}" else "One more takes $type attacks well")
     if (closed.isNotEmpty()) add(StatusTone.GOOD to "No longer weak to ${nameList(closed)} as a team")
-    m.gains.forEach { add(StatusTone.GOOD to mendWords(it)) }
+    m.gains.forEach { add(StatusTone.GOOD to it) }
     if (m.opens.isNotEmpty()) add(StatusTone.WARN to "New shared weakness: ${nameList(m.opens)}")
-    m.costs.forEach { add(StatusTone.WARN to mendWords(it)) }
+    m.costs.forEach { add(StatusTone.WARN to it) }
 }
-
-/** The grade's reason as a line under a change: "Answers Garchomp" → "New answer to Garchomp", "Now: few good answers to Torkoal" → "Few good answers to Torkoal". */
-internal fun mendWords(reason: String): String = when {
-    reason.startsWith("Answers ") -> "New answer to ${reason.removePrefix("Answers ")}"
-    reason.startsWith("Now: ") -> reason.removePrefix("Now: ").replaceFirstChar(Char::uppercase)
-    reason.startsWith("Better into ") -> "Does better against " + PLACED.replace(reason.removePrefix("Better into "), "the $1-place team of $2")
-    else -> reason
-}
-
-/** A tournament team's name: "3rd · Friday Fight Night 87". */
-private val PLACED = Regex("""^(\d+(?:st|nd|rd|th)) · (.+)$""")
 
 @Composable
-private fun MendRow(tile: DefenseTile, m: Mend, host: WeaknessHost) {
+private fun MendRow(m: Mend, lines: List<Pair<StatusTone, String>>, data: GameData, from: Species?, onApply: (Mend) -> Unit) {
     val t = MaterialTheme.pokiType
     val c = m.fix.change
-    val into = m.fix.swapIn?.speciesId?.let(host.data.speciesById::get)
-    val from = tile.hits.firstOrNull { it.slot == c.slot }?.form
-    val title = if (into != null) "${displayName(into)} for ${from?.let(::displayName) ?: c.from}" else "${c.who}: ${c.to}"
+    val into = m.fix.swapIn?.speciesId?.let(data.speciesById::get)
+    val title = if (into != null) "${displayName(into)} for ${from?.let(::displayName) ?: c.from}" else if (m.fix.kind == FixKind.MOVE) "${c.who}: ${c.to} instead of ${c.from}" else "${c.who}: ${c.to}"
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             from?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null, shiny = LocalSlotShiny.current(c.slot)) }
@@ -206,9 +239,9 @@ private fun MendRow(tile: DefenseTile, m: Mend, host: WeaknessHost) {
                 Text(title, style = t.cardTitle)
                 Text(listOfNotNull(m.fix.grade?.let { "Grade $it" }, "${gainText(m.fix.gain)} points").joinToString(", "), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            SmallAction(if (into != null) "Swap" else "Change", title, { host.onApply(m) })
+            SmallAction(if (into != null) "Swap" else "Change", title, { onApply(m) })
         }
-        mendLines(tile.type, m).forEach { (tone, words) ->
+        lines.forEach { (tone, words) ->
             Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 statusGlyph(tone)?.let { PixelGlyph(it, 10.dp, Modifier.padding(top = 3.dp), tint = statusInk(tone)) }
                 Text(words, Modifier.weight(1f), style = t.caption)

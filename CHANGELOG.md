@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.75.0
+
+### 2027-01-01
+
+### New
+
+- Threats, Offense and Speed now fix problems on the spot, like Defense: the best move to change first, then the best swaps, each with what you gain and what it costs. One tap applies it, and Undo takes it back.
+- After a fix the app says what it did to your grade, such as Grade A, 81 to 83.
+
+### Better
+
+- On a full team, Choose Pokémon takes off what you lose when the replaced Pokémon leaves, so its points are the real difference.
+- Swaps that gain almost nothing, or that trade one shared weakness for another, are no longer offered. The app says why the best one is not worth it.
+- Clearer words for the lines that explain your grade.
+
 ## 0.74.0
 
 ### 2027-01-01

@@ -102,7 +102,8 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * same need, each further one ranks 8 points lower per row already shown for it). Forms of one Pokémon that read the same fold
  * into the best one ([foldForms]); folded rows come last and carry [PickNumber.foldedInto].
  * [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
- * The number is the picker's own ([FitContext.row]), never the team score, so both sides are estimates ([TeamBrain.estimate]).
+ * For a free place the number is the picker's own ([FitContext.row]). When [index] is filled, its Pokémon leaves, so the number is what
+ * the grade does ([FitRow.replacing]), the same as every other swap in the app shows (owner 2027-01-01). Both sides are estimates ([TeamBrain.estimate]).
  * CPU work: call it off the main thread.
  */
 fun fitNumbers(
@@ -113,10 +114,12 @@ fun fitNumbers(
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
     val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
     val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.estimate(open), teammates)
+    val now = if (slots.getOrNull(index)?.speciesId == null) null else brain.estimate(slots)
     val rows = (fill.owned + fill.notOwned).mapNotNull { s ->
         checkCancel()
         val m = memberFacts(data, s.candidate.slot) ?: return@mapNotNull null
-        fit.row(m, brain.estimate(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }), usage[m.species.id] ?: 0.0)
+        val after = brain.estimate(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o })
+        fit.row(m, after, usage[m.species.id] ?: 0.0).let { r -> if (now == null) r else r.replacing(now, after) }
     }
     val folds = foldForms(rows)
     val folded = rows.filter { it.species.id in folds.into }.sortedWith(compareBy({ -it.shown }, { -it.rank }, { it.species.id }))
@@ -362,6 +365,13 @@ internal class FitRow(
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
     val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
     val shown = shownPoints(gain)
+
+    /** The same row on a full team: its points are what the grade does when it takes the place, from [now] to [after], as for every other swap in the app. */
+    fun replacing(now: TeamScore, after: TeamScore): FitRow {
+        val real = after.total - now.total
+        val delta = Part.entries.map { PartDelta(it, after.points(it) - now.points(it)) }.filter { abs(it.points) > 1e-9 }.sortedByDescending { abs(it.points) }
+        return FitRow(species, real, real + (rank - gain), reasons, delta, mega)
+    }
 }
 
 /** Folded forms: the other [forms] each kept row lists ("+2 forms"), and the row each folded form went [into]. */
@@ -475,7 +485,7 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
         "intimidate" -> "Brings Intimidate"
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
         "spread" -> m.spreadMoves.firstOrNull()?.let { "${it.name}: your ${if (subject == "0") "first" else "second"} spread move" }
-        "threat" -> (r.text.removePrefix("Answers ").takeIf { it != r.text } ?: data.speciesById[subject]?.let(::displayName))?.let { if (parts.getOrNull(2) == "1") "A second answer to $it" else "Answers $it" }
+        "threat" -> (r.text.removePrefix("New answer to ").takeIf { it != r.text } ?: data.speciesById[subject]?.let(::displayName))?.let { if (parts.getOrNull(2) == "1") "A second answer to $it" else "New answer to $it" }
         "weak" -> ALL_TYPES.indexOf(subject).takeIf { it >= 0 && weakTo(it) > 0 }?.let { t ->
             val hits = "which hits ${weakTo(t)} of yours"
             when {

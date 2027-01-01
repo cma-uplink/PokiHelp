@@ -9,6 +9,7 @@ import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GapFix
 import app.pokihelp.core.domain.brain.GapSearch
+import app.pokihelp.core.domain.brain.TypeMend
 import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.brain.usualSlot
@@ -18,6 +19,7 @@ import app.pokihelp.core.domain.builder.LockGuard
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.abilityTypeModifier
+import kotlin.math.roundToInt
 
 /*
  * How a shared weakness is fixed (owner 2027-01-01): which types stop it, and for a full team the swaps and set changes that do. Everything
@@ -65,42 +67,79 @@ internal fun stoppingSet(brain: DefaultTeamBrain, s: TeamSlot, attack: String): 
 }
 
 /**
- * One change that helps against the weakness. [closes]: the team no longer shares it. [also]: other shared weaknesses it closes; [opens]: new
- * ones it brings. [gains] and [costs] are the grade's own reasons, in words. [weak]: how many are weak to the type after it, of [wasWeak] before.
+ * One change that solves a problem. For a weakness, [closes]: the team no longer shares it, and [weak]: how many are weak to the type after
+ * it, of [wasWeak] before; any other problem has its own first line, [solved]. [also]: other shared weaknesses it closes; [opens]: new ones
+ * it brings. [gains] and [costs] are the grade's own reasons, in words. [was], [now]: the score out of 100 before and after.
  */
-internal data class Mend(val fix: GapFix, val closes: Boolean, val also: List<String>, val opens: List<String>, val gains: List<String>, val costs: List<String>, val weak: Int = 0, val wasWeak: Int = 0)
+internal data class Mend(
+    val fix: GapFix, val closes: Boolean, val also: List<String>, val opens: List<String>, val gains: List<String>, val costs: List<String>, val weak: Int = 0, val wasWeak: Int = 0,
+    val solved: String? = null, val was: Int? = null, val now: Int? = null,
+) {
+    /** Worth a place on the team: it gains something, and never brings as many shared weaknesses as it closes. */
+    val worthIt: Boolean get() = fix.gain >= MEND_WORTH && (opens.isEmpty() || opens.size < also.size + if (closes && solved == null) 1 else 0)
+}
 
-/** [swaps] and [sets] (an item or an ability) that are worth it, best first; [out]: who makes room first; [rejected]: the best swap when none is worth it. */
+/** [swaps] and [sets] (a move, an item or an ability) that are worth it, best first; [out]: who makes room first; [rejected]: the best swap when none is worth it. */
 internal data class Mends(val swaps: List<Mend>, val sets: List<Mend>, val out: Int?, val rejected: Mend?)
 
-private const val MEND_BUDGET_MS = 9000L
+internal const val MEND_BUDGET_MS = 9000L
 private const val MEND_LINES = 2
 internal const val MEND_SWAPS = 3
 
+/** A swap that gains less than this is no reason to change a team. */
+internal const val MEND_WORTH = 0.5
+
 /** The fixes for a full team's weakness to [type]. The main Pokémon, a locked one, the only Mega and the only speed setter stay. Heavy: not for the main thread. */
 internal fun mends(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?, type: String, checkCancel: () -> Unit): Mends {
-    val data = brain.data
-    val request = BuilderRequest(BuilderTask.FIX, slots, main = main?.takeIf { id -> slots.any { it.speciesId == id } })
-    val search = GapSearch(brain, slots, request.main, LockGuard.of(data, request))
-    val found = search.weakness(type, MEND_BUDGET_MS, checkCancel)
-    fun defense(team: List<TeamSlot>) = defensePart(AnalysisInput(data, emptySet(), team, brain.doubles, null, Foes.Top(emptyList())))
+    val found = fixSearch(brain, slots, main).weakness(type, MEND_BUDGET_MS, checkCancel)
     fun weakIn(part: DefensePart) = part.types.first { it.type == type }.counts.weak
-    val start = defense(slots)
-    val before = start.open.map { it.type }
+    val wasWeak = weakIn(defenseOf(brain, slots))
+    val order = compareBy<Mend>({ !it.closes }, { it.opens.size - it.also.size }, { -it.fix.gain })
+    return judged(brain, slots, found, order, checkCancel) { m, _, part -> m.copy(closes = part.open.none { it.type == type }, also = m.also - type, weak = weakIn(part), wasWeak = wasWeak) }
+}
+
+internal fun fixSearch(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?): GapSearch {
+    val request = BuilderRequest(BuilderTask.FIX, slots, main = main?.takeIf { id -> slots.any { it.speciesId == id } })
+    return GapSearch(brain, slots, request.main, LockGuard.of(brain.data, request))
+}
+
+private fun defenseOf(brain: DefaultTeamBrain, team: List<TeamSlot>): DefensePart = defensePart(AnalysisInput(brain.data, emptySet(), team, brain.doubles, null, Foes.Top(emptyList())))
+
+/** [found] with what each change does to the grade and the shared weaknesses. [judge] adds what it does to the problem, read as its own tab reads it; null: it doesn't solve it. */
+internal fun judged(
+    brain: DefaultTeamBrain, slots: List<TeamSlot>, found: TypeMend, order: Comparator<Mend>, checkCancel: () -> Unit,
+    judge: (Mend, after: List<TeamSlot>, part: DefensePart) -> Mend?,
+): Mends {
+    val before = defenseOf(brain, slots).open.map { it.type }
     val now = brain.score(slots)
-    fun mend(f: GapFix): Mend {
+    fun mend(f: GapFix): Mend? {
         checkCancel()
         val after = applyChanges(slots, listOf(f.change))
-        val part = defense(after)
+        val part = defenseOf(brain, after)
         val open = part.open.map { it.type }
+        val then = brain.score(after)
         // The weaknesses have lines of their own, so the grade's reasons about them would say it twice.
-        val why = diffReasons(now, brain.score(after), 12).filter { !it.key.startsWith("weak:") }
-        return Mend(f, type !in open, (before - type).filter { it !in open }, open - before.toSet(),
-            why.filter { it.points > 0 }.map { it.text }.take(MEND_LINES), why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES), weakIn(part), weakIn(start))
+        val why = diffReasons(now, then, 12).filter { !it.key.startsWith("weak:") }
+        val graded = now.grade != null && then.grade != null
+        return judge(
+            Mend(f, true, before.filter { it !in open }, open - before.toSet(), why.filter { it.points > 0 }.map { it.text }.take(MEND_LINES),
+                why.filter { it.points < 0 }.map { it.text }.take(MEND_LINES), was = now.total.roundToInt().takeIf { graded }, now = then.total.roundToInt().takeIf { graded }),
+            after, part,
+        )
     }
-    val order = compareBy<Mend>({ !it.closes }, { it.opens.size - it.also.size }, { -it.fix.gain })
-    val (good, bad) = found.swaps.map(::mend).partition { it.fix.gain >= 0.0 }
-    return Mends(good.sortedWith(order).take(MEND_SWAPS), found.sets.map(::mend).sortedWith(order), found.out, bad.maxByOrNull { it.fix.gain }.takeIf { good.isEmpty() })
+    val (good, bad) = found.swaps.mapNotNull(::mend).partition { it.worthIt }
+    return Mends(good.sortedWith(order).distinctBy { look(brain, it) }.take(MEND_SWAPS), found.sets.mapNotNull(::mend).sortedWith(order), found.out, bad.maxByOrNull { it.fix.gain }.takeIf { good.isEmpty() })
+}
+
+/** Forms that battle alike (Maushold's two) are one swap. */
+private fun look(brain: DefaultTeamBrain, m: Mend) = m.fix.swapIn?.speciesId?.let(brain.data.speciesById::get)?.let { it.num to it.types }
+
+/** The message after a change: "Tinkaton is in for Rillaboom. Grade A, 81 to 83". */
+internal fun mendMessage(m: Mend): String {
+    val c = m.fix.change
+    val what = if (m.fix.swapIn != null) "${c.to} is in for ${c.from}" else "${c.who} now has ${c.to}"
+    val grade = m.fix.grade ?: return what
+    return if (m.was == null || m.now == null) what else "$what. Grade $grade, " + if (m.was == m.now) "still ${m.now}" else "${m.was} to ${m.now}"
 }
 
 /** What the Defense tab can do about a weakness; null where the page has no data behind it. [free]: the first empty place. */

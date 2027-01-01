@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,8 +59,8 @@ import kotlinx.coroutines.withContext
  * a tap on such a move opens it with that move ready to go in ([onMove]).
  */
 @Composable
-internal fun OffenseTab(part: OffensePart, updating: Boolean, advice: String? = null, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, onEdit: (slot: Int) -> Unit = {}) {
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun OffenseTab(part: OffensePart, updating: Boolean, advice: String? = null, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, host: FixHost? = null, startOpen: String? = null, onEdit: (slot: Int) -> Unit = {}) {
+    var opened by rememberSaveable { mutableStateOf(startOpen) }
     if (!part.attacks) {
         Muted(if (part.filled == 0) "Add Pokémon to see which types your team is strong against." else "Pick attacking moves to see which types your team is strong against.", Modifier.padding(top = Spacing.lg))
         return
@@ -75,13 +76,13 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, advice: String? = 
     Box(Modifier.tourSpot(TourSpot.TeamOffense)) { TypeCountGrid(gridOffense(part).map(::offenseCell), "Covered types") { type -> opened = type } }
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
-        ReachSheet(tile, moves, { opened = null }, { i, id -> opened = null; onMove(i, id) }) { opened = null; onEdit(it) }
+        ReachSheet(tile, moves, { opened = null }, { i, id -> opened = null; onMove(i, id) }, host?.closing { opened = null }) { opened = null; onEdit(it) }
     }
 }
 
-/** T5a: each one's best move against the type, then the moves that hit it hard. */
+/** T5a: each one's best move against the type, then for a gap the best changes that close it ([host]), else the moves that hit it hard. */
 @Composable
-internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onEdit: (slot: Int) -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
+internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () -> Unit, onMove: (slot: Int, moveId: String) -> Unit, host: FixHost? = null, onEdit: (slot: Int) -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     SectionLabel("Best move of each")
@@ -105,6 +106,9 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
             Text(value, style = t.numberDense, color = if (r.hard) statusInk(StatusTone.GOOD) else soft)
         }
     }
+    val problem = remember(tile.type) { TeamProblem.Hole(tile.type) }
+    val looking = if (host == null || !tile.gap) null else rememberLooking(problem, host.find, true) { host.find(problem, it) }
+    if (host != null && looking != null && looking != Looking.Failed) { FixBody(looking, host); return@TypeSheet }
     if (moves.isNotEmpty()) {
         SectionLabel("Super effective moves to add", Modifier.padding(top = Spacing.md))
         moves.forEachIndexed { i, m ->
@@ -132,7 +136,7 @@ internal val OFFENSE_HELP = HelpTopic(
         "Each tile is a defending type. The number is how many of your team are strong against it: they carry a super effective move.",
         "Red edge, first in the list: not covered, nobody carries one. Check mark: two or more do.",
         "A Pokémon with no moves yet counts by its own types until you pick moves.",
-        "Tap a type to see each one's best move against it, and super effective moves you could add.",
+        "Tap a type to see each one's best move against it. For a red one you also get the best moves to change and the best swaps.",
     ),
     lesson = LESSON_IMPROVE,
 )

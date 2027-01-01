@@ -81,18 +81,18 @@ class UxTeamsListWaveTest {
 
     /** B31/A8: the score diff words reasons short and plain. */
     @Test fun reasonsAreShort() {
-        assertEquals("Answers Basculegion-M", fixedLine("threat:basculegionm:0", "No answer to Basculegion-M"))
-        assertEquals("Answers Garchomp", fixedLine("threat:garchomp:1", "One answer to Garchomp: Salamence"))
-        assertEquals("Answers Basculegion-M", levelLine("threat:basculegionm:1", "No answer to Basculegion-M", "One answer to Basculegion-M: Salamence", better = true))
+        assertEquals("New answer to Basculegion-M", fixedLine("threat:basculegionm:0", "No answer to Basculegion-M"))
+        assertEquals("New answer to Garchomp", fixedLine("threat:garchomp:1", "One answer to Garchomp: Salamence"))
+        assertEquals("New answer to Basculegion-M", levelLine("threat:basculegionm:1", "No answer to Basculegion-M", "One answer to Basculegion-M: Salamence", better = true))
         assertEquals("Adds Fake Out", fixedLine("fakeout:none", "No Fake Out"))
         assertEquals("Adds speed control", fixedLine("speed:fast", "No speed control, but 3 fast members"))
         assertEquals("Fixes: Poison weakness", fixedLine("weak:Poison:1.0", "Poison: 1 weak"))
-        assertEquals("Fixes: only one speed control", fixedLine("speed:partial:50", "Only one way to control speed"))
-        assertEquals("Fixes: only one spread move", fixedLine("spread:1", "Only one spread move: Electroweb (Regieleki)"))
+        assertEquals("Adds a second way to control Speed", fixedLine("speed:partial:50", "Only one way to control speed"))
+        assertEquals("Adds a second spread move", fixedLine("spread:1", "Only one spread move: Electroweb (Regieleki)"))
         assertEquals("Ground: 3\u00A0weak now (was 2)", levelLine("weak:Ground:3.0", "Ground: 2 weak, 1 resist, 1 immune", "Ground: 3 weak, 1 resist, 1 immune", better = false))
         assertEquals("Ice: 2\u00A0resist now (was 1)", levelLine("weak:Ice:1.0", "Ice: 3 weak, 1 resist", "Ice: 3 weak, 2 resist", better = true))
-        assertEquals("Now: only 3 of 4 can Protect", levelLine("protect:3/4", "Only 2 of 4 can Protect", "Only 3 of 4 can Protect", better = true))
-        for (line in listOf("Adds Fake Out", "Fixes: Poison weakness", "Answers Garchomp")) assertTrue(isFixedLine(line))
+        assertEquals("Now 3 of 4 can Protect", levelLine("protect:3/4", "Only 2 of 4 can Protect", "Only 3 of 4 can Protect", better = true))
+        for (line in listOf("Adds Fake Out", "Fixes: Poison weakness", "New answer to Garchomp")) assertTrue(isFixedLine(line))
         assertTrue(!isFixedLine("Ground: 3\u00A0weak now (was 2)"))
     }
 }

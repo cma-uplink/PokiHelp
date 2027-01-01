@@ -42,21 +42,24 @@ const val FIXES = "Fixes: "
  * Electroweb (Regieleki)" → "Fixes: only one spread move"; "Only one way to control speed" → "Fixes: only one speed control".
  */
 internal fun fixedLine(key: String, text: String): String {
-    if (key.startsWith("threat:")) answeredName(text)?.let { return "Answers $it" }
+    if (key.startsWith("threat:")) answeredName(text)?.let { return "New answer to $it" }
     if (key.startsWith("weak:")) return "$FIXES${text.substringBefore(':')} weakness"
     // Meta parts (2026-12-26) say what they now handle; disruption stays general, since only the move's own effect may be claimed.
-    if (key.startsWith("disrupt:")) return "Adds an answer to set-up"
+    if (key.startsWith("disrupt:")) return "Adds a way to stop set-up"
     if (key.startsWith("win:")) return "Adds a win condition"
-    if (key.startsWith("teams:") || key.startsWith("pair:")) return "Better into ${key.substringAfter(':').substringBeforeLast(':')}"
-    if (key.startsWith("planb:")) return "Less open to Taunt"
+    if (key.startsWith("teams:") || key.startsWith("pair:")) return "Does better against " + teamWords(key.substringAfter(':').substringBeforeLast(':'))
+    if (key.startsWith("planb:")) return "Your plan holds up better against Taunt"
     if (key.startsWith("rare:")) return "${FIXES}a rarely brought member"
+    if (key.startsWith("protect:")) return "Adds another Pokémon with Protect"
     val head = text.substringBefore(": ")
-    if (head.startsWith("No ")) return "Adds ${head.removePrefix("No ").substringBefore(", but ").removeSuffix(" yet")}" // "No speed control, but 3 fast members"
+    FIXED_WORDS[head]?.let { return it }
+    if (head.startsWith("No super effective move")) return "Adds a s${head.removePrefix("No s")}"
+    if (head.startsWith("No ")) return "Adds ${head.removePrefix("No ").substringBefore(", but ").substringBefore(", only its ").removeSuffix(" yet")}" // "No speed control, but 3 fast members"
     return FIXES + plainWords(head)
 }
 
 /** True for a [fixedLine]: it only says a gap is gone, which a gap's own title already says. */
-fun isFixedLine(text: String): Boolean = text.startsWith(FIXES) || text.startsWith("Adds ") || text.startsWith("Answers ")
+fun isFixedLine(text: String): Boolean = text.startsWith(FIXES) || text.startsWith("Adds ") || text.startsWith("New answer to ")
 
 /**
  * A negative reason whose level changed, as one short line. A type line names only the counts that moved, the first with "now":
@@ -72,8 +75,11 @@ internal fun levelLine(key: String, old: String, new: String, better: Boolean): 
             return "${new.substringBefore(": ")}: " + moved.mapIndexed { i, k -> "${now[k] ?: 0}\u00A0$k${if (i == 0) " now" else ""} (was ${was[k] ?: 0})" }.joinToString(" · ")
         }
     }
-    if (key.startsWith("threat:") && better) answeredName(old)?.let { return "Answers $it" }
+    if (key.startsWith("threat:") && better) answeredName(old)?.let { return "New answer to $it" }
     if ((key.startsWith("disrupt:") || key.startsWith("pair:")) && better) return fixedLine(key, old)
+    // "only" would make a gain read as a loss.
+    if (better && key.startsWith("speed:partial")) return "Better speed control"
+    if (better && key.startsWith("protect:")) return "Now " + new.removePrefix("Only ")
     return "Now: " + plainWords(new.substringBefore(": "))
 }
 
@@ -93,11 +99,18 @@ private val THREAT_LINE = Regex("^(?:No answer to|One answer to|Few good answers
 private val COUNT_ANY = Regex("(\\d+)[ \u00A0](weak|resist|immune)")
 private val COUNT_KINDS = listOf("weak", "resist", "immune")
 
+/** What is gone, as what the change brings. */
+private val FIXED_WORDS = mapOf("Only one way to control speed" to "Adds a second way to control Speed", "Only light speed control" to "Adds better speed control", "Only one spread move" to "Adds a second spread move")
+
+/** A tournament team as a player says it: "3rd · Friday Fight Night 87" → "the 3rd-place team of Friday Fight Night 87". */
+internal fun teamWords(name: String): String = PLACED.replace(name, "the $1-place team of $2")
+private val PLACED = Regex("""^(\d+(?:st|nd|rd|th)) · (.+)$""")
+
 /** Score words with a plainer short form. */
 private val PLAIN_WORDS = mapOf("Only one way to control speed" to "Only one speed control")
 
 /** First words that read lower-case after "Fixes: " or "Now: " (names, moves and Trick Room keep their capital). */
-private val LOWER_STARTS = listOf("Only ", "Every ", "Nothing ", "Few ", "One ", "Sets ")
+private val LOWER_STARTS = listOf("Only ", "Every ", "Nothing ", "Few ", "One ", "Sets ", "If ")
 
 /** "Ice: 3 weak, 1 resist" + "Ice: 3 weak, 2 resist" → "Ice: 3 weak · 1 resist → 3 weak · 2 resist"; other pairs keep both texts. */
 internal fun beforeAfter(old: String, new: String): String {

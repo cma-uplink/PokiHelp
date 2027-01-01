@@ -439,7 +439,7 @@ internal fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
     val handled = b.threats.indices.count { answers[it] >= 2.0 }
     val worst = b.threats.indices.maxByOrNull { k -> cells.count { loses(it.getOrElse(k) { 0.0 }) } }
     val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { loses(it.getOrElse(k) { 0.0 }) }} of your ${ms.size}." } ?: ""
-    return "No change clears the bar: each costs a job or wins no real matchup. Two or more answers to $handled of the top ${b.threats.size}.$risk"
+    return "No change is worth it: each one costs a job or wins no real matchup. Two or more answers to $handled of the top ${b.threats.size}.$risk"
 }
 
 /** The source line of a swapped-in Pokémon, found by its species: a later set change on the slot keeps where it came from. */

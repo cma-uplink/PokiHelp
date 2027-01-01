@@ -84,7 +84,7 @@ fun switchCaseLine(data: GameData, case: SwitchCase): String = groupLine(data, l
  * closest Meganium takes 38%".
  */
 fun switchHoleLine(case: SwitchCase): String =
-    "No safe switch-in into ${switchAttackName(case)}${accNote(case.accuracy)}" + (case.closest?.let { ": closest ${it.member.name} takes ${switchPct(it.taken)}" } ?: "")
+    "Nobody switches safely into ${switchAttackName(case)}${accNote(case.accuracy)}" + (case.closest?.let { ": ${it.member.name} comes closest and takes ${switchPct(it.taken)}" } ?: "")
 
 /**
  * A threat's lines, one per attack and outcome: members the same attack threatens with the same switch-ins share a line ("No safe
