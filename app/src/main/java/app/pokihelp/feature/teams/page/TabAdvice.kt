@@ -31,7 +31,7 @@ internal fun gradeMeaning(g: Grade): String = when (g) {
 
 private fun countWord(n: Int): String = listOf("None", "One", "Two", "Three", "Four", "Five", "Six").getOrElse(n) { "$n" }
 
-private fun article(word: String): String = if (word.first().lowercaseChar() in "aeiou") "An" else "A"
+internal fun article(word: String): String = if (word.first().lowercaseChar() in "aeiou") "An" else "A"
 
 /** "Three are weak to Ice. A Steel type resists it, and Rock too.": the worst shared weakness and the one type that helps this team most against it. */
 internal fun defenseAdvice(part: DefensePart, chart: TypeChart): String? {

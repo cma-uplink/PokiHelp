@@ -186,10 +186,16 @@ private fun firstLines(data: GameData, foe: String, theirs: Threat, team: List<R
     val without = if (lines.isEmpty()) "" else "Without it, "
     val ko = r.bout.theirs?.turns?.let { "knocks out ${r.name} in ${hits(it)}" } ?: "wins"
     val mine = r.bout.mine?.turns
+    val its = r.bout.theirs?.turns
+    val ahead = r.bout.theirs?.let { data.movesById[it.moveId] }?.takeIf { it.priority > 0 && r.bout.order == Order.LAST }
     when {
         r.bout.matchup == Matchup.SPEED_TIE -> lines += FirstLine(false, "${without}both have the same Speed, so either can move first and win.".replaceFirstChar(Char::uppercase))
-        // Nothing to say when it would lose either way.
-        lines.isEmpty() && (r.bout.order != Order.LAST || mine == null || mine > (r.bout.theirs?.turns ?: Int.MAX_VALUE)) -> {}
+        lines.isEmpty() && mine != null && its != null && mine > its ->
+            lines += FirstLine(false, "$foe wins whoever moves first: it $ko, and ${r.name} needs ${hits(mine)}.")
+        // Nothing to say when Speed is not what decides it.
+        lines.isEmpty() && (r.bout.order != Order.LAST || mine == null) -> {}
+        lines.isEmpty() && ahead != null ->
+            lines += FirstLine(false, "$foe's ${ahead.name} goes first at any Speed and $ko. Tailwind and Trick Room do not change that.")
         else -> {
             val lacks = if (lines.isNotEmpty()) "" else if (setters("tailwind").isEmpty() && setters("trickroom").isEmpty()) " Your team has no Tailwind or Trick Room to change that." else " Your speed control does not change that."
             lines += FirstLine(false, (without + if (r.bout.order == Order.LAST) "$foe moves first and $ko.$lacks" else "$foe $ko.$lacks").replaceFirstChar(Char::uppercase))

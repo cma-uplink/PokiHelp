@@ -102,7 +102,7 @@ internal fun NobodyTakes(part: DefensePart, host: WeaknessHost, onAdd: (slot: In
         Column(Modifier.weight(1f)) {
             Text(nameList(bare), style = t.cardTitle)
             bestTaker(bare, part.open.map { it.type }, host.data.typeChart)?.let { (type, takes) ->
-                Text("Best: $type, takes ${nameList(takes)}", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${article(type)} $type type takes ${nameList(takes)}.", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         FixAction("Fix the types nobody can switch into") { act() }

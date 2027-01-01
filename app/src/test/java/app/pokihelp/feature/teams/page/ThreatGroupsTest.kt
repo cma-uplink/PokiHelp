@@ -74,6 +74,19 @@ class ThreatGroupsTest {
         assertEquals("Beats 0 of 1 foe", threatHeadline(threatsPart(AnalysisInput(data, emptySet(), listOf(gold, wind), true, null, Foes.Team("Foe", listOf(foe))), AnalysisCache()) {}))
     }
 
+    /** Speed changes nothing against a priority move, or when the foe needs fewer hits: the row says that instead. */
+    @Test fun aRowSaysWhenMovingFirstDoesNotHelp() {
+        val wind = TeamSlot("whimsicott", ability = "prankster", nature = Nature.TIMID, moves = listOf("tailwind"))
+        fun lines(mine: TeamSlot, foe: TeamSlot) =
+            threatsPart(AnalysisInput(data, emptySet(), listOf(mine, wind), true, null, Foes.Team("Foe", listOf(foe))), AnalysisCache()) {}.rows.single().speed.map { it.text }
+        val blade = TeamSlot("ceruledge", ability = "flashfire", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32), moves = listOf("closecombat"))
+        val punch = TeamSlot("kingambit", item = "blackglasses", ability = "defiant", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32), moves = listOf("suckerpunch"))
+        assertEquals(listOf("Kingambit's Sucker Punch goes first at any Speed and knocks out Ceruledge in 1 hit. Tailwind and Trick Room do not change that."), lines(blade, punch))
+        val gold = TeamSlot("gholdengo", ability = "goodasgold", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32), moves = listOf("thunderbolt"))
+        val lass = TeamSlot("froslass", item = "froslassite", ability = "snowwarning", nature = Nature.TIMID, sp = Stats(2, 0, 0, 32, 0, 32), moves = listOf("shadowball", "blizzard"))
+        assertEquals(listOf("Mega Froslass wins whoever moves first: it knocks out Gholdengo in 1 hit, and Gholdengo needs 3 hits."), lines(gold, lass))
+    }
+
     /** Owner 2027-01-01: Torkoal had "No answer" beside Staraptor's 108%. Final Gambit takes Staraptor out too, and the row says so. */
     @Test fun aTradeIsNamedAsOne() {
         val gambit = TeamSlot("staraptor", item = "choicescarf", ability = "reckless", nature = Nature.JOLLY, sp = Stats(32, 0, 0, 0, 0, 32), moves = listOf("finalgambit"))
