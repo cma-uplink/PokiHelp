@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.74.0
+
+### 2027-01-01
+
+### New
+
+- Defense now says how to fix each shared weakness: who is weak, and the one type that helps your team most.
+- Tap a type to see which types are immune to it or resist it, and the abilities that stop it. Tap one to see those Pokémon, best fit for your team first.
+- On a full team, Defense finds the best swaps by itself: who leaves, who comes in, what you gain and what it costs. One tap swaps, and Undo takes it back.
+
+### Better
+
+- A Pokémon you add against a weakness comes with a ready set, and with the ability that stops that type.
+- If no swap is worth it, Defense says so and keeps your team as it is.
+
 ## 0.73.0
 
 ### 2027-01-01

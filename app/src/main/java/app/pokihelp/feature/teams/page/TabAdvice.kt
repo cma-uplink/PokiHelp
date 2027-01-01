@@ -33,15 +33,12 @@ private fun countWord(n: Int): String = listOf("None", "One", "Two", "Three", "F
 
 private fun article(word: String): String = if (word.first().lowercaseChar() in "aeiou") "An" else "A"
 
-/** "Three are weak to Ice. A Steel or Fire type helps.": the worst shared weakness and the types that take it, those that also take the other open types first. */
+/** "Three are weak to Ice. A Steel type resists it, and Rock too.": the worst shared weakness and the one type that helps this team most against it. */
 internal fun defenseAdvice(part: DefensePart, chart: TypeChart): String? {
-    val open = part.open
-    val worst = open.firstOrNull() ?: return null
-    fun takes(type: String, by: String) = multiplier(chart, by, listOf(type))
-    val help = ALL_TYPES.filter { takes(it, worst.type) < 1.0 }.sortedWith(
-        compareByDescending<String> { t -> open.count { takes(t, it.type) < 1.0 } - open.count { takes(t, it.type) > 1.0 } }.thenBy { t -> ALL_TYPES.count { takes(t, it) > 1.0 } },
-    ).take(2)
-    val fix = if (help.isEmpty()) "" else " ${article(help[0])} ${help.joinToString(" or ")} type helps."
+    val worst = part.open.firstOrNull() ?: return null
+    val fix = typeHelp(worst.type, part.open.map { it.type }, chart).firstOrNull()?.let { h ->
+        " ${article(h.type)} ${h.type} type ${if (h.times == 0.0) "is immune to it" else "resists it"}${if (h.also.isEmpty()) "" else ", and resists ${nameList(h.also)} too"}."
+    }.orEmpty()
     return "${countWord(worst.counts.weak)} are weak to ${worst.type}.$fix"
 }
 

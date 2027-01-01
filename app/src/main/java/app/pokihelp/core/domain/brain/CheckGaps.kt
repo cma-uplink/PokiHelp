@@ -170,6 +170,15 @@ class GapCheck private constructor(private val brain: TeamBrain, private val tea
     }
 }
 
+/** [GapSearch.weakness]: the swaps and the set changes, best first, and the member that makes room first ([out]; null: nobody may leave). */
+internal class TypeMend(val swaps: List<GapFix>, val sets: List<GapFix>, val out: Int?)
+
+/** A swap against a weakness may cost the grade this much and still be named. */
+private const val MEND_SLACK = 6.0
+private const val MEND_SETS = 2
+/** Swaps against a weakness scored in full. */
+private const val MEND_TRIES = 6
+
 /** A changed team as a fix check reads it: the slots, the members (the changed one may lack its duels) and the score. */
 internal class Eval(val slots: List<TeamSlot>, val members: List<Member>, val score: TeamScore)
 
@@ -559,6 +568,44 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
         val gain = e.score.total - quick.total
         val why = if (g.key.startsWith("plan:")) "${displayName(data, s.speciesId!!)} fits your speed plan" else ""
         return if (gain <= g.minGain || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
+    }
+
+    /**
+     * What helps a full team against its shared weakness to [type] (owner 2027-01-01): item and ability changes that raise the grade, and
+     * swaps for a Pokémon that resists it or is immune. Members weak to it make room first, then the two the team misses least. A swap may
+     * cost up to [MEND_SLACK] points, so the screen can say what the best one would cost. What was found before the time ran out counts.
+     */
+    @Synchronized
+    fun weakness(type: String, budgetMs: Long, checkCancel: () -> Unit): TypeMend {
+        this.checkCancel = checkCancel
+        val start = System.nanoTime()
+        fun until(share: Double) { deadline = start + (budgetMs * share * 1_000_000).toLong() }
+        val t = ALL_TYPES.indexOf(type)
+        fun net(mm: List<Member>) = mm.count { it.takes[t] > 1.0 } - mm.count { it.takes[t] < 1.0 }
+        val now = net(ms)
+        val penalty = b.scorer.typePenalty(ms, t)
+        val weak = filled.filter { members[it]!!.takes[t] > 1.0 }
+        fun <T> inTime(none: T, work: () -> T): T = try { work() } catch (_: GapTimeUp) { none }
+        until(0.25)
+        val own = Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now || b.scorer.typePenalty(e.members, t) < penalty }, slots = weak.toSet(),
+            items = { i -> listOfNotNull(RESIST_BERRY[type]?.takeIf { (members[i]?.takes?.get(t) ?: 0.0) > 1.0 }) })
+        val sets = inTime(emptyList()) { ownFixes(own).take(MEND_SETS).map { (o, gain) -> fix(own, o.kind, o.slot, o.next, o.why, gain) } }
+        // Each place on its own clock check: a slow one never costs the swaps already found.
+        until(0.4)
+        val order = inTime(weak.filter { it in open }) { (byWorth(weak.filter { it in open }) + byWorth(open - weak.toSet()).take(SWAP_SLOTS)).distinct() }
+        val gap = Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now }, minGain = -MEND_SLACK, swapFrom = order, swapKeep = { _, m -> m.takes[t] < 1.0 })
+        val tried = ArrayList<Pair<Option, Double>>()
+        until(0.75)
+        inTime(Unit) { for (i in order) for (s in partnersFor(gap, i)) swapOption(gap, i, s)?.let { tried += it } }
+        until(1.0)
+        val best = ArrayList<GapFix>()
+        inTime(Unit) {
+            for ((o, _) in tried.sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }.take(MEND_TRIES)) {
+                val gain = after(o.slot, o.next).total - before
+                if (gain > -MEND_SLACK) best += fix(gap, o.kind, o.slot, o.next, o.why, gain)
+            }
+        }
+        return TypeMend(best.sortedByDescending { it.gain }, sets, order.firstOrNull())
     }
 
     /** "hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB": the gap's own words, then the STAB it keeps. */

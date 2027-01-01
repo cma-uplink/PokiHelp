@@ -103,8 +103,10 @@ internal fun TypeCountGrid(cells: List<GridCell>, rest: String, onOpen: (String)
     val (problems, others) = cells.partition { it.edge == TileEdge.OPEN }
     Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
         TileRows(problems, problemColumns(problems.size, columns), onOpen)
-        if (problems.isNotEmpty() && others.isNotEmpty()) SectionLabel(rest)
-        TileRows(others, columns, onOpen)
+        Column {
+            if (problems.isNotEmpty() && others.isNotEmpty()) SectionLabel(rest)
+            Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) { TileRows(others, columns, onOpen) }
+        }
     }
 }
 
