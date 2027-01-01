@@ -118,10 +118,9 @@ class BuilderImproveTest {
         val r = BuilderRequest(BuilderTask.META, ownerTeam, foes = foes)
         val o = run(r)
         sound(r, o)
-        assertEquals(foes.size, o.beaten!!.second)
-        assertTrue(o.beaten!!.first in 0..foes.size)
+        o.beaten?.let { (won, of) -> assertTrue("$won of $of", won in 0..of && of >= 20) }
+        assertEquals("a count only for changes", o.changes.isEmpty(), o.beaten == null)
         assertTrue("at most a point for them", o.after.total >= o.before.total - 1.0)
-        assertNull("without a pick there is no such count", run(BuilderRequest(BuilderTask.META, ownerTeam)).beaten)
     }
 
     /** Owner 2027-01-01: beat as many of the chosen top as it can, "dont just give them all attack moves". */
@@ -129,7 +128,7 @@ class BuilderImproveTest {
         fun beaten(slots: List<TeamSlot>, n: Int) = TeamMatchups(MetaBrainFixture.brainAt(n), slots).all.count { it.beatenBy.isNotEmpty() }
         fun attacksOnly(s: TeamSlot) = s.moves.size == 4 && s.moves.all { it != null && it != "fakeout" && brain.data.movesById[it]?.category != "Status" }
         val weak = MetaBrainFixture.usualTeam("torkoal", "venusaur", "vivillon", "sylveon", "espeon", "slowbro")
-        for ((slots, n, also) in listOf(Triple(ownerTeam, 10, emptySet()), Triple(ownerTeam, 50, emptySet()), Triple(weak, 20, setOf("noivern")), Triple(weak, 50, setOf("noivern", "golisopod")))) {
+        for ((slots, n, also) in listOf(Triple(ownerTeam, 10, emptySet()), Triple(ownerTeam, 50, emptySet()), Triple(weak, 20, setOf("noivern")), Triple(weak, 50, setOf("noivern", "golisopod")), Triple(MetaBrainFixture.usualTeam("garchomp", "dragonite", "gholdengo", "rillaboom", "politoed", "basculegionf"), 50, setOf("golisopod")))) {
             val r = BuilderRequest(BuilderTask.META, slots, top = n, foes = also)
             val o = run(r)
             sound(r, o)
@@ -137,7 +136,7 @@ class BuilderImproveTest {
             println("top $n: ${beaten(slots, n)} -> ${beaten(end, n)}")
             assertTrue("never fewer of the chosen ones", beaten(end, n) >= beaten(slots, n))
             if (slots === weak) assertTrue("more of them", beaten(end, n) > beaten(slots, n))
-            if (n == 50) assertTrue("the whole top 50 counts: ${o.gains} ${o.verdict}", (o.gains + listOfNotNull(o.verdict)).any { "of the ${MetaBrainFixture.brainAt(n).allThreats.let { top -> top.size + also.count { id -> top.none { it.speciesId == id } } }}" in it || "of the top $n" in it })
+            if (n == 50) assertTrue("the whole top 50 counts: ${o.gains} ${o.verdict}", listOfNotNull(o.beaten?.let { "of the ${it.second}" }, o.verdict).any { "of the ${MetaBrainFixture.brainAt(n).allThreats.let { top -> top.size + also.count { id -> top.none { it.speciesId == id } } }}" in it || "of the top $n" in it })
             assertTrue("at most a point of the grade", o.after.total >= o.before.total - 1.0)
             end.forEachIndexed { i, s ->
                 if (s.moves != slots[i].moves && s.item != "assaultvest" && s.item?.startsWith("choice") != true && !attacksOnly(slots[i]))

@@ -86,7 +86,7 @@ private class Meter(private val cancel: () -> Unit, private val onProgress: (Bui
 }
 
 /** What a task found, on the team without lock marks. [note]: words of its own when it found nothing. */
-private class Found(val changes: List<Change>, val more: List<Change> = emptyList(), val choice: BuilderChoice? = null, val beaten: Pair<Int, Int>? = null, val note: String? = null, val timedOut: Boolean = false, val gains: List<String> = emptyList(),
+private class Found(val changes: List<Change>, val more: List<Change> = emptyList(), val choice: BuilderChoice? = null, val note: String? = null, val timedOut: Boolean = false, val gains: List<String> = emptyList(),
     /** The brain that knows the foes this was about, when they are not the app's own top: the counts are read from it. */
     val on: DefaultTeamBrain? = null)
 
@@ -194,17 +194,21 @@ private class ImproveRun(
         val found = better(on)
         meter.most = 1f
         val now = b.score(team).total
-        // What helps against the picked foes may cost a little elsewhere, never more than the slack.
+        val had = count(on, team)
+        // What helps against the chosen foes may cost a little elsewhere, never more than the slack; and a better grade that beats fewer of
+        // them is no answer here.
         var changes = found.changes.filterNot { onlyAttacks(team, it) }
         while (changes.isNotEmpty()) {
-            val total = b.score(applyChanges(team, changes)).total
-            if (total >= now - PICKED_SLACK) break
-            changes = changes.minus(changes.filter { fits(team, applyChanges(team, changes - it)) }.maxByOrNull { b.score(applyChanges(team, changes - it)).total } ?: changes.last())
+            val next = applyChanges(team, changes)
+            if (b.score(next).total >= now - PICKED_SLACK && count(on, next) >= had) break
+            changes = changes.minus(
+                changes.filter { fits(team, applyChanges(team, changes - it)) }.maxWithOrNull(compareBy({ minOf(count(on, applyChanges(team, changes - it)), had) }, { b.score(applyChanges(team, changes - it)).total })) ?: changes.last(),
+            )
         }
         if (picked.isNotEmpty() && beats(on, applyChanges(team, changes), picked) < beats(on, team, picked) && b.score(applyChanges(team, changes)).total <= now) changes = emptyList()
         val (all, late) = chase(on, changes, picked, now - PICKED_SLACK)
         val end = applyChanges(team, all)
-        return Found(regained(b, all), found.more.filterNot { onlyAttacks(end, it) }, beaten = if (picked.isEmpty()) null else beats(on, end, picked) to picked.size, timedOut = found.timedOut || late, on = on)
+        return Found(regained(b, all), found.more.filterNot { onlyAttacks(end, it) }, timedOut = found.timedOut || late, on = on)
     }
 
     /**
@@ -230,7 +234,7 @@ private class ImproveRun(
             val f = FixSearch(on, now, anchor, judge = b, slack = PICKED_SLACK, guard = guard).fix(m, meter.tick, done, minOf(left, CHASE_ONE_MS)) { late = true } ?: continue
             val next = applyChanges(now, listOf(f.change))
             if (!fits(now, next) || !played(b, now, f.change) || onlyAttacks(now, f.change) || b.score(next).total < floor) continue
-            if (TeamMatchups(on, next).all.count { it.beatenBy.isNotEmpty() } <= all.count { it.beatenBy.isNotEmpty() }) continue
+            if (count(on, next) <= all.count { it.beatenBy.isNotEmpty() }) continue
             got = got + f.change.copy(reason = fixReason(f))
         }
         meter.trying = null
@@ -331,6 +335,8 @@ private class ImproveRun(
         val learned = b.context.learned + picked.associateWith { PICKED_WEIGHT }
         return DefaultTeamBrain(b.context.copy(threats = b.threatSource.copy(slots = top + rest), topN = top.size + rest.size, learned = learned, learnedFoes = emptyList()), b.duels, b.pairCache)
     }
+
+    private fun count(on: DefaultTeamBrain, slots: List<TeamSlot>): Int = TeamMatchups(on, slots).all.count { it.beatenBy.isNotEmpty() }
 
     private fun beats(on: DefaultTeamBrain, slots: List<TeamSlot>, picked: Set<String>): Int =
         TeamMatchups(on, slots).all.filter { it.foe.id in picked && it.beatenBy.isNotEmpty() }.distinctBy { it.foe.id }.size
@@ -450,12 +456,16 @@ private class ImproveRun(
         val diff = if (changes.isEmpty()) emptyList() else diffReasons(before, after, 2 * LINES_MAX + LINES_MAX)
         val gains = buildList {
             if (changes.isEmpty()) return@buildList
-            if (has.size > had.size) add("Beats ${has.size} of ${foeWords(foesNow.size)}, up from ${had.size}")
+            if (has.size > had.size && r.task != BuilderTask.META) add("Beats ${has.size} of ${foeWords(foesNow.size)}, up from ${had.size}")
             (has - had).takeIf { it.isNotEmpty() }?.let { add("Now beats ${wordList(names(it))}") }
             addAll(diff.filter { it.points > 0 && !it.text.startsWith("New answer to ") && !it.text.startsWith(NOW) }.map { it.text })
         }.distinct().take(LINES_MAX)
         val costs = buildList {
             if (changes.isEmpty()) return@buildList
+            if (r.task == BuilderTask.META) {
+                val picked = r.foes.mapTo(HashSet()) { foeSpecies(data, it) }
+                foesNow.filter { it.foe.id in picked && it.beatenBy.isEmpty() }.map { it.foe.name }.distinct().takeIf { it.isNotEmpty() }?.let { add("Still nobody beats ${wordList(it)}") }
+            }
             (had - has).takeIf { it.isNotEmpty() }?.let { add("No longer beats ${wordList(names(it))}") }
             if (after.total < before.total - 0.05) add("Costs ${points(before.total - after.total)} points against the usual top foes")
             addAll(diff.filter { it.points < 0 && !(it.key.startsWith("weak:") && it.text.startsWith(NOW)) }.map { d -> d.text.removePrefix(NOW).replaceFirstChar { it.uppercase() } })
@@ -463,7 +473,7 @@ private class ImproveRun(
         val lockCost = if (blocked) null else lockCost(bare)
         meter.done()
         return BuilderResult(
-            r, before, after, changes, gains, costs, more, lockCost, f.choice, f.beaten,
+            r, before, after, changes, gains, costs, more, lockCost, f.choice, if (r.task == BuilderTask.META && changes.isNotEmpty()) has.size to foesNow.size else null,
             verdict = if (changes.isNotEmpty()) null else verdict(f, blocked, more.any { it.gain >= CHANGE_MIN }, has.size, foesNow), timedOut = f.timedOut,
         )
     }

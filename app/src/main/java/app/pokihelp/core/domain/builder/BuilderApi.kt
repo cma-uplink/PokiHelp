@@ -100,7 +100,7 @@ data class OwnVerdict(
  * The answer of BETTER, META, FIX and TUNE. [changes] can be ticked one by one; [TeamBuilder.scoreOf] gives the real score of exactly the
  * ticked ones. [gains], [costs]: what the team now beats and what it gives up, with all of them. [lockCost]: one line when a lock cost
  * something. [more]: changes that fix a gap but don't raise the score, each with its cost. [choice]: FIX's three-part choice.
- * [beaten]: "beats 3 of your 4" as a pair, for foes picked by hand.
+ * [beaten]: for META with changes, how many of the chosen foes the team then beats, and how many there are.
  */
 data class BuilderResult(
     val request: BuilderRequest, val before: TeamScore, val after: TeamScore, val changes: List<Change>, val gains: List<String>, val costs: List<String>,
