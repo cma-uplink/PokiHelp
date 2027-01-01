@@ -70,6 +70,8 @@ class BoardScreenTest {
         val ghost = mapOf(Spot.YOU_1 to mon("incineroar", "blaze"), Spot.FOE_1 to mon("gengar", "cursedbody"))
         val none = boardHits(data, ghost, BoardField(), Spot.YOU_1, "fakeout").single()
         assertEquals("0%", hitRange(none))
+        assertEquals("92%", app.pokihelp.core.designsystem.rollRange(92.1, 92.6)) // fixed damage: one number
+        assertEquals("92–101%", app.pokihelp.core.designsystem.rollRange(92.1, 101.9))
         assertEquals("Immune", koWord(none))
     }
 

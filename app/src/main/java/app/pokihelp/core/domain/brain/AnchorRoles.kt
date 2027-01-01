@@ -81,7 +81,7 @@ internal fun anchorRoleSet(b: DefaultTeamBrain, id: String, role: AnchorRole): T
     val support = role == AnchorRole.SUPPORT
     val items = u.items.map { it.first.id }.filter { it !in b.megaStones && it in b.data.itemsById && it !in b.data.notInChampionsItems }
         .let { l -> if (support) l.filter { it != "lifeorb" && it !in CHOICE_ITEMS } else l }
-    val ability = u.abilities.map { it.first.id }.firstOrNull { it in app.pokihelp.feature.teams.abilityIds(species) } ?: species.abilities.slot0
+    val ability = u.abilities.map { it.first.id }.firstOrNull { it in app.pokihelp.feature.teams.abilityIds(species) } ?: b.choice.startAbility(species)
     val ids = moves.map { it.id }
     val slot = b.refilled(TeamSlot(species.id, ability, t.megaStone ?: items.firstOrNull(), spread.first, legalSp(b.data, spread.second), ids + List(4 - ids.size) { null }))
     return repairSet(b.data, slot, SetContext(null, b.bans.items, items, keepItem = t.megaStone != null))

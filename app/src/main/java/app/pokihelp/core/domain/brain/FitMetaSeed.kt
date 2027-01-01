@@ -50,7 +50,7 @@ fun fitMetaSeeds(brain: TeamBrain, team: List<TeamSlot>, index: Int, threats: Li
     val roles = listOf(SpreadRole.BALANCED, autoRole(m, plan).role).distinct()
     val ids = slot.moves.filterNotNull()
     val keep = keptMoves(b.data, ids, b.doubles) + slot.keep.mapNotNull { slot.moves.getOrNull(it) }
-    val setup = metaSetupFor(b.data, team, index, plan, b.doubles, chooseMoves = true, usage = b.builds.usageOf(slot), bans = b.bans)?.copy(keep = keep, choiceItems = b.choice.of(slot.speciesId!!)) ?: return emptyList()
+    val setup = metaSetupFor(b.data, team, index, plan, b.doubles, chooseMoves = true, usage = b.builds.usageOf(slot), bans = b.bans)?.copy(keep = keep, choiceItems = b.choice.of(slot.speciesId!!), usualItems = b.usualItems(slot)) ?: return emptyList()
     val key = SeedKey(setup, foes.map { it.slot }, roles)
     // The cached sets may have been made for another team's copy of this Pokémon: what is the player's own (locks, shiny) is this slot's.
     fun own(sets: List<TeamSlot>) = sets.map { it.copy(shiny = slot.shiny, keep = slot.keep, locks = slot.locks) }

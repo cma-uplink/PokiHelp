@@ -205,7 +205,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         } else {
             val u = f.usage
             val moves = u.moves.map { it.first.id }.filter { it in species.learnset && it !in drop }.distinct().take(4)
-            val ability = u.abilities.map { it.first.id }.firstOrNull { it in abilityIds(species) } ?: species.abilities.slot0
+            val ability = u.abilities.map { it.first.id }.firstOrNull { it in abilityIds(species) } ?: brain.choice.startAbility(species)
             val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to brain.proposed(species).sp)
             val item = if (f.stone != null) {
                 if (megas >= maxMegas || f.stone in held) return null
@@ -704,7 +704,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 if (k.fixed || f.usage == null) continue
                 val rest = team.filterIndexed { j, _ -> j != i }
                 val held = rest.mapNotNullTo(HashSet()) { it.slot.item }
-                val items = f.usage.items.map { it.first.id }.filter { it !in held && it != k.slot.item && it !in brain.megaStones && it in data.itemsById && it !in data.notInChampionsItems && itemMakesSense(data, k.slot, it) }.take(POLISH_ITEMS)
+                val usual = brain.usualItems(k.slot) // an item few run on it may score a little more here, and no player would bring it
+                val items = f.usage.items.map { it.first.id }.filter { (usual.isEmpty() || it in usual) && it !in held && it != k.slot.item && it !in brain.megaStones && it in data.itemsById && it !in data.notInChampionsItems && itemMakesSense(data, k.slot, it) }.take(POLISH_ITEMS)
                 val tries = ArrayList<List<Cand>>()
                 if (f.stone == null) for (item in items) {
                     val m = member(k.slot.copy(item = item)) ?: continue

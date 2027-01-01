@@ -9,6 +9,7 @@ import app.pokihelp.core.data.meta.brainThreats
 import app.pokihelp.core.data.meta.liveUsage
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.feature.battle.topTournamentTeams
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import java.io.File
@@ -51,6 +52,6 @@ object LiveBrainFixture {
         val best = liveUsage(live, file.doubles, data, SCORED_THREATS)!!
         val threats = brainThreats(true, best, MetaBrainFixture.tournaments, sample.metaSample(), data, live.format, SCORED_THREATS)
         val meta = brainMetaTeams(MetaBrainFixture.tournaments, sample.metaSample()).first
-        return DefaultTeamBrain(BrainContext(data, true, emptyList(), meta, threats, SlotUsageLookup(UsageInputs(file, live, null), true, data), SCORED_THREATS), cache)
+        return DefaultTeamBrain(BrainContext(data, true, emptyList(), meta, threats, SlotUsageLookup(UsageInputs(file, live, null), true, data), SCORED_THREATS, library = topTournamentTeams(MetaBrainFixture.tournaments, data).map { it.team }, played = playedSlots(MetaBrainFixture.tournaments)), cache)
     }
 }

@@ -44,11 +44,11 @@ enum class ProTool(val title: String, val line: String, val route: String, val w
     BUILD("Build a team", "From one you like", Routes.build(), "best six 6 around step by step"),
     MY_POKEMON("My Pokémon", "What you own", Routes.COLLECTION, "collection owned"),
     RULES("Rules guide", "Clauses, effects", Routes.RULES, "mechanics status priority weather terrain"),
-    TRACKER("Battle tracker", "Notes while playing", Routes.tracker()),
+    TRACKER("Battle tracker", "Battle notes", Routes.tracker()),
     BOARD("Board", "Two against two", Routes.BOARD, "sandbox doubles field priority turn order"),
     MATCH_LOG("Match log", "Results and goals", Routes.matches(), "season goals wins losses rank"),
     DRILLS("Train", "Quiz and drills", Routes.drills(), "quiz drills practice"),
-    GUIDE("Guide", "How to use the app", Routes.GUIDE, "help tour lessons tutorial learn"),
+    GUIDE("Guide", "Learn the app", Routes.GUIDE, "help tour lessons tutorial learn"),
 }
 
 data class ProSection(val title: String, val tools: List<ProTool>)

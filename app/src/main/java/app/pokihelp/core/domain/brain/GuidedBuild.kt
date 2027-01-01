@@ -160,7 +160,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val moves = u.moves.map { it.first.id }.filter { it in species.learnset }.distinct().take(4)
         if (moves.isEmpty()) return null
         val legal = abilityIds(species)
-        val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: species.abilities.slot0
+        val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: b.choice.startAbility(species)
         val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to b.proposed(species).sp)
         val item = stone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && it in data.itemsById && it !in data.notInChampionsItems }
         return repairSet(data, b.refilled(TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })), SetContext(null, held + b.bans.items, u.items.map { it.first.id }, moves = u.moveShares, bannedMoves = b.bans.moves))

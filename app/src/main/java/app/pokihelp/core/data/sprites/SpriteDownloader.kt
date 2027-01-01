@@ -134,10 +134,13 @@ class SpriteDownloader(
      */
     suspend fun runInBackground(data: Flow<GameData?>, open: StateFlow<Boolean>) {
         open.first { it }
+        // Download now was asked for and the app closed before it was done: carry on.
+        if (withContext(io) { store.askedForAll }) nowTaps.update { it + 1 }
         // distinct: capability callbacks (signal strength and the like) fire often and must not restart passes
         combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged(), stopped) { d, taps, _, stop -> Triple(d, taps, stop) }.collectLatest { (d, taps, stop) ->
             if (stop) {
                 handledTaps = taps // Stop ends Download now too
+                withContext(io) { store.askedForAll = false }
                 open.first { !it }
                 open.first { it }
                 stopped.value = false // reopened: this restarts the loop
@@ -147,6 +150,7 @@ class SpriteDownloader(
             while (true) {
                 if (network.current().kind != NetworkKind.None) Sprites.retries.update { it + 1 }
                 val manual = taps != handledTaps
+                if (manual) withContext(io) { store.askedForAll = true }
                 val end = try {
                     pass(d, manual)
                 } catch (e: CancellationException) {
@@ -155,7 +159,10 @@ class SpriteDownloader(
                     PassEnd.Stopped
                 }
                 // Only a pass that ran to its end uses the tap up: a network change or a stop leaves it manual.
-                if (manual && end != PassEnd.Stopped) handledTaps = taps
+                if (manual && end != PassEnd.Stopped) {
+                    handledTaps = taps
+                    withContext(io) { store.askedForAll = false }
+                }
                 if (end == PassEnd.Complete || end == PassEnd.WaitingForWifi) {
                     // Waiting for Wi-Fi: no retries on a timer; the network change that brings Wi-Fi restarts this loop.
                     open.first { !it }
