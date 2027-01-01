@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.fitTeam
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.wholeFit
+import app.pokihelp.core.domain.displayName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -49,6 +50,9 @@ class BuilderImproveTest {
         assertTrue("$swaps swaps", swaps <= r.limit.members)
         assertTrue("an honest word when nothing changes", o.changes.isNotEmpty() || !o.verdict.isNullOrBlank())
         for (m in o.more) assertTrue("the limit holds for ${m.to} too", applyChanges(end, listOf(m)).indices.count { i -> r.slots[i].speciesId != null && applyChanges(end, listOf(m))[i].speciesId != r.slots[i].speciesId } <= r.limit.members)
+        // A row for a Pokémon that is not on the team would change somebody else's set.
+        for (m in o.more.filter { it.kind != ChangeKind.SWAP && it.kind != ChangeKind.ADD && !it.who.startsWith("Slot") })
+            assertTrue("${m.who} is there for ${m.from} -> ${m.to}", displayName(data.speciesById.getValue(end[m.slot].speciesId!!)).substringBefore('-') in m.who)
         for (line in o.gains + o.costs + listOfNotNull(o.verdict, o.lockCost)) assertFalse("no win chance: $line", "%" in line && "hit" !in line)
     }
 

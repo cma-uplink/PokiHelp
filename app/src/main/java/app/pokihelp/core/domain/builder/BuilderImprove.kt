@@ -208,7 +208,7 @@ private class ImproveRun(
         if (picked.isNotEmpty() && beats(on, applyChanges(team, changes), picked) < beats(on, team, picked) && b.score(applyChanges(team, changes)).total <= now) changes = emptyList()
         val (all, late) = chase(on, changes, picked, now - PICKED_SLACK)
         val end = applyChanges(team, all)
-        return Found(regained(b, all), found.more.filterNot { onlyAttacks(end, it) }, timedOut = found.timedOut || late, on = on)
+        return Found(regained(b, all), stillFor(found, all).filterNot { onlyAttacks(end, it) }, timedOut = found.timedOut || late, on = on)
     }
 
     /**
@@ -377,6 +377,21 @@ private class ImproveRun(
     private fun fits(now: List<TeamSlot>, next: List<TeamSlot>) = guard.allows(next) && improveClash(data, next, now) == null && (r.style == BuilderStyle.ANY || !styled(now) || styled(next))
 
     private fun styled(slots: List<TeamSlot>) = hasStyle(data, slots, r.style) { memberFacts(data, it) }
+
+    /**
+     * [found]'s other rows for the team with [now] instead of its own changes: none on a place whose change went or is new (it was about
+     * another set, or another Pokémon), and the gains of the rest worked out again.
+     */
+    private fun stillFor(found: Found, now: List<Change>): List<Change> {
+        val was = found.changes.associateBy { it.key }
+        val kept = now.associateBy { it.key }
+        val moved = (was - kept.keys).values + (kept - was.keys).values
+        if (moved.isEmpty()) return found.more
+        val places = moved.mapTo(HashSet()) { it.slot }
+        val end = applyChanges(team, now)
+        val total = b.score(end).total
+        return found.more.filter { it.slot !in places }.map { c -> cancel(); c.copy(gain = b.score(applyChanges(end, listOf(c))).total - total) }.sortedByDescending { it.gain }
+    }
 
     /** [rows] with what each adds to the team with all of them, in the full score of [on]. */
     private fun regained(on: DefaultTeamBrain, rows: List<Change>): List<Change> {
