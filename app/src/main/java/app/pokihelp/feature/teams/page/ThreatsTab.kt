@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,6 +44,7 @@ import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -106,13 +109,14 @@ internal fun setCountText(c: SetCount): String = "Beats ${c.beaten} of ${c.of} c
 /**
  * Threats (T6): how many foes are answered, then a row for each that is not handled, no answer first, and the handled ones behind one
  * row. A row opens in place (T6a), one at a time; on a [wide] page it opens at the right. [updating]: newer rows are on their way.
- * [onFix]: the builder with a row's foe filled in, offered on the rows the team does not handle; null for none. [onOpen]: Damage for
+ * "Fix" on the rows the team does not handle opens the best changes ([host]), or the builder with the foe filled in ([onFix]) for a foe the
+ * grade doesn't know: one of a chosen team, or with a changed set. [onOpen]: Damage for
  * that pair.
  */
 @Composable
 internal fun ThreatsTab(
     part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, onFix: ((ThreatRow) -> Unit)? = null,
-    wide: Boolean = false, startOpen: String? = null, onOpen: (ThreatRow) -> Unit,
+    wide: Boolean = false, startOpen: String? = null, host: ((ThreatRow) -> FixHost)? = null, onOpen: (ThreatRow) -> Unit,
 ) {
     if (!part.hasTeam || part.rows.isEmpty()) {
         Column(if (wide) Modifier.padding(horizontal = WIDE_PAGE_PAD) else Modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -128,7 +132,8 @@ internal fun ThreatsTab(
     val handled = groups.firstOrNull { it.first == ThreatLevel.HANDLED }?.second.orEmpty()
     var open by rememberSaveable { mutableStateOf(startOpen) }
     var more by rememberSaveable { mutableStateOf(shown.isEmpty()) }
-    val fix: (ThreatRow) -> (() -> Unit)? = { r -> onFix?.takeIf { r.level != ThreatLevel.HANDLED }?.let { f -> { f(r) } } }
+    var fixing by rememberSaveable { mutableStateOf<String?>(null) }
+    val fix: (ThreatRow) -> (() -> Unit)? = { r -> if (r.level == ThreatLevel.HANDLED) null else if (host != null && part.foes is Foes.Top && r.foe !in part.foes.edits) ({ fixing = r.foe }) else onFix?.let { f -> { f(r) } } }
     val chosen = if (wide) part.rows.firstOrNull { it.foe == open } ?: shown.firstOrNull() ?: handled.first() else null
     val row: @Composable (ThreatRow) -> Unit = { r ->
         val isOpen = if (wide) r.foe == chosen?.foe else r.foe == open
@@ -157,11 +162,29 @@ internal fun ThreatsTab(
         listOfNotNull(onlyAnswer(part)?.takeIf { it != advice }).plus(part.assumed).forEach { Muted(it, Modifier.padding(top = Spacing.sm)) }
         FoesSource(part.foes, Modifier.padding(top = Spacing.md))
     }
+    val top = part.foes as? Foes.Top
+    if (host != null && top != null) part.rows.firstOrNull { it.foe == fixing }?.let { r -> FoeFixSheet(r, top, host(r).closing { fixing = null }) { fixing = null } }
     if (chosen == null) Column(Modifier.padding(top = Spacing.sm)) { list() }
     else TwoPanes(list) {
         ThreatTitle(chosen, foeUsage(part.foes, chosen), fix(chosen))
         PixelDivider()
         ThreatDetail(chosen, part.foes) { onOpen(chosen) }
+    }
+}
+
+/** One foe to solve: who comes closest now, then the best changes. */
+@Composable
+private fun FoeFixSheet(r: ThreatRow, foes: Foes.Top, host: FixHost, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = displayName(r.species)) {
+    val problem = remember(r.foe) { TeamProblem.Foe(r.species.id, displayName(r.species), foes.copy(ids = listOf(r.foe))) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (r.level == ThreatLevel.DANGER) "Nobody beats it. ${beatenLine(r)}." else "${beatenLine(r)}.", style = MaterialTheme.pokiType.cardTitle)
+                DealsAndTakes(r.best, "You deal", "You take")
+            }
+        }
+        rememberLooking(problem, host.find, true) { host.find(problem, it) }?.let { FixBody(it, host) }
     }
 }
 

@@ -63,6 +63,8 @@ internal fun threatsAdvice(part: ThreatsPart): String? = topOpenFoe(part)?.takeI
     "Start with ${displayName(r.species)}: the most used foe nobody on your team beats."
 } ?: onlyAnswer(part)
 
+internal const val TOO_SLOW = "Most foes move before you. Tailwind, Trick Room or Icy Wind helps."
+
 /** What the team's own Tailwind or Trick Room does to the pairs, or what would help a slow team; null when Speed is fine or one of the two is already on. */
 internal fun speedAdvice(part: SpeedPart, s: SpeedSwitches): String? {
     if (s.myTailwind || s.trickRoom) return null
@@ -75,7 +77,7 @@ internal fun speedAdvice(part: SpeedPart, s: SpeedSwitches): String? {
     return when {
         maxOf(wind, room) > wins -> if (wind >= room) "Your Tailwind lifts that to $wind of $pairs." else "Under your Trick Room it is $room of $pairs."
         wins * 2 >= pairs || mine.any { l -> l.battler.item == "choicescarf" || l.moves.any { it in SPEED_CONTROL || it in MORE_SPEED_DROPS } } -> null
-        else -> "Most foes move before you. Tailwind, Trick Room or Icy Wind helps."
+        else -> TOO_SLOW
     }
 }
 

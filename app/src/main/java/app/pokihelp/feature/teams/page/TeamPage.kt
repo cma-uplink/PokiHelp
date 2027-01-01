@@ -108,6 +108,7 @@ import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
 import app.pokihelp.feature.teams.TeamNotesSheet
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.previewEditorState
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
@@ -250,7 +251,18 @@ fun TeamPage(
             slots.indexOfFirst { it.speciesId == null }.takeIf { it >= 0 }, state.roster, data,
             coach?.let { c -> { type, cancel -> mends(c, slots, state.team.main, type, cancel) } },
             { i, attack, type -> slot = i; against = attack to type; sheet = PageSheet.PICK }, mustStay(data, slots, state.team.main),
-        ) { m -> onSlots(if (m.fix.swapIn != null) "${m.fix.change.to} is in for ${m.fix.change.from}" else "Changed ${m.fix.change.who}", slots, applyChanges(slots, listOf(m.fix.change))) }
+        ) { m -> onSlots(mendMessage(m), slots, applyChanges(slots, listOf(m.fix.change))) }
+    }
+    // The same for Threats, Offense and Speed: each opens a problem with its own way into the builder.
+    val fixHost: ((BuilderProblem?) -> FixHost)? = if (data == null || coach == null || example) null else remember(coach, state.team.slots, state.team.main, data, build) {
+        val slots = state.team.slots
+        val find: (TeamProblem, () -> Unit) -> Mends? = { p, cancel -> fixes(coach, slots, state.team.main, p, cancel) } // one for all: a new one would start the search again
+        { problem: BuilderProblem? ->
+            FixHost(
+                slots.all { it.speciesId != null }, data, { i -> battleSpecies(data, slots[i]) }, find,
+                build?.let { b -> { b.open(BuilderTask.FIX, problem) } },
+            ) { m -> onSlots(mendMessage(m), slots, applyChanges(slots, listOf(m.fix.change))) }
+        }
     }
     val putMove: (Int, String) -> Unit = { i, id -> edit(i, null); incoming = id }
     val slotAsked by TeamSlotRequest.asked.collectAsStateWithLifecycle()
@@ -297,7 +309,7 @@ fun TeamPage(
         val tabMotion = rememberTabMotion(tab.ordinal)
         val swipe = Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
         val open: @Composable () -> Unit = {
-            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }, cheer, { cheer = false }, fixer) { speedSwitches = it }
+            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }, cheer, { cheer = false }, fixer, fixHost) { speedSwitches = it }
         }
         CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }, LocalSlotSet provides { i -> i?.let(state.team.slots::getOrNull) }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
@@ -458,7 +470,7 @@ internal fun TeamBar(name: String?, onBack: () -> Unit, onRename: (() -> Unit)? 
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
-    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onDetails: () -> Unit, onSpeedLine: () -> Unit, cheer: Boolean, onCheered: () -> Unit, fixer: WeaknessHost?, onSpeedSwitches: (SpeedSwitches) -> Unit,
+    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onDetails: () -> Unit, onSpeedLine: () -> Unit, cheer: Boolean, onCheered: () -> Unit, fixer: WeaknessHost?, fixHost: ((BuilderProblem?) -> FixHost)?, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
     // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22), Damage beside "Against". Each tab puts the source line at its end.
@@ -483,15 +495,15 @@ private fun OpenTab(
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain as? DefaultTeamBrain
                 val slots = state.team.slots
-                OffenseTab(analysis.offense!!, updating, offenseAdvice(analysis.offense, analysis.input.data.typeChart), remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }, onMove) { onEdit(it, SheetField.MOVES) }
+                OffenseTab(analysis.offense!!, updating, offenseAdvice(analysis.offense, analysis.input.data.typeChart), remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }, onMove, fixHost?.invoke(null)) { onEdit(it, SheetField.MOVES) }
             }
             TeamTab.THREATS -> {
                 val part = analysis.threats!!
                 ThreatsTab(
-                    part, updating, { againstShort(isLargeText()) }, wide = wide, onFix = build?.let { b -> { r -> b.open(BuilderTask.FIX, foeProblem(part.foes, r)) } },
+                    part, updating, { againstShort(isLargeText()) }, wide = wide, onFix = build?.let { b -> { r -> b.open(BuilderTask.FIX, foeProblem(part.foes, r)) } }, host = fixHost?.let { h -> { r -> h(foeProblem(part.foes, r)) } },
                 ) { damage.onConditions(Conditions(trickRoom = it.best.trickRoom)); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             }
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, speedSwitches, onSpeedSwitches, against, onFull = onSpeedLine,
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, speedSwitches, onSpeedSwitches, against, onFull = onSpeedLine, host = fixHost?.invoke(null),
                 // The points alone, on the slot as it is now: an edit made since the answer stays.
                 onOrder = { f -> actions.onReplaceTeam(state.team.copy(slots = state.team.slots.mapIndexed { i, s -> if (i == f.slot && s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s })) },
             ) { onEdit(it, null) }

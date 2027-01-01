@@ -30,9 +30,7 @@ class PickerScoreCacheTest {
         cache.put(key(), scores)
         // A new list with equal slots, as the editor gives after a recomposition or a reopen: still the same team.
         assertSame(scores, cache.get(key(team().map { it.copy() })))
-        // The picked slot's own set and the cosmetic parts don't change the scores.
-        val withPicked = team().toMutableList().also { it[2] = TeamSlot("garchomp") }
-        assertSame(scores, cache.get(key(withPicked)))
+        // The cosmetic parts don't change the scores.
         val shinyLocked = team().toMutableList().also { it[0] = it[0].copy(shiny = true, keep = setOf(1)) }
         assertSame(scores, cache.get(key(shinyLocked)))
     }
@@ -50,6 +48,7 @@ class PickerScoreCacheTest {
             val edited = base.toMutableList().also { it[0] = change(it[0]) }
             assertNull(cache.get(key(edited)))
         }
+        assertNull(cache.get(key(base.toMutableList().also { it[2] = TeamSlot("garchomp") }))) // who leaves counts: the points are the difference
         assertNull(cache.get(key(base.toMutableList().also { it[3] = TeamSlot("garchomp") }))) // a new teammate
         assertNull(cache.get(key(index = 3))) // another slot picked
         assertNull(cache.get(key(doubles = false))) // the other format

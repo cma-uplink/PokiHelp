@@ -84,7 +84,7 @@ import app.pokihelp.feature.teams.statName
 @Composable
 internal fun SpeedTab(
     part: SpeedPart, updating: Boolean, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit,
-    against: @Composable () -> Unit, onOrder: (OrderFix) -> Unit = {}, onFull: () -> Unit = {}, startOpen: Int? = null, startPicked: Int = -1, onEdit: (slot: Int) -> Unit,
+    against: @Composable () -> Unit, onOrder: (OrderFix) -> Unit = {}, onFull: () -> Unit = {}, startOpen: Int? = null, startPicked: Int = -1, host: FixHost? = null, onEdit: (slot: Int) -> Unit,
 ) {
     if (part.members.isEmpty()) {
         Text("Add Pokémon to see who moves first.", Modifier.padding(top = Spacing.lg), style = MaterialTheme.pokiType.body)
@@ -106,7 +106,14 @@ internal fun SpeedTab(
         Text(speedPairsText(rows, switches.trickRoom), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
         UpdatingText(updating)
     }
-    AdviceLine(remember(part, switches) { speedAdvice(part, switches) })
+    val advice = remember(part, switches) { speedAdvice(part, switches) }
+    var fixing by rememberSaveable { mutableStateOf(false) }
+    if (host == null || advice != TOO_SLOW) AdviceLine(advice)
+    else Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        AdviceLine(advice, Modifier.weight(1f))
+        FixAction("Fix the Speed of your team") { fixing = true }
+    }
+    if (fixing && host != null) SpeedFixSheet(part, host.closing { fixing = false }) { fixing = false }
     PixelDivider()
     rows.forEachIndexed { i, r ->
         val m = r.line.slot?.let { s -> part.members.firstOrNull { it.slot == s } }
@@ -119,6 +126,16 @@ internal fun SpeedTab(
     if (part.orders.isNotEmpty()) OwnOrders(part.orders, enabled = !updating, onOrder = onOrder)
     speedNote(switches.trickRoom, priorityNote(part.turnOne, switches.terrainIn(part.turnOne)))?.let { Muted(it, Modifier.padding(top = Spacing.md)) }
     FoesSource(part.foes, Modifier.padding(top = Spacing.md))
+}
+
+/** The team is too slow: the best ways to change that. */
+@Composable
+private fun SpeedFixSheet(part: SpeedPart, host: FixHost, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "Move first more often") {
+    val problem = remember(part.foes) { TeamProblem.Speed(part.foes) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+        Text("A pair is one of yours against one foe.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        rememberLooking(problem, host.find, true) { host.find(problem, it) }?.let { FixBody(it, host) }
+    }
 }
 
 /** "You move first in 34 of 60 pairs": each of yours against each foe, by Speed; with no foes, how many of yours the line shows. */

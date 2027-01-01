@@ -55,8 +55,8 @@ class TeamScorerTest {
         assertEquals(part(s, Part.COVERAGE).max * 10 / 18, part(s, Part.COVERAGE).points, 1e-9)
         val cov = part(s, Part.COVERAGE).reasons
         assertTrue(cov.any { it.key == "resisted:Flying" && it.tone == Tone.BAD })
-        assertTrue(cov.any { it.text == "Nothing hits Steel super-effectively" } .not())
-        assertTrue(cov.any { it.text == "Nothing hits Water super-effectively" && it.tone == Tone.WARN })
+        assertTrue(cov.any { it.text == "No super effective move vs Steel" } .not())
+        assertTrue(cov.any { it.text == "No super effective move vs Water" && it.tone == Tone.WARN })
         assertNull(s.grade)
         assertEquals(1, s.filled)
     }
@@ -222,7 +222,7 @@ class TeamScorerTest {
         val after = b.score(six(mon("garchomp", "earthquake"), mon("incineroar", "fakeout", "flareblitz", ability = "intimidate")))
         val d = diffReasons(before, after, 10)
         // 2026-12-26: Fake Out scores as disruption against the top threats' Tailwind, Trick Room and set-up, not as a box of its own.
-        assertTrue(d.toString(), d.any { it.text == "Adds an answer to set-up" && it.points > 0.0 })
+        assertTrue(d.toString(), d.any { it.text == "Adds a way to stop set-up" && it.points > 0.0 })
         assertTrue(d.toString(), d.any { it.text == "Adds Intimidate" })
     }
 

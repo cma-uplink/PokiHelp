@@ -57,9 +57,9 @@ class FitsMyTeamTest {
     }
 
     @Test fun ownerTeamTopTenAndTiming() {
-        fitNumbers(brain, owner, 1, usage = shares) {} // warm up
-        val times = (1..3).map { val t0 = System.nanoTime(); fitNumbers(brain, owner, 1, usage = shares) {}; (System.nanoTime() - t0) / 1_000_000 }
-        val fits = fitNumbers(brain, owner, 1, usage = shares) {}
+        fitNumbers(brain, owner.without(1), 1, usage = shares) {} // warm up
+        val times = (1..3).map { val t0 = System.nanoTime(); fitNumbers(brain, owner.without(1), 1, usage = shares) {}; (System.nanoTime() - t0) / 1_000_000 }
+        val fits = fitNumbers(brain, owner.without(1), 1, usage = shares) {}
         println("TIMING fitNumbers owner team ms=$times median=${times.sorted()[1]}")
         fits.entries.take(10).forEachIndexed { i, (id, n) -> println("TOP ${i + 1} $id ${n.value} ${n.notes.map { it.text }}") }
     }
@@ -153,7 +153,7 @@ class FitsMyTeamTest {
         assertEquals("1 more form", formsLabel(1))
         assertEquals("2 more forms", formsLabel(2))
         // Every row of the owner's list has at most two good notes and one warning, last.
-        fitNumbers(brain, owner, 1, usage = shares) {}.forEach { (id, n) ->
+        fitNumbers(brain, owner.without(1), 1, usage = shares) {}.forEach { (id, n) ->
             val warns = n.notes.count { it.tone == Tone.WARN || it.tone == Tone.BAD }
             assertTrue(id, n.notes.size - warns <= 2 && warns <= 1)
             if (warns == 1) assertTrue(id, n.notes.last().tone == Tone.WARN || n.notes.last().tone == Tone.BAD)
@@ -197,7 +197,7 @@ class FitsMyTeamTest {
      * or hit its gaps rise; no fast Tailwind Pokémon in the top 10; Tatsugiri once, with "+2 forms"; every "+N" adds up from its parts.
      */
     @Test fun theOwnersTopTenReadsTheTeam() {
-        val fits = fitNumbers(brain, owner, 1, usage = shares) {}
+        val fits = fitNumbers(brain, owner.without(1), 1, usage = shares) {}
         val fill = brain.fillGaps(owner, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.associateBy { it.candidate.speciesId }
         fun member(id: String) = memberFacts(data, fill.getValue(id).candidate.slot)!!
         // No speed-control line under Trick Room but the plan's own ("Icy Wind: your first spread move" is a spread move, and stays).
@@ -222,3 +222,6 @@ class FitsMyTeamTest {
         fits.forEach { (id, n) -> assertEquals(id, shownPoints(n.parts.sumOf { it.points }), n.value.replace('−', '-').removePrefix("+").toDouble(), 1e-9) }
     }
 }
+
+/** Slot [i] free: what the other five need. */
+internal fun List<app.pokihelp.core.data.TeamSlot>.without(i: Int) = mapIndexed { j, s -> if (j == i) app.pokihelp.core.data.TeamSlot() else s }

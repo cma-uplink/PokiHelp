@@ -7,18 +7,21 @@ import java.util.WeakHashMap
 
 /**
  * What Choose Pokémon's "Fits my team" scores depend on: the other five slots as they are built (species, moves, item, ability,
- * nature, Stat Points; the picked slot is judged empty, so its own set does not count), which slot is picked, the format, and
+ * nature, Stat Points), the one that leaves ([leaving], null for a free place), which slot is picked, the format, and
  * the usage shares and teammates that weigh in. The brain (owned list, speed and threat data) is the cache's owner, so a new
  * brain starts a new cache. Any change to a teammate's set gives a new key, so the cache misses on its own.
  */
 internal data class PickerScoreKey(
     val others: List<TeamSlot>, val index: Int, val doubles: Boolean, val shares: Map<String, Double>, val teammates: Map<String, List<String>>,
+    val leaving: TeamSlot? = null,
 )
+
+private fun bare(s: TeamSlot) = s.copy(shiny = false, keep = emptySet(), locks = SlotLocks.NONE)
 
 /** The key for slot [index] of [slots]: only what scoring reads (no shiny, no locks). */
 internal fun pickerScoreKey(slots: List<TeamSlot>, index: Int, doubles: Boolean, shares: Map<String, Double>, teammates: Map<String, List<String>>): PickerScoreKey =
     PickerScoreKey(
-        slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s.copy(shiny = false, keep = emptySet(), locks = SlotLocks.NONE) }, index, doubles, shares, teammates,
+        slots.mapIndexed { i, s -> if (i == index) TeamSlot() else bare(s) }, index, doubles, shares, teammates, slots.getOrNull(index)?.takeIf { it.speciesId != null }?.let(::bare),
     )
 
 /** The last [capacity] finished score lists, least recently used out first. Thread-safe. */

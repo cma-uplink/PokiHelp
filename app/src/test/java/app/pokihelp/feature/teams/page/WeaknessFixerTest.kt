@@ -40,14 +40,6 @@ class WeaknessFixerTest {
         assertFalse(stops(data, data.speciesById.getValue("staraptor"), "Electric"))
     }
 
-    @Test fun reasonsReadAsWholeLines() {
-        assertEquals("New answer to Rotom-Wash", mendWords("Answers Rotom-Wash"))
-        assertEquals("Few good answers to Torkoal", mendWords("Now: few good answers to Torkoal"))
-        assertEquals("Adds Fake Out", mendWords("Adds Fake Out"))
-        assertEquals("Does better against the 3rd-place team of Friday Fight Night 87", mendWords("Better into 3rd · Friday Fight Night 87"))
-        assertEquals("Does better against Rain", mendWords("Better into Rain"))
-    }
-
     /** Rillaboom sets Grassy Terrain; whoever takes its place must not hold the seed that needs it. */
     @Test fun aPickIsNotBuiltOnWhoeverLeaves() {
         val slots = team("staraptor", "garchomp", "rillaboom", "sneasler", "basculegion", "whimsicott")
@@ -90,7 +82,7 @@ class WeaknessFixerTest {
                 assertEquals(s.fix.line, !now.open, s.closes)
                 assertEquals("golisopod", after[0].speciesId)
                 assertTrue("the only Trick Room setter stays", after.any { "trickroom" in it.moves } || slots.none { "trickroom" in it.moves })
-                assertTrue(s.fix.gain >= 0.0)
+                assertTrue(s.fix.line, s.worthIt && s.fix.gain >= MEND_WORTH && (s.opens.isEmpty() || s.opens.size < s.also.size + 1))
             }
             if (m.swaps.isEmpty()) assertTrue(noSwapWords(tile, m).startsWith("No swap is worth it"))
         }

@@ -394,7 +394,7 @@ private class ImproveRun(
             if (changes.isEmpty()) return@buildList
             if (has.size > had.size) add("Beats ${has.size} of the top ${foesNow.size}, up from ${had.size}")
             (has - had).takeIf { it.isNotEmpty() }?.let { add("Now beats ${wordList(names(it))}") }
-            addAll(diff.filter { it.points > 0 && !it.text.startsWith("Answers ") && !it.text.startsWith(NOW) }.map { it.text })
+            addAll(diff.filter { it.points > 0 && !it.text.startsWith("New answer to ") && !it.text.startsWith(NOW) }.map { it.text })
         }.distinct().take(LINES_MAX)
         val costs = buildList {
             if (changes.isEmpty()) return@buildList

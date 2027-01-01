@@ -462,8 +462,8 @@ internal const val MEMBER_CACHE = 1024
  */
 internal fun shortTeamName(name: String): String {
     val place = name.substringBefore(" · ", "")
-    val event = name.substringAfter(" · ").let { e -> e.indexOfFirst { it in "|($€!" }.takeIf { it > 0 }?.let { e.substring(0, it) } ?: e }.trim().trimEnd('-', ':', ',').trim()
-    val cut = if (event.length <= TEAM_NAME_MAX) event else event.substring(0, TEAM_NAME_MAX).substringBeforeLast(' ')
+    val event = name.substringAfter(" · ").let { e -> e.indexOfFirst { it in "|($€!" }.takeIf { it > 0 }?.let { e.substring(0, it) } ?: e }.trim().trim()
+    val cut = (if (event.length <= TEAM_NAME_MAX) event else event.substring(0, TEAM_NAME_MAX).substringBeforeLast(' ')).trimEnd('-', ':', ';', ',', '.', '&', ' ')
     return if (place.isEmpty()) cut else "$place · $cut"
 }
 

@@ -307,7 +307,7 @@ internal fun PokemonPicker(
             }
             // A4/A8: where the order's numbers come from ends the list, once.
             item(key = "source") {
-                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { OrderSource(order, fits, sources, tournament, teams, data.regulation) }
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { OrderSource(slots.getOrNull(index)?.speciesId?.let { speciesName(data, it) }, order, fits, sources, tournament, teams, data.regulation) }
             }
         }
     }
@@ -432,11 +432,11 @@ private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.c
 
 /** What the order's numbers rest on, and where they come from. */
 @Composable
-private fun OrderSource(order: PickSort, fits: Load<*>, sources: PickerSources, tournament: Load<TournamentOrder?>?, teams: TeamListFile?, regulation: String) = when (order) {
+private fun OrderSource(replacing: String?, order: PickSort, fits: Load<*>, sources: PickerSources, tournament: Load<TournamentOrder?>?, teams: TeamListFile?, regulation: String) = when (order) {
     // What the points mean is behind a "?"; only a failure says so in the list.
     PickSort.FITS -> if (fits is Load.Failed) InfoText("$UNAVAILABLE Sorted by number.") else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("How the points work", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        HelpButton(HelpTopic("Fits my team", FITS_HELP), boxed = false)
+        HelpButton(HelpTopic("Fits my team", if (replacing == null) FITS_HELP else listOf("Points your team gains with it in the place of $replacing: what $replacing brings is taken off.") + FITS_HELP.drop(1)), boxed = false)
     }
     PickSort.NAME -> {}
     PickSort.USED, PickSort.RANK -> {

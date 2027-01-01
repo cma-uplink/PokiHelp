@@ -139,6 +139,7 @@ class MetaScoringTest {
         assertEquals("2nd · Friday Fight Night 84", shortTeamName("2nd · Friday Fight Night 84! \$50 Prize & Team Report M-D"))
         assertEquals("3rd · Maddo's Cup #14", shortTeamName("3rd · Maddo's Cup #14 | 100€ for the Winner | Reg M-D"))
         assertEquals("Sun", shortTeamName("Sun"))
+        assertEquals("4th · VGC Trainer School", shortTeamName("4th · VGC Trainer School; Winter Series Finals")) // no mark left at the cut
     }
 
     @Test fun smogonTeammatesBecomeRanksWithMegasAsTheirTeamSpecies() {

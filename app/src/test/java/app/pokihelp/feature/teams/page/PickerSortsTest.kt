@@ -58,7 +58,7 @@ class PickerSortsTest {
 
     @Test fun fitsTeamRanksEveryoneItCanTakeWithAReason() {
         val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
-        val fits = fitNumbers(brain, slots, 2) {}
+        val fits = fitNumbers(brain, slots.without(2), 2) {}
         assertEquals(pickable(roster, slots).map { it.id }.toSet(), fits.keys)
         // Spec 2026-12-24: up to three lines (two good, then a warning), where 0.18 kept two.
         assertTrue(fits.values.all { it.notes.size in 1..3 && it.notes.first().points >= 0 })
@@ -66,11 +66,11 @@ class PickerSortsTest {
         val shown = fits.values.filter { it.foldedInto == null }.map { it.value.replace('−', '-').removePrefix("+").toDouble() }
         assertEquals(shown.sortedDescending(), shown)
         // The quick answer is part of the full one: the same points, lines and parts (it may fold fewer forms, having worked out fewer).
-        fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> val f = fits.getValue(id); assertEquals(Triple(f.value, f.notes, f.parts), Triple(n.value, n.notes, n.parts)) }
+        fitNumbers(brain, slots.without(2), 2, limit = 5) {}.forEach { (id, n) -> val f = fits.getValue(id); assertEquals(Triple(f.value, f.notes, f.parts), Triple(n.value, n.notes, n.parts)) }
         // A swap is judged by the other five, so a full team gets an order too.
-        assertFalse("snorlax" in fitNumbers(brain, slots, 0) {})
-        assertTrue("weavile" in fitNumbers(brain, slots, 0) {})
-        assertThrows(CancellationException::class.java) { fitNumbers(brain, slots, 2) { throw CancellationException("closed") } }
+        assertFalse("snorlax" in fitNumbers(brain, slots.without(0), 0) {})
+        assertTrue("weavile" in fitNumbers(brain, slots.without(0), 0) {})
+        assertThrows(CancellationException::class.java) { fitNumbers(brain, slots.without(2), 2) { throw CancellationException("closed") } }
     }
 
     @Test fun teammatePairsBothDirections() {
@@ -85,12 +85,12 @@ class PickerSortsTest {
 
     @Test fun noTeammatesDataMeansNoReasonAndNoBonus() {
         val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
-        val base = fitNumbers(brain, slots, 2) {}
+        val base = fitNumbers(brain, slots.without(2), 2) {}
         assertTrue(base.values.none { n -> n.notes.any { it.key.startsWith("mates") } })
-        assertEquals(base, fitNumbers(brain, slots, 2, teammates = emptyMap()) {})
+        assertEquals(base, fitNumbers(brain, slots.without(2), 2, teammates = emptyMap()) {})
         // A candidate that shows only "Base stats" gets the reason (lowest priority) once the data names a pair.
         val plain = base.entries.first { (_, n) -> n.notes.first().key == "power" }.key
-        val withData = fitNumbers(brain, slots, 2, teammates = mapOf(plain to listOf("weavile"))) {}.getValue(plain)
+        val withData = fitNumbers(brain, slots.without(2), 2, teammates = mapOf(plain to listOf("weavile"))) {}.getValue(plain)
         assertTrue(withData.notes.any { it.key.startsWith("mates") && it.text.startsWith("Often teamed with ") })
         assertEquals(1, withData.notes.count { it.key.startsWith("mates") })
     }
@@ -111,7 +111,7 @@ class PickerSortsTest {
         assertEquals("Uses your rain", text(basculegion, "field:RAIN", pelipper))
         assertEquals("Icy Wind: your first spread move", text(pelipper, "spread:0"))
         assertEquals("Earthquake: your second spread move", text(garchomp, "spread:1"))
-        assertEquals("Answers Kingambit", text(garchomp, "threat:kingambit:0"))
+        assertEquals("New answer to Kingambit", text(garchomp, "threat:kingambit:0"))
         assertEquals("A second answer to Kingambit", text(garchomp, "threat:kingambit:1"))
         assertNull(text(garchomp, "protect:1/3"))
         // Spec 2026-12-24 wording: was "Weak to Ice, like 2 of yours"; now the count of weak members with it, of the team with it.
@@ -139,7 +139,7 @@ class PickerSortsTest {
         val team = teamOf(TeamSlot("garchomp", "roughskin", moves = listOf("earthquake")), TeamSlot("rillaboom", "grassysurge", moves = listOf("woodhammer"))).slots
         val others = team.mapNotNull { memberFacts(data, it) }
         val fill = brain.fillGaps(team, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.associateBy { it.candidate.speciesId }
-        val fits = fitNumbers(brain, team, 2) {}
+        val fits = fitNumbers(brain, team.without(2), 2) {}
         var paid = 0
         fits.forEach { (id, n) ->
             val m = memberFacts(data, fill.getValue(id).candidate.slot)!!
@@ -160,7 +160,7 @@ class PickerSortsTest {
         val file = parseTournamentFile(File("src/test/resources/meta/real_tournaments_2026-12-21.json").readText())
         val brain = BrainFactory.create(BrainContext(data, true, emptyList(), brainMetaTeams(file, null).first.filter { usableMetaTeam(it, data) }))
         val shares = usageShares(parseUsageFile(File("src/test/resources/meta/real_usage_2026-12-21.json").readText()).doubles)
-        fun top(slots: List<TeamSlot>, at: Int): List<Pair<String, PickNumber>> = fitNumbers(brain, slots, at, usage = shares) {}.entries.take(10).map { it.key to it.value }
+        fun top(slots: List<TeamSlot>, at: Int): List<Pair<String, PickNumber>> = fitNumbers(brain, slots.without(at), at, usage = shares) {}.entries.take(10).map { it.key to it.value }
         val all = file.tournaments.flatMap { it.teams }.filter { it.slots.size == 6 }
         val team = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "rillaboom", "garchomp", "basculegion", "sneasler")) }
         val gone = team.slots.indexOfFirst { it.speciesId == "floetteeternal" }
@@ -187,11 +187,11 @@ class PickerSortsTest {
         val idsC = tenC.map { it.first }
         // Spec 2026-12-24: forms that read the same fold into the best one ("+N forms"), where 0.18.0 listed them side by side,
         // the first form first (Sinistcha, then Sinistcha-Masterpiece, both +12.3; Gourgeist before its other sizes).
-        val fitsC = fitNumbers(brain, c.slots, c.slots.indexOfFirst { it.speciesId == "salamence" }, usage = shares) {}
+        val fitsC = fitNumbers(brain, c.slots.without(c.slots.indexOfFirst { it.speciesId == "salamence" }), c.slots.indexOfFirst { it.speciesId == "salamence" }, usage = shares) {}
         assertEquals("sinistcha", fitsC.getValue("sinistchamasterpiece").foldedInto)
         assertEquals(listOf("sinistchamasterpiece"), fitsC.getValue("sinistcha").forms)
         assertTrue(idsC.toString(), "sinistcha" in idsC && "sinistchamasterpiece" !in idsC)
-        for (fits in listOf(fitsC, fitNumbers(brain, team.slots, gone, usage = shares) {})) {
+        for (fits in listOf(fitsC, fitNumbers(brain, team.slots.without(gone), gone, usage = shares) {})) {
             val shown = fits.filterValues { it.foldedInto == null }
             val alike = shown.keys.groupBy { data.speciesById.getValue(it).baseSpecies to shown.getValue(it).notes.map { r -> r.text } }.values.filter { it.size > 1 }
             assertTrue(alike.toString(), alike.isEmpty()) // no two shown forms of one Pokémon read the same
@@ -211,7 +211,7 @@ class PickerSortsTest {
             listOf("salamence", "rillaboom", "heatran", "raichu", "incineroar", "primarina"),            // C
         ).map { ids -> all.first { t -> t.slots.map { it.speciesId }.containsAll(ids) } }
         for (team in teams) for (at in 0..5) {
-            val shown = fitNumbers(brain, team.slots, at, usage = shares) {}.values.filter { it.foldedInto == null }.map { points(it.value) } // folded forms hide
+            val shown = fitNumbers(brain, team.slots.without(at), at, usage = shares) {}.values.filter { it.foldedInto == null }.map { points(it.value) } // folded forms hide
             assertEquals("team ${team.slots.map { it.speciesId }} slot $at", shown.sortedDescending(), shown)
         }
     }

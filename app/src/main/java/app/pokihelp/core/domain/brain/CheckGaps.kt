@@ -571,29 +571,23 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     }
 
     /**
-     * What helps a full team against its shared weakness to [type] (owner 2027-01-01): item and ability changes that raise the grade, and
-     * swaps for a Pokémon that resists it or is immune. Members weak to it make room first, then the two the team misses least. A swap may
-     * cost up to [MEND_SLACK] points, so the screen can say what the best one would cost. What was found before the time ran out counts.
+     * What solves one problem of the team (owner 2027-01-01): [own]'s set changes that raise the grade, then, with [swaps], the swaps that do.
+     * The members of [first] make room first, then the two the team misses least; [swapGap] is the problem for that order. A swap may cost up
+     * to [MEND_SLACK] points, so the screen can say what the best one would cost. What was found before the time ran out counts.
      */
-    @Synchronized
-    fun weakness(type: String, budgetMs: Long, checkCancel: () -> Unit): TypeMend {
+    private fun mend(own: Gap, first: List<Int>, budgetMs: Long, swaps: Boolean, checkCancel: () -> Unit, swapGap: (List<Int>) -> Gap): TypeMend {
         this.checkCancel = checkCancel
         val start = System.nanoTime()
         fun until(share: Double) { deadline = start + (budgetMs * share * 1_000_000).toLong() }
-        val t = ALL_TYPES.indexOf(type)
-        fun net(mm: List<Member>) = mm.count { it.takes[t] > 1.0 } - mm.count { it.takes[t] < 1.0 }
-        val now = net(ms)
-        val penalty = b.scorer.typePenalty(ms, t)
-        val weak = filled.filter { members[it]!!.takes[t] > 1.0 }
         fun <T> inTime(none: T, work: () -> T): T = try { work() } catch (_: GapTimeUp) { none }
-        until(0.25)
-        val own = Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now || b.scorer.typePenalty(e.members, t) < penalty }, slots = weak.toSet(),
-            items = { i -> listOfNotNull(RESIST_BERRY[type]?.takeIf { (members[i]?.takes?.get(t) ?: 0.0) > 1.0 }) })
+        until(if (swaps) 0.25 else 1.0)
         val sets = inTime(emptyList()) { ownFixes(own).take(MEND_SETS).map { (o, gain) -> fix(own, o.kind, o.slot, o.next, o.why, gain) } }
+        if (!swaps) return TypeMend(emptyList(), sets, null)
         // Each place on its own clock check: a slow one never costs the swaps already found.
         until(0.4)
-        val order = inTime(weak.filter { it in open }) { (byWorth(weak.filter { it in open }) + byWorth(open - weak.toSet()).take(SWAP_SLOTS)).distinct() }
-        val gap = Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now }, minGain = -MEND_SLACK, swapFrom = order, swapKeep = { _, m -> m.takes[t] < 1.0 })
+        val leavers = first.filter { it in open }
+        val order = inTime(leavers) { (byWorth(leavers) + byWorth(open - leavers.toSet()).take(SWAP_SLOTS)).distinct() }
+        val gap = swapGap(order)
         val tried = ArrayList<Pair<Option, Double>>()
         until(0.75)
         inTime(Unit) { for (i in order) for (s in partnersFor(gap, i)) swapOption(gap, i, s)?.let { tried += it } }
@@ -606,6 +600,59 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             }
         }
         return TypeMend(best.sortedByDescending { it.gain }, sets, order.firstOrNull())
+    }
+
+    /** What helps a full team against its shared weakness to [type]: resist berries and abilities, and swaps for a Pokémon that resists it or is immune. */
+    @Synchronized
+    fun weakness(type: String, budgetMs: Long, checkCancel: () -> Unit): TypeMend {
+        val t = ALL_TYPES.indexOf(type)
+        fun net(mm: List<Member>) = mm.count { it.takes[t] > 1.0 } - mm.count { it.takes[t] < 1.0 }
+        val now = net(ms)
+        val penalty = b.scorer.typePenalty(ms, t)
+        val weak = filled.filter { members[it]!!.takes[t] > 1.0 }
+        val own = Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now || b.scorer.typePenalty(e.members, t) < penalty }, slots = weak.toSet(),
+            items = { i -> listOfNotNull(RESIST_BERRY[type]?.takeIf { (members[i]?.takes?.get(t) ?: 0.0) > 1.0 }) })
+        return mend(own, weak, budgetMs, true, checkCancel) { order ->
+            Gap("weak:$type", type, 1.0, fixed = { e -> net(e.members) < now }, minGain = -MEND_SLACK, swapFrom = order, swapKeep = { _, m -> m.takes[t] < 1.0 })
+        }
+    }
+
+    /** What adds an answer to the top foe that battles as [formId]; null when it is not one of the top foes. */
+    @Synchronized
+    fun foe(formId: String, budgetMs: Long, swaps: Boolean, checkCancel: () -> Unit): TypeMend? {
+        val k = b.threats.indexOfFirst { it.form.id == formId }.takeIf { it >= 0 } ?: return null
+        val threat = b.threats[k]
+        val hits = threat.damaging.map { AbilityEffects.typeAfterAbility(threat.ability, it) }
+        val own = threatGap(k, "", 1.0,
+            items = { i -> RESIST_BERRY.filterKeys { t -> t in hits && members[i]!!.takesFrom(t) > 1.0 }.values.toList() },
+            placeFits = { i, m, p -> members[i]!!.let { mm -> !keyMove(data, mm, team[i], p) && !repeatsType(data, mm, team[i], p, m) } })
+        return mend(own, own.swapFrom, budgetMs, swaps, checkCancel) { order ->
+            Gap(own.key, "", 1.0, fixed = own.fixed, cheapFixed = null, minGain = -MEND_SLACK, swapFrom = order, swapKeep = own.swapKeep)
+        }
+    }
+
+    /** What gives the team a super effective attack on [type]. */
+    @Synchronized
+    fun hole(type: String, budgetMs: Long, swaps: Boolean, checkCancel: () -> Unit): TypeMend {
+        val t = ALL_TYPES.indexOf(type)
+        fun hits(m: Move, i: Int) = b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), listOf(type)) > 1.0
+        val covered: (Eval) -> Boolean = { e -> e.members.any { it.offense.isNotEmpty() && it.offense[t] > 1.0 } }
+        val own = Gap("gap:$type", "", 1.0, fixed = covered, moveFits = { i, m -> m.category != "Status" && m.power > 0 && m.id !in SELF_KO_MOVES && hits(m, i) },
+            moveFirst = { i, next -> cheap(i, next)?.let { cheapGain(i, it) } }, moveWhy = { _, m -> "${m.name} is super effective on $type" }, keepKeyMoves = true)
+        return mend(own, emptyList(), budgetMs, swaps, checkCancel) { order ->
+            Gap(own.key, "", 1.0, fixed = covered, minGain = -MEND_SLACK, swapFrom = order, swapKeep = { _, m -> m.offense.isNotEmpty() && m.offense[t] > 1.0 })
+        }
+    }
+
+    /** What gives the team a way, or a better way, to move first. */
+    @Synchronized
+    fun speed(budgetMs: Long, swaps: Boolean, checkCancel: () -> Unit): TypeMend {
+        val was = part(quick, Part.SPEED_CONTROL)
+        val better: (Eval) -> Boolean = { e -> part(e.score, Part.SPEED_CONTROL) > was + 1e-9 }
+        val own = Gap("speed", "", 1.0, fixed = better, moveFits = { _, m -> m.id in SPEED_CONTROL }, moveWhy = { _, m -> "adds ${m.name}" }, keepKeyMoves = true)
+        return mend(own, emptyList(), budgetMs, swaps, checkCancel) { order ->
+            Gap("speed", "", 1.0, fixed = better, minGain = -MEND_SLACK, swapFrom = order, swapKeep = { _, m -> m.speedSources.isNotEmpty() })
+        }
     }
 
     /** "hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB": the gap's own words, then the STAB it keeps. */
