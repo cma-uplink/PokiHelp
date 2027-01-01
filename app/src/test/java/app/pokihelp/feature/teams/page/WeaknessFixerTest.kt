@@ -46,6 +46,16 @@ class WeaknessFixerTest {
         assertEquals("Adds Fake Out", mendWords("Adds Fake Out"))
     }
 
+    /** A type tapped before the swaps are found: the main Pokémon and the only Trick Room user never make room by themselves. */
+    @Test fun theMainPokemonNeverMakesRoom() {
+        val slots = team("golisopod", "tyranitar", "farigiraf", "staraptor", "heatran", "primarina")
+        val part = defensePart(AnalysisInput(data, emptySet(), slots, true, null, Foes.Top(emptyList())))
+        val stay = mustStay(data, slots, "golisopod")
+        assertTrue(0 in stay)
+        val host = WeaknessHost(null, data.species, data, null, { _, _, _ -> }, stay) {}
+        part.types.forEach { assertFalse(it.type, roomFor(it, host, null) in stay) }
+    }
+
     /** Picked to stop an attack, a Pokémon comes with the ability that does. */
     @Test fun aPickComesWithTheAbilityThatStopsIt() {
         val mon = data.species.first { s -> !s.isMega && stops(data, s, "Water") && app.pokihelp.core.domain.multiplier(chart, "Water", s.types) >= 1.0 }

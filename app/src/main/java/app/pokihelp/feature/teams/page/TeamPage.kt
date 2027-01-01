@@ -250,7 +250,7 @@ fun TeamPage(
         WeaknessHost(
             slots.indexOfFirst { it.speciesId == null }.takeIf { it >= 0 }, state.roster, data,
             coach?.let { c -> { type, cancel -> mends(c, slots, state.team.main, type, cancel) } },
-            { i, attack, type -> slot = i; against = attack to type; sheet = PageSheet.PICK },
+            { i, attack, type -> slot = i; against = attack to type; sheet = PageSheet.PICK }, mustStay(data, slots, state.team.main),
         ) { m -> onSlots(if (m.fix.swapIn != null) "${m.fix.change.to} is in for ${m.fix.change.from}" else "Changed ${m.fix.change.who}", slots, applyChanges(slots, listOf(m.fix.change))) }
     }
     val putMove: (Int, String) -> Unit = { i, id -> edit(i, null); incoming = id }

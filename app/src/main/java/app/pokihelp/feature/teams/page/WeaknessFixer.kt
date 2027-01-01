@@ -102,12 +102,18 @@ internal class WeaknessHost(
     val find: ((type: String, checkCancel: () -> Unit) -> Mends)?,
     /** The list of Pokémon that stop [attack], all or those of one [type], for place [slot]. */
     val onPick: (slot: Int, attack: String, type: String?) -> Unit,
+    /** Who never makes room by itself: the main Pokémon, the only speed setters and whoever is locked ([mustStay]). */
+    val stay: Set<Int> = emptySet(),
     val onApply: (Mend) -> Unit,
 ) {
     /** The same, closing the opened type first. */
-    fun closing(close: () -> Unit) = WeaknessHost(free, roster, data, find, { i, a, t -> close(); onPick(i, a, t) }) { close(); onApply(it) }
+    fun closing(close: () -> Unit) = WeaknessHost(free, roster, data, find, { i, a, t -> close(); onPick(i, a, t) }, stay) { close(); onApply(it) }
 }
 
-/** A free place first; on a full team whoever leaves with the least harm, else the first that is weak. */
+/** The places of [slots] no change may empty, as the swaps see it. */
+internal fun mustStay(data: GameData, slots: List<TeamSlot>, main: String?): Set<Int> =
+    LockGuard.of(data, BuilderRequest(BuilderTask.FIX, slots, main = main?.takeIf { id -> slots.any { it.speciesId == id } })).frozen
+
+/** A free place first; on a full team whoever leaves with the least harm, else the first that is weak and may leave, else anyone who may. */
 internal fun roomFor(tile: DefenseTile, host: WeaknessHost, out: Int?): Int =
-    host.free ?: out ?: tile.hits.firstOrNull { it.multiplier > 1.0 }?.slot ?: (TEAM_SIZE - 1)
+    host.free ?: out ?: tile.hits.firstOrNull { it.multiplier > 1.0 && it.slot !in host.stay }?.slot ?: (TEAM_SIZE - 1 downTo 0).firstOrNull { it !in host.stay } ?: (TEAM_SIZE - 1)
