@@ -286,6 +286,7 @@ internal fun PokemonPicker(
                     s, reasonFor(if (working) PickSort.USED else order, fit, numbers[s.id], sources, s.id, missing = counted != null && numbers[s.id] == null, blocked = isBlocked(s), why = reasons[s.id]?.text), fit,
                     // The orders by fit and by name show the reason, so what the Pokémon costs gets its mark there.
                     warning = reasons[s.id]?.warning?.takeIf { (order == PickSort.FITS || order == PickSort.NAME) && !isBlocked(s) },
+                    partner = fit?.partner?.line?.takeIf { order == PickSort.FITS && !working },
                     notOwned = owned.isNotEmpty() && s.id !in owned, scoring = fitsScoring && fit == null && !isBlocked(s), large = large,
                     onWhy = { whyFor = s.id; sheet = PickerSheet.WHY },
                 ) { onPick(s.id) }
@@ -378,25 +379,30 @@ internal fun reasonFor(order: PickSort, fit: PickNumber?, number: PickNumber?, s
 /**
  * One Pokémon to pick, 56dp: sprite, name with its types, one [reason] (two lines at most) with "Not owned" beside it, and the
  * points it adds in a target of their own that says why. While [scoring] a grey bar keeps the points' place. [warning]: what the Pokémon
- * costs the team; the row marks it with "!", the points say it in full.
+ * costs the team, on a line of its own with "!". [partner]: who goes best with it while another place is free.
  */
 @Composable
-private fun PickerRow(s: Species, reason: String?, fit: PickNumber?, warning: String?, notOwned: Boolean, scoring: Boolean, large: Boolean, onWhy: () -> Unit, onClick: () -> Unit) {
+private fun PickerRow(s: Species, reason: String?, fit: PickNumber?, warning: String?, partner: String?, notOwned: Boolean, scoring: Boolean, large: Boolean, onWhy: () -> Unit, onClick: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth().heightIn(min = 55.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).heightIn(min = 55.dp).pixelClickable(role = Role.Button, onClickLabel = "Pick", onClick = onClick).peekOnRow(s.spriteId).semantics(mergeDescendants = true) {}
-                .padding(vertical = if (large) 6.dp else 0.dp),
+                .padding(vertical = if (large || warning != null || partner != null) 6.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             SpriteSlot(s.spriteId, s.types.firstOrNull() ?: "normal", Sprites.row, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PickName(s)
                 if (reason != null || notOwned) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (warning != null) PixelGlyph(Glyphs.watch, tint = MaterialTheme.pokiColors.warning, contentDescription = if (warning == reason) "Warning" else "Warning: $warning")
+                    if (warning != null && warning == reason) PixelGlyph(Glyphs.watch, tint = MaterialTheme.pokiColors.warning, contentDescription = "Warning")
                     Text(reason.orEmpty(), Modifier.weight(1f), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (notOwned && !large) MiniTag("Not owned", dense = true)
                 }
+                if (warning != null && warning != reason) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelGlyph(Glyphs.watch, tint = MaterialTheme.pokiColors.warning, contentDescription = "Warning")
+                    Text(warning, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (partner != null) Text(partner, style = t.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (notOwned && large) MiniTag("Not owned", dense = true) // under the reason, which needs the whole line
             }
         }
@@ -466,7 +472,8 @@ private val FITS_HELP = listOf(
     "Points it adds to your team, with a typical set or your own from My Pokémon.",
     "Tap the points to see where they come from.",
     "Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first.",
-    "\"!\" marks a Pokémon that also costs your team something.",
+    "\"Takes\": your team is weak to it and nobody else could switch in. \"Hits\": nobody else is super effective on it.",
+    "\"!\" is what the Pokémon costs your team. A weakness nobody takes costs the most.",
 )
 
 @Composable

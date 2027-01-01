@@ -25,13 +25,20 @@ data class DefenseTile(val type: String, val hits: List<Exposure>) {
     val resists: Int get() = counts.resist + counts.immune
     val neutral: Int get() = hits.size - counts.weak - resists
     val open: Boolean get() = counts.weakSpot
+    /** Somebody is weak to it and nobody resists: no safe switch. */
+    val bare: Boolean get() = counts.weak > 0 && resists == 0
 }
 
 /** The 18 types: the open ones first, worst first, then the rest in type order. [noAbility]: members counted by types alone until their ability is chosen. */
 data class DefensePart(val types: List<DefenseTile>, val noAbility: List<String> = emptyList()) {
     val open: List<DefenseTile> get() = types.filter { it.open }
+    /** The types nobody can switch into, the most weak first; empty while the team is too small to say. */
+    val bare: List<DefenseTile> get() = if (filled < BARE_FROM) emptyList() else types.filter { it.bare }.sortedByDescending { it.counts.weak }
     val filled: Int get() = types.firstOrNull()?.hits?.size ?: 0
 }
+
+/** From this many Pokémon a type nobody takes is worth a line; before that nearly every type is one. */
+internal const val BARE_FROM = 4
 
 fun defensePart(input: AnalysisInput): DefensePart {
     val data = input.data

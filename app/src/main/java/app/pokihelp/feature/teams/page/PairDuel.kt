@@ -54,7 +54,7 @@ private val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion",
  * The one that moves second acts with the HP it has left, so Eruption shrinks and Flail grows.
  * shortcut: that HP also stands for later turns, and nobody switches moves mid-duel; `core/domain/brain/Duel` (branch b6-plans) does both.
  */
-private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat, private val field: Field, trickRoom: Boolean = false) {
+private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat, private val field: Field, trickRoom: Boolean = false, tailwind: Boolean = false) {
     private inner class Swing(val hit: Hit, val from: Fighter, val to: Fighter, val foeHits: Boolean) {
         val priority = priorityOf(hit.move, from.ability, 100.0, if (from.grounded) field.terrain else Terrain.NONE) // Grassy Glide: grounded users only
         /** HP the target has left on average after turn 1, in percent; a move that charges or fails has not hit yet. */
@@ -87,7 +87,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
 
     private val a = Fighter(mine)
     private val b = Fighter(theirs)
-    private val speed = CalcInputs(a.side, b.side, field).let { orderOf(sideSpeed(data, it, a.side, false), sideSpeed(data, it, b.side, false), reversed = trickRoom) }
+    private val speed = CalcInputs(a.side, b.side, field).let { orderOf(sideSpeed(data, it, a.side, tailwind), sideSpeed(data, it, b.side, false), reversed = trickRoom) }
 
     private fun hits(from: Fighter, to: Fighter): List<Hit> =
         from.moves.map { moveHit(data, from.side, it, to.side, field) }.filter { it.damage.effectiveness > 0.0 }.sortedWith(STRONGEST)
@@ -188,6 +188,10 @@ fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: Turn
 /** [duelJudge]'s answer, or under Trick Room the same duel with the Speed order turned round. */
 private fun bout(data: GameData, mine: Threat, theirs: Threat, field: Field, trickRoom: Boolean): Bout =
     if (trickRoom) MoveDuel(data, mine, theirs, field, trickRoom = true).bout() else duelJudge.judge(data, mine, theirs, field)
+
+/** The duel with [mine]'s own Tailwind, or under its own Trick Room, already up. */
+internal fun helpedBout(data: GameData, mine: Threat, theirs: Threat, field: Field, tailwind: Boolean): Bout =
+    MoveDuel(data, mine, theirs, field, trickRoom = !tailwind, tailwind = tailwind).bout()
 
 /** [threat] beside the guard [turn] names for its side ([TurnOne.guardFor]), in Doubles: priority moves into it then fail. */
 fun guarded(threat: Threat, turn: TurnOne, mine: Boolean, doubles: Boolean): Threat {

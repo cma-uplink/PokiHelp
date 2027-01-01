@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.76.0
+
+### 2027-01-01
+
+### New
+
+- Fits my team now judges the team you end up with. A Pokémon that takes attacks nobody could switch into, and hits types nobody hits, comes first.
+- With two or more free places, each suggestion names the best partner for it and what the partner adds.
+- Defense lists the types nobody can switch into, with the best type to add and a Fix button.
+
+### Better
+
+- A suggestion that leaves two Pokémon weak to a type nobody takes drops down the list and says so, such as Electric: 2 weak, nobody takes it.
+- Threats says in plain words who wins when you move first and who wins when the foe does, with your Tailwind, your Trick Room or neither. Foes you beat only that way have a group of their own.
+- Swaps count the types nobody can switch into, and say which ones somebody takes again.
+
 ## 0.75.0
 
 ### 2027-01-01

@@ -40,7 +40,7 @@ internal fun fixes(brain: DefaultTeamBrain, slots: List<TeamSlot>, main: String?
     val swaps = slots.all { it.speciesId != null }
     val data = brain.data
     fun input(team: List<TeamSlot>, foes: Foes = Foes.Top(emptyList())) = AnalysisInput(data, emptySet(), team, brain.doubles, brain, foes)
-    val order = compareBy<Mend> { -it.fix.gain }
+    val order = compareBy<Mend> { -it.worth }
     return when (problem) {
         is TeamProblem.Foe -> {
             val found = search.foe(problem.formId, MEND_BUDGET_MS, swaps, checkCancel) ?: return null

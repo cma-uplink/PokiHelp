@@ -59,6 +59,7 @@ internal val DEFENSE_HELP = HelpTopic(
     listOf(
         "Each tile is an attacking type. The number is how many of your team are weak to it.",
         "Red edge, first in the list: a shared weakness. Two or more are weak and fewer resist.",
+        "Nobody can switch into: one is weak and nobody resists, so you have no safe switch when that attack comes.",
         "Check mark: two or more resist it and fewer than two are weak.",
         "Abilities and held items count. Tap a type to see who is weak to it, which types stop it, and the best Pokémon to add or swap in.",
     ),
@@ -111,6 +112,7 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, advice: String? = 
     AdviceLine(advice)
     Box(Modifier.tourSpot(TourSpot.TeamDefense)) { TypeCountGrid(gridTiles(part).map(::defenseCell), "Other types") { type -> opened = type } }
     if (host != null) HowToFix(part, host) { opened = it }
+    if (host != null) NobodyTakes(part, host, onEdit) { opened = it }
     if (part.noAbility.isNotEmpty()) Muted("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", Modifier.padding(top = Spacing.sm))
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }, part.open.map { it.type }, host?.closing { opened = null }) { opened = null; onOpenWeakness(tile.type) }
@@ -145,7 +147,7 @@ internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (In
         }
     }
     // A shared weakness is worked on right here: a Pokémon for a free place, else the best swaps. The builder stays the way in while the grade's engine is not there.
-    val shared = tile.type in open
+    val shared = tile.type in open || tile.bare
     val search = shared && host?.free == null && host?.find != null
     val looking = rememberMends(tile.type, host, search)
     if (host != null && tile.counts.weak > 0) WhatStopsIt(tile, open, host, (looking as? Looking.Found)?.mends?.out)

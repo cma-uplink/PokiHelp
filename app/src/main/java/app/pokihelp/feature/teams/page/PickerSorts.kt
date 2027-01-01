@@ -67,6 +67,8 @@ const val LIVE_USED_DETAIL = "Rank on the live ladder"
 data class PickNumber(
     val value: String, val notes: List<Reason> = emptyList(), val parts: List<PartDelta> = emptyList(),
     val forms: List<String> = emptyList(), val foldedInto: String? = null,
+    /** With more than one place free: who goes best with it. */
+    val partner: PickPartner? = null,
 )
 
 /** The Pokémon a slot may take: none that shares a dex number with one on the team, this slot's own included (Species Clause). */
@@ -123,8 +125,12 @@ fun fitNumbers(
     }
     val folds = foldForms(rows)
     val folded = rows.filter { it.species.id in folds.into }.sortedWith(compareBy({ -it.shown }, { -it.rank }, { it.species.id }))
-    return (fitOrder(rows.filter { it.species.id !in folds.into }) + folded).associate { r ->
-        r.species.id to PickNumber(gainText(r.gain), r.reasons, r.parts, folds.forms[r.species.id].orEmpty(), folds.into[r.species.id])
+    val ordered = fitOrder(rows.filter { it.species.id !in folds.into })
+    // With another place free, the first rows also say who would complete the team beside them.
+    val pool = if (open.count { it.speciesId == null } < 2 || fit.others.isEmpty()) emptyList() else ordered.take(PARTNER_POOL)
+    val partners = if (pool.isEmpty()) emptyMap() else ordered.take(PARTNERED).associate { r -> checkCancel(); r.species.id to partnerFor(r, pool, fit.others, data, fit.coverageMax) }
+    return (ordered + folded).associate { r ->
+        r.species.id to PickNumber(gainText(r.gain), r.reasons, r.parts, folds.forms[r.species.id].orEmpty(), folds.into[r.species.id], partners[r.species.id])
     }
 }
 
@@ -146,10 +152,11 @@ internal class FitContext(
     val plan = speedPlan(others)
     private val slowOthers = others.count { it.slow }
     private val stacked = stackedTypes(others)
+    val coverageMax = before.max(Part.COVERAGE)
 
     /**
      * [m]'s row from the grade with it ([after]). Each part's points are the grade's change, except three, read for the picker:
-     * - Type balance: the change past the grade's floor, less [sharedWeakCost], plus [switchIn].
+     * - Type balance: the change past the grade's floor, less [sharedWeakCost], plus [switchIn], plus what it does to the weaknesses nobody can switch into ([bareGain]).
      * - Speed control: by [plan] ([speedFit]); with no plan, Trick Room counts only when the other five already have two slow
      *   Pokémon (the grade lets the setter itself be the second, and on a fast team the move is a wasted slot: [WASTED_TRICK_ROOM]).
      * - Coverage: each gap it fills is worth [GAP_POINTS] times its weight ([gapHits]) instead of the grade's share.
@@ -159,12 +166,12 @@ internal class FitContext(
         val delta = Part.entries.associateWithTo(LinkedHashMap()) { after.points(it) - before.points(it) }
         val sharedWeak = sharedWeakCost(m, others)
         val switch = switchIn(m, others)
-        delta[Part.TYPE_BALANCE] = -(scorer.typePenalty(others + m) - typeBefore) * typeMax / TYPE_POINTS - sharedWeak + switch.first
+        delta[Part.TYPE_BALANCE] = -(scorer.typePenalty(others + m) - typeBefore) * typeMax / TYPE_POINTS - sharedWeak + switch.first + bareGain(m, others)
         val speed = if (plan == SpeedPlan.NONE) null else speedFit(m, others, plan, scorer, before.max(Part.SPEED_CONTROL))
         if (speed != null) delta[Part.SPEED_CONTROL] = speed.points
         val wasted = speed == null && slowOthers < 2 && scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true
         if (wasted) delta[Part.SPEED_CONTROL] = -WASTED_TRICK_ROOM
-        val gaps = gapHits(m, others, data, before.max(Part.COVERAGE))
+        val gaps = gapHits(m, others, data, coverageMax)
         delta[Part.COVERAGE] = (delta[Part.COVERAGE] ?: 0.0) - gaps.gradeShare + gaps.points
         val gain = delta.values.sum()
 
@@ -172,16 +179,21 @@ internal class FitContext(
             .mapNotNull { needMet(it, m, others, data) }.filter { !(wasted && it.text.endsWith(TRICK_ROOM_NAME)) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
         val mates = teammateReason(m)
-        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } +
+        // What it takes that nobody did, and what it hits, in one line; alone, each keeps its own words.
+        val takes = newlyTaken(m, others)
+        val fills = if (takes.isEmpty()) null else Reason("take:${takes[0]}", fillsLine(m, others)!!, bareGain(m, others).coerceAtLeast(0.0) + gaps.points + takes.size, Tone.GOOD)
+        // Its reasons stay in the grade's own words where the line above does not say them.
+        val known = brings.filter { r -> fills == null || takes.none { it in r.text } }
+        val good = (known + speed?.good.orEmpty() + listOfNotNull(switch.second, fills ?: gaps.reason)).sortedByDescending { it.points } +
             listOfNotNull(guardReason(data, m, doubles), mates?.second) // lowest priority
         val head = good.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
         // Cloud Nine on a weather team, or a weather setter that fights the team's own (owner 2026-12-25): a warning and a lower place.
         val weather = pickFit(data, others, m, plan).notes.firstOrNull { it.key in WEATHER_FIT_KEYS }
         val weatherRank = if (weather == null) 0.0 else if (weather.key == "fit:negate") WEATHER_CANCEL_RANK else WEATHER_FIGHT_RANK
-        val warn = listOfNotNull(costOf(m, others), speed?.warn, weather?.copy(points = weatherRank)).minByOrNull { it.points }
+        val warn = listOfNotNull(bareWarning(m, others), costOf(m, others), speed?.warn, weather?.copy(points = weatherRank)).minByOrNull { it.points }
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(share)) else 0.0
         val parts = delta.filterValues { abs(it) > 1e-9 }.entries.sortedByDescending { abs(it.value) }.map { PartDelta(it.key, it.value) }
-        return FitRow(m.species, gain, gain + proven + (mates?.first ?: 0.0) + weatherRank, head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
+        return FitRow(m.species, gain, gain + proven + (mates?.first ?: 0.0) + weatherRank, head.take(2) + listOfNotNull(warn), parts, m.form.isMega, m)
     }
 
     /** Often teamed with the team's Pokémon, by the Smogon file: a rank bonus (not shown points) and its reason; null with no data. */
@@ -361,6 +373,7 @@ internal fun shownPoints(gain: Double): Double = gainText(gain).replace('−', '
  */
 internal class FitRow(
     val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>, val parts: List<PartDelta> = emptyList(), val mega: Boolean = false,
+    val member: Member? = null,
 ) {
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
     val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
@@ -370,7 +383,7 @@ internal class FitRow(
     fun replacing(now: TeamScore, after: TeamScore): FitRow {
         val real = after.total - now.total
         val delta = Part.entries.map { PartDelta(it, after.points(it) - now.points(it)) }.filter { abs(it.points) > 1e-9 }.sortedByDescending { abs(it.points) }
-        return FitRow(species, real, real + (rank - gain), reasons, delta, mega)
+        return FitRow(species, real, real + (rank - gain), reasons, delta, mega, member)
     }
 }
 
@@ -393,7 +406,7 @@ internal fun foldForms(rows: List<FitRow>): Folds {
 }
 
 /** Reasons whose subject is part of the need: another weakness or another threat is another need. */
-private val SUBJECT_NEEDS = setOf("weak", "threat", "field", "gap")
+private val SUBJECT_NEEDS = setOf("weak", "threat", "field", "gap", "take")
 
 /**
  * [rows] picked one at a time by the points they show; among rows that show the same, by rank less the variety cost (a need

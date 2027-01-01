@@ -67,8 +67,9 @@ import app.pokihelp.feature.meta.usageValueText
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.feature.teams.ThreatLevel
+import app.pokihelp.feature.speed.Order
 
-private const val ANSWER_RULE = "Beating it means winning one on one: one of yours against one of theirs. Tap a row to see your whole team against it."
+private const val ANSWER_RULE = "Beating it means winning one on one: knocking it out before it knocks yours out. So a hit over 100% is not enough when the foe moves first and knocks yours out. Tap a row to see your whole team against it."
 
 /** How to read Threats, behind the headline's "?" (wave 3 item 6). */
 internal fun threatsHelp(sets: Boolean = false, fix: Boolean = false): HelpTopic = HelpTopic(
@@ -76,6 +77,7 @@ internal fun threatsHelp(sets: Boolean = false, fix: Boolean = false): HelpTopic
     listOfNotNull(
         "Foes nobody on your team beats come first, then those only one of yours beats. The most used lead each group.",
         ANSWER_RULE,
+        "You beat it if you move first: your Tailwind or Trick Room turns it. The lines under the foe say who wins with it and who wins without it.",
         "You deal and You take show each side's best attack: how much HP it takes, and how many hits a knockout needs.",
         SETS_RULE.takeIf { sets },
         FIX_RULE.takeIf { fix },
@@ -180,10 +182,11 @@ private fun FoeFixSheet(r: ThreatRow, foes: Foes.Top, host: FixHost, onDismiss: 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (r.level == ThreatLevel.DANGER) "Nobody beats it. ${beatenLine(r)}." else "${beatenLine(r)}.", style = MaterialTheme.pokiType.cardTitle)
+                Text(if (r.level == ThreatLevel.DANGER) "${threatWord(r.level)}. ${beatenLine(r)}." else "${beatenLine(r)}.", style = MaterialTheme.pokiType.cardTitle)
                 DealsAndTakes(r.best, "You deal", "You take")
             }
         }
+        FirstLines(r.speed, Modifier.padding(top = Spacing.sm))
         rememberLooking(problem, host.find, true) { host.find(problem, it) }?.let { FixBody(it, host) }
     }
 }
@@ -253,6 +256,21 @@ private fun ThreatRowView(r: ThreatRow, foes: Foes, usage: String?, onFix: (() -
             }
             // An open row lists every member, this one first.
             if (!open || wide) Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) { DealsAndTakes(r.best, "You deal", "You take") }
+            if (r.answers == 0 && (!open || wide)) FirstLines(r.speed, Modifier.clearAndSetSemantics {})
+        }
+    }
+}
+
+/** Who wins when yours moves first, and who when the foe does ([ThreatRow.speed]). */
+@Composable
+private fun FirstLines(lines: List<FirstLine>, modifier: Modifier = Modifier) {
+    if (lines.isNotEmpty()) Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        lines.forEach { l ->
+            val tone = if (l.win) StatusTone.GOOD else StatusTone.BAD
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                statusGlyph(tone)?.let { PixelGlyph(it, 10.dp, Modifier.padding(top = 3.dp), tint = statusInk(tone)) }
+                Text(l.text, style = MaterialTheme.pokiType.caption)
+            }
         }
     }
 }
@@ -264,9 +282,11 @@ private val TRADE_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion", "
 internal fun beatenLine(r: ThreatRow): String {
     val best = displayName(r.best.species)
     if (r.level == ThreatLevel.WATCH) return "Only $best beats it"
+    if (r.level == ThreatLevel.SPEED) return "It comes down to who moves first"
     if (r.level == ThreatLevel.DANGER) {
         val m = r.best.mine
-        return if (m != null && m.move.id in TRADE_MOVES && m.uses == 1 && r.best.mineHp == 100) "$best can knock it out, but faints too" else "$best comes closest"
+        return if (m != null && m.move.id in TRADE_MOVES && m.uses == 1 && r.best.mineHp == 100) "$best can knock it out, but faints too"
+        else "$best comes closest"
     }
     val names = r.duels.filter { it.beats == true }.map { displayName(it.duel.species) }.ifEmpty { listOf(best) }
     val rest = r.answers - 2
@@ -328,7 +348,8 @@ internal fun ThreatDetail(r: ThreatRow, foes: Foes, onDamage: () -> Unit) = Colu
             }
         }
     }
-    listOfNotNull(needsWords(r.best)?.let { "${displayName(r.best.species)}: $it" }, r.turnNote?.let { "Turn 1: $it." }).forEach { Text(it, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft) }
+    FirstLines(r.speed, Modifier.padding(top = Spacing.xs))
+    listOfNotNull(needsWords(r.best.copy(trickRoom = r.best.trickRoom && r.speed.isEmpty()))?.let { "${displayName(r.best.species)}: $it" }, r.turnNote?.let { "Turn 1: $it." }).forEach { Text(it, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft) }
     var names by rememberSaveable(r.foe) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         val c = r.setCount
@@ -360,7 +381,7 @@ internal fun duelSpoken(d: MemberDuel): String {
 
 internal fun threatTone(level: ThreatLevel): StatusTone = when (level) {
     ThreatLevel.DANGER -> StatusTone.BAD
-    ThreatLevel.WATCH -> StatusTone.WARN
+    ThreatLevel.SPEED, ThreatLevel.WATCH -> StatusTone.WARN
     ThreatLevel.HANDLED -> StatusTone.GOOD
 }
 
@@ -383,7 +404,7 @@ internal fun hitNote(h: Hit, hp: Int, other: Hit?): String? = h.catch ?: when (h
 internal fun threatSpoken(r: ThreatRow, foes: Foes): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
-    return "${displayName(r.species)}. ${threatLabel(r)}. Your best, ${displayName(b.species)}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
+    return "${displayName(r.species)}. ${threatLabel(r)}. ${r.speed.joinToString("") { "${it.text} " }}Your best, ${displayName(b.species)}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
         needsWords(b)?.let { " $it" }.orEmpty() + (sharesText(r, foes) ?: r.setCount?.let(::setCountText))?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
 }
 
