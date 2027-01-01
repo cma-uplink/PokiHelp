@@ -52,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Offense (T5): "Not hit hard" and its types, then the 18 defending types as tiles with how many of the six hit each super
+ * Offense (T5): how many types are not covered, then the 18 defending types as tiles with how many of the six hit each super
  * effectively: a red edge for a gap, a teal one for two or more. A tile opens each one's best move against it and, where the team
  * learns some, the moves that would hit it hard ([hard], worked out when a tile opens). A tap on a Pokémon opens its moves ([onEdit]),
  * a tap on such a move opens it with that move ready to go in ([onMove]).
@@ -61,18 +61,18 @@ import kotlinx.coroutines.withContext
 internal fun OffenseTab(part: OffensePart, updating: Boolean, advice: String? = null, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, onEdit: (slot: Int) -> Unit = {}) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (!part.attacks) {
-        Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.", Modifier.padding(top = Spacing.lg))
+        Muted(if (part.filled == 0) "Add Pokémon to see which types your team is strong against." else "Pick attacking moves to see which types your team is strong against.", Modifier.padding(top = Spacing.lg))
         return
     }
     UpdatingText(updating)
     val gaps = part.gaps
-    TypeHeadRow(if (gaps.isEmpty()) ALL_COVERED else "Not hit hard", gaps.map { it.type }, offenseWord(gaps.size), if (gaps.isEmpty()) StatusTone.GOOD else StatusTone.BAD, OFFENSE_HELP)
+    TypeHeadRow(if (gaps.isEmpty()) ALL_COVERED else if (gaps.size == 1) "1 type not covered" else "${gaps.size} types not covered", if (gaps.isEmpty()) StatusTone.GOOD else StatusTone.BAD, OFFENSE_HELP)
     if (part.guessed.isNotEmpty()) Row(Modifier.padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         GuessTag()
         Muted("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f))
     }
     AdviceLine(advice)
-    Box(Modifier.tourSpot(TourSpot.TeamOffense)) { TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type } }
+    Box(Modifier.tourSpot(TourSpot.TeamOffense)) { TypeCountGrid(gridOffense(part).map(::offenseCell), "Covered types") { type -> opened = type } }
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
         ReachSheet(tile, moves, { opened = null }, { i, id -> opened = null; onMove(i, id) }) { opened = null; onEdit(it) }
@@ -106,7 +106,7 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
         }
     }
     if (moves.isNotEmpty()) {
-        SectionLabel("Moves that hit these hard", Modifier.padding(top = Spacing.md))
+        SectionLabel("Super effective moves to add", Modifier.padding(top = Spacing.md))
         moves.forEachIndexed { i, m ->
             if (i > 0) PixelDivider()
             Row(
@@ -122,17 +122,17 @@ internal fun ReachSheet(tile: OffenseTile, moves: List<HardMove>, onDismiss: () 
     }
 }
 
-/** The one line when every type is hit hard (B21). */
-internal const val ALL_COVERED = "All 18 types hit hard"
+/** The one line when there is a super effective move for every type (B21). */
+internal const val ALL_COVERED = "All 18 types covered"
 
 /** What the grid's numbers and edges mean, behind the tab's "?" (wave 3 item 6: the intro sentence moved here). */
 internal val OFFENSE_HELP = HelpTopic(
     "Offense",
     listOf(
-        "Each tile is a defending type. The number is how many of your team hit it super effectively with a move they carry.",
-        "Red edge, first in the list: nobody does, a gap. Check mark: two or more do.",
+        "Each tile is a defending type. The number is how many of your team are strong against it: they carry a super effective move.",
+        "Red edge, first in the list: not covered, nobody carries one. Check mark: two or more do.",
         "A Pokémon with no moves yet counts by its own types until you pick moves.",
-        "Tap a type to see each one's best move against it, and the moves that would hit it hard.",
+        "Tap a type to see each one's best move against it, and super effective moves you could add.",
     ),
     lesson = LESSON_IMPROVE,
 )
@@ -147,8 +147,8 @@ internal fun offenseEdge(tile: OffenseTile): TileEdge = when {
     else -> TileEdge.PLAIN
 }
 
-/** An Offense tile as the shared grid shows it: how many hit it hard ("2 hit it", "1 hits it"), its edge, and the words for TalkBack. */
-internal fun offenseCell(tile: OffenseTile): GridCell = GridCell(tile.type, tile.hard, if (tile.hard == 1) "hits it" else "hit it", offenseEdge(tile), offenseWords(tile))
+/** An Offense tile as the shared grid shows it: how many carry a super effective move for it ("2 strong"), its edge, and the words for TalkBack. */
+internal fun offenseCell(tile: OffenseTile): GridCell = GridCell(tile.type, tile.hard, "strong", offenseEdge(tile), offenseWords(tile))
 
 /** "3 of 6 hit it super effectively, 1 is a guess", for TalkBack. */
 internal fun offenseWords(t: OffenseTile): String = "${t.type}: " +

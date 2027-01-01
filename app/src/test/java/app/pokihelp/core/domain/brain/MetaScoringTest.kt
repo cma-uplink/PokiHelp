@@ -89,7 +89,7 @@ class MetaScoringTest {
     @Test fun intimidateCostsOnlyWhenPhysicalThreatsAreThinlyAnswered() {
         val p = part(ownerTeam, Part.INTIMIDATE)
         val line = p.reasons.single()
-        if (p.points < p.max) assertTrue(line.text, line.text.startsWith("No Intimidate: thin answers to "))
+        if (p.points < p.max) assertTrue(line.text, line.text.startsWith("No Intimidate: few good answers to "))
         else assertTrue(line.text, line.key == "intimidate:fine")
     }
 

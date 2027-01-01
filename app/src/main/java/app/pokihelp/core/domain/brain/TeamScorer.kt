@@ -218,10 +218,10 @@ class TeamScorer(
             when {
                 level == 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -share, Tone.BAD)
                 s >= 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
-                s < level -> r += Reason("threat:${threat.id}:${(s * 100).roundToInt()}", "Thin answers to ${threat.name}: it beats $beaten of your ${ms.size}", -share * (1 - s), Tone.WARN)
+                s < level -> r += Reason("threat:${threat.id}:${(s * 100).roundToInt()}", "$FEW_ANSWERS ${threat.name}: it beats $beaten of your ${ms.size}", -share * (1 - s), Tone.WARN)
                 else -> r += Reason(
                     "threat:${threat.id}:${(s * 100).roundToInt()}",
-                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (${halfWords(cells, k)})",
+                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "$FEW_ANSWERS ${threat.name}: ${names(who)} (${halfWords(cells, k)})",
                     -share * (1 - s), Tone.WARN,
                 )
             }
@@ -419,7 +419,7 @@ class TeamScorer(
         val thin = threats.indices.filter { threats[it].physical && threats[it].coverage.isNotEmpty() && answerLevel(answers[it]) < 1.0 }
         val lack = minOf(1.0, thin.sumOf { weights[it] } / (INTIMIDATE_SHARE * weightSum))
         if (lack <= 0.0) { r?.add(Reason("intimidate:fine", "No Intimidate, but every top physical attacker has 2 answers", 0.0, Tone.INFO)); return max }
-        r?.add(Reason("intimidate:none", "No Intimidate: thin answers to ${inWords(thin.take(3).map { threats[it].name })}", -max * lack, if (lack >= 0.5) Tone.BAD else Tone.WARN))
+        r?.add(Reason("intimidate:none", "No Intimidate: few good answers to ${inWords(thin.take(3).map { threats[it].name })}", -max * lack, if (lack >= 0.5) Tone.BAD else Tone.WARN))
         return max * (1 - lack)
     }
 

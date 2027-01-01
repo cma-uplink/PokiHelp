@@ -89,7 +89,7 @@ class TeamPartsTest {
         assertTrue(duel.takes.isEmpty())
         assertEquals(169 to 50, duel.mySpeed to duel.foeSpeed)
         assertEquals("Garchomp wins: likely KO in 2 turns, Snorlax has none in 5.", duelSentence(duel))
-        assertEquals("One answer", threatLabel(threatsPart(input) {}.rows.single()))
+        assertEquals("Only one beats it", threatLabel(threatsPart(input) {}.rows.single()))
     }
 
     /** Review I7: an open ability choice is no ability, for Defense and for the jobs; with one ability there is no choice. */
@@ -160,9 +160,9 @@ class TeamPartsTest {
 
     @Test fun threatLevelsCountTheWinners() {
         fun rows(vararg s: TeamSlot, ids: List<String> = listOf("garchomp")) = threatsPart(input(slots = teamOf(*s).slots, foes = Foes.Top(ids)).copy(doubles = true)) {}.rows
-        assertEquals("One answer", threatLabel(rows(weavileSlot).single()))
+        assertEquals("Only one beats it", threatLabel(rows(weavileSlot).single()))
         assertEquals(ThreatLevel.DANGER, rows(snorlaxSlot).single().level)
-        assertEquals("Handled, 2 answers", threatLabel(rows(weavileSlot, weavileSlot).single()))
+        assertEquals("2 of yours beat it", threatLabel(rows(weavileSlot, weavileSlot).single()))
         assertEquals(10, rows(weavileSlot, ids = data.species.take(10).map { it.id }).size) // the whole list, however long
     }
 

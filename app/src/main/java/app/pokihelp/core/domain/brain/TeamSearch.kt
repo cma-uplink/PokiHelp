@@ -804,7 +804,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val what = when {
             named.isEmpty() -> best.eval.reasons.firstOrNull()?.text?.let { "\"$it\"" } ?: "its matchups against the top threats"
             anchor != null && lost.isNotEmpty() -> "its weakness to their " + inWords(named.map { k -> threatLine(threats[k], anchor) })
-            else -> "thin answers to their " + inWords(named.map { threats[it].name })
+            else -> "few good answers to their " + inWords(named.map { threats[it].name })
         }
         return "$head — $what limits every team"
     }

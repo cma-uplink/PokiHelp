@@ -107,7 +107,7 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("T3e-summary-game-plan-warning", extra = "page", height = 800) fun warningOnThePage() = onPage("GAME PLAN", slots = slowTeam)
     @Test @Board("T3f-summary-learn-states", extra = "page", height = 640) fun learnOnThePage() = onPage("Learn from my games", open = false, learn = LearnState(true, 3))
     @Test @Board("T3g-summary-checks-open", extra = "page", height = 640) fun checksOnThePage() = onPage("to check")
-    @Test @Board("T3h-summary-switch-ins-open", extra = "page", height = 800) fun switchInsOnThePage() = onPage("Switch-ins")
+    @Test @Board("T3h-summary-switch-ins-open", extra = "page", height = 800) fun switchInsOnThePage() = onPage("Safe switch-ins")
     @Test @Board("T3i-summary-left-to-do", extra = "page", height = 640) fun leftToDoOnThePage() = onPage("LEFT TO DO", open = false, slots = nobodyLeft())
 
     @Composable private fun Part(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg), content = content)

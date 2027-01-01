@@ -61,7 +61,7 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.ui.LocalAppContainer
 
-const val WATCH_NOTE = "Rising and popular Pokémon your team has one answer or none to."
+const val WATCH_NOTE = "Rising and popular Pokémon that only one of yours beats, or nobody."
 const val WATCH_RULE = "An answer wins the duel against the threat's most used set: it KOs in fewer turns, or in as many and moves first. " +
     "A move that charges takes two turns. " +
     "A speed tie counts half."

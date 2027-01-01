@@ -17,7 +17,7 @@ enum class FinderMode(val arg: String, val phrase: String) {
     RESIST("resist", "resist"),
     IMMUNE("immune", "are immune to"),
     /** Its own types hit every chosen type for ×2. */
-    HIT("hit", "hit hard"),
+    HIT("hit", "are strong against"),
     WEAK("weak", "are weak to");
 
     fun matches(m: Double): Boolean = when (this) {

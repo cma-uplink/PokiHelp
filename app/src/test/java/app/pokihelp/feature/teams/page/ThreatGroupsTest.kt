@@ -1,7 +1,10 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.ThreatLevel
@@ -35,6 +38,25 @@ class ThreatGroupsTest {
     @Test fun aGroupRunsByPlace() {
         val rows = listOf(row(0, 0).copy(place = 7), row(0, 1).copy(place = 2))
         assertEquals(listOf(1, 0), threatGroups(rows).single().second.map { it.best.slot })
+    }
+
+    /** The line under a foe says who beats it, so the numbers below need no guessing. */
+    @Test fun aRowSaysWhoBeatsIt() {
+        assertEquals("Only Garchomp beats it", beatenLine(row(1)))
+        assertEquals("Garchomp comes closest", beatenLine(row(0)))
+        val r = row(3)
+        fun duel(id: String) = MemberDuel(r.best.copy(species = data.speciesById.getValue(id)), true)
+        assertEquals("Garchomp, Heatran and 1 more beat it", beatenLine(r.copy(duels = listOf("garchomp", "heatran", "sneasler").map(::duel))))
+        assertEquals("Garchomp and Heatran beat it", beatenLine(r.copy(answers = 2, duels = listOf("garchomp", "heatran").map(::duel))))
+    }
+
+    /** Owner 2027-01-01: Torkoal had "No answer" beside Staraptor's 108%. Final Gambit takes Staraptor out too, and the row says so. */
+    @Test fun aTradeIsNamedAsOne() {
+        val gambit = TeamSlot("staraptor", item = "choicescarf", ability = "reckless", nature = Nature.JOLLY, sp = Stats(32, 0, 0, 0, 0, 32), moves = listOf("finalgambit"))
+        val foe = TeamSlot("torkoal", item = "charcoal", ability = "drought", nature = Nature.QUIET, moves = listOf("eruption"))
+        val r = threatsPart(AnalysisInput(data, emptySet(), listOf(gambit), true, null, Foes.Team("Foe", listOf(foe))), AnalysisCache()) {}.rows.single()
+        assertEquals(0, r.answers)
+        assertEquals("Staraptor can knock it out, but faints too", beatenLine(r))
     }
 
     /** A share only for Smogon's numbers, a place for live ones, nothing for a team's foes. */

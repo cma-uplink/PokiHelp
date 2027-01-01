@@ -108,6 +108,9 @@ private val PLAN_CLASHES = setOf("fit:toofast", "fit:clash", "fit:negate", "fit:
 /** A threat gap's title start when no member answers it: "No answer to Incineroar". */
 private const val NO_ANSWER = "No answer to "
 
+/** How a threat line starts when the team only half handles it. */
+internal const val FEW_ANSWERS = "Few good answers to"
+
 /** The missing jobs a new member could bring, in the cover row's words. */
 private val COVER_JOBS = mapOf("fakeout" to "Fake Out", "speed" to "Speed control", "intimidate" to "Intimidate", "redirect" to "Redirection")
 
@@ -352,7 +355,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             val k = b.threats.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@forEach
             val title = when {
                 r.key.endsWith(":0") -> "$NO_ANSWER${b.threats[k].name}"
-                r.text.startsWith("Thin") -> "Thin answers to ${b.threats[k].name}"
+                r.text.startsWith(FEW_ANSWERS) -> "$FEW_ANSWERS ${b.threats[k].name}"
                 else -> "One answer to ${b.threats[k].name}"
             }
             add(threatGap(k, title, -r.points))

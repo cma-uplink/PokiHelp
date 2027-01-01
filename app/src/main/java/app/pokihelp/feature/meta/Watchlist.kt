@@ -107,13 +107,13 @@ fun watchlistFor(format: UsageFormat, data: GameData, slots: List<TeamSlot>, dou
     return watchlist(watchCandidates(format, data, liveMovers), { answersTo(data, slots, it.threat.slot, doubles) { s -> cache.getOrPut(s.id) { supported(data, s) } } }, checkCancel)
 }
 
-/** The answer line: "No answer" (bad), "1 answer: Rotom-Wash", "Speed tie: Garchomp" or "Speed ties: A, B" (warn). */
+/** The answer line: "Nobody beats it" (bad), "Only Rotom-Wash beats it", "Speed tie: Garchomp" or "Speed ties: A, B" (warn). */
 fun answerText(answers: List<WatchAnswer>): Pair<String, StatusTone> {
     val wins = answers.filter { it.matchup == Matchup.WINS }
     val ties = answers.filter { it.matchup == Matchup.SPEED_TIE }
     return when {
-        answers.isEmpty() -> "No answer" to StatusTone.BAD
-        wins.isNotEmpty() && ties.isEmpty() && wins.size == 1 -> "1 answer: ${wins[0].words}" to StatusTone.WARN
+        answers.isEmpty() -> "Nobody beats it" to StatusTone.BAD
+        wins.isNotEmpty() && ties.isEmpty() && wins.size == 1 -> "Only ${wins[0].words} beats it" to StatusTone.WARN
         wins.isEmpty() && ties.size == 1 -> "Speed tie: ${ties[0].words}" to StatusTone.WARN
         wins.isEmpty() -> "Speed ties: ${ties.joinToString(", ") { it.words }}" to StatusTone.WARN
         else -> "${answers.size} answers: ${answers.joinToString(", ") { it.words }}" to StatusTone.WARN

@@ -113,7 +113,7 @@ class MatchFinderLogicTest {
         assertEquals("Ground", typesPhrase(listOf("Ground")))
         assertEquals("Fire, Water", typesPhrase(listOf("Fire", "Water"))) // the sentence puts "all of:" before it
         assertEquals("Fire, Water, Ice", typesPhrase(listOf("Fire", "Water", "Ice")))
-        assertEquals(listOf("resist", "are immune to", "hit hard", "are weak to"), FinderMode.entries.map { it.phrase })
+        assertEquals(listOf("resist", "are immune to", "are strong against", "are weak to"), FinderMode.entries.map { it.phrase })
     }
 
     @Test fun routeTypesAreCappedAtTheSentenceLimit() {

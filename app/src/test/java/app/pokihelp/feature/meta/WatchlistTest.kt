@@ -67,8 +67,8 @@ class WatchlistTest {
     }
 
     @Test fun answerWords() {
-        assertEquals("No answer" to StatusTone.BAD, answerText(emptyList()))
-        assertEquals("1 answer: Rotom-Wash" to StatusTone.WARN, answerText(listOf(WatchAnswer(0, "Rotom-Wash", Matchup.WINS))))
+        assertEquals("Nobody beats it" to StatusTone.BAD, answerText(emptyList()))
+        assertEquals("Only Rotom-Wash beats it" to StatusTone.WARN, answerText(listOf(WatchAnswer(0, "Rotom-Wash", Matchup.WINS))))
         assertEquals("Speed tie: Garchomp" to StatusTone.WARN, answerText(listOf(WatchAnswer(0, "Garchomp", Matchup.SPEED_TIE))))
         assertEquals("Speed ties: A, B", answerText(listOf(WatchAnswer(0, "A", Matchup.SPEED_TIE), WatchAnswer(1, "B", Matchup.SPEED_TIE))).first)
     }

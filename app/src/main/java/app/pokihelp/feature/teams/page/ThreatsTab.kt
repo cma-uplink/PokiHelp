@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,21 +57,23 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.displayName
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.feature.meta.usageValueText
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.feature.teams.ThreatLevel
 
-private const val ANSWER_RULE = "An answer beats it one on one. Tap a row to see your whole team against it."
+private const val ANSWER_RULE = "Beating it means winning one on one: one of yours against one of theirs. Tap a row to see your whole team against it."
 
-/** How to read Threats, behind the headline's "?" (wave 3 item 6): the answer rule, and the clock's legend when a row shows it. */
-internal fun threatsHelp(clock: Boolean, sets: Boolean = false, fix: Boolean = false): HelpTopic = HelpTopic(
+/** How to read Threats, behind the headline's "?" (wave 3 item 6). */
+internal fun threatsHelp(sets: Boolean = false, fix: Boolean = false): HelpTopic = HelpTopic(
     "Threats",
     listOfNotNull(
-        "Each foe is grouped by how many of your team answer it: no answer, one answer, or handled. The most used come first in each group.",
+        "Foes nobody on your team beats come first, then those only one of yours beats. The most used lead each group.",
         ANSWER_RULE,
-        FALLS_RULE.takeIf { clock },
-        "The percentages are each side's best hit on the other.",
+        "You deal and You take show each side's best attack: how much HP it takes, and how many hits a knockout needs.",
         SETS_RULE.takeIf { sets },
         FIX_RULE.takeIf { fix },
     ),
@@ -80,13 +81,10 @@ internal fun threatsHelp(clock: Boolean, sets: Boolean = false, fix: Boolean = f
 )
 
 /** What a "Beats 78% of its sets" line reads: the hits above it are against the most used set. */
-internal const val SETS_RULE = "A foe's common items count too: an answer beats at least three quarters of its sets. The hits shown are against its most used one."
+internal const val SETS_RULE = "A foe's common items count too: beating it means at least three quarters of its sets. The hits shown are against its most used one."
 
 /** What a row's "Fix" does. */
 internal const val FIX_RULE = "Fix opens the builder with this foe filled in. You see every change before you apply it, and Undo takes it back."
-
-/** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
-internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
 
 /** The foes in their groups, No answer, One answer, Handled, the most used first in each (else in their given order); a group with no rows is left out. */
 internal fun threatGroups(rows: List<ThreatRow>): List<Pair<ThreatLevel, List<ThreatRow>>> =
@@ -140,13 +138,16 @@ internal fun ThreatsTab(
     val list: @Composable () -> Unit = {
         ThreatsHead(part, updating, part.rows.any { fix(it) != null }, against)
         AdviceLine(advice)
-        shown.forEachIndexed { i, r ->
-            if (i > 0) PixelDivider()
-            row(r)
+        groups.filter { it.first != ThreatLevel.HANDLED }.forEach { (level, rows) ->
+            GroupHead(level, rows.size)
+            rows.forEach { r ->
+                PixelDivider()
+                row(r)
+            }
+            PixelDivider()
         }
-        if (shown.isNotEmpty()) PixelDivider()
         if (handled.isNotEmpty()) {
-            FoldRow("${handled.size} handled", more, { more = !more }, mark = StatusTone.GOOD)
+            FoldRow("${threatWord(ThreatLevel.HANDLED)} · ${handled.size}", more, { more = !more }, mark = StatusTone.GOOD)
             PixelDivider()
             if (more) handled.forEach { r ->
                 row(r)
@@ -164,18 +165,27 @@ internal fun ThreatsTab(
     }
 }
 
-/** "17 of 20 answered", who against, and the "?". */
+/** A group's name over its rows: "Nobody beats it · 2". */
+@Composable
+private fun GroupHead(level: ThreatLevel, count: Int) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        val tone = threatTone(level)
+        statusGlyph(tone)?.let { PixelGlyph(it, tint = statusInk(tone)) }
+        Text("${threatWord(level)} · $count", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, color = statusInk(tone))
+    }
+
+/** "Beats 17 of 20 foes", who against, and the "?". */
 @Composable
 private fun ThreatsHead(part: ThreatsPart, updating: Boolean, fix: Boolean, against: @Composable () -> Unit) =
     Row(Modifier.tourSpot(TourSpot.TeamThreats).fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.midTitle, maxLines = 2)
         UpdatingText(updating)
         against()
-        HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }, part.rows.any { r -> r.sets != null }, fix), Modifier.offset(x = Spacing.md), boxed = false)
+        HelpButton(threatsHelp(part.rows.any { r -> r.sets != null }, fix), Modifier.offset(x = Spacing.md), boxed = false)
     }
 
 @Composable
-private fun ThreatBadge(r: ThreatRow) = if (r.level == ThreatLevel.HANDLED) StatusBadge("${r.answers} answers", StatusTone.GOOD) else StatusBadge(threatWord(r.level), threatTone(r.level))
+private fun ThreatBadge(r: ThreatRow) = StatusBadge(threatWord(r.level), threatTone(r.level))
 
 /** The open foe's name on a wide page, over its team. */
 @Composable
@@ -190,7 +200,10 @@ private fun ThreatTitle(r: ThreatRow, usage: String?, onFix: (() -> Unit)?) =
         onFix?.let { FixAction("Fix ${displayName(r.species)}", it) }
     }
 
-/** One foe (T6): its name, usage and badge, then both best hits with "Fix" ([onFix]) beside them. A tap opens the team against it. */
+/**
+ * One foe (T6): its name and place with "Fix" ([onFix]), who beats it in words ([beatenLine]), then what that one deals and takes. A tap
+ * opens the whole team against it.
+ */
 @Composable
 private fun ThreatRowView(r: ThreatRow, foes: Foes, usage: String?, onFix: (() -> Unit)?, open: Boolean, wide: Boolean, onToggle: () -> Unit) {
     val t = MaterialTheme.pokiType
@@ -199,74 +212,96 @@ private fun ThreatRowView(r: ThreatRow, foes: Foes, usage: String?, onFix: (() -
     Row(
         (if (wide && open) Modifier.wider(Spacing.sm).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.sm) else Modifier).fillMaxWidth()
             .semantics { contentDescription = threatSpoken(r, foes); stateDescription = if (open) "Open" else "Closed" }
-            .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Show your team against it") { onToggle() }.padding(top = Spacing.sm, bottom = 9.dp),
+            .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Show your team against it") { onToggle() }.padding(vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null) // a threat is never shiny
-            if (large && usage != null) Text(usage, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = t.caption, color = soft)
-        }
-        Column(
-            Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            Row(Modifier.clearAndSetSemantics {}.heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(breakAfterHyphen(displayName(r.species)), Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
-                    if (!large && usage != null) Text(usage, style = t.caption, color = soft, maxLines = 1)
-                }
-                ThreatBadge(r)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                val b = r.best
-                Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    HitLine("You: ${displayName(b.species)}, ", b.mine, b.mineHp, b.theirs, "no attack it can use", MaterialTheme.colorScheme.onSurface, large)
-                    HitLine("Foe: ", b.theirs, b.theirsHp, b.mine, "no attack", soft, large)
+        SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null) // a threat is never shiny
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clearAndSetSemantics {}) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Text(breakAfterHyphen(displayName(r.species)), Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+                        if (usage != null) Text(usage, style = t.caption, color = soft, maxLines = 1)
+                    }
+                    Text(beatenLine(r), style = t.caption, color = MaterialTheme.colorScheme.onSurface)
                 }
                 onFix?.let { FixAction("Fix ${displayName(r.species)}", it) }
+                if (!wide) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
             }
+            // An open row lists every member, this one first.
+            if (!open || wide) Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(2.dp)) { DealsAndTakes(r.best, "You deal", "You take") }
         }
     }
 }
 
-/** "You: Garchomp, Earthquake 47–55%": the range always stays whole; a long name gives way, or with [large] text takes a second line. */
-@Composable
-private fun HitLine(who: String, h: Hit?, hp: Int, other: Hit?, none: String, color: Color, large: Boolean, style: TextStyle = MaterialTheme.pokiType.caption) {
-    val note = h?.let { hitNote(it, hp, other) }
-    val falls = isFallsNote(note)
-    val words = who + listOfNotNull(h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", ")
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { // a space
-        if (large) Text(words + h?.let { " ${wholeRange(it).replace("–", "\u2060–\u2060")}" }.orEmpty(), Modifier.weight(1f, fill = false), style = style, color = color)
-        else {
-            Text(words, Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (h != null) Text(wholeRange(h), style = style, color = color, maxLines = 1, softWrap = false)
-        }
-        if (falls) PixelGlyph(Glyphs.clock, 11.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+/** Attacks that take their user out with the foe: a knockout by one is a trade, not a win. */
+private val TRADE_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit")
+
+/** Who beats the foe, in words: "Only Heatran beats it", "Primarina, Heatran and 1 more beat it"; when nobody does, who comes closest, and that a trade is no win. */
+internal fun beatenLine(r: ThreatRow): String {
+    val best = displayName(r.best.species)
+    if (r.level == ThreatLevel.WATCH) return "Only $best beats it"
+    if (r.level == ThreatLevel.DANGER) {
+        val m = r.best.mine
+        return if (m != null && m.move.id in TRADE_MOVES && m.uses == 1 && r.best.mineHp == 100) "$best can knock it out, but faints too" else "$best comes closest"
+    }
+    val names = r.duels.filter { it.beats == true }.map { displayName(it.duel.species) }.ifEmpty { listOf(best) }
+    val rest = r.answers - 2
+    return when {
+        names.size < 2 -> "${r.answers} of yours beat it"
+        rest <= 0 -> "${names[0]} and ${names[1]} beat it"
+        else -> "${names[0]}, ${names[1]} and $rest more beat it"
     }
 }
+
+/** [b]'s best attack and the foe's, one line each. */
+@Composable
+private fun DealsAndTakes(b: Duelist, deals: String, takes: String) {
+    HitLine(deals, b.mine, b.mineHp, b.theirs, "No attack it can use", MaterialTheme.colorScheme.onSurface)
+    HitLine(takes, b.theirs, b.theirsHp, b.mine, "Nothing: it has no attack", MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** "You deal  Leech Life  44–53%  KO in 2": the numbers stay whole in their own columns; a long move takes a second line. */
+@Composable
+private fun HitLine(label: String, h: Hit?, hp: Int, other: Hit?, none: String, color: Color) {
+    val style = MaterialTheme.pokiType.caption
+    val note = h?.let { hitNote(it, hp, other) }
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+        Text(label, Modifier.width(52.dp * scale), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        if (h == null || note == KO_BEFORE) Text(if (h == null) none else "Nothing: $KO_BEFORE", Modifier.weight(1f), style = style, color = color)
+        else {
+            Text(listOfNotNull(h.move.name, note).joinToString(", "), Modifier.weight(1f), style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(wholeRange(h), style = style.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, softWrap = false)
+            Text(koIn(h), Modifier.width(48.dp * scale), style = style, color = color, maxLines = 1, softWrap = false, textAlign = TextAlign.End)
+        }
+    }
+}
+
+/** "KO in 2": the hits a likely knockout needs, as the duel counts them. */
+internal fun koIn(h: Hit): String = h.uses?.let { "KO in $it" } ?: "No KO"
 
 /** What stands under an open foe (T6a): each of your six with its best hit and the foe's, then its common sets and "Open damage". */
 @Composable
 internal fun ThreatDetail(r: ThreatRow, foes: Foes, onDamage: () -> Unit) = Column(Modifier.fillMaxWidth().padding(top = Spacing.xs, bottom = Spacing.md)) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val large = isLargeText()
-    Text("You, then foe", Modifier.padding(start = 40.dp).heightIn(min = 20.dp), style = t.caption, color = soft)
-    r.duels.forEach { d ->
+    r.duels.forEachIndexed { i, d ->
+        if (i > 0) PixelDivider()
         val b = d.duel
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = duelSpoken(d) },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = duelSpoken(d) },
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
         ) {
-            SpriteSlot(b.species.spriteId, b.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(b.slot), ownSet = LocalSlotSet.current(b.slot), contentDescription = null)
-            Column(Modifier.weight(1f)) {
-                HitLine("", b.mine, b.mineHp, b.theirs, "No attack it can use", MaterialTheme.colorScheme.onSurface, large, t.caption.copy(fontWeight = FontWeight.SemiBold))
-                HitLine("", b.theirs, b.theirsHp, b.mine, "No attack", soft, large)
-            }
-            val (word, tone) = duelWord(d)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                statusGlyph(tone)?.let { PixelGlyph(it, 10.dp, tint = statusInk(tone)) }
-                Text(word, style = t.label, color = if (tone == StatusTone.NEUTRAL) soft else statusInk(tone))
+            Box(Modifier.width(Sprites.row), contentAlignment = Alignment.TopCenter) { SpriteSlot(b.species.spriteId, b.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(b.slot), ownSet = LocalSlotSet.current(b.slot), contentDescription = null) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val (word, tone) = duelWord(d)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(displayName(b.species), Modifier.weight(1f), style = t.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    statusGlyph(tone)?.let { PixelGlyph(it, 10.dp, tint = statusInk(tone)) }
+                    Text(word, style = t.label, color = if (tone == StatusTone.NEUTRAL) soft else statusInk(tone))
+                }
+                DealsAndTakes(b, "Deals", "Takes")
             }
         }
     }
@@ -306,27 +341,20 @@ internal fun threatTone(level: ThreatLevel): StatusTone = when (level) {
     ThreatLevel.HANDLED -> StatusTone.GOOD
 }
 
-/** Threats' fixed words (A5): "No answer", "1 answer", "Handled". */
-internal fun threatWord(level: ThreatLevel): String = when (level) {
-    ThreatLevel.DANGER -> THREATS_NONE
-    ThreatLevel.WATCH -> THREATS_ONE
-    ThreatLevel.HANDLED -> THREATS_HANDLED
-}
+/** Threats' fixed words, over each group and as the badge on a wide page. */
+internal fun threatWord(level: ThreatLevel): String = level.label
 
-/** The notes a glyph stands in for beside the range ([hitNote]): the user is knocked out before it moves. */
-internal fun isFallsNote(note: String?): Boolean = note == "falls first" || note == "may fall first"
+/** What [hitNote] says of an attack whose user is surely, or perhaps, knocked out before it moves. */
+internal const val KO_BEFORE = "knocked out before it moves"
+internal const val KO_MAYBE = "if it survives"
 
-/** Either side of the row's duel falls before it moves, so the legend line shows. */
-private fun fallsFirst(b: Duelist): Boolean =
-    b.mine?.let { isFallsNote(hitNote(it, b.mineHp, b.theirs)) } == true || b.theirs?.let { isFallsNote(hitNote(it, b.theirsHp, b.mine)) } == true
-
-/** "63–75%": whole percents rounded down, so a hit that falls just short never reads as 100. */
-internal fun wholeRange(h: Hit): String = "${h.damage.minPercent.toInt()}–${h.damage.maxPercent.toInt()}%"
+/** "63–75%", or "108%" for a hit that always does the same: whole percents rounded down, so a hit that falls just short never reads as 100. */
+internal fun wholeRange(h: Hit): String = (h.damage.minPercent.toInt() to h.damage.maxPercent.toInt()).let { (min, max) -> if (min == max) "$max%" else "$min–$max%" }
 
 /**
- * What limits a best hit: "charges first", "at 42% HP" when that changes it, "falls first" or
- * "may fall first" when [other], the hit that comes before it, is likely to end its user. */
-internal fun hitNote(h: Hit, hp: Int, other: Hit?): String? = h.catch ?: when (hp) { 100 -> null; 0 -> if (other != null && other.damage.minPercent < 100) "may fall first" else "falls first"; else -> "at $hp% HP" }
+ * What limits a best hit: "charges first", "at 42% HP" when that changes it, [KO_BEFORE] or
+ * [KO_MAYBE] when [other], the hit that comes before it, is likely to end its user. */
+internal fun hitNote(h: Hit, hp: Int, other: Hit?): String? = h.catch ?: when (hp) { 100 -> null; 0 -> if (other != null && other.damage.minPercent < 100) KO_MAYBE else KO_BEFORE; else -> "at $hp% HP" }
 
 /** What TalkBack says for a row. The common sets are counted, and named with their share only where [sharesText] knows it. */
 internal fun threatSpoken(r: ThreatRow, foes: Foes): String {

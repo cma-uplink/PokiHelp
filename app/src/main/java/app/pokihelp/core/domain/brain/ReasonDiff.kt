@@ -83,13 +83,13 @@ private fun plainWords(head: String): String {
     return if (LOWER_STARTS.any { plain.startsWith(it) }) plain.replaceFirstChar { it.lowercase() } else plain
 }
 
-/** The threat a threat line is about: "No answer to X", "One answer to X: Y", "Thin answers to X: …". */
+/** The threat a threat line is about: "No answer to X", "One answer to X: Y", "Few good answers to X: …". */
 internal fun answeredName(text: String): String? = THREAT_LINE.matchEntire(text)?.groupValues?.get(1)
 
 /** "3 weak, 1 resist (Levitate)" → weak 3, resist 1. */
 private fun counts(text: String): Map<String, Int> = COUNT_ANY.findAll(text).associate { it.groupValues[2] to it.groupValues[1].toInt() }
 
-private val THREAT_LINE = Regex("^(?:No answer to|One answer to|Thin answers to) (.+?)(?:: .*)?$")
+private val THREAT_LINE = Regex("^(?:No answer to|One answer to|Few good answers to) (.+?)(?:: .*)?$")
 private val COUNT_ANY = Regex("(\\d+)[ \u00A0](weak|resist|immune)")
 private val COUNT_KINDS = listOf("weak", "resist", "immune")
 
@@ -97,7 +97,7 @@ private val COUNT_KINDS = listOf("weak", "resist", "immune")
 private val PLAIN_WORDS = mapOf("Only one way to control speed" to "Only one speed control")
 
 /** First words that read lower-case after "Fixes: " or "Now: " (names, moves and Trick Room keep their capital). */
-private val LOWER_STARTS = listOf("Only ", "Every ", "Nothing ", "Thin ", "One ", "Sets ")
+private val LOWER_STARTS = listOf("Only ", "Every ", "Nothing ", "Few ", "One ", "Sets ")
 
 /** "Ice: 3 weak, 1 resist" + "Ice: 3 weak, 2 resist" → "Ice: 3 weak · 1 resist → 3 weak · 2 resist"; other pairs keep both texts. */
 internal fun beforeAfter(old: String, new: String): String {

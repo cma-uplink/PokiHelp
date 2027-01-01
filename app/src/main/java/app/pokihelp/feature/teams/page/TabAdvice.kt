@@ -54,16 +54,16 @@ private fun gapCloser(part: OffensePart, chart: TypeChart): Pair<String, List<St
         .maxWithOrNull(compareBy({ it.second.size }, { it.first in own }))
 }
 
-/** "An Electric move hits Water and Flying hard." */
+/** "Add an Electric move: it is super effective on Water and Flying." */
 internal fun offenseAdvice(part: OffensePart, chart: TypeChart): String? =
-    gapCloser(part, chart)?.let { (type, closes) -> "${article(type)} $type move hits ${nameList(closes, 3)} hard." }
+    gapCloser(part, chart)?.let { (type, closes) -> "Add ${article(type).lowercase()} $type move: it is super effective on ${nameList(closes, 3)}." }
 
 /** The foe to work on first: nobody beats it, and it is the most used of those (a team's foes: the first listed). */
 internal fun topOpenFoe(part: ThreatsPart): ThreatRow? = part.rows.filter { it.level == ThreatLevel.DANGER }.minByOrNull { it.place }
 
-/** Where to start on Threats; with every foe answered, the member most of them hang on. */
-internal fun threatsAdvice(part: ThreatsPart): String? = topOpenFoe(part)?.let { r ->
-    "Start with ${displayName(r.species)}: " + if (part.foes is Foes.Top && part.unanswered > 1) "the most used foe nobody on your team beats." else "nobody on your team beats it."
+/** Where to start on Threats when several foes are unbeaten (a single one already stands first under its heading); else the member most foes hang on. */
+internal fun threatsAdvice(part: ThreatsPart): String? = topOpenFoe(part)?.takeIf { part.foes is Foes.Top && part.unanswered > 1 }?.let { r ->
+    "Start with ${displayName(r.species)}: the most used foe nobody on your team beats."
 } ?: onlyAnswer(part)
 
 /** What the team's own Tailwind or Trick Room does to the pairs, or what would help a slow team; null when Speed is fine or one of the two is already on. */
@@ -120,7 +120,7 @@ private fun fewPoints(t: Todo): Boolean = t.field == SheetField.STAT_POINTS && (
 
 /**
  * The Summary's next step, the most important first: a broken rule, an empty place, an open choice (a few points left over wait until the gaps), attackers that all lean one way, the most
- * used foe nobody beats, one lone attacker of a kind, a shared weakness, a type nobody hits hard, missing speed control, then the weakest
+ * used foe nobody beats, one lone attacker of a kind, a shared weakness, a type without a super effective move, missing speed control, then the weakest
  * part of a grade below A. Null while a part it has to look at is still on its way: it never says "nothing left" too early.
  */
 internal fun nextStep(a: TeamAnalysis, chart: TypeChart, nameOf: (Int) -> String?): NextStep? {
@@ -134,13 +134,13 @@ internal fun nextStep(a: TeamAnalysis, chart: TypeChart, nameOf: (Int) -> String
     if (a.threats == null && TeamTab.THREATS !in a.failed) return null
     a.threats?.let { th ->
         topOpenFoe(th)?.let { r ->
-            return NextStep("Nobody on your team beats ${displayName(r.species)} one on one." + more(th.unanswered - 1, "foe has no answer", "foes have no answer"), StepGo.Improve(foeProblem(th.foes, r), TeamTab.THREATS))
+            return NextStep("Nobody on your team beats ${displayName(r.species)} one on one." + more(th.unanswered - 1, "foe is unbeaten", "foes are unbeaten"), StepGo.Improve(foeProblem(th.foes, r), TeamTab.THREATS))
         }
     }
     part.mix?.let { return NextStep(it.step, StepGo.Improve(null, TeamTab.OFFENSE)) }
     if (a.defense == null && TeamTab.DEFENSE !in a.failed || a.offense == null && TeamTab.OFFENSE !in a.failed) return null
     a.defense?.let { d -> defenseAdvice(d, chart)?.let { return NextStep(it, StepGo.Improve(BuilderProblem.Type(d.open.first().type), TeamTab.DEFENSE)) } }
-    a.offense?.let { o -> gapCloser(o, chart)?.let { (type, closes) -> return NextStep("Nobody hits ${nameList(closes, 3)} hard. ${article(type)} $type move does.", StepGo.Improve(null, TeamTab.OFFENSE)) } }
+    a.offense?.let { o -> gapCloser(o, chart)?.let { (type, closes) -> return NextStep("No super effective move vs ${nameList(closes, 3)}. Add ${article(type).lowercase()} $type move.", StepGo.Improve(null, TeamTab.OFFENSE)) } }
     part.jobs.firstOrNull { it.kind == JobKind.SPEED && it.status == JobStatus.MISSING && it.note != null }?.let { return NextStep("Add speed control. ${it.note}", StepGo.Improve(null, TeamTab.SPEED)) }
     part.todo.firstOrNull()?.let { return choice(it) }
     if (part.score == null && part.brainPending) return null

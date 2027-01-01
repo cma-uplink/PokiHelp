@@ -525,11 +525,11 @@ private fun heldBackOf(brain: TeamBrain, end: List<TeamSlot>, final: TeamScore, 
 
 /**
  * A threat line as the foe's ("Their Incineroar beats 4 of your 6", "No answer to their Garchomp"): after Improve brings in an
- * Incineroar, "Thin answers to Incineroar" would read as the team's own. Null for any other line.
+ * Incineroar, "Few good answers to Incineroar" would read as the team's own. Null for any other line.
  */
 private fun theirLine(r: Reason): String? {
     if (!r.key.startsWith("threat:")) return null
-    Regex("""^Thin answers to (.+): it beats (\d+) of your (\d+)$""").find(r.text)?.let { m ->
+    Regex("""^Few good answers to (.+): it beats (\d+) of your (\d+)$""").find(r.text)?.let { m ->
         return "Their ${m.groupValues[1]} beats ${m.groupValues[2]} of your ${m.groupValues[3]}"
     }
     if (r.text.startsWith("No answer to ")) return "No answer to their ${r.text.removePrefix("No answer to ")}"
