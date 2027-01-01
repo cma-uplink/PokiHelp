@@ -9,7 +9,10 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BEAT_UP
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.FAKE_OUT
 import app.pokihelp.core.domain.brain.FOE_DROPS
+import app.pokihelp.core.domain.brain.PROTECT_MOVES
+import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.brain.HandUp
 import app.pokihelp.core.domain.brain.IRON_BALL
 import app.pokihelp.core.domain.brain.MENTAL_HERB
@@ -106,14 +109,14 @@ private class Around(
         val here = base.indices.flatMap { i ->
             val m = members[i] ?: return@flatMap emptyList()
             val s = base[i]
-            val policy = s.copy(item = WEAKNESS_POLICY).takeIf { !m.isMega && !m.support && !m.frail && !s.locks.item && s.item != WEAKNESS_POLICY && free(WEAKNESS_POLICY, i) }
+            val policy = s.copy(item = WEAKNESS_POLICY).takeIf { !m.isMega && sweeps(m) && !m.frail && !s.locks.item && s.item != WEAKNESS_POLICY && free(WEAKNESS_POLICY, i) }
             listOfNotNull(Taker(i, s, m).takeIf { m.raisable }, policy?.let { p -> b.member(p)?.let { Taker(i, p, it) } })
         }
         val news = b.roster.filter(::allowed).mapNotNull { s ->
             if (stop()) return@mapNotNull null
             val slot = search.setsFor(s.id, base).firstOrNull { it.item !in b.megaStones } ?: return@mapNotNull null
             val by = abilityIds(s).firstNotNullOfOrNull { a -> memberOf(slot.copy(ability = a))?.takeIf { it.raisable && !it.support } }
-            if (by != null) by.slot else if (hard(s) && free(WEAKNESS_POLICY, -1)) slot.copy(item = WEAKNESS_POLICY) else null
+            if (by != null) by.slot else if (hard(s) && memberOf(slot)?.let(::sweeps) == true && free(WEAKNESS_POLICY, -1)) slot.copy(item = WEAKNESS_POLICY) else null
         }
         // A Contrary Mega (Staraptor, Malamar) only on a team without another.
         val megas = if (hasMega) emptyList() else data.species.filter { it.isMega && it.abilities.slot0 == "contrary" }.mapNotNull { f -> search.setsFor(f.id, base).firstOrNull()?.takeIf { s -> allowed(data.speciesById.getValue(s.speciesId!!)) } }
@@ -122,6 +125,8 @@ private class Around(
     }
 
     private fun memberOf(s: TeamSlot): Member? = app.pokihelp.core.domain.brain.memberFacts(data, s)
+    /** It stays in and attacks: nobody who is there for Fake Out, Parting Shot or another support move takes the raise. */
+    private fun sweeps(m: Member) = !m.support && FAKE_OUT !in m.moveIds && m.status.all { it.id in PROTECT_MOVES || it.id in SETUP_MOVES || it.id == "trickroom" }
     private fun power(m: Member) = maxOf(m.stats.atk, m.stats.spa) + m.bulk * 3
     private fun hard(s: Species) = maxOf(s.baseStats.atk, s.baseStats.spa) >= HARD_HITTER && s.baseStats.hp * (s.baseStats.def + s.baseStats.spd) >= 13_000
 

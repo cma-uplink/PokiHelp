@@ -250,7 +250,7 @@ fun improveTeam(
             // A Mega Stone holder keeps its stone: no item change is tried on it.
             if (team[i].item !in stones) {
                 val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
-                brain.itemsFor(team, i, ITEM_TRIES).suggested.map { it.itemId }.filter { it !in held && it !in stones }.forEach { options += team[i].copy(item = it) }
+                brain.itemsFor(team, i, ITEM_TRIES).suggested.map { it.itemId }.filter { it !in held && it !in stones }.let { l -> (brain as? DefaultTeamBrain)?.usualFirst(team[i], l, held) ?: l }.forEach { options += team[i].copy(item = it) }
             }
             // A fix was found on the set as it came in: after a new set its move may already be in another place.
             if (team[i].speciesId == start[i].speciesId) gapFixes.filter { it.slot == i }.map { it.apply(team[i]) }

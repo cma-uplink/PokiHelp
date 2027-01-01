@@ -308,7 +308,7 @@ private class FitSearch(
 
     /** Free items for [x], best first by the item advice: never one a teammate holds, never a Mega Stone, never one the set breaks. */
     fun itemOptions(x: TeamSlot): List<String> = b.itemsFor(on(x), index, 4).suggested.map { it.itemId }
-        .filter { it !in held && it !in b.megaStones && BREAK_ITEM !in rules.problems(x.copy(item = it)) }
+        .filter { it !in held && it !in b.megaStones && BREAK_ITEM !in rules.problems(x.copy(item = it)) }.let { b.usualFirst(x, it, held) }
 
     /** Natures and Stat Points to try for [x]'s moves: the advice's own for exactly these moves, then the speed plan's ([planSets]). */
     fun natureOptions(x: TeamSlot): List<TeamSlot> {

@@ -35,12 +35,12 @@ class DefaultTeamBrain(
     /** Which Pokémon normally hold which Choice item: no suggestion brings in another. */
     internal val choice = ChoiceUse(context)
     /**
-     * What players run on a species, without what the user blocked and Choice items that are rare on it: every suggestion reads this. Foes and facts about usage read
+     * What players run on a species (the ladder, the monthly file, else tournament teams), without what the user blocked and Choice items that are rare on it: every suggestion reads this. Foes and facts about usage read
      * [BrainContext.usageFor] ([usageRowOf], [rawBuilds]).
      */
     internal val usageFor: (String) -> SlotUsage? = if (context.usageFor === NoUsage) context.usageFor else {
         val rows = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<SlotUsage>>();
-        { id -> rows.getOrPut(id) { java.util.Optional.ofNullable(context.usageFor(id)?.let(bans::filter)?.let { choice.filter(id, it) }) }.orElse(null) }
+        { id -> rows.getOrPut(id) { java.util.Optional.ofNullable((context.usageFor(id) ?: choice.fromTeams(id))?.let(bans::filter)?.let { choice.filter(id, it) }) }.orElse(null) }
     }
     private val byTeam = HashMap<String, DefaultTeamBrain>()
 
@@ -235,7 +235,7 @@ class DefaultTeamBrain(
     internal fun proposed(species: Species, stone: String? = null): TeamSlot {
         val key = if (stone == null) species.id else "${species.id}@$stone"
         synchronized(lock) { proposals[key]?.let { return it } }
-        val slot = builds.propose(slotWithSpecies(TeamSlot(), species).copy(item = stone), emptyList()).slot.let { if (stone == null) it else provenMega(species, it) }
+        val slot = builds.propose(slotWithSpecies(TeamSlot(), species).let { if (stone == null) it.copy(item = null) else it.copy(item = stone, ability = choice.startAbility(species)) }, emptyList()).slot.let { if (stone == null) it else provenMega(species, it) }
         synchronized(lock) { proposals.putIfAbsent(key, slot) }
         return slot
     }

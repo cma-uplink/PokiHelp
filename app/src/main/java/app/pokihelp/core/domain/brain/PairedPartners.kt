@@ -85,14 +85,14 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
         return GapFiller(brain).withBestItem(base, othersM, brain.builds.needs(othersM), held, otherMega)
     }
     val moves = usage.moves.map { it.first.id }.filter { it in species.learnset }.distinct().take(4)
-    val ability = usage.abilities.map { it.first.id }.firstOrNull { it in abilityIds(species) } ?: species.abilities.slot0
+    val ability = usage.abilities.map { it.first.id }.firstOrNull { it in abilityIds(species) } ?: brain.choice.startAbility(species)
     val (nature, sp) = usage.spreads.firstOrNull() ?: ((usage.natures.firstOrNull()?.first ?: Nature.SERIOUS) to brain.proposed(species).sp)
     val stones = brain.megaStones
     val ownStones = megas.mapNotNullTo(HashSet()) { it.megaItem }
     val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
     val slot = brain.refilled(TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }))
-    val rain = rainOf((others + slot).mapNotNull { memberFacts(data, it) })
-    return repairSet(data, slot, SetContext(null, held + brain.bans.items, usage.items.map { it.first.id }, moves = usage.moveShares, rain = rain, bannedMoves = brain.bans.moves))
+    // Read with the whole team: its rain, its terrain and its speed plan.
+    return brain.sensible(team.toMutableList().also { it[i] = slot }, i, readPlan = true)
 }
 
 /**

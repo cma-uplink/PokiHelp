@@ -86,6 +86,8 @@ data class MetaSetup(
     val keepNature: Boolean = false,
     /** The Choice items it may be given: those players run on it. The one it holds may stay. */
     val choiceItems: Set<String> = app.pokihelp.core.domain.brain.usualChoiceItems(usage),
+    /** The items players usually put on it: the others only come when none of these is free. Empty: not known, so any may come. */
+    val usualItems: Set<String> = app.pokihelp.core.domain.brain.usualItems(usage),
 )
 
 /**
@@ -343,7 +345,7 @@ private fun optimizeCore(
         val offensive = buildList {
             add("lifeorb"); add("expertbelt"); add(if (physical) "muscleband" else "wiseglasses")
             myMoves.mapNotNull { TYPE_ITEMS[it.type] }.distinct().forEach(::add)
-        }.filter(::usable)
+        }.filter(::usable).let { all -> all.filter { it in s.usualItems }.ifEmpty { all } }
         val choices = listOf(if (physical) "choiceband" else "choicespecs").filter { choiceOk && it in s.choiceItems && usable(it) }
         // Rank the offensive items by damage into the first foes with the main move, fully invested.
         val main = myMoves.firstOrNull { offenseStat(it) == primary }
@@ -355,7 +357,8 @@ private fun optimizeCore(
         val bestOffensive = offensive.maxByOrNull(::power)
         val vest = listOf("assaultvest").filter { choiceOk && usable(it) }
         val stall = listOf("leftovers", "sitrusberry").filter(::usable)
-        (listOf(current) + listOfNotNull(bestOffensive) + choices + vest + stall).distinct().ifEmpty { listOf(null) }
+        val brought = (listOfNotNull(bestOffensive) + choices + vest + stall).let { all -> if (s.usualItems.any(::usable)) all.filter { it in s.usualItems } else all }
+        (listOf(current) + brought).distinct().ifEmpty { listOf(null) }
     }
     if (locked != null) notes += "Mega: item stays ${data.itemsById[locked]?.name ?: locked}"
     progress(0.1f)

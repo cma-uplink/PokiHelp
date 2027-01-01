@@ -63,6 +63,7 @@ private class SetRead(data: GameData, val slot: TeamSlot) {
     val attacker = own >= 3 || own == 2 && moves.none { it.id == FAKE_OUT } && status.all { it.id in ATTACKER_STATUS }
     val trickRoom = moves.any { it.id == "trickroom" }
     val tailwind = moves.any { it.id == "tailwind" }
+    val slow = (base?.spe ?: Int.MAX_VALUE) <= SLOW_BASE_SPEED
 
     /** [slot]'s nature lowers a stat its attacks really use. Speed is judged by the speed plan instead. */
     fun lowersUse(n: Nature): Boolean = n.minus?.let { st ->
@@ -122,10 +123,10 @@ private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSl
         val id = slot.moves[p] ?: continue
         val old = data.movesById[id] ?: continue
         val unboosted = itemFits && unboostedMove(old, slot.item)
-        if (p in slot.keep || id in c.ownMoves || !unboosted && id !in NEVER_SUGGESTED && !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
+        if (p in slot.keep || id in c.ownMoves || !unboosted && id !in c.idleMoves && id !in NEVER_SUGGESTED && !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
         val covered = out.moves.mapNotNullTo(HashSet()) { m -> m?.let(data.movesById::get)?.takeIf { it.category == raised }?.type }
         fun with(m: Move) = out.copy(moves = out.moves.toMutableList().also { it[p] = m.id })
-        fun usable(m: Move) = m.id in learnset && m.id !in NEVER_SUGGESTED && m.id !in c.bannedMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item) &&
+        fun usable(m: Move) = m.id in learnset && m.id !in NEVER_SUGGESTED && m.id !in c.bannedMoves && m.id !in c.idleMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item) &&
             (!unboosted || m.category == raised && m.power > 0 && m.id != FAKE_OUT)
         fun alike(m: Move) = if (unboosted) m.type !in covered else m.type == old.type && m.category == old.category
         val used = shares.entries.sortedByDescending { it.value }.mapNotNull { data.movesById[it.key] }.filter(::usable)
@@ -170,9 +171,9 @@ private fun noPower(r: SetRead): Boolean = r.attacker && r.main != null && r.slo
 
 private fun fastForNothing(r: SetRead): Boolean = r.trickRoom && r.slot.sp.total > 0 && r.slot.nature.plus == Stat.SPE && r.slot.sp.spe == 0
 
-/** Speed Stat Points, or a Speed nature, beside the Iron Ball that is there to make it slow under its team's Trick Room. */
+/** Speed Stat Points, or a Speed nature, beside the Iron Ball that is there to make it slow under its team's Trick Room; or a Speed nature on a Pokémon that is slow anyway. */
 private fun fastBall(r: SetRead, plan: SpeedPlan?): Boolean =
-    plan == SpeedPlan.TRICK_ROOM && r.slot.item == IRON_BALL && (r.slot.sp.spe > 0 || r.slot.nature.plus == Stat.SPE)
+    plan == SpeedPlan.TRICK_ROOM && (r.slot.item == IRON_BALL && (r.slot.sp.spe > 0 || r.slot.nature.plus == Stat.SPE) || r.slow && r.slot.nature.plus == Stat.SPE)
 
 /**
  * What makes [slot]'s set senseless, one line each; empty for a set that holds together. It reads the moves' categories (Body Press
@@ -195,7 +196,7 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
         if (!bulkRole && noPower(r)) add("No Stat Points in ${statName(main!!)}, which its attacks use")
         itemProblem(data, r, slot.item, plan)?.let(::add)
         if (fastForNothing(r)) add("${slot.nature.displayName} raises Speed with no Speed Stat Points on a Trick Room set")
-        if (fastBall(r, plan)) add("Speed raised beside an Iron Ball on a Trick Room team")
+        if (fastBall(r, plan)) add(if (slot.item == IRON_BALL) "Speed raised beside an Iron Ball on a Trick Room team" else "${slot.nature.displayName} raises Speed on a slow Pokémon of a Trick Room team")
         if (slowInTailwind(r, plan)) add("${slot.nature.displayName} lowers Speed on a Tailwind attacker")
     }
 }
@@ -205,7 +206,7 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
  * species, most used first ([usual]). Items that may not be suggested go in [taken] too. [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
  * [moves]: the share of the species' sets each move is on; with it [misplacedMove]s are replaced ([rain]: the team's, [ownMoves]: the
  * user's own moves, which stay; [bannedMoves]: never the replacement, as the user blocked them). Null leaves every move alone: a foe's
- * set, or the user's.
+ * set, or the user's. [idleMoves]: replaced too, as the team does nothing for them ([idleTerrainMoves]).
  */
 class SetContext(
     val plan: SpeedPlan? = null,
@@ -217,7 +218,40 @@ class SetContext(
     val rain: Boolean? = null,
     val ownMoves: Set<String> = emptySet(),
     val bannedMoves: Set<String> = emptySet(),
+    val idleMoves: Set<String> = emptySet(),
 )
+
+/** What players usually put on [slot]'s battle form. */
+internal fun DefaultTeamBrain.usualItems(slot: TeamSlot): Set<String> = battleSpecies(data, slot)?.let { choice.usualItems(it.id) }.orEmpty()
+
+/**
+ * The ones of [items] that are usual on [slot]'s battle form ([ChoiceUse.usualItems]). With none among them, the usual ones still free
+ * (not in [held]), most used first; [items] as they are only when teammates hold every usual one or nobody knows what is usual.
+ */
+internal fun DefaultTeamBrain.usualFirst(slot: TeamSlot, items: List<String>, held: Set<String>): List<String> {
+    val usual = usualItems(slot)
+    return items.filter { it in usual }.ifEmpty {
+        val shares = usageRowOf(slot)?.items.orEmpty().associate { it.first.id to it.second }
+        usual.filter { it !in held && it !in megaStones && it !in bans.items && it in data.itemsById && it !in data.notInChampionsItems && itemMakesSense(data, slot, it) }
+            .sortedWith(compareBy({ -(shares[it] ?: 0.0) }, { it }))
+    }.ifEmpty { items }
+}
+
+/** Attacks that are weak without a terrain, and the terrain each needs. */
+private val TERRAIN_ATTACKS = mapOf("expandingforce" to FieldKind.PSYCHIC, "risingvoltage" to FieldKind.ELECTRIC, "grassyglide" to FieldKind.GRASSY)
+
+/** The moves of [slot] that wait for a terrain nobody on the full team [members] sets; none while a place is open. */
+internal fun idleTerrainMoves(slot: TeamSlot, members: List<Member>): Set<String> {
+    if (members.size < TEAM_SIZE) return emptySet()
+    val set = members.flatMapTo(HashSet()) { m -> listOfNotNull(FIELD_SETTER_ABILITIES[m.ability]) + m.moveIds.mapNotNull { FIELD_SETTER_MOVES[it] } }
+    return TERRAIN_ATTACKS.filter { (id, f) -> id in slot.moves && f !in set }.keys
+}
+
+/** True when [item] is a terrain seed and nobody on the full team [members] sets its terrain: it would never do anything. */
+internal fun idleSeed(item: String?, members: List<Member>): Boolean {
+    val field = TERRAIN_SEEDS[item] ?: return false
+    return members.size == TEAM_SIZE && members.none { m -> FIELD_SETTER_ABILITIES[m.ability] == field || m.moveIds.any { FIELD_SETTER_MOVES[it] == field } }
+}
 
 /** Each move's share of sets, for [SetContext.moves]. */
 internal val SlotUsage?.moveShares: Map<String, Double> get() = this?.moves.orEmpty().associate { it.first.id to it.second }
@@ -320,7 +354,8 @@ internal fun DefaultTeamBrain.sensible(team: List<TeamSlot>, i: Int, keepItem: B
     val usage = builds.usageOf(slot)
     // Rain matters only to an Electro Shot user: member facts are read for no other set.
     val rain = if (ELECTRO_SHOT in slot.moves) rainOf(membersOf(team)) else null
-    return repairSet(data, slot, SetContext(plan, taken + bans.items, usage?.items?.map { it.first.id }.orEmpty(), keepItem, moves = usage.moveShares, rain = rain, ownMoves = ownMoves, bannedMoves = bans.moves))
+    val idle = if (slot.moves.any { it in TERRAIN_ATTACKS }) idleTerrainMoves(slot, membersOf(team)) else emptySet()
+    return repairSet(data, slot, SetContext(plan, taken + bans.items, usage?.items?.map { it.first.id }.orEmpty(), keepItem, moves = usage.moveShares, rain = rain, ownMoves = ownMoves, bannedMoves = bans.moves, idleMoves = idle))
 }
 
 /** Every member of [team] in [which] repaired in turn, so two repairs never pick the same item. */

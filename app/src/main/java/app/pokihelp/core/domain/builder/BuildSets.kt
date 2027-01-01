@@ -10,13 +10,18 @@ import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GuidedBuild
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.SetContext
+import app.pokihelp.core.domain.brain.TERRAIN_SEEDS
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.benchmarks
+import app.pokihelp.core.domain.brain.idleSeed
+import app.pokihelp.core.domain.brain.itemMakesSense
 import app.pokihelp.core.domain.brain.misplacedMove
 import app.pokihelp.core.domain.brain.refilled
 import app.pokihelp.core.domain.brain.repairSet
+import app.pokihelp.core.domain.brain.sensible
 import app.pokihelp.core.domain.brain.setProblems
+import app.pokihelp.core.domain.brain.usualFirst
 import app.pokihelp.core.domain.brain.wholeFit
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.battleSpecies
@@ -100,6 +105,7 @@ private fun filledMoves(b: DefaultTeamBrain, slot: TeamSlot, pool: List<Move>): 
 internal fun finishSets(b: DefaultTeamBrain, slots: List<TeamSlot>, cancel: () -> Unit = {}, stop: () -> Boolean = { false }, onMember: (Int, Int) -> Unit = { _, _ -> }): List<TeamSlot> {
     val start = slots.toMutableList()
     start.indices.forEach { i -> cancel(); start[i] = filledSet(b, start, i) }
+    start.indices.forEach { i -> start[i] = teamwise(b, start, i) }
     val fit = wholeFit(b, start, checkCancel = cancel, stop = stop, onMember = onMember)?.slots ?: return start
     val out = start.toMutableList()
     for (i in start.indices) {
@@ -108,10 +114,32 @@ internal fun finishSets(b: DefaultTeamBrain, slots: List<TeamSlot>, cancel: () -
         val whole = next.moves.count { it != null } >= start[i].moves.count { it != null }
         if (whole && (next == fit[i] || setProblems(b.data, next).size <= setProblems(b.data, start[i]).size)) out[i] = next
     }
+    out.indices.forEach { i -> out[i] = teamwise(b, out, i) }
     // Item Clause: a member whose lock put an item back may clash with one that took it meanwhile.
     val clash = out.mapNotNull { it.item }.groupingBy { it }.eachCount().any { it.value > 1 }
     if (clash) return start
     return if (b.score(out).total >= b.score(start).total - 1e-9) out else start
+}
+
+/**
+ * Member [i] with what the full team makes senseless put right (a terrain move or a seed without its terrain, a Speed nature under Trick
+ * Room), its locks kept.
+ */
+private fun teamwise(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int): TeamSlot {
+    val slot = team[i]
+    if (slot.speciesId == null) return slot
+    val held = team.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.item }
+    val item = if (idleSeed(slot.item, b.membersOf(team))) freeItem(b, slot, held) ?: slot.item else slot.item
+    val now = if (item == slot.item) team else team.toMutableList().also { it[i] = slot.copy(item = item) }
+    return restoreLocked(b, slot, b.sensible(now, i, keepItem = true, readPlan = true))
+}
+
+/** The best item for [slot] that no teammate holds and that works on any team: a usual one, then the next ones players run, then [ANYBODYS]. */
+private fun freeItem(b: DefaultTeamBrain, slot: TeamSlot, held: Set<String>): String? {
+    val rest = (b.usageRowOf(slot)?.items.orEmpty().map { it.first.id } + ANYBODYS)
+        .filter { it !in held && it !in b.megaStones && it !in b.bans.items && it in b.data.itemsById && it !in b.data.notInChampionsItems && itemMakesSense(b.data, slot, it) }
+    return b.usualFirst(slot, rest, held).firstOrNull { it !in TERRAIN_SEEDS }
+        ?: rest.firstOrNull { it !in TERRAIN_SEEDS }
 }
 
 private const val POINTS = "points:"
