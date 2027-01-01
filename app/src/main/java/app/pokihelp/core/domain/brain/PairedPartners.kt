@@ -92,7 +92,8 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
     val slot = brain.refilled(TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }))
     // Read with the whole team: its rain, its terrain and its speed plan.
-    return brain.sensible(team.toMutableList().also { it[i] = slot }, i, readPlan = true)
+    val at = if (i in team.indices) i else team.size // a place after the last one: a sixth for a team of five
+    return brain.sensible(team.take(at) + slot + team.drop(at + 1), at, readPlan = true)
 }
 
 /**
