@@ -30,6 +30,13 @@ class TabAdviceTest {
     }
     private fun step(a: TeamAnalysis) = nextStep(a, chart) { i -> a.input.slots[i].speciesId?.let { displayName(data.speciesById.getValue(it)) } }
 
+    @Test fun aFewPointsLeftWaitBehindAGap() {
+        val a = analysis()
+        fun left(points: Int) = a.copy(summary = a.summary!!.copy(todo = listOf(Todo(2, SheetField.STAT_POINTS, "Stat Points", "$points left"))))
+        assertEquals(a.summary!!.mix!!.step, step(left(2))!!.text)
+        assertTrue(step(left(66))!!.go is StepGo.Edit)
+    }
+
     @Test fun anEmptyPlaceComesFirst() {
         val one = step(analysis(handTeam.take(5)))!!
         assertEquals("Fill the last place.", one.text)

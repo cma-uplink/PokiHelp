@@ -114,8 +114,12 @@ private fun openChoice(t: Todo, name: String): String = when (t.field) {
     else -> "$name has no ${t.label.lowercase()} yet."
 }
 
+/** A few Stat Points left over: worth spending, but no reason to keep quiet about a real gap. */
+private const val FEW_POINTS = 10
+private fun fewPoints(t: Todo): Boolean = t.field == SheetField.STAT_POINTS && (t.value?.substringBefore(" ")?.toIntOrNull() ?: 0) <= FEW_POINTS
+
 /**
- * The Summary's next step, the most important first: a broken rule, an empty place, an open choice, attackers that all lean one way, the most
+ * The Summary's next step, the most important first: a broken rule, an empty place, an open choice (a few points left over wait until the gaps), attackers that all lean one way, the most
  * used foe nobody beats, one lone attacker of a kind, a shared weakness, a type nobody hits hard, missing speed control, then the weakest
  * part of a grade below A. Null while a part it has to look at is still on its way: it never says "nothing left" too early.
  */
@@ -124,10 +128,8 @@ internal fun nextStep(a: TeamAnalysis, chart: TypeChart, nameOf: (Int) -> String
     part.todo.firstOrNull { it.broken }?.let { return NextStep(it.label.trimEnd('.') + ".", StepGo.Edit(it.slot, it.field)) }
     val empty = part.todo.filter { it.field == null }
     if (empty.isNotEmpty()) return NextStep(if (empty.size == 1) "Fill the last place." else "Fill the ${empty.size} empty places.", StepGo.Fill(empty[0].slot))
-    part.todo.firstOrNull()?.let { t ->
-        val rest = part.todo.size - 1
-        return NextStep(openChoice(t, nameOf(t.slot) ?: "Slot ${t.slot + 1}") + more(rest, "choice is open", "choices are open"), StepGo.Edit(t.slot, t.field))
-    }
+    fun choice(t: Todo) = NextStep(openChoice(t, nameOf(t.slot) ?: "Slot ${t.slot + 1}") + more(part.todo.size - 1, "choice is open", "choices are open"), StepGo.Edit(t.slot, t.field))
+    part.todo.firstOrNull { !fewPoints(it) }?.let { return choice(it) }
     part.mix?.takeIf { it.oneSided }?.let { return NextStep(it.step, StepGo.Improve(null, TeamTab.OFFENSE)) }
     if (a.threats == null && TeamTab.THREATS !in a.failed) return null
     a.threats?.let { th ->
@@ -140,6 +142,7 @@ internal fun nextStep(a: TeamAnalysis, chart: TypeChart, nameOf: (Int) -> String
     a.defense?.let { d -> defenseAdvice(d, chart)?.let { return NextStep(it, StepGo.Improve(BuilderProblem.Type(d.open.first().type), TeamTab.DEFENSE)) } }
     a.offense?.let { o -> gapCloser(o, chart)?.let { (type, closes) -> return NextStep("Nobody hits ${nameList(closes, 3)} hard. ${article(type)} $type move does.", StepGo.Improve(null, TeamTab.OFFENSE)) } }
     part.jobs.firstOrNull { it.kind == JobKind.SPEED && it.status == JobStatus.MISSING && it.note != null }?.let { return NextStep("Add speed control. ${it.note}", StepGo.Improve(null, TeamTab.SPEED)) }
+    part.todo.firstOrNull()?.let { return choice(it) }
     if (part.score == null && part.brainPending) return null
     part.score?.takeIf { it.grade != null && it.grade > Grade.A }?.let(::weakestStep)?.let { return it }
     return NextStep("No clear gap left. Try the team in a few games.", null)
