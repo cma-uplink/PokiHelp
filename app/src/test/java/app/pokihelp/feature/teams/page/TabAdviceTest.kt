@@ -78,7 +78,7 @@ class TabAdviceTest {
         val worst = part.open.first()
         val line = defenseAdvice(part, chart)!!
         assertTrue(line, line.startsWith("Three are weak to ${worst.type}. A"))
-        ALL_TYPES.filter { " $it " in line.substringAfter(". ") }.also { assertTrue(it.size in 1..2) }.forEach { assertTrue(it, multiplier(chart, worst.type, listOf(it)) < 1.0) }
+        listOf(line.substringAfter(". A").substringAfter(" ").substringBefore(" type")).also { assertTrue(line, it[0] in ALL_TYPES) }.forEach { assertTrue(it, multiplier(chart, worst.type, listOf(it)) < 1.0) }
         assertNull(defenseAdvice(part.copy(types = part.types.filter { !it.open }), chart))
     }
 

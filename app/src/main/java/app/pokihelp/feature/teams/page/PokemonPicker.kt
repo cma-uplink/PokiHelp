@@ -98,6 +98,7 @@ import app.pokihelp.feature.dex.addFilter
 import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.rememberShownUsage
 import app.pokihelp.feature.meta.regulationNote
+import app.pokihelp.feature.builder.speciesName
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.brainui.Load
 import app.pokihelp.feature.teams.brainui.ON_DONT_SUGGEST
@@ -125,6 +126,8 @@ private enum class PickerSheet { ORDER, FILTERS, MINE, TYPE, MOVE, ABILITY, WHY 
 /** What stands open or filled in when the picker opens, for the boards. */
 internal data class PickerStart(
     val typed: String = "", val filters: Boolean = false, val order: Boolean = false, val why: String? = null, val types: List<String> = emptyList(), val all: Boolean = false,
+    /** Only Pokémon that take this attacking type well, by type or ability. */
+    val stops: String? = null,
 )
 
 /** [work]'s answer, worked out off the main thread; a newer key cancels it. Null [work]: still waiting for what it needs. */
@@ -169,7 +172,7 @@ internal fun PokemonPicker(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     LaunchedEffect(sheet) { if (sheet != null) focus.clearFocus() }
-    val pool = remember(roster, slots) { pickable(roster, slots) }
+    val pool = remember(roster, slots, start.stops) { pickable(roster, slots).filter { s -> start.stops == null || stops(data, s, start.stops) } }
     // The likely best ones first, which is quick, then everyone.
     // Sample numbers never weigh in: only real use counts.
     // Live ranks weigh in by rank; a change to live sets alone leaves the shares, and so the worked-out order, as they are.
@@ -262,6 +265,10 @@ internal fun PokemonPicker(
                 )
                 PixelButton(order.label, { open(PickerSheet.ORDER) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, pad = 10.dp, opensList = true, maxLines = 1, spokenText = "Order by ${order.label}")
             }
+            if (start.stops != null) Text(
+                "These take ${start.stops} attacks well." + (slots.getOrNull(index)?.speciesId?.let { " Your pick replaces ${speciesName(data, it)}." } ?: ""),
+                Modifier.padding(bottom = 8.dp), style = MaterialTheme.pokiType.body,
+            )
             if (few != null) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelGlyph(Glyphs.watch, Modifier.padding(top = 3.dp), tint = MaterialTheme.pokiColors.warning)

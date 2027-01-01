@@ -132,7 +132,7 @@ private val improve = Lesson(
         GuideCard("Six tabs", "Each tab answers one question about your team. Swipe to go to the next.", GuidePage.TEAM_SUMMARY, TourSpot.TeamTabs),
         GuideCard("The grade", "What the letter means, and the weakest part of your team. Tap it to see every part.", GuidePage.TEAM_SUMMARY, TourSpot.TeamGrade),
         GuideCard("The short answers", "Good, or something to look at, like attackers that are all physical. Tap a line to open that tab.", GuidePage.TEAM_SUMMARY, TourSpot.TeamChecks),
-        GuideCard("Defense", "The number is how many of your six are weak to that type. Red means too many, and those come first. Tap a type to see who.", GuidePage.TEAM_DEFENSE, TourSpot.TeamDefense),
+        GuideCard("Defense", "The number is how many of your six are weak to that type. Red means too many, and those come first. Under them, How to fix names the best type and the best swaps.", GuidePage.TEAM_DEFENSE, TourSpot.TeamDefense),
         GuideCard("Offense", "The number is how many of your six carry a super effective move for that type. Red means nobody does, and those come first.", GuidePage.TEAM_OFFENSE, TourSpot.TeamOffense),
         GuideCard("Threats", "How many popular Pokémon your team beats one against one. Those nobody beats come first, then those only one of yours beats.", GuidePage.TEAM_THREATS, TourSpot.TeamThreats),
         GuideCard("Speed", "Your six and the foes from fast to slow. Conditions above it adds Tailwind, Trick Room and more.", GuidePage.TEAM_SPEED, TourSpot.TeamSpeed),

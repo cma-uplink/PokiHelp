@@ -60,7 +60,7 @@ internal val DEFENSE_HELP = HelpTopic(
         "Each tile is an attacking type. The number is how many of your team are weak to it.",
         "Red edge, first in the list: a shared weakness. Two or more are weak and fewer resist.",
         "Check mark: two or more resist it and fewer than two are weak.",
-        "Abilities and held items count. Tap a type to see who is weak, neutral or resists it, and to find fixes.",
+        "Abilities and held items count. Tap a type to see who is weak to it, which types stop it, and the best Pokémon to add or swap in.",
     ),
     lesson = LESSON_IMPROVE,
 )
@@ -92,12 +92,12 @@ internal fun exposureNote(h: Exposure): String? {
 /**
  * Defense (T4): how many weaknesses the team shares, then the 18 attacking types as tiles with how many of the six are weak: a red edge with a
  * triangle for a shared weakness, a teal one with a check for a shared resist. A tile opens who is weak, neutral or resists (T4a);
- * a picture there opens that Pokémon's slot ([onEdit]), "Fix this weakness" the builder with the type filled in ([onFix], null while it is not
- * there), and the row under it the weakness page: who carries the type and who walls it.
+ * a picture there opens that Pokémon's slot ([onEdit]), then what stops the type and the best changes ([host]; the builder with the type
+ * filled in, [onFix], while there is none), and the row under it the weakness page: who carries the type and who walls it.
  */
 @Composable
-internal fun DefenseTab(part: DefensePart, updating: Boolean, advice: String? = null, onEdit: (Int) -> Unit = {}, onFix: ((type: String) -> Unit)? = null, onOpenWeakness: (type: String) -> Unit) {
-    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun DefenseTab(part: DefensePart, updating: Boolean, advice: String? = null, onEdit: (Int) -> Unit = {}, onFix: ((type: String) -> Unit)? = null, host: WeaknessHost? = null, startOpen: String? = null, onOpenWeakness: (type: String) -> Unit) {
+    var opened by rememberSaveable { mutableStateOf(startOpen) }
     if (part.filled == 0) {
         Muted("Add Pokémon to see which types your team is weak to.", Modifier.padding(top = Spacing.lg))
         return
@@ -110,13 +110,16 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, advice: String? = 
     )
     AdviceLine(advice)
     Box(Modifier.tourSpot(TourSpot.TeamDefense)) { TypeCountGrid(gridTiles(part).map(::defenseCell), "Other types") { type -> opened = type } }
+    if (host != null) HowToFix(part, host) { opened = it }
     if (part.noAbility.isNotEmpty()) Muted("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", Modifier.padding(top = Spacing.sm))
-    part.types.firstOrNull { it.type == opened }?.let { tile -> ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }) { opened = null; onOpenWeakness(tile.type) } }
+    part.types.firstOrNull { it.type == opened }?.let { tile ->
+        ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }, part.open.map { it.type }, host?.closing { opened = null }) { opened = null; onOpenWeakness(tile.type) }
+    }
 }
 
 /** T4a: the type, then a row each for who is weak, neutral and resists. */
 @Composable
-internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onFix: (() -> Unit)?, onOpenWeakness: () -> Unit) = TypeSheet(tile.type, onDismiss) {
+internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onFix: (() -> Unit)?, open: List<String> = emptyList(), host: WeaknessHost? = null, onOpenWeakness: () -> Unit) = TypeSheet(tile.type, onDismiss, chip = false) {
     exposureGroups(tile).forEachIndexed { i, (word, hits) ->
         if (i > 0) PixelDivider()
         val tone = when (word) { "Weak" -> StatusTone.BAD; "Resists" -> StatusTone.GOOD; else -> StatusTone.NEUTRAL }
@@ -141,6 +144,13 @@ internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (In
             hits.mapNotNull(::exposureNote).forEach { Text(it, Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (onFix != null) PixelButton(FIX_WEAKNESS, onFix, Modifier.fillMaxWidth().padding(top = Spacing.md), spokenText = "$FIX_WEAKNESS: ${tile.type}")
+    // A shared weakness is worked on right here: a Pokémon for a free place, else the best swaps. The builder stays the way in while the grade's engine is not there.
+    val shared = tile.type in open
+    val search = shared && host?.free == null && host?.find != null
+    val looking = rememberMends(tile.type, host, search)
+    if (host != null && tile.counts.weak > 0) WhatStopsIt(tile, open, host, (looking as? Looking.Found)?.mends?.out)
+    if (looking != null && host != null) MendRows(tile, looking, host)
+    else if (shared && host?.free != null) AddAgainst(tile, host)
+    else if (onFix != null && tile.counts.weak > 0) PixelButton(FIX_WEAKNESS, onFix, Modifier.fillMaxWidth().padding(top = Spacing.md), spokenText = "$FIX_WEAKNESS: ${tile.type}")
     EngineLinkRow("Who attacks with ${tile.type}", null, onOpenWeakness)
 }

@@ -89,7 +89,11 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val (nature, sp) = usage.spreads.firstOrNull() ?: ((usage.natures.firstOrNull()?.first ?: Nature.SERIOUS) to brain.proposed(species).sp)
     val stones = brain.megaStones
     val ownStones = megas.mapNotNullTo(HashSet()) { it.megaItem }
-    val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
+    // A terrain seed does nothing unless the team sets that terrain. Alone (a foe read by itself) a set keeps what most of its users hold.
+    val terrains = (others.flatMap { s -> listOf(FIELD_SETTER_ABILITIES[s.ability]) + s.moves.map { FIELD_SETTER_MOVES[it] } } +
+        FIELD_SETTER_ABILITIES[ability] + moves.map { FIELD_SETTER_MOVES[it] }).toSet()
+    fun idle(id: String) = others.isNotEmpty() && TERRAIN_SEEDS[id]?.let { it !in terrains } == true
+    val item = usage.items.map { it.first.id }.firstOrNull { it !in held && !idle(it) && (it !in stones || it in ownStones && !otherMega) }
     val slot = brain.refilled(TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }))
     // Read with the whole team: its rain, its terrain and its speed plan.
     val at = if (i in team.indices) i else team.size // a place after the last one: a sixth for a team of five
