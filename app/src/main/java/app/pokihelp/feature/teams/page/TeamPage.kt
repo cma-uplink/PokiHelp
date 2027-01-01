@@ -92,6 +92,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.soundFlags
 import app.pokihelp.core.domain.brain.teamSetCheck
 import app.pokihelp.core.domain.builder.BuilderProblem
@@ -245,6 +246,16 @@ fun TeamPage(
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
+    // The best letter this team had while its page is open, kept over the builder: a better one after a change makes the mascot cheer once.
+    val graded = analysis?.summary?.score?.takeIf { it.grade != null }
+    var best by remember(state.team.id) { mutableStateOf<Pair<Grade, List<TeamSlot>>?>(null) }
+    var cheer by remember(state.team.id) { mutableStateOf(false) }
+    LaunchedEffect(state.team.id, graded) {
+        val slots = analysis?.input?.slots ?: return@LaunchedEffect
+        if (gradeRose(best?.first, graded) && best?.second != slots) cheer = true
+        graded?.grade?.let { g -> if (best.let { it == null || g < it.first }) best = g to slots }
+    }
+
     // The builder's answer stands in the page's place; what was open under it (the slot editor) is there again after it.
     if (build?.open == true) { InPlace(buildPage); return }
 
@@ -274,7 +285,7 @@ fun TeamPage(
         val tabMotion = rememberTabMotion(tab.ordinal)
         val swipe = Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
         val open: @Composable () -> Unit = {
-            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }) { speedSwitches = it }
+            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }, cheer, { cheer = false }) { speedSwitches = it }
         }
         CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }, LocalSlotSet provides { i -> i?.let(state.team.slots::getOrNull) }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
@@ -430,7 +441,7 @@ internal fun TeamBar(name: String?, onBack: () -> Unit, onRename: (() -> Unit)? 
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
-    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onDetails: () -> Unit, onSpeedLine: () -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
+    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onDetails: () -> Unit, onSpeedLine: () -> Unit, cheer: Boolean, onCheered: () -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
     // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22), Damage beside "Against". Each tab puts the source line at its end.
@@ -450,12 +461,12 @@ private fun OpenTab(
         (analysis == null || !analysis.has(tab)) && tab == TeamTab.SUMMARY -> SummarySkeleton()
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, build, onSlot, onDetails) { againstShort(false) }
-            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, { onEdit(it, null) }, build?.let { b -> { type -> b.open(BuilderTask.FIX, BuilderProblem.Type(type)) } }, nav.onOpenWeakness)
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, build, onSlot, onDetails, cheer = cheer, onCheered = onCheered) { againstShort(false) }
+            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, defenseAdvice(analysis.defense, analysis.input.data.typeChart), { onEdit(it, null) }, build?.let { b -> { type -> b.open(BuilderTask.FIX, BuilderProblem.Type(type)) } }, nav.onOpenWeakness)
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain as? DefaultTeamBrain
                 val slots = state.team.slots
-                OffenseTab(analysis.offense!!, updating, remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }, onMove) { onEdit(it, SheetField.MOVES) }
+                OffenseTab(analysis.offense!!, updating, offenseAdvice(analysis.offense, analysis.input.data.typeChart), remember(brain, slots) { { type -> brain?.let { hardMoves(it, slots, type) }.orEmpty() } }, onMove) { onEdit(it, SheetField.MOVES) }
             }
             TeamTab.THREATS -> {
                 val part = analysis.threats!!
@@ -467,7 +478,7 @@ private fun OpenTab(
                 // The points alone, on the slot as it is now: an edit made since the answer stays.
                 onOrder = { f -> actions.onReplaceTeam(state.team.copy(slots = state.team.slots.mapIndexed { i, s -> if (i == f.slot && s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s })) },
             ) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, data, nav, damage, { againstShort(true) }, onOpenFoeSet, pair)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, data, nav, damage, { againstShort(true) }, onOpenFoeSet, pair, advice = damageAdvice(analysis.damage, analysis.threats))
         }
     }
 }

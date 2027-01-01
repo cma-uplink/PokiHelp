@@ -24,7 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.data.meta.CodeFile
 import app.pokihelp.core.data.meta.GiftCode
@@ -36,7 +40,9 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TextLink
+import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.meta.dateText
 import java.time.LocalDate
@@ -79,6 +85,11 @@ internal fun codeLeft(c: GiftCode, today: LocalDate): String? {
     return when (n) { 0L -> "Last day"; 1L -> "1 day left"; else -> "$n days left" }
 }
 
+/** A code that works now and ends within so many days stands out. */
+private const val SOON_DAYS = 3L
+internal fun codeEndsSoon(c: GiftCode, today: LocalDate): Boolean =
+    c.activeOn(today) && c.startDay?.isAfter(today) != true && c.endDay?.let { ChronoUnit.DAYS.between(today, it) in 0..SOON_DAYS } == true
+
 /** The Codes tab: the codes that work now, each with Copy, and under them the ones that ended. */
 @Composable
 internal fun CodesTab(file: CodeFile?, today: LocalDate, onCopy: (GiftCode) -> Unit, pad: Dp, columns: Int, grid: LazyGridState) {
@@ -91,7 +102,7 @@ internal fun CodesTab(file: CodeFile?, today: LocalDate, onCopy: (GiftCode) -> U
         if (file == null) { wide("none") { EmptyState(BittoPose.NoResults, "No codes here yet", "Go online once and open this page again.") }; return@LazyVerticalGrid }
         wide("active") { SectionLabel("Active") }
         if (active.isEmpty()) wide("noActive") { Text("No code works right now.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body) }
-        items(active, key = { it.code }, contentType = { "code" }) { c -> CodeRow(c, codeLeft(c, today), onCopy, last = c === active.last()) }
+        items(active, key = { it.code }, contentType = { "code" }) { c -> CodeRow(c, codeLeft(c, today), onCopy, last = c === active.last(), soon = codeEndsSoon(c, today)) }
         wide("how") { Text(CODES_HOW, Modifier.padding(top = Spacing.sm, bottom = Spacing.md), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (expired.isNotEmpty()) wide("expired") { SectionLabel("Expired") }
         items(expired, key = { it.code }, contentType = { "old" }) { c -> CodeRow(c, null, null, last = c === expired.last()) }
@@ -99,9 +110,9 @@ internal fun CodesTab(file: CodeFile?, today: LocalDate, onCopy: (GiftCode) -> U
     }
 }
 
-/** One code: the code, its reward and its dates; [onCopy] null for one that ended. */
+/** One code: the code, its reward and its dates; [onCopy] null for one that ended. [soon]: what is left stands out. */
 @Composable
-private fun CodeRow(c: GiftCode, left: String?, onCopy: ((GiftCode) -> Unit)?, last: Boolean) = Column {
+private fun CodeRow(c: GiftCode, left: String?, onCopy: ((GiftCode) -> Unit)?, last: Boolean, soon: Boolean = false) = Column {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -109,7 +120,8 @@ private fun CodeRow(c: GiftCode, left: String?, onCopy: ((GiftCode) -> Unit)?, l
             // Fixed-width letters tell 0 from O; read out letter by letter.
             Text(c.code, Modifier.semantics { contentDescription = "Code " + c.code.toList().joinToString(" ") }, style = t.cardTitle.copy(fontFamily = FontFamily.Monospace), color = if (onCopy == null) soft else MaterialTheme.colorScheme.onSurface)
             Text(c.reward, style = t.body, color = if (onCopy == null) soft else MaterialTheme.colorScheme.onSurface)
-            Text(listOfNotNull(codeDates(c), left).joinToString(" · "), style = t.caption, color = soft)
+            val warn = if (soon) SpanStyle(color = statusInk(StatusTone.WARN), fontWeight = FontWeight.Bold) else SpanStyle()
+            Text(buildAnnotatedString { append(codeDates(c)); if (left != null) { append(" · "); withStyle(warn) { append(left) } } }, style = t.caption, color = soft)
         }
         if (onCopy != null) PixelButton("Copy", { onCopy(c) }, style = PixelButtonStyle.Secondary, spokenText = "Copy the code for ${c.reward}")
     }

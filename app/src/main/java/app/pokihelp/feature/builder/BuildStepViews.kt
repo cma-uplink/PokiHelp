@@ -68,8 +68,8 @@ import app.pokihelp.feature.teams.brainui.EngineProgress
 import app.pokihelp.feature.teams.brainui.MarkedLine
 import kotlin.math.roundToInt
 
-/** Lines a step shows before the rest folds. */
-private const val LINES_SHOWN = 3
+/** Lines a step or a pick shows before the rest folds. */
+internal const val LINES_SHOWN = 3
 
 private fun toneOf(t: Tone) = when (t) { Tone.GOOD -> StatusTone.GOOD; Tone.WARN -> StatusTone.WARN; Tone.BAD -> StatusTone.BAD; else -> StatusTone.NEUTRAL }
 
@@ -81,6 +81,7 @@ internal fun ColumnScope.BuildBody(ui: BuildUi, data: GameData, act: BuildAction
     ui.progress?.let { p ->
         EngineProgress(p.trying ?: if (ui.main == null) "Trying teams…" else "Filling the rest…", "${(p.share * 100).roundToInt()}%", p.share, null, countAfterWords = true)
         Text("It goes on when you leave this page.", Modifier.padding(vertical = Spacing.xs), style = t.caption, color = soft)
+        BattleTip()
         return
     }
     ui.trouble?.let { EngineFailed("Couldn't work this out. Your picks are kept.", act.onRetry, Modifier.padding(vertical = Spacing.sm)) }

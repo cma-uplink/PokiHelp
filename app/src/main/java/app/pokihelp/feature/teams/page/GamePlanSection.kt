@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.designsystem.Spacing
@@ -53,8 +55,51 @@ internal const val GAME_PLAN = "Game plan"
 /** While the leads are still being read against the top teams. */
 internal const val GAME_PLAN_WORKING = "Reading leads against the top teams…"
 
-/** The label column's width: "Or lead" fits, with large text too. */
-private val LABEL_WIDTH = 56.dp
+/** The label column's width: "Late game" fits, with large text too. */
+private val LABEL_DP = 68.dp
+private val labelWidth: Dp @Composable get() = LABEL_DP * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
+
+/** One step of the open plan: when, what to do in one short sentence, and [why] behind a tap. */
+internal data class PlanStep(val label: String, val text: String, val why: List<String>)
+
+private val BEATS = Regex("^(.+) beats (\\d+) of the top (\\d+) without speed control$")
+private fun lateLine(line: String): String? = listOf("Late game: ", "When Trick Room ends: ").firstNotNullOfOrNull { p -> line.takeIf { it.startsWith(p) }?.removePrefix(p) }
+private fun String.sentence() = trimEnd('.') + "."
+
+/**
+ * [plan] as a player runs it: who leads and what they do on turn 1, what the next turns are for, and who finishes. Every reason the plan
+ * has stands behind the step it belongs to; [told]: lines the page already shows by themselves. Perish Song keeps its own three turns.
+ */
+internal fun planSteps(plan: GamePlan, told: Set<String> = emptySet()): List<PlanStep> {
+    val lead = plan.leads.getOrNull(0)
+    val other = plan.leads.getOrNull(1)?.let { "Or lead ${it.names}: ${it.why}" }
+    val back = plan.back
+    val details = plan.winDetail - told
+    val win = plan.winCondition
+    val late = (details + win).firstOrNull { lateLine(it) != null }
+    val song = win.startsWith("Perish Song")
+    val (first, rest) = details.filter { it != late }.partition { "covers the turn " in it || "on the Trick Room turn" in it || it.startsWith("The turn of the song") }
+    val jobs = lead?.why?.takeIf { " on turn 1" in it }?.substringBefore(" on turn 1")?.split(" + ")?.minus("Intimidate")?.joinToString(" + ")?.ifEmpty { null } // it works by itself
+    val turn1 = lead?.let { l ->
+        PlanStep("Turn 1", "Lead ${l.names}. " + (if (song) "Sing Perish Song." else if (jobs != null) "Use $jobs." else "Attack at once."), listOf(l.why) + first + listOfNotNull(other))
+    }
+    val fromBack = FROM_BACK.find(win)?.groupValues?.get(1)
+    val next = when {
+        song -> "Protect or switch while the count runs."
+        win.startsWith("Tailwind or Trick Room") -> "Trick Room against faster foes, Tailwind against the rest."
+        win.startsWith("Under Trick Room") -> "Attack with your slow Pokémon while Trick Room is up."
+        fromBack != null -> "Bring in $fromBack to set Tailwind, then attack."
+        win.startsWith("Tailwind from") -> "Attack while Tailwind is up."
+        else -> "Keep attacking and save your finisher."
+    } + (if (back == null) "" else " In the back: ${back.names}.")
+    val turn2 = PlanStep("Turn 2", next, (listOf(win).filter { it != late } + rest.filter { !(song && it.startsWith("Third turn")) } + listOfNotNull(back?.let { "${it.names}: ${it.why}" })))
+    val end = when {
+        song -> details.firstOrNull { it.startsWith("Third turn: ") }?.removePrefix("Third turn: ")?.substringBefore(". ")?.replaceFirstChar(Char::uppercase)?.let { PlanStep("Turn 3", it.sentence(), listOfNotNull(details.first { d -> d.startsWith("Third turn: ") })) }
+        late != null -> BEATS.find(lateLine(late)!!)?.destructured?.let { (who, n, of) -> PlanStep("Late game", "Keep $who healthy: it beats $n of the top $of by itself.", listOf(late)) } ?: PlanStep("Late game", lateLine(late)!!.sentence(), emptyList())
+        else -> null
+    }
+    return listOfNotNull(turn1, turn2, end)
+}
 
 /** A closed plan's row: the [label] and its [value], one line. */
 @Composable
@@ -62,7 +107,7 @@ private fun PlanLine(label: String, value: String, modifier: Modifier = Modifier
     Row(modifier.fillMaxWidth().heightIn(min = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = if (lines == 1) Alignment.CenterVertically else Alignment.Top) {
         val t = MaterialTheme.pokiType
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(label, Modifier.width(LABEL_WIDTH), style = t.body, color = soft, maxLines = 1, softWrap = false)
+        Text(label, Modifier.width(labelWidth), style = t.body, color = soft, maxLines = 1, softWrap = false)
         Text(value, Modifier.weight(1f), style = if (strong) t.cardTitle else t.cardTitle.copy(fontWeight = FontWeight.Medium), maxLines = lines, overflow = TextOverflow.Ellipsis)
         if (arrow != null) PixelGlyph(arrow, Modifier.padding(top = if (lines == 1) 0.dp else 6.dp), tint = soft)
     }
@@ -79,15 +124,15 @@ internal fun winShort(win: String): String {
 
 private val FROM_BACK = Regex("^(.+) comes in from the back to set Tailwind")
 
-/** An open plan's row (T3a): the choice, and under it its [details], which its own arrow folds away. */
+/** An open plan's row (T3a): the choice or the step, and behind a tap its [details]. */
 @Composable
 private fun PlanRow(label: String, value: String, details: List<String>) {
-    var open by rememberSaveable(label) { mutableStateOf(true) }
+    var open by rememberSaveable(label) { mutableStateOf(false) }
     val tap = if (details.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
         .pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide why" else "Show why") { open = !open }
     Column(Modifier.fillMaxWidth().then(tap).heightIn(min = if (details.isEmpty()) 0.dp else 48.dp).padding(vertical = Spacing.sm), verticalArrangement = Arrangement.Center) {
-        PlanLine(label, value, strong = true, arrow = if (details.isEmpty()) null else if (open) Glyphs.chevronUp else Glyphs.chevronDown, lines = if (open) Int.MAX_VALUE else 1)
-        if (open) details.forEach { Text(it, Modifier.padding(start = LABEL_WIDTH + Spacing.sm, top = 2.dp, end = 20.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        PlanLine(label, value, strong = true, arrow = if (details.isEmpty()) null else if (open) Glyphs.chevronUp else Glyphs.chevronDown, lines = Int.MAX_VALUE)
+        if (open) details.forEach { Text(it, Modifier.padding(start = labelWidth + Spacing.sm, top = 2.dp, end = 20.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -95,7 +140,7 @@ private fun PlanRow(label: String, value: String, details: List<String>) {
 internal class PlanExtras(val combos: List<Combo> = emptyList(), val invites: Invites? = null, val orders: List<OwnOrder> = emptyList())
 
 /**
- * "Game plan" (T3 7): closed, the style, the first lead and how it wins; open (T3a), each choice with its reason, then what two of the
+ * "Game plan" (T3 7): closed, the style, the first lead and how it wins; open (T3a), the steps turn by turn ([planSteps]), then what two of the
  * team do together, what the team draws in and keeps home, and a Speed tie that breaks the plan with its fix. [plan] is null while it is
  * worked out ([working]); the style is then the team's own first plan. [source]: where the leads and the duel counts come from.
  */
@@ -124,12 +169,8 @@ internal fun GamePlanBlock(
             return@Column
         }
         val combined = extras.combos.map { it.line }
-        PixelDivider()
-        PlanRow("Win", plan.winCondition, plan.winDetail - combined.toSet())
-        extras.combos.forEach { c -> PlanFact(c.taker.sprite, AnnotatedString(c.line)) }
-        plan.leads.getOrNull(0)?.let { PixelDivider(); PlanRow("Lead", it.names, listOf(it.why)) }
-        plan.leads.getOrNull(1)?.let { PixelDivider(); PlanRow("Or lead", it.names, listOf(it.why)) }
-        plan.back?.let { PixelDivider(); PlanRow("Back", it.names, listOf(it.why)) }
+        planSteps(plan, combined.toSet()).forEach { s -> PixelDivider(); PlanRow(s.label, s.text, s.why) }
+        extras.combos.forEach { c -> PixelDivider(); PlanFact(c.taker.sprite, AnnotatedString(c.line)) }
         extras.invites?.let { v ->
             // The mark asks for a fix, and only the top foes have one: a foe outside them is told without it.
             v.drawsIn.forEach { i ->

@@ -125,6 +125,7 @@ internal fun ThreatsTab(
         return
     }
     val groups = remember(part) { threatGroups(part.rows) }
+    val advice = remember(part) { threatsAdvice(part) }
     val shown = groups.filter { it.first != ThreatLevel.HANDLED }.flatMap { it.second }
     val handled = groups.firstOrNull { it.first == ThreatLevel.HANDLED }?.second.orEmpty()
     var open by rememberSaveable { mutableStateOf(startOpen) }
@@ -138,6 +139,7 @@ internal fun ThreatsTab(
     }
     val list: @Composable () -> Unit = {
         ThreatsHead(part, updating, part.rows.any { fix(it) != null }, against)
+        AdviceLine(advice)
         shown.forEachIndexed { i, r ->
             if (i > 0) PixelDivider()
             row(r)
@@ -151,7 +153,7 @@ internal fun ThreatsTab(
                 PixelDivider()
             }
         }
-        listOfNotNull(onlyAnswer(part)).plus(part.assumed).forEach { Muted(it, Modifier.padding(top = Spacing.sm)) }
+        listOfNotNull(onlyAnswer(part)?.takeIf { it != advice }).plus(part.assumed).forEach { Muted(it, Modifier.padding(top = Spacing.sm)) }
         FoesSource(part.foes, Modifier.padding(top = Spacing.md))
     }
     if (chosen == null) Column(Modifier.padding(top = Spacing.sm)) { list() }

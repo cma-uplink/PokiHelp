@@ -89,7 +89,7 @@ class UxTeamWaveTest {
         val part = defensePart(pageInput())
         val grid = gridTiles(part)
         assertEquals(18, grid.size)
-        assertEquals("Normal", grid.first().type) // type order, not open first
+        assertEquals(grid.sortedBy { !it.open }, grid) // what the team is open to first
         grid.forEach { tile ->
             val expected = when { tile.open -> TileEdge.OPEN; tile.resists >= 2 && tile.counts.weak < 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
             assertEquals(tile.type, expected, tileEdge(tile))

@@ -88,6 +88,8 @@ import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.teams.brainui.MostUsedPicks
+import app.pokihelp.feature.teams.brainui.QUICK_PICKS
 import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
 import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
 import app.pokihelp.feature.teams.page.judge
@@ -487,6 +489,7 @@ fun CounterContent(
                 BittoPose.Thinking, "Pick the Pokémon you worry about", "It gets its most used real set, and you can change any part.",
                 action = { PixelButton("Pick threat", { over = CounterOver.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat") },
             )
+            MostUsedPicks(state.ranked.take(QUICK_PICKS).map { it.species }, Modifier.padding(top = Spacing.sm)) { actions.onThreat(it.id) }
         } else {
             ThreatCard(data, t, build, { over = CounterOver.SET }, { over = CounterOver.THREAT })
             LeadRow("Compare 2 items", { actions.onCompare(!state.compare) }, open = state.compare)

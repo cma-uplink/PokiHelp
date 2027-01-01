@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
@@ -93,6 +94,10 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.dex.MoveHalfSheet
+import app.pokihelp.feature.teams.brainui.MostUsedPicks
+import app.pokihelp.feature.teams.brainui.QUICK_PICKS
+import app.pokihelp.feature.teams.brainui.appUsage
+import app.pokihelp.feature.teams.brainui.choiceRows
 import app.pokihelp.feature.teams.weakness.timesText
 
 val TypeChartHelp = HelpTopic(
@@ -122,6 +127,8 @@ fun TypeChartScreen(data: GameData, modifier: Modifier = Modifier) {
     var row by rememberSaveable { mutableIntStateOf(-1) }
     var col by rememberSaveable { mutableIntStateOf(-1) }
     var movesOf by rememberSaveable { mutableStateOf<String?>(null) }
+    val usage = appUsage(data)
+    val quick = remember(data, usage) { choiceRows(data, usage).filter { it.rank != null }.take(QUICK_PICKS).map { it.species } }
     TypeChartContent(
         data.typeChart, view, if (view == ChartView.ATTACKING) attacking else defending, row, col,
         onView = { view = it },
@@ -129,7 +136,7 @@ fun TypeChartScreen(data: GameData, modifier: Modifier = Modifier) {
         onClear = { if (view == ChartView.ATTACKING) attacking = emptyList() else defending = emptyList() },
         onTrace = { r, c -> row = r; col = c },
         onType = { movesOf = it },
-        modifier = modifier,
+        modifier = modifier, quick = quick, onQuick = { s -> if (view == ChartView.ATTACKING) attacking = s.types else defending = s.types },
     )
     movesOf?.let { TypeMovesDialog(it, data) { movesOf = null } }
 }
@@ -138,6 +145,7 @@ fun TypeChartScreen(data: GameData, modifier: Modifier = Modifier) {
 fun TypeChartContent(
     chart: TypeChart, view: ChartView, picked: List<String>, row: Int, col: Int, onView: (ChartView) -> Unit, onPick: (String) -> Unit, onClear: () -> Unit,
     onTrace: (Int, Int) -> Unit, onType: (String) -> Unit, modifier: Modifier = Modifier,
+    quick: List<Species> = emptyList(), onQuick: (Species) -> Unit = {}, // the most used Pokémon, whose types one tap picks
 ) {
     HelpInTopBar(TypeChartHelp)
     val wide = LocalWidthClass.current != WidthClass.Compact
@@ -146,10 +154,10 @@ fun TypeChartContent(
         if (view == ChartView.FULL) FullChart(chart, row, col, onTrace)
         else if (wide) Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
             TypeGrid(picked, onPick, Modifier.weight(1f))
-            Result(chart, view, picked, onClear, onType, Modifier.weight(1f))
+            Result(chart, view, picked, onClear, onType, Modifier.weight(1f), quick, onQuick)
         } else {
             TypeGrid(picked, onPick, Modifier.padding(top = Spacing.sm))
-            Result(chart, view, picked, onClear, onType)
+            Result(chart, view, picked, onClear, onType, Modifier, quick, onQuick)
         }
     }
 }
@@ -166,9 +174,9 @@ private fun TypeGrid(picked: List<String>, onPick: (String) -> Unit, modifier: M
     }
 }
 
-/** What is picked with "Clear", then one line for each multiplier; before a pick, one sentence in their place. */
+/** What is picked with "Clear", then one line for each multiplier; before a pick, one sentence and the [quick] picks in their place. */
 @Composable
-private fun Result(chart: TypeChart, view: ChartView, picked: List<String>, onClear: () -> Unit, onType: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun Result(chart: TypeChart, view: ChartView, picked: List<String>, onClear: () -> Unit, onType: (String) -> Unit, modifier: Modifier = Modifier, quick: List<Species> = emptyList(), onQuick: (Species) -> Unit = {}) {
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val attacking = view == ChartView.ATTACKING
@@ -178,6 +186,7 @@ private fun Result(chart: TypeChart, view: ChartView, picked: List<String>, onCl
                 if (attacking) "Pick up to four types" else "Pick one or two types", Modifier.fillMaxWidth().padding(top = Spacing.lg),
                 style = t.body, color = soft, textAlign = TextAlign.Center,
             )
+            MostUsedPicks(quick, Modifier.padding(top = Spacing.md), onQuick)
             return@Column
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

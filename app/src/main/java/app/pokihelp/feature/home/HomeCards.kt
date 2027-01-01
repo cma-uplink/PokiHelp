@@ -195,15 +195,21 @@ private val LINE = 48.dp
 /** What TalkBack reads for a team's card: "Team 2 of 4: Rain. Grade B, 68 of 100. Pelipper, ... Weak to Rock: 3 of 6." */
 fun teamCardSpoken(team: HomeTeam, at: Int, of: Int, glance: TeamGlance?): String = listOfNotNull(
     if (of > 1) "Team ${at + 1} of $of: ${team.item.name}" else team.item.name,
-    glance?.grade?.spoken,
-    team.item.members.filter { it.spriteId != null }.joinToString { it.name }.ifEmpty { null },
-).plus(glance?.let { g -> g.attention.map { it.text }.ifEmpty { listOf(g.fine) } }.orEmpty()).joinToString(". ") + "."
+    glance?.grade?.spoken?.takeIf { !isEmptyTeam(team) },
+    team.item.members.filter { it.spriteId != null }.joinToString { it.name }.ifEmpty { NO_POKEMON_YET },
+).plus(glance?.takeIf { !isEmptyTeam(team) }?.let { g -> g.attention.map { it.text }.ifEmpty { listOf(g.fine) } }.orEmpty()).joinToString(". ") + "."
 
 /** Under the name: a full team's grade and score ("Grade A · 82 of 100"), else how much of the team is there. */
 fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
     val filled = team.item.members.count { it.spriteId != null }
-    return glance?.grade?.takeIf { filled == TEAM_SIZE }?.headline ?: "$filled of $TEAM_SIZE Pokémon"
+    return glance?.grade?.takeIf { filled == TEAM_SIZE }?.headline ?: if (filled == 0) NO_POKEMON_YET else "$filled of $TEAM_SIZE Pokémon"
 }
+
+private const val NO_POKEMON_YET = "No Pokémon yet"
+internal const val BUILD_THIS_TEAM = "Build this team"
+
+/** A team with a name and nothing else. */
+internal fun isEmptyTeam(team: HomeTeam): Boolean = team.item.members.all { it.spriteId == null }
 
 /**
  * How tall the team pager is: the page shown ([heights] by page, in px), and mid swipe a blend of it and the page it moves
@@ -310,8 +316,9 @@ private fun TeamPage(
         mascot.cue, mascot.state, Modifier.fillMaxWidth().zIndex(1f), verticalAlignment = Alignment.Top, onSpotShown = mascot.onShown, bubbleOver = true, content = header,
     )
     else Row(Modifier.fillMaxWidth(), content = header)
+    // Six empty places say nothing the line above does not.
     // A tap shortcut for sighted users only: cleared first, so TalkBack meets no unlabelled stop here ("Open team" below says it).
-    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }.pixelClickable(onClick = onOpen).padding(top = 12.dp, bottom = 4.dp)) {
+    if (members.any { it.spriteId != null }) BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }.pixelClickable(onClick = onOpen).padding(top = 12.dp, bottom = 4.dp)) {
         val slot = teamSpriteDp(maxWidth.value)
         Row(horizontalArrangement = Arrangement.spacedBy(teamSpriteGapDp(maxWidth.value, slot).dp)) {
             members.take(TEAM_SIZE).forEachIndexed { i, m ->
@@ -340,21 +347,23 @@ private fun LinkLine(text: String, onClick: () -> Unit, watch: Boolean = false) 
     PixelGlyph(Glyphs.chevronRight, modifier = Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One team's page: grade, sprites, what needs a look, and Open team, the one gold action. Where its threats come from is in Home's credit footer. */
+/** One team's page: grade, sprites, what needs a look, and Open team, the one gold action; an empty team says so once and offers to be built. Where its threats come from is in Home's credit footer. */
 @Composable
 private fun YourTeamCard(
     team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, dots: @Composable () -> Unit,
     mascot: HomeMascot?, megaTypes: Map<String, List<String>>,
 ) {
+    val empty = isEmptyTeam(team)
     val grade = countingGrade(glance?.grade) // the score beside the tile counts up (item 12)
     TeamPage(
         spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
-        tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
+        tile = { if (empty) Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) } else if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), members = team.item.members, dots = dots,
         marks = { i -> SpriteMarks(team.slots.getOrNull(i)?.item, team.slots.getOrNull(i)?.item?.let(megaTypes::get), glance != null && i in glance.weakSlots, team.slots.getOrNull(i)) },
         mascot = mascot,
         lines = {
             when {
+                empty -> {}
                 glance == null -> repeat(MAX_ATTENTION) { i ->
                     if (i > 0) PixelDivider()
                     Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.size(if (i == 0) 180.dp else 150.dp, 12.dp), RectangleShape) }
@@ -369,7 +378,7 @@ private fun YourTeamCard(
                 }
             }
         },
-    ) { PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}") }
+    ) { if (empty) PixelButton(BUILD_THIS_TEAM, { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Build"), spokenText = "Build ${team.item.name}") else PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}") }
 }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */

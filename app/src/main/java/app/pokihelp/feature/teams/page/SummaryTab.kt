@@ -18,6 +18,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -62,8 +63,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * The Summary (T3): the grade, learning from your games, the builder's button, what Defense, Offense and Threats found, the meta shift, the
- * set check, the game plan, the switch-ins, what the team brings, how it wins and what is left to do. Plain rows with a divider between
+ * The Summary (T3): the grade, the next step with the builder's button, what Defense, Offense and Threats found, the meta shift, the set
+ * check, the game plan, the switch-ins, the jobs that are missing, how it wins, what is left to do and learning from your games. Plain rows with a divider between
  * the blocks. A status row opens its tab ([onTab]); a thing left opens its slot ([onEdit]) at that field, or the picker for an empty
  * slot. [wide]: two panes, each with its own scroll; the plan starts open there. [against]: the "vs Top 20" button, short with large
  * text. [onSlot] changes one slot as it is now, with a message that offers Undo.
@@ -74,6 +75,7 @@ internal fun SummaryTab(
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, choices: FoeChoices = FoeChoices(), wide: Boolean = false,
     build: TeamBuilderHost? = null, onSlot: SlotChange = { _, _, _ -> }, onDetails: () -> Unit = {},
     learn: (@Composable () -> Unit)? = { LearnRow(help = false) }, startOpen: Boolean = false,
+    cheer: Boolean = false, onCheered: () -> Unit = {}, // the grade just went up
     against: @Composable (short: Boolean) -> Unit = {},
 ) {
     val part = analysis.summary ?: return
@@ -99,23 +101,31 @@ internal fun SummaryTab(
         val empty = slots.indexOfFirst { it.speciesId == null }
         BuilderButtons(build?.let { b -> { b.open() } }, build?.takeIf { empty >= 0 }?.let { b -> { b.fill(empty) } }, empties = TEAM_SIZE - filled, Modifier.tourSpot(TourSpot.TeamImprove))
     }
+    val step = remember(analysis) { nextStep(analysis, analysis.input.data.typeChart) { i -> state.slots.getOrNull(i)?.species?.let(::displayName) } }
+    val next: @Composable () -> Unit = {
+        Column {
+            NextStepRow(step) { go ->
+                when (go) {
+                    is StepGo.Edit -> onEdit(go.slot, go.field)
+                    is StepGo.Fill -> build?.fill(go.slot) ?: onEdit(go.slot, null)
+                    is StepGo.Improve -> if (build == null) onTab(go.tab) else if (go.problem == null) build.open() else build.open(BuilderTask.FIX, go.problem)
+                }
+            }
+            buttons()
+        }
+    }
     val plays2 = part.pilot
     val blocks = buildList<Block> {
         add(Block(0) {
-            Box(Modifier.tourSpot(TourSpot.TeamGrade)) { GradeRow(part.score, pending, onDetails) { against(isLargeText()) } }
+            Box(Modifier.tourSpot(TourSpot.TeamGrade)) { GradeRow(part.score, pending, onDetails, cheer, onCheered) { against(isLargeText()) } }
         })
         val score = part.score != null || pending
+        if (filled > 0 && score) add(Block(0, next))
         if (full && score) {
-            if (learn != null && !pending) add(Block(0) { learn() })
-            add(Block(0, buttons))
             add(Block(0) { Column(Modifier.tourSpot(TourSpot.TeamChecks)) { statusRows(lines) } })
         } else {
             add(Block(0) { Column { statusRows(lines.filter { it.tab != TeamTab.THREATS }) } })
-            if (score) { // what the app says besides about a team that is not complete
-                add(Block(0) { statusRows(lines.filter { it.tab == TeamTab.THREATS }) })
-                add(Block(0, buttons))
-                if (learn != null && !pending) add(Block(0) { learn() })
-            }
+            if (score) add(Block(0) { statusRows(lines.filter { it.tab == TeamTab.THREATS }) }) // what the app says besides about a team that is not complete
         }
         if (shift != null) add(Block(0) {
             Column {
@@ -136,13 +146,18 @@ internal fun SummaryTab(
         if (part.jobs.isNotEmpty()) add(Block(1) {
             Column {
                 if (brain != null && data != null) Fixes(job?.check, brain, data, state, actions, nav, part.jobs.firstOrNull { it.kind == job }?.let(::jobLines).orEmpty()) { job = null }
-                JobsBlock(part.jobs, filled) { job = it.kind }
+                JobsBlock(part.jobs, filled, startOpen) { job = it.kind }
             }
         })
         if (plays2 != null) add(Block(1) { HowItWinsRow(plays2) { plays = true } })
-        add(Block(1) {
+        if (part.todo.isNotEmpty()) add(Block(1) {
             Column {
                 TodoBlock(part.todo, { i -> state.slots.getOrNull(i)?.species?.let(::displayName) }) { onEdit(it.slot, it.field) }
+            }
+        })
+        if (learn != null && score && !pending) add(Block(1) { learn() })
+        add(Block(1) {
+            Column {
                 // A plain note, never something left to do: two Megas are legal and cost no grade.
                 data?.let { megaInfo(it, slots) }?.let { Text(it, Modifier.padding(vertical = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 // The one footer: the checks' foes and the grade's live data.

@@ -44,7 +44,6 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
@@ -59,7 +58,7 @@ import kotlinx.coroutines.withContext
  * a tap on such a move opens it with that move ready to go in ([onMove]).
  */
 @Composable
-internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, onEdit: (slot: Int) -> Unit = {}) {
+internal fun OffenseTab(part: OffensePart, updating: Boolean, advice: String? = null, hard: (type: String) -> List<HardMove> = { emptyList() }, onMove: (slot: Int, moveId: String) -> Unit = { _, _ -> }, onEdit: (slot: Int) -> Unit = {}) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (!part.attacks) {
         Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.", Modifier.padding(top = Spacing.lg))
@@ -72,6 +71,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, hard: (type: Strin
         GuessTag()
         Muted("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f))
     }
+    AdviceLine(advice)
     Box(Modifier.tourSpot(TourSpot.TeamOffense)) { TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type } }
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         val moves by produceState(emptyList<HardMove>(), tile.type, hard) { value = withContext(Dispatchers.Default) { runCatching { hard(tile.type) }.getOrDefault(emptyList()) } }
@@ -130,15 +130,15 @@ internal val OFFENSE_HELP = HelpTopic(
     "Offense",
     listOf(
         "Each tile is a defending type. The number is how many of your team hit it super effectively with a move they carry.",
-        "Red edge: nobody does, a gap. Teal edge: two or more do.",
+        "Red edge, first in the list: nobody does, a gap. Check mark: two or more do.",
         "A Pokémon with no moves yet counts by its own types until you pick moves.",
         "Tap a type to see each one's best move against it, and the moves that would hit it hard.",
     ),
     lesson = LESSON_IMPROVE,
 )
 
-/** The grid's tiles in type order, so a type is in the same place as on Defense. */
-internal fun gridOffense(part: OffensePart): List<OffenseTile> = ALL_TYPES.mapNotNull { t -> part.types.firstOrNull { it.type == t } }
+/** The grid's tiles: the gaps first, then the rest in type order. */
+internal fun gridOffense(part: OffensePart): List<OffenseTile> = part.types
 
 /** An Offense tile's edge: open for a gap, solid when two or more hit it hard, else plain (one member: thin). */
 internal fun offenseEdge(tile: OffenseTile): TileEdge = when {

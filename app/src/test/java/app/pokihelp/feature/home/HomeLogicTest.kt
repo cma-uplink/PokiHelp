@@ -72,6 +72,19 @@ class HomeLogicTest {
         assertEquals(teams, recentTeams(teams, emptyMap()))
     }
 
+    @Test fun aTeamWithoutPokemonWaitsBehindTheRealOnes() {
+        val empty = Team("e", "Empty", List(6) { TeamSlot() })
+        assertEquals(listOf("a", "b", "e", "bare"), homeTeams(listOf(empty, team("garchomp").copy(id = "a"), Team("bare", "Bare"), team("incineroar").copy(id = "b"))).map { it.id })
+    }
+
+    @Test fun anEmptyTeamSaysItOnce() {
+        val t = Team("e", "Empty", List(6) { TeamSlot() })
+        val home = homeTeam(t)
+        assertTrue(isEmptyTeam(home))
+        assertEquals("No Pokémon yet", teamSubline(home, null))
+        assertEquals("Empty. No Pokémon yet.", teamCardSpoken(home, 0, 1, TeamGlance(null, attentionLines("e", 0, emptyList(), emptyList()))))
+    }
+
     // --- Attention lines
 
     private val rock3 = TypeCoverage("Rock", 3, 1, 0)

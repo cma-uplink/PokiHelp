@@ -166,7 +166,7 @@ internal fun foeSetLine(data: GameData, foe: Foe): String {
 internal fun DamageTab(
     part: DamagePart, updating: Boolean, data: GameData?, nav: TeamPageNav, act: DamageActions, against: @Composable () -> Unit,
     onOpenSet: (Foe) -> Unit = {}, // the foe's set opens as a full page, drawn by the team page in its place
-    requested: DamagePair = part.pair,
+    requested: DamagePair = part.pair, advice: String? = null, // who beats the foe when the picked one does not
 ) {
     var sheet by rememberSaveable { mutableStateOf<DamageSheet?>(null) }
     val t = MaterialTheme.pokiType
@@ -205,6 +205,7 @@ internal fun DamageTab(
                 Text(words, Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
                 UpdatingText(updating)
             }
+            AdviceLine(advice)
             duel.guards?.let { Muted(it, Modifier.padding(bottom = Spacing.sm)) }
             part.assumed.forEach { NoteRow(it, tone = StatusTone.WARN) }
             PixelDivider()

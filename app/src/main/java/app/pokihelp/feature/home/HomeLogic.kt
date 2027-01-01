@@ -88,6 +88,9 @@ fun homeGreetedBy(cue: MascotCue, spotShown: Boolean): Boolean = spotShown && cu
 /** Edited last first; teams with no saved version keep the list's order after those. */
 fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
 
+/** Home's order of [recentTeams]: a team without a Pokémon waits behind the real ones. */
+fun homeTeams(teams: List<Team>): List<Team> = teams.sortedBy { t -> t.slots.all { it.speciesId == null } }
+
 /** Something on a team to look at, and the [route] of the screen that fixes it. */
 @kotlinx.serialization.Serializable
 data class Attention(val text: String, val route: String)
