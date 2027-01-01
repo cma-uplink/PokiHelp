@@ -107,7 +107,7 @@ private val COUNT_ANY = Regex("(\\d+)[ \u00A0](weak|resist|immune)")
 private val COUNT_KINDS = listOf("weak", "resist", "immune")
 
 /** What is gone, as what the change brings. */
-private val FIXED_WORDS = mapOf("Only one way to control speed" to "Adds a second way to control Speed", "Only light speed control" to "Adds better speed control", "Only one spread move" to "Adds a second spread move")
+private val FIXED_WORDS = mapOf("Only one way to control speed" to "Adds a second way to control Speed", "One speed setter, backed up by attacks that move first" to "Adds a second speed setter", "Only light speed control" to "Adds better speed control", "Only one spread move" to "Adds a second spread move")
 
 /** A tournament team as a player says it: "3rd · Friday Fight Night 87" → "the 3rd-place team of Friday Fight Night 87". */
 internal fun teamWords(name: String): String = PLACED.replace(name, "the $1-place team of $2")

@@ -2,6 +2,8 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.damage.Terrain
 
 /*
  * What a player expects of any proposed team, whatever its score: one rule set for Best 6's pool search ([BestSix]), [TeamSearch] and
@@ -43,6 +45,20 @@ internal fun coreLoss(out: Member, inc: Member, others: List<Member>): String? {
         .maxByOrNull { it.power * hitChance(it, out.ability) * (if (it.category == "Physical") out.hitStats.atk else out.hitStats.spa) } ?: return null
     val kept = type(out, main)
     return if (inc.coverage.any { type(inc, it) == kept }) null else "${main.name} goes, no other $kept attack stays"
+}
+
+/** A move this share of players run on a Pokémon is what it is brought for: Grassy Glide on Rillaboom (98%). */
+internal const val STAPLE_SHARE = 0.75
+
+/**
+ * The move in place [p] of [s] ([m]) is one no suggestion takes away (owner 2027-01-01, Grassy Glide on Rillaboom): most players run it
+ * ([STAPLE_SHARE] of its sets), or it is the only attack of its own type that moves first, Grassy Glide where [team] sets Grassy Terrain.
+ */
+internal fun stapleMove(b: DefaultTeamBrain, team: List<Member>, s: TeamSlot, m: Member, p: Int): Boolean {
+    val id = s.moves.getOrNull(p) ?: return false
+    if ((b.usageRowOf(s)?.moves?.firstOrNull { it.first.id == id }?.second ?: 0.0) >= STAPLE_SHARE) return true
+    val terrain = if ((team + m).any { FieldKind.GRASSY in it.sets }) Terrain.GRASSY else Terrain.NONE
+    return m.firstStrikes(terrain).singleOrNull()?.id == id
 }
 
 /** The first bit after the ones [crowdedJobs] uses, for callers that add rules of their own. */

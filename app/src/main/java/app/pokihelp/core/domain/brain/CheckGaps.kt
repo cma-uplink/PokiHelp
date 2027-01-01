@@ -477,6 +477,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                     .map { it to b.builds.valueOnSlot(s, it, needs) }.sortedByDescending { it.second }.take(MOVES_PER_MEMBER).map { it.first }
                 for (m in pool) for (p in s.moves.indices) {
                     if (p in s.keep) continue
+                    if (stapleMove(b, ms, s, members[i]!!, p)) continue
                     if (g.keepKeyMoves && keyMove(data, members[i]!!, s, p)) continue
                     if (g.placeFits?.invoke(i, m, p) == false) continue
                     val next = s.copy(moves = s.moves.toMutableList().also { it[p] = m.id })

@@ -22,6 +22,7 @@ import app.pokihelp.core.domain.brain.ImproveWatch
 import app.pokihelp.core.domain.brain.MatchupFix
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.OPTION_MIN
+import app.pokihelp.core.domain.brain.OPTION_SLACK
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.TeamMatchups
 import app.pokihelp.core.domain.brain.anchorTarget
@@ -390,7 +391,7 @@ private class ImproveRun(
         val places = moved.mapTo(HashSet()) { it.slot }
         val end = applyChanges(team, now)
         val total = b.score(end).total
-        return found.more.filter { it.slot !in places }.map { c -> cancel(); c.copy(gain = b.score(applyChanges(end, listOf(c))).total - total) }.sortedByDescending { it.gain }
+        return found.more.filter { it.slot !in places }.map { c -> cancel(); c.copy(gain = b.score(applyChanges(end, listOf(c))).total - total) }.filter { it.gain >= -OPTION_SLACK }.sortedByDescending { it.gain }
     }
 
     /** [rows] with what each adds to the team with all of them, in the full score of [on]. */

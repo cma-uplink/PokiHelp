@@ -479,6 +479,8 @@ private class FitSearch(
             val support = !attacker && b.data.movesById[old]?.category == "Status" && new.category != "Status"
             val song = (old == PERISH_SONG || old in TRAP_MOVES) && singsPlan
             if (group != null && new.id !in group || song || support || unraised(new, x)) x = putBack(x, p, old)
+            // A staple goes only when the set the rest of the change makes can't hold it.
+            else if (now.moves.indexOf(old).let { it >= 0 && stapleMove(b, b.membersOf(team), now, was, it) }) putBack(x, p, old).takeIf(::ok)?.let { x = it }
         }
         // Attacks (coordinator 2026-12-27, round 4): never a less accurate move of the same type (the coverage is the same; Gunk Shot
         // for Dire Claw), nor a lock move where the set has, or on a set without a Choice item could learn, another attack of its type
