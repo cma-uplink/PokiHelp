@@ -241,7 +241,7 @@ fun buildCounterState(
     val itemB = if (choice.itemBSet) choice.itemB else items.firstOrNull { it.first.id != build?.item }?.first?.id
     val quick = choice.quick.mapNotNull { prefillBuild(data, it, format)?.first }
     val all = teams + listOfNotNull(Team(QUICK_TEAM_ID, "Quick team", quick).takeIf { quick.isNotEmpty() })
-    val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull()
+    val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull { t -> t.slots.any { it.speciesId != null } } ?: all.firstOrNull() // an empty team answers nothing
     val rows = if (threat != null && team != null) judged(data, team.slots, threat, doubles, countersAgainst(data, team.slots, threat, doubles, checkCancel)) else emptyList()
     val threatB = if (choice.compare && build != null && team != null) threatOf(data, build.copy(item = itemB)) else null
     val rowsB = if (threatB != null && team != null) {

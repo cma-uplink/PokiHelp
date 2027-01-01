@@ -46,6 +46,13 @@ class CounterScreenTest {
 
     private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage.asBest(true))
 
+    @Test fun anEmptyTeamIsNotTheFirstChoice() {
+        val empty = app.pokihelp.core.data.Team("none", "Empty", List(6) { TeamSlot() })
+        assertEquals(teams.first().id, state(CounterChoice("garchomp", null), listOf(empty) + teams).team?.id)
+        assertEquals("none", state(CounterChoice("garchomp", "none"), listOf(empty) + teams).team?.id)
+        assertEquals("none", state(CounterChoice("garchomp", null), listOf(empty)).team?.id)
+    }
+
     @Test fun theThreatStartsAsItsTopRealSetAndTheTeamDefaultsToTheFirst() {
         val s = state(CounterChoice("garchomp", null))
         assertEquals("a", s.team!!.id)
