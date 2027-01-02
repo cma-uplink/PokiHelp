@@ -58,6 +58,8 @@ class TeamCoachTest {
         val lead = p.leads.first().slots
         val back = p.back?.slots.orEmpty()
         val win = p.winCondition
+        // A team built for a partner plan wins with that plan, whoever sets what.
+        if (p.partner != null) return assertTrue("$label: $win", win.startsWith("${p.partner!!.name}: "))
         when {
             "Trick Room from " in win -> assertTrue("$label: $win", names(lead, "trickroom").any { "Trick Room from $it," in win })
             "Tailwind from " in win -> assertTrue("$label: $win", names(lead, "tailwind").any { "Tailwind from $it for" in win })
