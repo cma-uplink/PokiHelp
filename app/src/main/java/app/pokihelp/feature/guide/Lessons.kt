@@ -111,7 +111,7 @@ private val byHand = Lesson(
     LESSON_HAND, "Make a team by hand", "Pick six and set up each one", IconMeaning.Add,
     listOf(
         GuideCard("New team", "Makes an empty team and opens it. Nothing is saved while you only look at this guide.", GuidePage.TEAMS, TourSpot.NewTeam),
-        GuideCard("Your first Pokémon", "Opens the list of Pokémon. The ones that fit your team best come first once you have a few.", GuidePage.TEAM_EMPTY, TourSpot.AddFirst),
+        GuideCard("Your first Pokémon", "Opens the list of Pokémon. The best fits come first once you have a few. Below it are proven cores, and fun techs with what to do each turn.", GuidePage.TEAM_EMPTY, TourSpot.AddFirst),
         GuideCard("The set editor", "This opens for each Pokémon. Change swaps it, Calc shows its damage, Mega gives it its Mega Stone.", GuidePage.SLOT_PINSIR, TourSpot.SlotHead),
         GuideCard("Ability", "A power that is always on. Tap the one you want.", GuidePage.SLOT_PINSIR, TourSpot.SlotAbility),
         GuideCard("Item", "One item each, and no item twice on a team. The list shows what others use most.", GuidePage.SLOT_PINSIR, TourSpot.SlotItem),

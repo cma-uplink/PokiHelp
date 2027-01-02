@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.80.0
+
+### 2027-01-02
+
+### New
+
+- Fun techs: 26 plans few people expect, such as Speed Swap for a fast Eruption, Simple Beam on Dondozo or Skill Swap with Pure Power. Each one says who does it, what to do each turn, what it wins and what stops it. Build this team fills in the rest.
+- You find them on an empty team, beside the proven cores. The ones that win little are under Just for fun.
+
+### Better
+
+- The grade counts more partner plans: Speed Swap, After You, Skill Swap with Pure Power, Simple Beam on Dondozo, Beat Up into Rage Fist, Decorate and Dragon Cheer. Improve this team leaves them alone.
+- The Surprise team can use them too, and it no longer brings Dondozo without Tatsugiri or Regigigas with Slow Start.
+
 ## 0.79.0
 
 ### 2027-01-02

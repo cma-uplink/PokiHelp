@@ -319,7 +319,7 @@ fun TeamPage(
                 if (empty) EmptyTeam(
                     onAdd = { edit(0, null) },
                     onBuild = { if (build != null) build.open() else nav.onOpenTool(Routes.build()) },
-                    onCore = if (data != null && cores) { { sheet = PageSheet.CORES } } else null,
+                    onCore = if (data != null) { { sheet = PageSheet.CORES } } else null,
                 )
                 else open()
             } }
@@ -395,7 +395,7 @@ fun TeamPage(
         PageSheet.FOLDER -> MoveToFolderSheet(menu.folders.current, menu.folders.counts, { menu.onMoveToFolder(it); close() }, close)
         // Coach item 5: a core from the top tournament teams of one style, with its usual sets; one Undo takes it back.
         PageSheet.CORES -> if (data == null) LaunchedEffect(Unit) { close() }
-        else ProvenCoresDialog(data, close) { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }
+        else ProvenCoresDialog(data, close, cores, onTech = { main -> close(); nav.onOpenTool(Routes.build(main)) }) { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }
         null -> {}
     }
 }
@@ -420,7 +420,7 @@ internal const val EMPTY_TEAM_ADD = "Add first Pokémon"
 
 /**
  * The empty team (A9, TE): the mascot, "Start your team", the one gold "Add first Pokémon" (the picker for slot 1), then the other
- * ways to start: Build a team ([onBuild]: the builder) and Start from a proven core ([onCore], coach item 5; null without the game
+ * ways to start: Build a team ([onBuild]: the builder) and Proven cores and fun techs ([onCore], coach item 5; null without the game
  * data). The tabs come back with the first member.
  */
 @Composable

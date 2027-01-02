@@ -89,7 +89,7 @@ class Member internal constructor(
     internal var trades: BooleanArray? = null
 
     /** The same Pokémon with [by] on it. */
-    internal fun raisedBy(by: Stages): Member = Member(slot, species, form, ability, stats, moves, data, by)
+    internal fun raisedBy(by: Stages): Member = Member(slot, species, form, by.ability ?: ability, stats, if (by.crits) moves.map { it.copy(willCrit = true) } else moves, data, by)
 
     /** Its duels after one use of a set-up move of its own, by move. Empty when it has none. */
     internal val afterSetUp: List<Pair<Move, Array<DoubleArray>>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -237,7 +237,7 @@ class Member internal constructor(
     private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
     private val grounded0 = "Flying" !in form.types // the calc's own rule for the type; Levitate and the rest are read from the ability below
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
-    val attacker: Battler = Battler(form.types, hitStats, boosts = raise?.map.orEmpty(), item = calcItem, grounded = grounded0, ability = ability)
+    val attacker: Battler = Battler(form.types, hitStats, boosts = raise?.map.orEmpty(), item = calcItem, grounded = grounded0, ability = ability, timesHit = raise?.hits ?: 0)
     val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability).let { raise?.plus(it) ?: it })
     /** The calc's defender (defenderBattler). */
     val defender: Battler = Battler(form.types, stats, boosts = raise?.map.orEmpty(), item = calcItem, grounded = grounded0, ability = ability)

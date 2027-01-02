@@ -8,6 +8,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BEAT_UP
+import app.pokihelp.core.domain.brain.DECORATE
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.FAKE_OUT
 import app.pokihelp.core.domain.brain.FOE_DROPS
@@ -20,15 +21,20 @@ import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.teamSetsOwnWeather
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
+import app.pokihelp.core.domain.brain.SKILL_SWAP
+import app.pokihelp.core.domain.brain.SPEED_SWAP
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.TeamSearch
 import app.pokihelp.core.domain.brain.WEAKNESS_POLICY
 import app.pokihelp.core.domain.brain.beats
+import app.pokihelp.core.domain.brain.activeDrawback
 import app.pokihelp.core.domain.brain.cellsIn
+import app.pokihelp.core.domain.brain.commanderBreak
 import app.pokihelp.core.domain.brain.handUp
 import app.pokihelp.core.domain.brain.handUpText
 import app.pokihelp.core.domain.brain.keyMove
 import app.pokihelp.core.domain.brain.raisable
+import app.pokihelp.core.domain.brain.stapleMove
 import app.pokihelp.core.domain.brain.tauntShield
 import app.pokihelp.feature.teams.abilityIds
 import kotlin.math.roundToInt
@@ -43,7 +49,7 @@ data class SurprisePlan(val turns: List<String>, val costs: List<String>, val st
 
 /** Teams ranked before the best few are scored in full; the clock is only a safety stop for a slow phone. */
 private const val SURPRISE_FULL = 6
-private const val SURPRISE_MS = 4000L
+private const val SURPRISE_MS = 8000L
 private const val TAKERS = 14
 private const val SLOW_PICKS = 24
 /** Above this place in use a Pokémon is no surprise under Trick Room. */
@@ -53,7 +59,7 @@ private const val HARD_HITTER = 100
 private const val MIN_GAIN = 0.15
 
 /** Moves worth teaching a teammate to set a partner off: light hits, and drops a Contrary, Defiant or Competitive partner turns round. */
-private val TRIGGERS: List<String> = listOf(BEAT_UP, "bulldoze", "lowsweep", "surf", "discharge", "frostbreath", "feint", "earthquake") + FOE_DROPS.keys.filter { it != "memento" }.sorted()
+private val TRIGGERS: List<String> = listOf(BEAT_UP, "bulldoze", "lowsweep", "surf", "discharge", "frostbreath", "feint", "earthquake", SPEED_SWAP, SKILL_SWAP, DECORATE) + FOE_DROPS.keys.filter { it != "memento" }.sorted()
 
 /** [team] with the plan's halves locked, so tuning the sets keeps them. */
 internal class Surprise(val team: List<TeamSlot>)
@@ -87,10 +93,10 @@ internal fun surpriseTeam(b: DefaultTeamBrain, search: TeamSearch, bases: List<L
         val both = x.team.toMutableList().also { t -> theirs.forEach { t[it] = y.team[it] } }
         if (both.mapNotNull { b.data.speciesById[it.speciesId]?.num }.distinct().size == both.size) offer(x.base, both)
     }
-    /** Archaludon without rain or Staraptor without its stone is no plan, however odd. */
-    fun whole(t: List<TeamSlot>): Boolean = b.membersOf(t).let { ms -> ms.all { m -> m.slot.speciesId in stays || (m.ownWeather == null || teamSetsOwnWeather(m, ms)) && (m.isMega || b.usualMega(m.id) == null) } }
-    return ranked.filter { freshTeam(it.team, bases) && whole(it.team) }.sortedByDescending { it.rank }.take(SURPRISE_FULL).map { it.team }.sortedByDescending { b.score(it, cancel).total }
-        .firstOrNull { surprisePlan(b, it, bases) != null }?.let(::Surprise)
+    /** Archaludon without rain, Staraptor without its stone or Dondozo without Tatsugiri is no plan, however odd. */
+    fun whole(t: List<TeamSlot>): Boolean = b.membersOf(t).let { ms -> ms.all { m -> m.slot.speciesId in stays || (m.ownWeather == null || teamSetsOwnWeather(m, ms)) && (m.isMega || b.usualMega(m.id) == null) && commanderBreak(null, m, ms) == null && activeDrawback(m, ms, true) == null } }
+    return ranked.filter { freshTeam(it.team, bases) && whole(it.team) }.sortedByDescending { it.rank }.asSequence().map { it.team }
+        .filter { cancel(); surprisePlan(b, it, bases) != null }.take(SURPRISE_FULL).toList().maxByOrNull { b.score(it, cancel).total }?.let(::Surprise)
 }
 
 /** A Surprise team has at least this many Pokémon that none of the teams beside it has ([freshTeam]; owner 2027-01-02: the same six is no surprise). */
@@ -112,6 +118,9 @@ private class Around(
     private val hasMega = members.any { it?.isMega == true }
 
     private fun allowed(s: Species) = s.num !in nums && s.id !in exclude && s.id !in b.bans.pokemon && (only == null || s.id in only)
+    private val there = members.filterNotNull()
+    /** A newcomer that lacks its weather, its Mega Stone or its partner here would only take a better one's place among the few tried. */
+    private fun fits(m: Member) = (m.ownWeather == null || teamSetsOwnWeather(m, there + m)) && (m.isMega || b.usualMega(m.id) == null) && commanderBreak(null, m, there + m) == null
     private fun free(item: String, i: Int) = item !in b.bans.items && base.withIndex().none { it.index != i && it.value.item == item }
     private fun put(vararg at: Pair<Int, TeamSlot>): List<TeamSlot> = base.toMutableList().also { t -> at.forEach { (i, s) -> t[i] = s } }
 
@@ -129,7 +138,7 @@ private class Around(
             val m = members[i] ?: return@flatMap emptyList()
             val s = base[i]
             val policy = s.copy(item = WEAKNESS_POLICY).takeIf { !m.isMega && sweeps(m) && !m.frail && !s.locks.item && s.item != WEAKNESS_POLICY && free(WEAKNESS_POLICY, i) }
-            listOfNotNull(Taker(i, s, m).takeIf { m.raisable }, policy?.let { p -> b.member(p)?.let { Taker(i, p, it) } })
+            listOfNotNull(Taker(i, s, m).takeIf { m.raisable || sweeps(m) }, policy?.let { p -> b.member(p)?.let { Taker(i, p, it) } })
         }
         val news = b.roster.filter(::allowed).mapNotNull { s ->
             if (stop()) return@mapNotNull null
@@ -139,7 +148,7 @@ private class Around(
         }
         // A Contrary Mega (Staraptor, Malamar) only on a team without another.
         val megas = if (hasMega) emptyList() else data.species.filter { it.isMega && it.abilities.slot0 == "contrary" }.mapNotNull { f -> search.setsFor(f.id, base).firstOrNull()?.takeIf { s -> allowed(data.speciesById.getValue(s.speciesId!!)) } }
-        val strong = (news + megas).mapNotNull { s -> memberOf(s)?.let { it to power(it) } }.filter { !it.first.support }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(2 * TAKERS)
+        val strong = (news + megas).mapNotNull { s -> memberOf(s)?.let { it to power(it) } }.filter { !it.first.support && fits(it.first) }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(2 * TAKERS)
         return here + strong.mapNotNull { (m, _) -> b.member(m.slot)?.let { Taker(null, m.slot, it) } }
     }
 
@@ -162,8 +171,8 @@ private class Around(
         val now = memberOf(slot) ?: return emptyList()
         if (now.scarf || now.slot.item?.startsWith("choice") == true) return emptyList()
         handUp(now, t)?.let { up -> return if (gain(up) >= MIN_GAIN) listOf(marked(slot, up.move.id)) else emptyList() }
-        // Never a kept move, a job, nor its only attack of one of its own types.
-        val free = slot.moves.indices.filter { p -> p !in slot.keep && slot.moves[p] !in SPEED_JOBS && (slot.moves[p] in IDLE_STATUS || !keyMove(data, now, slot, p)) }
+        // Never a kept move, a job, a staple, nor its only attack of one of its own types.
+        val free = slot.moves.indices.filter { p -> p !in slot.keep && !stapleMove(b, there, slot, now, p) && slot.moves[p] !in SPEED_JOBS && (slot.moves[p] in IDLE_STATUS || !keyMove(data, now, slot, p)) }
         if (free.isEmpty()) return emptyList()
         val shares = b.builds.usageOf(slot)?.moves.orEmpty().associate { it.first.id to it.second }
         // A second attack of the trigger's own type goes first, then the move players run least.
@@ -178,8 +187,8 @@ private class Around(
     private fun marked(t: Taker) = t.slot.copy(locks = t.slot.locks.copy(item = true, ability = true))
 
     private fun combos(out: (List<TeamSlot>) -> Unit) {
-        val outside = b.roster.filter(::allowed).filter { s -> TRIGGERS.any { it in s.learnset } }.sortedWith(compareBy({ b.usageRank(it.id) ?: Int.MAX_VALUE }, { it.id })).take(TAKERS)
-            .mapNotNull { s -> if (stop()) null else search.setsFor(s.id, base).firstOrNull { it.item !in b.megaStones } }
+        val outside = b.roster.filter(::allowed).filter { s -> TRIGGERS.any { it in s.learnset } }.sortedWith(compareBy({ b.usageRank(it.id) ?: Int.MAX_VALUE }, { it.id })).filter { b.usualMega(it.id) == null }.take(TAKERS)
+            .mapNotNull { s -> if (stop()) null else search.setsFor(s.id, base).firstOrNull { it.item !in b.megaStones } }.filter { memberOf(it)?.let(::fits) == true }
         var worked = 0
         for (t in takers()) {
             if (stop() || worked >= TAKERS) return
@@ -218,10 +227,10 @@ private class Around(
             slowSet(base[i], IRON_BALL)?.let { out(put(i to it.copy(locks = lock))) }
         }
         val rare = b.roster.filter { s -> allowed(s) && maxOf(s.baseStats.atk, s.baseStats.spa) >= HARD_HITTER && s.baseStats.spe < TRICK_ROOM_TOO_FAST && (b.usageRank(s.id) ?: Int.MAX_VALUE) > COMMON_RANK }
-            .sortedWith(compareBy({ -maxOf(it.baseStats.atk, it.baseStats.spa) - it.baseStats.hp / 2 + it.baseStats.spe }, { it.id })).take(SLOW_PICKS)
+            .sortedWith(compareBy({ -maxOf(it.baseStats.atk, it.baseStats.spa) - it.baseStats.hp / 2 + it.baseStats.spe }, { it.id })).filter { b.usualMega(it.id) == null }.take(SLOW_PICKS)
         for (s in rare) {
             if (stop()) return
-            val set = search.setsFor(s.id, base).firstOrNull { it.item !in b.megaStones } ?: continue
+            val set = search.setsFor(s.id, base).firstOrNull { it.item !in b.megaStones } ?.takeIf { memberOf(it)?.let(::fits) == true } ?: continue
             val ball = s.baseStats.spe > SLOW_BASE_SPEED
             if (ball && !free(IRON_BALL, -1)) continue
             val slot = slowSet(set, if (ball) IRON_BALL else set.item) ?: continue
@@ -240,19 +249,19 @@ private class Around(
 internal fun surprisePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, safe: List<List<TeamSlot>> = emptyList()): SurprisePlan? {
     val ms = b.membersOf(slots)
     val others = safe.map(b::membersOf)
-    fun known(up: HandUp) = others.any { o -> o.any { t -> t.id == up.taker.id && t.raisable && o.any { g -> g.id == up.giver.id && handUp(g, t)?.move?.id == up.move.id } } }
+    fun known(up: HandUp) = others.any { o -> o.any { t -> t.id == up.taker.id && o.any { g -> g.id == up.giver.id && handUp(g, t)?.move?.id == up.move.id } } }
     fun known(m: Member) = others.any { o -> o.any { it.id == m.id && it.ironBall == m.ironBall } }
     val setter = ms.filter { Role.TRICK_ROOM in it.roles }.maxByOrNull { if (it.ability == "prankster") 1 else 0 }
     val n = b.threats.size
     fun won(m: Member, raised: HandUp?) = (raised?.let { m.cellsRaised(it.stages)?.get(if (setter != null && m.slow) 1 else 0) } ?: m.cellsIn(setter != null)).count(::beats)
-    val up = ms.filter { it.raisable }.flatMap { t -> ms.filter { it !== t }.mapNotNull { g -> handUp(g, t) } }.filterNot(::known)
+    val up = ms.filter { !it.support }.flatMap { t -> ms.filter { it !== t }.mapNotNull { g -> handUp(g, t) } }.filterNot(::known)
         .maxByOrNull { won(it.taker, it) - won(it.taker, null) }?.takeIf { won(it.taker, it) > won(it.taker, null) }
     val slow = if (setter == null) null else ms.filter { it !== setter && !it.support && !known(it) && (it.ironBall || it.slow && (b.usageRank(it.id) ?: Int.MAX_VALUE) > COMMON_RANK) }.maxByOrNull { won(it, null) }
     val star = up?.taker ?: slow ?: return null
     val roomy = setter != null && star.slow && star !== setter
     val turns = ArrayList<String>()
     if (roomy) turns += "${setter!!.name} sets Trick Room"
-    if (up != null) turns += "${handUpText(up)} (${raiseText(up)})"
+    if (up != null) turns += handUpText(up) + if (up.said) "" else " (${raiseText(up)})"
     turns += "${star.name} sweeps: it beats ${won(star, up)} of the top $n" + when {
         up != null -> ", not ${won(star, null)}"
         else -> " under Trick Room, and ${star.cells.count(::beats)} without it"

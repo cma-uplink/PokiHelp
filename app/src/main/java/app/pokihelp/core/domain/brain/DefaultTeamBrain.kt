@@ -231,7 +231,7 @@ class DefaultTeamBrain(
         }
         m.trades = tradesOf(m, threats)
         m.raisedDuels = { up ->
-            val raised = arrayTogether(threats.size) { duels.cells(data, up, threats[it], doubles, hamper = hampered) }
+            val raised = arrayTogether(threats.size) { duels.cells(data, up, threats[it], doubles, hamper = up.drawback?.inDuels == true) }
             arrayOf(DoubleArray(threats.size) { raised[it][0] }, DoubleArray(threats.size) { raised[it][1] })
         }
         // Made for one weather (Swift Swim, Electro Shot): its duels in that weather too, read when a teammate sets it.
