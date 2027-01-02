@@ -79,7 +79,7 @@ private val buildATeam = Lesson(
     LESSON_BUILD, "Build a team around a Pokémon", "From the first pick to a saved team", IconMeaning.BestSix,
     listOf(
         GuideCard("Start here", "On Teams, tap Build. The app then helps you find five partners for one Pokémon.", GuidePage.TEAMS, TourSpot.BuildButton),
-        GuideCard("Who is it about?", "Search a Pokémon you like, or pick one from the list. A Mega counts as its own choice.", GuidePage.BUILD_START, TourSpot.BuilderSearch),
+        GuideCard("Who is it about?", "Search a Pokémon you like, or pick one from the list. One that most players bring as its Mega, such as Charizard, comes with its Mega Stone.", GuidePage.BUILD_START, TourSpot.BuilderSearch),
         GuideCard("Limits", "Pick a style, use only Pokémon you own, or leave some out. You can skip this.", GuidePage.BUILD_START, TourSpot.BuilderLimits),
         GuideCard("No idea yet?", "Build me a strong team needs no Pokémon. It shows complete teams to choose from.", GuidePage.BUILD_START, TourSpot.BuilderNext),
         GuideCard("Seven steps", "Our example is Mega Pinsir. Each step asks one question. Tap a step you have seen to go back to it.", GuidePage.BUILD_SET, TourSpot.BuilderSteps),
@@ -90,7 +90,7 @@ private val buildATeam = Lesson(
         GuideCard("What it does", "A check is a strength, an exclamation mark is something to watch. The numbers come from real damage calcs.", GuidePage.BUILD_SET, TourSpot.BuilderJob),
         GuideCard("The speed plan", "Who moves first often wins. Tailwind makes your side faster, Trick Room lets the slow move first. Advised is what fits best.", GuidePage.BUILD_SPEED, TourSpot.BuilderSpeed),
         GuideCard("What stops it", "The types that hurt it, and the popular Pokémon that bring them. Your partners must answer these.", GuidePage.BUILD_STOPS, TourSpot.BuilderStops),
-        GuideCard("Who helps: the best pick", "The partner that solves the most. Under the name you see how it helps. Add puts it on the team.", GuidePage.BUILD_HELP, TourSpot.BuilderBest),
+        GuideCard("Who helps: the best pick", "The partner that solves the most. Once the team has three, the one that adds most points. Under the name you see how it helps.", GuidePage.BUILD_HELP, TourSpot.BuilderBest),
         GuideCard("Why this one", "The top reasons come first; tap More for the rest. A red mark says what it can't do. Read both before you add it.", GuidePage.BUILD_HELP, TourSpot.BuilderWhy),
         GuideCard("Not for me", "Don't like it or don't own it? Say so and the next best one takes its place.", GuidePage.BUILD_HELP, TourSpot.BuilderNotForMe),
         GuideCard("Also good", "Others that help in another way, and when they are the better choice. Tap one to compare it with the best pick.", GuidePage.BUILD_HELP, TourSpot.BuilderAlso),

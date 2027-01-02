@@ -18,6 +18,7 @@ import app.pokihelp.core.domain.brain.IRON_BALL
 import app.pokihelp.core.domain.brain.MENTAL_HERB
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.teamSetsOwnWeather
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.TeamSearch
@@ -64,21 +65,39 @@ internal class Surprise(val team: List<TeamSlot>)
 internal fun surpriseTeam(b: DefaultTeamBrain, search: TeamSearch, bases: List<List<TeamSlot>>, stays: Set<String>, only: Set<String>?, exclude: Set<String>, cancel: () -> Unit): Surprise? {
     if (!b.doubles) return null
     val end = System.nanoTime() + SURPRISE_MS * 1_000_000
-    val ranked = ArrayList<Pair<List<TeamSlot>, Double>>()
+    class Found(val base: List<TeamSlot>, val team: List<TeamSlot>, val rank: Double)
+    val ranked = ArrayList<Found>()
     val seen = HashSet<List<TeamSlot>>()
-    fun offer(t: List<TeamSlot>) {
+    fun offer(base: List<TeamSlot>, t: List<TeamSlot>) {
         cancel()
         val items = t.mapNotNull { it.item }
         if (items.size != items.distinct().size || !seen.add(t.map { it.copy(keep = emptySet(), locks = SlotLocks.NONE) })) return
-        ranked += t to b.scorer.rank(b.membersOf(t))
+        ranked += Found(base, t, b.scorer.rank(b.membersOf(t)))
     }
     for (base in bases) {
         if (base.count { it.speciesId != null } < TEAM_SIZE || System.nanoTime() > end) continue
-        Around(b, search, base, stays, only, exclude, { cancel(); System.nanoTime() > end }).offer(::offer)
+        Around(b, search, base, stays, only, exclude, { cancel(); System.nanoTime() > end }).offer { offer(base, it) }
     }
-    return ranked.sortedByDescending { it.second }.take(SURPRISE_FULL).map { it.first }.sortedByDescending { b.score(it, cancel).total }
+    // One newcomer alone is no other team: the best of them come together.
+    val one = ranked.filter { f -> f.team.indices.count { f.team[it].speciesId != f.base[it].speciesId } == 1 }.sortedByDescending { it.rank }.take(SURPRISE_PAIRS)
+    for (x in one) for (y in one) {
+        if (x === y || x.base !== y.base) continue
+        val theirs = y.team.indices.filter { y.team[it] != y.base[it] }
+        if (theirs.any { x.team[it] != x.base[it] }) continue
+        val both = x.team.toMutableList().also { t -> theirs.forEach { t[it] = y.team[it] } }
+        if (both.mapNotNull { b.data.speciesById[it.speciesId]?.num }.distinct().size == both.size) offer(x.base, both)
+    }
+    /** Archaludon without rain or Staraptor without its stone is no plan, however odd. */
+    fun whole(t: List<TeamSlot>): Boolean = b.membersOf(t).let { ms -> ms.all { m -> m.slot.speciesId in stays || (m.ownWeather == null || teamSetsOwnWeather(m, ms)) && (m.isMega || b.usualMega(m.id) == null) } }
+    return ranked.filter { freshTeam(it.team, bases) && whole(it.team) }.sortedByDescending { it.rank }.take(SURPRISE_FULL).map { it.team }.sortedByDescending { b.score(it, cancel).total }
         .firstOrNull { surprisePlan(b, it, bases) != null }?.let(::Surprise)
 }
+
+/** A Surprise team has at least this many Pokémon that none of the teams beside it has ([freshTeam]; owner 2027-01-02: the same six is no surprise). */
+internal const val SURPRISE_NEW = 2
+private const val SURPRISE_PAIRS = 12
+
+internal fun freshTeam(t: List<TeamSlot>, others: List<List<TeamSlot>>): Boolean = others.all { o -> t.count { s -> o.none { it.speciesId == s.speciesId } } >= SURPRISE_NEW }
 
 private class Around(
     val b: DefaultTeamBrain, val search: TeamSearch, val base: List<TeamSlot>, val stays: Set<String>, val only: Set<String>?, val exclude: Set<String>, val stop: () -> Boolean,

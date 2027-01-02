@@ -16,6 +16,8 @@ import app.pokihelp.core.domain.brain.SearchTuning
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TeamSearch
 import app.pokihelp.core.domain.brain.TeamStyle
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.attackMix
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.idleWeather
@@ -205,7 +207,7 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         // The teams have nothing to do with each other, so their sets are finished side by side; the bar counts the members of all of them.
         val begun = java.util.concurrent.atomic.AtomicInteger()
         val bar = Any()
-        val done = teams.readTogether(cancel) { t ->
+        val tried = teams.readTogether(cancel) { t ->
             runCatching {
                 val sets = finishSets(b, t, cancel, { System.nanoTime() > end }) { i, _ ->
                     synchronized(bar) {
@@ -215,13 +217,15 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
                 }
                 sets to b.score(sets, cancel)
             }
-        }.map { it.getOrThrow() }.let { all -> all.take(safe.size).sortedByDescending { it.second.total } + all.drop(safe.size) }
+        }.map { it.getOrThrow() }
+        val sure = checkedAgain(tried.take(safe.size).sortedByDescending { it.second.total })
+        val done = sure + tried.drop(safe.size)
         val first = done.first().first
         val wished = wish()
         val out = done.mapIndexedNotNull { i, (tuned, score) ->
             // The halves of the plan were locked for the search alone.
-            val slots = if (i < safe.size) tuned else tuned.map { s -> start.firstOrNull { it.speciesId != null && it.speciesId == s.speciesId }.let { own -> s.copy(keep = own?.keep.orEmpty(), locks = own?.locks ?: SlotLocks.NONE) } }
-            val surprise = if (i < safe.size) null else surprisePlan(b, slots, safe)?.takeIf { score.total >= done[0].second.total - WITHIN } ?: return@mapIndexedNotNull null
+            val slots = if (i < sure.size) tuned else tuned.map { s -> start.firstOrNull { it.speciesId != null && it.speciesId == s.speciesId }.let { own -> s.copy(keep = own?.keep.orEmpty(), locks = own?.locks ?: SlotLocks.NONE) } }
+            val surprise = if (i < sure.size) null else surprisePlan(b, slots, safe)?.takeIf { _ -> freshTeam(slots, sure.map { it.first }) }?.takeIf { score.total >= done[0].second.total - WITHIN } ?: return@mapIndexedNotNull null
             val ms = b.membersOf(slots)
             val worst = worstMatchups(b, slots)
             val beaten = worst.count { it.beatenBy.isNotEmpty() }
@@ -237,6 +241,24 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         }
         onProgress(BuilderProgress(1f))
         return FinishedTeams(out, fewer(out.count { it.surprise == null }), timedOut)
+    }
+
+    /**
+     * [all] with the first team as "Improve this team" would leave it (0.79.0): nobody should save a new team and be told at once what is wrong with
+     * it. The player's own Pokémon stay. It may then be the same six as a later one, which goes.
+     */
+    private fun checkedAgain(all: List<Pair<List<TeamSlot>, TeamScore>>): List<Pair<List<TeamSlot>, TeamScore>> {
+        val (team, score) = all.firstOrNull() ?: return all
+        if (kept.size == TEAM_SIZE) return all
+        onProgress(BuilderProgress(0.97f, "Checking the team once more"))
+        val mine = kept.mapNotNullTo(HashSet()) { it.speciesId }
+        val ask = BuilderRequest(BuilderTask.BETTER, team.map { if (it.speciesId in mine) it.copy(locks = it.locks.copy(pokemon = true)) else it }, r.main, ChangeLimit.FEW, r.style, ownedOnly = r.ownedOnly, exclude = r.exclude)
+        val next = builderImprove(b, ask, cancel) { _, _, _ -> BuilderChoice("", null, emptyList()) }.takeIf { it.changes.isNotEmpty() } ?: return all
+        val after = applyChanges(ask.slots, next.changes).mapIndexed { i, s -> if (s.speciesId == team[i].speciesId) s.copy(locks = team[i].locks) else s }
+        val now = b.score(after, cancel)
+        if (now.total < score.total + 1.0 || clashes(after) > clashes(team)) return all
+        val ids = after.mapNotNullTo(HashSet()) { it.speciesId }
+        return listOf(after to now) + all.drop(1).filter { (t, _) -> t.any { it.speciesId !in ids } }
     }
 
     /** "start with Whimsicott and Garchomp"; when the one that sets the team's speed mode is not in that lead, who sets it comes first. */

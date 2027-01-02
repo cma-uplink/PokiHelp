@@ -14,7 +14,11 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.BuildSource
+import app.pokihelp.core.domain.brain.COMMANDER
+import app.pokihelp.core.domain.brain.DONDOZO
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.commanderBreak
+import app.pokihelp.core.domain.brain.commanderPartner
 import app.pokihelp.core.domain.brain.FIELD_SETTER_ABILITIES
 import app.pokihelp.core.domain.brain.GapFiller
 import app.pokihelp.core.domain.brain.Job
@@ -79,6 +83,10 @@ private const val LATE_SCORES = 10
 private const val FIRST_SCORES = 2
 /** Of each kind of help, this many leaders are among them. */
 private const val PER_KIND = 3
+/** Team members from which on the points decide the order of a choice. */
+private const val POINTS_FIRST_FROM = 3
+/** And so many that add the most points. */
+private const val MOST_POINTS = 4
 /** Species read per place while the place itself is still open. */
 private const val QUICK_LOOK = 8
 /** The wider list beside the used ones: this many, by a cheap look at types and stats. */
@@ -297,7 +305,7 @@ internal class Chooser(
         if (r.ownedOnly) return roster
         val byId = roster.associateBy { it.id }
         val used = b.swapPool.orEmpty().sortedBy { b.usageRank(it) ?: Int.MAX_VALUE }.mapNotNull(byId::get)
-        val first = (partners.mapNotNull(byId::get) + used + roster.filter { it.id in b.ownedIds }).distinctBy { it.id }
+        val first = (listOfNotNull(byId[otherHalf]) + partners.mapNotNull(byId::get) + used + roster.filter { it.id in b.ownedIds }).distinctBy { it.id }
         val dangers = (focus.dangers + focus.also).groupBy { it.type }.mapValues { (_, ds) -> ds.sumOf { it.weight } }
         val sum = dangers.values.sum().coerceAtLeast(1e-6)
         val foes = (focus.dangers.map { it.foe } + focus.foes.map { it.member }).distinctBy { it.slot }
@@ -423,14 +431,27 @@ internal class Chooser(
     private val partners by lazy { main?.let { m -> (b.context.usageFor(m.form.id) ?: b.context.usageFor(m.id))?.teammates }.orEmpty() }
     private fun partner(m: Member): Double = partners.indexOf(m.slot.speciesId).let { if (it < 0) 0.0 else 1.5 * (1 - minOf(it, 10) / 10.0) }
 
+    /**
+     * With no problem to solve and a team to judge, the points the player reads decide the order (0.79.0). Beside one or two Pokémon any strong
+     * one adds many points, so there what helps the main one comes first.
+     */
+    private val pointsFirst = r.problem == null && others.size >= POINTS_FIRST_FROM
+
+    /** Dondozo for a Commander Tatsugiri that has none beside it, and the other way round: what such a team needs before anything else. */
+    private val lone by lazy { if (!b.doubles) null else others.firstOrNull { (it.slot.speciesId == DONDOZO || it.slot.ability == COMMANDER) && commanderPartner(it, others) == null } }
+    private val otherHalf by lazy { lone?.let { if (it.slot.speciesId == DONDOZO) "tatsugiri" else DONDOZO } }
+    private fun completes(c: Cand): Boolean = lone?.let { commanderPartner(it, listOf(c.m)) != null } == true
+
     /** What [gain] points weigh. With no problem to solve the team score decides a swap: one that costs points is no help. */
     private fun worth(gain: Double): Double = if (!replaces) 0.35 * minOf(gain, FULL_GAIN) else if (r.problem == null) gain else 0.35 * gain
 
     private fun candidate(s: TeamSlot, owned: Boolean): Cand? {
         val m = b.member(s) ?: return null
-        // Beside another Mega, a Pokémon people play only as its Mega and that is weak without it: Scrafty without its stone. A strong one
-        // (Swampert) may come, and says so among its catches.
-        if (!owned && !m.isMega && m.species.baseStats.total < PLAIN_STATS && b.megaOnly(m.id)) return null
+        // Beside another Mega, a Pokémon people play only as its Mega: Scrafty or Salamence without its stone (0.79.0: the strong ones too, as
+        // the most points come first now). The player's own one may come, and says so among its catches.
+        if (!owned && !m.isMega && (m.species.baseStats.total < PLAIN_STATS && b.megaOnly(m.id) || pointsFirst && b.usualMega(m.id) != null)) return null
+        // Half of a Commander pair on the last place: nothing could complete it.
+        if (b.doubles && rest.count { it.speciesId != null } == TEAM_SIZE - 1 && commanderBreak(null, m, others) != null) return null
         val read = reader.read(m)
         val gain = b.estimate(on(s)).total - before
         val hint = when (plans.hint) {
@@ -462,7 +483,7 @@ internal class Chooser(
     private val outName = if (replaces) b.member(slots[place])?.name else null
 
     private fun useful(c: Cand, best: Cand): Boolean =
-        (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
+        completes(c) || (c.read.help >= MIN_HELP || c.read.fill >= MIN_FILL || c.read.modeHelp > 0.3 || others.isEmpty()) && c.read.good.isNotEmpty() &&
             c.read.catches.none { it.weight == Weight.HEAVY } && c.final >= best.final - USEFUL_GAP && (!replaces || c.gain >= -MOST_COST) &&
             // Hardly anyone plays it: it has to make the team better, not only fill a job.
             (c.owned || !ranked || c.gain > 0.0 || c.slot.speciesId.let { b.usageRank(it!!) != null || it in partners })
@@ -477,7 +498,7 @@ internal class Chooser(
     fun choose(deadline: Long): BuilderChoice {
         if (r.ownedOnly && b.ownedIds.isEmpty()) return BuilderChoice(focus.title, null, emptyList(), "You asked for your own Pokémon only, and none is marked as yours yet")
         val all = rough()
-        val leaders = (all.take(FINALISTS) + HelpKind.entries.flatMap { k -> all.filter { it.read.kind == k }.take(PER_KIND) }).distinct()
+        val leaders = (all.take(FINALISTS) + HelpKind.entries.flatMap { k -> all.filter { it.read.kind == k }.take(PER_KIND) } + all.sortedByDescending { it.estimate }.take(MOST_POINTS) + all.filter(::completes)).distinct()
             .sortedByDescending { it.value }.let { byValue ->
                 // The strongest, then the best of every other kind: when the time runs out, the choice is still between different ways to help.
                 val first = byValue.take(FIRST_SCORES)
@@ -491,11 +512,13 @@ internal class Chooser(
         }
         val timedOut = scored.size < leaders.size
         val ranked = scored.sortedWith(compareBy({ -it.final }, { it.slot.speciesId }))
-        val top = ranked.firstOrNull { useful(it, it) }
-        val good = if (top == null) emptyList() else ranked.filter { it === top || useful(it, top) }
-        // The best first, then the best of every other kind, then the rest by value.
+        val strongest = ranked.firstOrNull { useful(it, it) }
+        val good = (if (strongest == null) emptyList() else ranked.filter { it === strongest || useful(it, strongest) })
+            .let { l -> if (pointsFirst) l.sortedWith(compareBy({ !completes(it) }, { -oneDecimal(it.gain).toDouble() }, { -it.final })) else l.sortedBy { !completes(it) } }
+        val top = good.firstOrNull()
+        // Else who helps best, then the best of every other kind, then the rest by value.
         val others = good.filter { it !== top }
-        val kinds = others.filter { it.read.kind != top?.read?.kind }.distinctBy { it.read.kind }.filter { it.final >= top!!.final - KIND_GAP }
+        val kinds = if (pointsFirst) emptyList() else others.filter { it.read.kind != top?.read?.kind }.distinctBy { it.read.kind }.filter { it.final >= top!!.final - KIND_GAP }
         val order = kinds + others.filter { it !in kinds }
         val said = HashSet<String>()
         val picks = listOfNotNull(top?.let { pick(it, null, said) }) + order.map { pick(it, top, said) }
@@ -521,7 +544,7 @@ internal class Chooser(
         } else if (c.gain < -0.05) catches.add(0, Reason("catch:cost", "Costs the team ${oneDecimal(-c.gain)} points for now", 0.0, Tone.WARN))
         val diff = best?.let { compare(c, it) }
         return BuilderPick(
-            c.slot.speciesId!!, place, c.slot, c.read.kind, c.read.good, catches.take(CATCH_LINES), c.gain, team, c.owned,
+            c.slot.speciesId!!, place, c.slot, c.read.kind, (if (completes(c)) listOf(Reason("good:pair", "Commander: with ${lone!!.name} beside it, all of Dondozo's stats go up by 2", 0.0, Tone.GOOD)) else emptyList()) + c.read.good, catches.take(CATCH_LINES), c.gain, team, c.owned,
             diff?.let { betterWhen(c, best, said) }, diff?.first.orEmpty(), diff?.second.orEmpty(),
         )
     }

@@ -135,6 +135,26 @@ class DefaultTeamBrain(
             own.teamShare > 0.0 && megas.any { (context.usageFor(it.id)?.teamShare ?: 0.0) >= MEGA_ONLY_TIMES * own.teamShare })
     }
 
+    private val usualMegas = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<String>>()
+
+    /**
+     * The Mega Stone most players give [id] (Charizard, Metagross; 0.79.0), or null when they bring it as it is. Tournament sets decide where there
+     * are enough of them, else [megaOnly]. Of two Megas the one on more sets and teams.
+     */
+    fun usualMega(id: String): String? = usualMegas.computeIfAbsent(id) {
+        val megas = data.species.filter { it.isMega && it.megaItem != null && it.megaItem in data.itemsById && it.megaItem !in data.notInChampionsItems && megaTeamForm(data, it) == id }
+        if (megas.isEmpty()) return@computeIfAbsent java.util.Optional.empty()
+        val sets = context.played.filter { it.speciesId == id }
+        fun held(stone: String) = sets.count { it.item == stone }
+        val onSets = megas.sumOf { held(it.megaItem!!) }
+        // A few sets count only when they all say the same.
+        val asMega = if (sets.size >= MEGA_SETS_MIN) onSets > sets.size / 2 else sets.size >= MEGA_SETS_MIN / 2 && onSets == sets.size || megaOnly(id)
+        val own = context.usageFor(id)
+        java.util.Optional.ofNullable(
+            megas.sortedWith(compareBy({ m -> -(own?.items?.firstOrNull { it.first.id == m.megaItem }?.second ?: 0.0) }, { -held(it.megaItem!!) }, { -(context.usageFor(it.id)?.teamShare ?: 0.0) }, { it.id })).first().megaItem.takeIf { asMega },
+        )
+    }.orElse(null)?.takeIf { it !in bans.items }
+
     /** Whether players really bring [id]: among the top usage ranks or on a top tournament team. Everybody counts with no usage known. */
     fun played(id: String): Boolean = swapPool?.let { id in it || (teamCounts[id] ?: 0) > 0 } ?: true
 
@@ -472,6 +492,8 @@ private const val TEAM_NAME_MAX = 24
 private const val MEGA_ATTACKS = 14
 /** A Pokémon with its stone on at least this share of its sets is played as its Mega. */
 private const val MEGA_ONLY_SHARE = 0.5
+/** Tournament sets of a species that say by themselves whether it is brought as its Mega. */
+private const val MEGA_SETS_MIN = 8
 /** A Mega on this many times as many teams as the plain form is the one players know. */
 private const val MEGA_ONLY_TIMES = 4
 /** What an attack of a type the set lacks is worth beside the threats it wins (0 to 1). */

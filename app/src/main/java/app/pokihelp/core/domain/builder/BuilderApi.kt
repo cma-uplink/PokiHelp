@@ -80,7 +80,7 @@ data class BuilderPick(
 )
 
 /**
- * The choice for one place: never one answer. [alsoGood]: the other kinds first, then the rest, best first; the screen shows [SHOWN] and
+ * The choice for one place: never one answer. From three members on the most points come first; before that, or with a problem to solve, who helps best and then the other ways to help; the screen shows [SHOWN] and
  * "Show more". [shortBecause]: said when only a few make sense. [alreadyFine]: nothing needs fixing here, in one line.
  */
 data class BuilderChoice(
