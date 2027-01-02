@@ -7,6 +7,7 @@ import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.improveClash
 import app.pokihelp.core.domain.brain.teamPlan
+import app.pokihelp.feature.teams.battleSpecies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -25,6 +26,9 @@ class OwnTechTest {
         assertNull(improveClash(b.data, t.to, six))
         assertTrue(six.indices.count { six[it].speciesId != t.to[it].speciesId } <= 1)
         assertTrue(t.line, t.tech.slots.all { s -> t.to.first { it.speciesId == s.speciesId }.item != null })
+        // A Mega changes for its own sake only.
+        val star = t.tech.slots[t.tech.star].speciesId
+        for (s in six) if (battleSpecies(b.data, s)?.isMega == true && s.speciesId != star) assertEquals(t.line, s.moves, t.to.first { it.speciesId == s.speciesId }.moves)
         // What the line promises is what the Game plan starts with.
         assertNotNull(t.line, gamePlan(b, t.to)?.partner)
         assertTrue(t.line, '—' !in t.line && t.tech.name in t.line)

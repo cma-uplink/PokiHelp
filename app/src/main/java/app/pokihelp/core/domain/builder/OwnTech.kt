@@ -62,6 +62,8 @@ fun ownTech(b: DefaultTeamBrain, slots: List<TeamSlot>, main: String? = null, ca
         val at = t.slots.map { s -> team.indexOfFirst { it.speciesId == s.speciesId } }
         if (at.none { it >= 0 } || at.count { it < 0 } > 1) return emptyList()
         val base = team.toMutableList()
+        // The one the team is for and the Mega give up nothing to help another.
+        if (t.slots.indices.any { k -> k != t.star && (at[k] == anchor || at[k] in megas) && at[k] >= 0 && helps(team[at[k]], t.slots[k]) }) return emptyList()
         t.slots.forEachIndexed { k, s -> if (at[k] >= 0) base[at[k]] = own(team[at[k]], s) ?: return emptyList() }
         val new = at.indexOf(-1).takeIf { it >= 0 }?.let { t.slots[it] } ?: return listOf(Triple(base, null, null))
         val places = if (free != null) listOf(free) else team.indices.filter { it !in at && it != anchor && it !in megas && team[it].keep.isEmpty() && team[it].locks == SlotLocks.NONE }
@@ -98,6 +100,9 @@ fun ownTech(b: DefaultTeamBrain, slots: List<TeamSlot>, main: String? = null, ca
             ?.let { (x, v) -> told(b, t, team, x.first, x.second, x.third, now(), v, free == null) }
     }.maxByOrNull { it.after }
 }
+
+/** [s] is not the set [was] has: it would change for somebody else. */
+private fun helps(was: TeamSlot, s: TeamSlot) = was.moves.toSet() != s.moves.toSet() || was.item != s.item || was.sp != s.sp || was.nature != s.nature
 
 /** [was] with what the tech's [s] needs, or null when the player holds on to something it would change. */
 private fun own(was: TeamSlot, s: TeamSlot): TeamSlot? {

@@ -8,7 +8,7 @@
 
 - Fun tech for this team. When your team already has one half of a fun tech, the Summary says so, like "Torkoal can do Fast Eruption with Alakazam".
 - One button adds the partner, and Undo takes it back. Open the line to see what to do on each turn, what it wins and what stops it.
-- It only shows when your team score goes up. Your main Pokémon, your Mega and everything you locked stay as they are.
+- It only shows when your team score goes up. Your main Pokémon and your Mega never leave, and everything you locked stays as it is.
 - A team keeps the plan it was built for. Save a Speed Swap or Skill Swap team, and the Game plan shows who starts and what to do on turn 1 and turn 2.
 - The Battle plan starts with that plan too. When the other team can stop it, it says how and gives you your usual start.
 

@@ -4,7 +4,8 @@
 button for the partner, shown only when the tech raises the grade (2027-01-02).
 
 - `ownTech(brain, slots, main)` tries every working tech of two or more Pokémon that the team has at least one of and lacks at most one of.
-- The team's own sets are changed only as far as the tech needs. Locked and kept things, the main Pokémon and the Mega never change or leave.
+- The team's own sets are changed only as far as the tech needs. Locked and kept things never change. The main Pokémon and the Mega never leave,
+  and never change their set to help somebody else. An attacker the tech does not name only helps with a move it has already.
 - Nobody leaves who is the only one to do a job, and the team keeps its style.
 - It is told at +1 point or more. On a team with a free place it has to beat the best other pick there, since any Pokémon raises the score.
 - The Game plan has to start with the tech afterwards. A team that has a plan already is told nothing.

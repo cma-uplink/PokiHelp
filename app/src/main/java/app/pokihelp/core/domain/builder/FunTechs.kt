@@ -217,10 +217,12 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit, private 
         return w + s.copy(item = freeItem(b, s, held, choice = false))
     }
 
-    /** The sets of [ids] for [p]. On a team, its own come first, also one the list doesn't name that learns the move that helps a partner. */
+    /** The sets of [ids] for [p]. On a team, its own come first, also one the list doesn't name that knows the move that helps a partner, or learns it and is no attacker. */
     private fun parts(ids: List<String>, p: Part): List<TeamSlot> {
         if (team.isEmpty()) return ids.mapNotNull { part(it, p) }
-        val own = mine.keys.filter { id -> id in ids || p.moves.any { it in HELPS } && p.ability == null && p.item == null && data.speciesById[id]?.learnset?.containsAll(p.moves) == true }
+        val own = mine.keys.filter { id -> id in ids || p.moves.any { it in HELPS } && p.ability == null && p.item == null && mine.getValue(id).let { s ->
+            s.moves.containsAll(p.moves) || b.member(s)?.support == true && data.speciesById[s.speciesId]?.learnset?.containsAll(p.moves) == true
+        } }
         return (own + ids.filter { it !in own }).mapNotNull { part(it, p) }
     }
 
