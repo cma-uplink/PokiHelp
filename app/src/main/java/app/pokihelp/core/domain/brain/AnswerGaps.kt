@@ -193,7 +193,7 @@ internal fun answerMoveOptions(
             val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
             val place = answerPlace(b, ms, s, m) ?: continue
             val tries = b.builds.learnable(species).asSequence()
-                .filter { mv -> mv.id !in s.moves && !repeatsType(data, m, s, place, mv) && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
+                .filter { mv -> mv.id !in s.moves && worthTrying(b, ms, s, mv.id) && !repeatsType(data, m, s, place, mv) && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
                 .mapNotNull { mv -> moveAnswer(model, m, g.foe, mv)?.let { mv to it } }
                 .sortedWith(compareBy(ANSWER_ORDER) { it.second }).take(ANSWER_MOVES_PER_MEMBER).toList()
             for ((mv, hit) in tries) {

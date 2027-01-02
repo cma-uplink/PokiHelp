@@ -660,6 +660,7 @@ internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -
     val others = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull { memberFacts(data, it) }
     val plan = pickPlan(others)
     return pick.map { s -> s.candidate.slot.let { c -> if (c.item in held) c.copy(item = null) else c } }
+        .map { if (brain is DefaultTeamBrain) withUsualItem(brain, team, i, it, held) else it }
         .filter { c -> memberFacts(data, c)?.let { !pickFit(data, others, it, plan).clashes } ?: true }
 }
 

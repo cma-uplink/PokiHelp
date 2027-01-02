@@ -472,7 +472,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 // Fake Out fits any set ([FitRules.onSide]): its flinch is the point, not its damage.
                 val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
                 val pool = b.builds.learnable(species).filter {
-                    it.id !in s.moves && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || it.id == FAKE_OUT || kinds.size != 1 || it.category in kinds)
+                    it.id !in s.moves && worthTrying(b, ms, s, it.id) && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || it.id == FAKE_OUT || kinds.size != 1 || it.category in kinds)
                 }
                     .map { it to b.builds.valueOnSlot(s, it, needs) }.sortedByDescending { it.second }.take(MOVES_PER_MEMBER).map { it.first }
                 for (m in pool) for (p in s.moves.indices) {

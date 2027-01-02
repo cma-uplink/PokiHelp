@@ -4,6 +4,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -125,12 +126,24 @@ class WorstMatchupsTest {
     /** "Next fix" leaves out the changes it has shown: every answer is a new one, none better than the one before. */
     @Test
     fun theNextFixIsAnother() {
-        val m = worstMatchups(brain, owner).first { fixFor(brain, owner, it) != null }
-        val search = FixSearch(brain, owner)
+        // The owner team's only fixes were items nobody holds (0.78.0), so a tournament team.
+        val team = tournament(0)
+        val m = worstMatchups(brain, team).first { fixFor(brain, team, it) != null }
+        val search = FixSearch(brain, team)
         val seen = mutableListOf<MatchupFix>()
         while (seen.size < 3) seen += search.fix(m, skip = seen.mapTo(HashSet()) { it.change.key }) ?: break
-        assertEquals(fixFor(brain, owner, m)?.line, seen.first().line)
+        assertEquals(fixFor(brain, team, m)?.line, seen.first().line)
         assertEquals(seen.size, seen.map { it.change.key }.toSet().size)
+    }
+
+    /** A good newcomer comes with an item players hold on it; an odd one used to cost it its place (0.78.0). */
+    @Test
+    fun aNewcomerHoldsAUsualItem() {
+        val b = MetaBrainFixture.brain
+        val team = tournament(4)
+        val swaps = worstMatchups(b, team).filter { it.trouble > 0 }.take(3).mapNotNull { fixFor(b, team, it)?.change }.filter { it.kind == ChangeKind.SWAP }
+        assertTrue(swaps.isNotEmpty())
+        for (c in swaps) assertFalse("${c.to}", oddItem(b, applyChanges(team, listOf(c)), c.slot))
     }
 
     /** "Fixes Sylveon too" names only foes nobody beat before and somebody beats after. */

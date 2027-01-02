@@ -31,7 +31,7 @@ class BlockedNewPicksTest {
 
     @Test fun aMatchupFixBringsNothingBlocked() {
         val kinds = HashSet<BlockKind>()
-        for (team in listOf(OptimizeFixtures.ownerTeam, tournament(0), tournament(4), tournament(9))) for (m in worstMatchups(plain, team).filter { it.trouble > 0 }.take(4)) {
+        for (team in listOf(OptimizeFixtures.ownerTeam, tournament(0), tournament(4), tournament(11))) for (m in worstMatchups(plain, team).filter { it.trouble > 0 }.take(4)) {
             val blocks = ArrayList<Block>()
             // Each answer is blocked in turn, so the search goes through its moves, its items and its swaps.
             repeat(3) {

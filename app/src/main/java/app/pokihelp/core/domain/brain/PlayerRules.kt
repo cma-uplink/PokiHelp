@@ -61,6 +61,10 @@ private val PLAN_COMBOS = setOf(ComboKind.BEAT_UP, ComboKind.WEAKNESS_POLICY, Co
 internal fun oddMove(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, move: String): Boolean =
     b.choice.rareMove(team[i], move) && !(b.doubles && partOfPlan(b, team, i, move))
 
+/** [s]'s moves worth trying on the team of [ms]: all but the ones hardly anyone runs, unless somebody there could make a plan of one. */
+internal fun worthTrying(b: DefaultTeamBrain, ms: List<Member>, s: TeamSlot, move: String): Boolean =
+    !b.choice.rareMove(s, move) || b.doubles && ms.any { it.raisable && it.ability !in SIDE_TAKERS }
+
 /** Hardly anyone holds [team]'s item [i] on that Pokémon though a usual one is free ([had]: the one it held), and no partner makes a plan of it. */
 internal fun oddItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, had: String? = null): Boolean {
     val s = team[i]
@@ -69,6 +73,12 @@ internal fun oddItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, had: Str
     if (usual.isEmpty() || item in usual || item in b.megaStones) return false
     val held = team.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.item }
     return (had != null && had in usual || b.usualFirst(s, emptyList(), held).isNotEmpty()) && !(b.doubles && partOfPlan(b, team, i, item))
+}
+
+/** Newcomer [s] for place [i] of [team] with an item players hold on it where its own is odd or missing and a usual one is not in [held]; else [s]. */
+internal fun withUsualItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, s: TeamSlot, held: Set<String>): TeamSlot {
+    if (s.item != null && !oddItem(b, team.toMutableList().also { it[i] = s }, i)) return s
+    return b.usualFirst(s, emptyList(), held).firstOrNull { it !in TERRAIN_SEEDS }?.let { s.copy(item = it) } ?: s
 }
 
 /** Why no player would make place [i] of [from] what it is in [to], in plain words; null when it is fine. A new Pokémon's whole set is read. */
