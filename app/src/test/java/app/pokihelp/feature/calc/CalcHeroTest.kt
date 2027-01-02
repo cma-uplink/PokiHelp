@@ -16,7 +16,7 @@ import org.junit.Test
 /** Hero (task 2): the merged speed row, the credit under the card, the roll grid and the pinned verdict's spoken text. */
 class CalcHeroTest {
     private val data = RealData.data
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
 
     @Test fun speedRowSaysEachNumberOnce() {
         val s = buildState(defaultInputs(data), data, usage = usage.asBestPair())

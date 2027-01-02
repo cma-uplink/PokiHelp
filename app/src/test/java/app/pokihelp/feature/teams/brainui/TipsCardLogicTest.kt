@@ -25,7 +25,7 @@ import org.junit.Test
 /** Plan 2 Task 11: the tips card's logic (spec B 6, B 8, B 14 and the honest-labels rules). */
 class TipsCardLogicTest {
     private val data = RealData.data
-    private val smogon = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val smogon = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private val tours = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText())
     private val card = File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipsCard.kt").readText()
 

@@ -21,7 +21,7 @@ import java.io.File
 /** Fit team (owner 2026-12-25): a whole set that raises the team score, inside the rules of a sensible set. Real data, real usage. */
 class FitTeamTest {
     private val brain = BrainFixtures.usageBrain()
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!.pokemon
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!.pokemon
 
     private val farigiraf = mon("farigiraf", "trickroom", "helpinghand", "psychic", "protect", item = "sitrusberry", nature = Nature.RELAXED, ability = "armortail")
     private val incineroar = mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", item = "sitrusberry", nature = Nature.ADAMANT, ability = "intimidate")

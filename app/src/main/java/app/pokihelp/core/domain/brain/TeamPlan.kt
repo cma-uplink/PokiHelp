@@ -107,7 +107,7 @@ internal fun raiseTurns(up: HandUp): List<String> {
         up.move.id == AFTER_YOU -> listOf("$g uses ${up.move.name} on $t, and $t attacks at once", "Do it again: it lasts one turn each time")
         up.move.id == SKILL_SWAP -> listOf("$g uses ${up.move.name} on $t", "$t attacks with double Attack until it leaves the field")
         up.move.id == DECORATE || up.move.id == DRAGON_CHEER -> listOf("$g uses ${up.move.name} on $t" + if ("protect" in up.taker.moveIds) ", and $t protects itself" else "", if (up.stages.crits) "$t attacks: every hit is a critical hit" else "$t attacks with +2")
-        up.stages.hits > 0 -> listOf("$g uses ${up.move.name} on $t", "$t uses Rage Fist, and it stays this strong")
+        up.stages.hits > 0 -> listOf("$g uses ${up.move.name} on $t: each hit adds 50 power to Rage Fist", "$t uses Rage Fist, and it stays this strong")
         else -> listOf("$g uses ${up.move.name}" + if (hitsAll) ": it hits $t and both foes" else " on $t", "$t attacks with ${raisedWords(up)}")
     }
 }

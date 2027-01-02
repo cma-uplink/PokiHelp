@@ -21,7 +21,7 @@ import java.io.File
 
 class SlotUsageSourceTest {
     private val data = RealData.data
-    private val smogon = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val smogon = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private val credit = "Battle data provided by Pokémon Champions Battle Data · updated 22 Dec 2026"
 
     private fun farigiraf(natures: List<Share> = emptyList(), sp: List<SpShare> = emptyList()) = UsageMon(

@@ -48,7 +48,7 @@ internal object TeamFixtures {
     /** Four chosen, two free: T2f and T3b. */
     val four = listOf(rain[3], slot("tyranitar", "sandstream", "sitrusberry", Nature.ADAMANT, Stats(32, 32, 0, 0, 2, 0), "rockslide", "crunch", "lowkick", "protect"), slot("excadrill", "sandrush", "focussash", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "highhorsepower", "ironhead", "rockslide", "protect"), rain[1], TeamSlot(), TeamSlot())
 
-    val usage by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()) }
+    val usage by lazy { parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()) }
     val foes by lazy { usage.doubles!!.let { f -> Foes.Top(f.pokemon.take(20).map { it.id }, "Smogon", f) } }
     val brain by lazy { BrainFixtures.usageBrain() }
 

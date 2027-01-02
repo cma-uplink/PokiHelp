@@ -240,7 +240,7 @@ class TeamEditorViewModelTest {
         val dir = java.nio.file.Files.createTempDirectory("ranks-arrive").toFile()
         try {
             val meta = app.pokihelp.core.data.meta.MetaRepository(
-                bundled = { n -> if (n == "usage.json") java.io.File("src/main/assets/meta/usage.json").readText() else throw java.io.FileNotFoundException(n) },
+                bundled = { n -> if (n == "usage.json") java.io.File("src/test/resources/meta/usage-2026-11.json").readText() else throw java.io.FileNotFoundException(n) },
                 dir = dir.resolve("meta"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock },
                 live = app.pokihelp.core.data.meta.BattleDataSource(fetcher, dir.resolve("battledata"), { clock }, { data }),
             ).apply { load() }

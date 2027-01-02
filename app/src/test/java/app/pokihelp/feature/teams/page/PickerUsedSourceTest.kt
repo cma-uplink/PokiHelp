@@ -14,7 +14,7 @@ import org.junit.Test
 
 /** 0.18.0 labels #10: the picker's "Used" order and its source note follow live ranks when they are shown, else the usage file. */
 class PickerUsedSourceTest {
-    private val file = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val file = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private val ranks = format(mon("incineroar", 1, 0.0), mon("garchomp", 2, 0.0), mon("sneasler", 3, 0.0)).copy(rankOnly = true)
     private val live = LiveRankings(ranks, "2026-12-22", 0L)
 

@@ -20,7 +20,7 @@ class DataStatusScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun dataStatus() = snap("data_status") {
         DataStatusContent(
             doubles = true, files = files, retry = emptyMap(), fileCheck = DataCheckState.Idle,
-            usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
+            usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()),
             tournaments = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), teamLists = null, dataVersion = 202612132, regulation = "Reg M-D",
             pictures = SpriteProgress(800, 800, 1_334_603, running = false),
             onRetryLive = {}, onCheckFiles = {}, onDownloadPictures = {}, onStopPictures = {},

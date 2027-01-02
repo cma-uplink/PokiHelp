@@ -30,7 +30,7 @@ import java.io.File
 class WatchlistScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val vm = MetaViewModel(
         RealData.data,
-        usage = flowOf(parseUsageFile(File("src/main/assets/meta/usage.json").readText())),
+        usage = flowOf(parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())),
         tournaments = flowOf(parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText())),
         format = flowOf(BattleFormat.DOUBLES),
         teams = MutableStateFlow(TeamsState(listOf(Team("a", "Rain Balance", BrainFixtures.meta[1].slots)))),

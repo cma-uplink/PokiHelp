@@ -33,6 +33,7 @@ import app.pokihelp.core.domain.brain.cellsIn
 import app.pokihelp.core.domain.brain.duelWeather
 import app.pokihelp.core.domain.brain.handUpFrom
 import app.pokihelp.core.domain.brain.ownSetUp
+import app.pokihelp.core.domain.brain.stapleMove
 import app.pokihelp.core.domain.brain.usualFirst
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MoveDamage
@@ -42,6 +43,7 @@ import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.powderBlock
 import app.pokihelp.core.domain.damage.priorityLands
 import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.battleSpecies
 
 /*
  * Fun techs (0.80.0): plans few people expect, each with the Pokémon that pull it off, what to do on each turn, what it wins and what stops
@@ -76,6 +78,10 @@ fun funTechs(b: DefaultTeamBrain, cancel: () -> Unit = {}): List<FunTech> =
 internal fun techsOf(b: DefaultTeamBrain, cancel: () -> Unit = {}): List<FunTech> =
     techsKept?.takeIf { it.first.get() === b }?.second ?: funTechs(b, cancel).also { techsKept = java.lang.ref.WeakReference(b) to it }
 
+/** The techs that count, done with Pokémon of [team] and at most one more: theirs are their own sets, changed only as far as the tech needs. */
+internal fun ownTechs(b: DefaultTeamBrain, team: List<TeamSlot>, cancel: () -> Unit = {}): List<FunTech> =
+    TechBook(b, cancel, team.filter { it.speciesId != null }).all().filter { it.works && it.slots.size > 1 }
+
 /** Up to three teams of six with [t] in them: its own sets come back as the plan has them, an empty move place too (Last Resort with two moves). */
 fun finishTech(builder: TeamBuilder, r: BuilderRequest, t: FunTech, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams {
     val found = builder.finish(r, cancel, onProgress)
@@ -90,7 +96,9 @@ fun finishTech(builder: TeamBuilder, r: BuilderRequest, t: FunTech, cancel: () -
     })
 }
 
-private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
+private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit, private val team: List<TeamSlot> = emptyList()) {
+    /** The team's Pokémon by the form they fight in. */
+    private val mine: Map<String, TeamSlot> = team.associateBy { battleSpecies(b.data, it)?.id ?: it.speciesId.orEmpty() }
     private val data = b.data
     private val search = TeamSearch(b)
     private val n = b.threats.size
@@ -113,14 +121,16 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
     private fun part(id: String, p: Part): TeamSlot? {
         if (!known(id)) return null
         cancel()
-        val usual = search.setsFor(id, emptyList(), usual = true).firstOrNull() ?: return null
+        val me = mine[id]?.let(b::member)
+        val own = mine[id]?.takeIf { it.moves.any { m -> m != null } }
+        val usual = own ?: search.setsFor(id, emptyList(), usual = true).firstOrNull() ?: return null
         val species = data.speciesById[usual.speciesId] ?: return null
         if (p.moves.any { it !in species.learnset || it in b.bans.moves } || p.ability != null && p.ability !in abilityIds(species) || p.item != null && (p.item !in data.itemsById || p.item in b.bans.items)) return null
         val moves: MutableList<String?> = if (p.only) MutableList(4) { p.moves.getOrNull(it) } else usual.moves.toMutableList().also { while (it.size < 4) it += null }
         if (!p.only) for (mv in p.moves) if (mv !in moves) {
             // An empty place, else the last one in use that is no part of the plan, no Protect and not its last attack.
             val at = moves.indexOf(null).takeIf { it >= 0 } ?: moves.indexOf("trickroom").takeIf { it >= 0 && p.fast }
-                ?: moves.indices.reversed().firstOrNull { i -> moves[i] !in p.moves && moves[i] !in PROTECT_MOVES && (attack(moves[i]) == null || moves.count { attack(it) != null } > 1) }
+                ?: moves.indices.reversed().firstOrNull { i -> (own == null || me == null || i !in own.keep && !stapleMove(b, b.membersOf(team), own, me, i)) && moves[i] !in p.moves && moves[i] !in PROTECT_MOVES && (attack(moves[i]) == null || moves.count { attack(it) != null } > 1) }
                 ?: moves.indices.reversed().firstOrNull { moves[it] !in p.moves } ?: return null
             moves[at] = mv
         }
@@ -179,6 +189,15 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
     private fun best(choices: List<List<TeamSlot>>, worth: (List<Member>) -> Worth?): Way? {
         var ways: List<List<TeamSlot>> = listOf(emptyList())
         for (c in choices) ways = ways.flatMap { w -> c.mapNotNull { s -> together(w, s) } }
+        // On a team: at least one of its own, at most one more, and those with the most of its own first.
+        if (team.isNotEmpty()) {
+            val ids = team.mapTo(HashSet()) { it.speciesId }
+            val stone = team.any { it.item in b.megaStones }
+            ways = ways.filter { w ->
+                val new = w.filter { it.speciesId !in ids }
+                new.size <= 1 && new.size < w.size && (!stone || new.none { it.item in b.megaStones })
+            }.sortedByDescending { w -> w.count { it.speciesId in ids } }
+        }
         val all = ways.asSequence().mapNotNull { w ->
             cancel()
             val ms = w.map { b.member(it) ?: return@mapNotNull null }
@@ -195,10 +214,17 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
         val held = w.mapNotNullTo(HashSet()) { it.item }
         if (s.item != null && s.item !in held) return w + s
         if (s.locks.item) return null
-        return w + s.copy(item = b.usualFirst(s, emptyList(), held).firstOrNull { it !in b.megaStones })
+        return w + s.copy(item = freeItem(b, s, held, choice = false))
     }
 
-    private fun parts(ids: List<String>, p: Part) = ids.mapNotNull { part(it, p) }
+    /** The sets of [ids] for [p]. On a team, its own come first, also one the list doesn't name that knows the move that helps a partner, or learns it and is no attacker. */
+    private fun parts(ids: List<String>, p: Part): List<TeamSlot> {
+        if (team.isEmpty()) return ids.mapNotNull { part(it, p) }
+        val own = mine.keys.filter { id -> id in ids || p.moves.any { it in HELPS } && p.ability == null && p.item == null && mine.getValue(id).let { s ->
+            s.moves.containsAll(p.moves) || b.member(s)?.support == true && data.speciesById[s.speciesId]?.learnset?.containsAll(p.moves) == true
+        } }
+        return (own + ids.filter { it !in own }).mapNotNull { part(it, p) }
+    }
 
     private fun tech(
         id: String, name: String, does: String, star: Int, choices: List<List<TeamSlot>>, turns: (List<String>) -> List<String>, stops: (List<String>) -> String,
@@ -234,7 +260,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
             { learners(SIMPLE_BEAM) }) { ms -> raised(ms, 1, { it.third != null }) },
         tech("ragefist", "Angry Rage Fist", "{1}'s Rage Fist goes from 50 to 250 power in one turn.", 1,
             listOf(parts(listOf("whimsicott", "weavile", "maushold"), Part(listOf(BEAT_UP), fast = true)), parts(listOf("annihilape"), Part(listOf(RAGE_FIST)))),
-            { (g, t) -> listOf("$g uses Beat Up on $t: four light hits", "$t uses Rage Fist, and it stays this strong") }, { (_, t) -> "Normal types, Protect, and swapping $t out, which takes the power away" },
+            { (g, t) -> listOf("$g uses Beat Up on $t: four light hits, and each one adds 50 power to Rage Fist", "$t uses Rage Fist, and it stays this strong") }, { (_, t) -> "Normal types, Protect, and swapping $t out, which takes the power away" },
             { learners(BEAT_UP) }) { ms -> raised(ms, 1, { it.stages.hits > 0 }) },
         tech("beatup", "Four times angry", "{1}'s Attack goes up by 4 in one turn.", 1,
             listOf(parts(listOf("whimsicott", "weavile", "maushold"), Part(listOf(BEAT_UP), fast = true)), parts(listOf("terrakion", "gallade", "lucario", "cobalion"), Part(ability = "justified"))),
@@ -360,6 +386,8 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
     }
 
     private companion object {
+        /** Moves that are the helper's whole part, whoever brings them. */
+        val HELPS = setOf(SPEED_SWAP, AFTER_YOU, SIMPLE_BEAM, BEAT_UP, DRAGON_CHEER, "followme", "ragepowder", "shedtail", "gravity", "worryseed")
         const val TATSU = "Tatsugiri"
         /** "Mega Raichu Y Mega Evolves" is not how anybody says it. */
         val EVOLVES = Regex("Mega ([A-Z][a-z]+)( [XYZ])? Mega Evolves")

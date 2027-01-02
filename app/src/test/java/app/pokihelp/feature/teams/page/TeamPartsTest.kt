@@ -126,7 +126,7 @@ class TeamPartsTest {
 
     /** The shipped usage file: Threats and Damage judge a top foe by its real set, as the counter finder does. */
     @Test fun aTopFoeUsesItsMostUsedSet() {
-        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         val foes = Foes.Top(listOf("sneasler"), "Smogon", usage)
         val foe = foeThreats(data, foes).single()
         assertTrue(foe.fromUsage)

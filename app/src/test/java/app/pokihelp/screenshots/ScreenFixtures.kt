@@ -70,7 +70,7 @@ object ScreenFixtures {
     /** The Meta tabs on the bundled Smogon usage file and tournament list (no live ranks: the Smogon fallback). */
     val metaState: MetaState by lazy {
         buildMetaState(
-            RealData.data, parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
+            RealData.data, parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()),
             parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), doubles = true,
         )
     }

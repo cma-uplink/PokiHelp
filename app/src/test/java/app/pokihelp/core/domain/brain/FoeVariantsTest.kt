@@ -135,7 +135,7 @@ class FoeVariantsTest {
         for (slot in MetaBrainFixture.usualSets.values.take(90)) {
             val m = memberFacts(data, slot) ?: continue
             for (th in foes) {
-                val full = th.foeSets.flatMap { v -> duel(data, m, v.member, true).let { listOf(it.value, it.trValue) } }.toDoubleArray()
+                val full = th.foeSets.flatMap { v -> duel(data, m, v.member, true, charging = true).let { listOf(it.value, it.trValue) } }.toDoubleArray()
                 assertArrayEquals("${m.name} vs ${th.name}", full, foeCells(data, m, th, true), 0.0)
             }
         }

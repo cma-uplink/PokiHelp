@@ -10,7 +10,7 @@ import org.junit.Test
 import java.io.File
 
 class SlotRoleTest {
-    private val smogon = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val smogon = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private fun moves(vararg ids: String) = ids.map { data.movesById.getValue(it) }
     private fun sp(id: String) = data.speciesById.getValue(id)
 

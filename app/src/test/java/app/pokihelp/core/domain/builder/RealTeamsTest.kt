@@ -33,7 +33,7 @@ class RealTeamsTest {
     private fun share(b: DefaultTeamBrain, s: TeamSlot, move: String): Double? {
         val form = battleSpecies(data, s)!!.id
         val file = b.context.usageFor as SlotUsageLookup
-        val lists = listOfNotNull(file(form) ?: file(s.speciesId!!), file.fromFile(form) ?: file.fromFile(s.speciesId!!)).map { u -> u.moves.associate { it.first.id to it.second } }.filter { it.size >= 8 && it.values.min() < 0.05 }
+        val lists = listOfNotNull(file(form) ?: file(s.speciesId!!), file.fromFile(form) ?: file.fromFile(s.speciesId!!)).map { u -> u.moves.associate { it.first.id to it.second } }.filter { move in it || it.size >= 8 && it.values.min() < 0.05 }
         val sets = b.context.played.filter { it.speciesId == s.speciesId && battleSpecies(data, it)?.id == form }
         val played = if (sets.size >= 4) sets.count { move in it.moves }.toDouble() / sets.size else null
         return (lists.map { it[move] ?: 0.0 } + listOfNotNull(played)).maxOrNull()

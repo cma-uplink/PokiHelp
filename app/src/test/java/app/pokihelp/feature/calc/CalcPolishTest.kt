@@ -20,7 +20,7 @@ import java.io.File
 /** Release J calc polish (spec 4, B1, B4): field abilities, status rules, meta sets, Showdown text, compare, spread, reverse. */
 class CalcPolishTest {
     private val data = RealData.data
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private fun species(id: String) = data.speciesById.getValue(id)
     private val d = defaultInputs(data) // Garchomp (Life Orb) Earthquake into Intimidate Incineroar, Doubles
     private fun withField(vararg ids: String, doubles: Boolean = true) = d.copy(field = d.field.copy(doubles = doubles, fieldAbilities = ids.toSet()))

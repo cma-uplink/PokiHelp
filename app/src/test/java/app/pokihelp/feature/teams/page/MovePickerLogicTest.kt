@@ -116,7 +116,7 @@ class MovePickerLogicTest {
 
     @Test fun mostUsedReadsLiveSetsFirstAndSmogonWithoutThem() {
         val slot = TeamSlot("incineroar")
-        val smogon = app.pokihelp.core.data.meta.parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText())
+        val smogon = app.pokihelp.core.data.meta.parseUsageFile(java.io.File("src/test/resources/meta/usage-2026-11.json").readText())
         val liveMon = app.pokihelp.core.data.meta.UsageMon(
             "incineroar", 1, 0.5, abilities = emptyList(), items = emptyList(), spreads = emptyList(), teammates = emptyList(),
             moves = listOf(app.pokihelp.core.data.meta.Share("throatchop", 0.97), app.pokihelp.core.data.meta.Share("fakeout", 0.5)),

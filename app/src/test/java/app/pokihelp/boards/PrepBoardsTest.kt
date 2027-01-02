@@ -55,7 +55,7 @@ import org.junit.Test
 /** The design boards of the prep tools (C14 and C15), drawn by the screens' own composables with the real engines. */
 class PrepBoardsTest(look: String) : BoardTest(look) {
     private val data = RealData.data
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).asBestPair().doubles.format!!
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).asBestPair().doubles.format!!
 
     /** A page over a tab: the shell's top bar with the back arrow, and the bottom bar or the rail where the board has it. */
     private fun push(title: String, help: HelpTopic? = null, bar: Boolean = false, rail: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, route: String = Routes.MASS_CALC, content: @Composable () -> Unit) = show {

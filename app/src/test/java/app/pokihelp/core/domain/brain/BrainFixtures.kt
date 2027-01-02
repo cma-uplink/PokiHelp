@@ -28,7 +28,7 @@ object BrainFixtures {
     /** A cached brain that reads the bundled Smogon usage file (no live sets), with the sample meta teams. */
     fun usageBrain(doubles: Boolean = true): DefaultTeamBrain = synchronized(usageBrains) {
         usageBrains.getOrPut(doubles) {
-            val inputs = UsageInputs(parseUsageFile(File("src/main/assets/meta/usage.json").readText()), null, null)
+            val inputs = UsageInputs(parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()), null, null)
             DefaultTeamBrain(BrainContext(data, doubles, emptyList(), meta, usageFor = SlotUsageLookup(inputs, doubles, data)))
         }
     }

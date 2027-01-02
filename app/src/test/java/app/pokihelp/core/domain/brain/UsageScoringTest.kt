@@ -22,7 +22,7 @@ import java.io.File
 
 /** Plan 2 Task 5: per-species usage reaches the brain and lifts the moves players run. */
 class UsageScoringTest {
-    private val file = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val file = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private val inputs = UsageInputs(file, null, null)
 
     @Test fun usageLiftsWhatPlayersRun() {

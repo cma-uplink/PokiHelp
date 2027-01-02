@@ -98,7 +98,7 @@ class ThreatGroupsTest {
 
     /** A share only for Smogon's numbers, a place for live ones, nothing for a team's foes. */
     @Test fun usageIsAShareOnlyWithNumbers() {
-        val file = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val file = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         val top = file.pokemon.first()
         val r = row(1).copy(foe = top.id)
         assertTrue(foeUsage(Foes.Top(listOf(top.id), "Smogon", file), r)!!.endsWith("%"))
@@ -109,7 +109,7 @@ class ThreatGroupsTest {
 
     /** Every filled slot has a duel; those that beat the foe come first and are the row's answers. */
     @Test fun theOpenRowHoldsTheWholeTeam() {
-        val file = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val file = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         val team = file.pokemon.take(6).map { prefillBuild(data, it.id, file)!!.first }
         val part = threatsPart(AnalysisInput(data, emptySet(), team, true, null, Foes.Top(file.pokemon.take(8).map { it.id }, "Smogon", file)), AnalysisCache()) {}
         for (r in part.rows) {

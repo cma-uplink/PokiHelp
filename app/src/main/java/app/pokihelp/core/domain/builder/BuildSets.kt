@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.builder
 
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.TeamSlot
@@ -136,10 +137,10 @@ private fun teamwise(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int): TeamSlo
 }
 
 /** The best item for [slot] that no teammate holds and that works on any team: a usual one, then the next ones players run, then [ANYBODYS]. */
-private fun freeItem(b: DefaultTeamBrain, slot: TeamSlot, held: Set<String>): String? {
+internal fun freeItem(b: DefaultTeamBrain, slot: TeamSlot, held: Set<String>, choice: Boolean = true): String? {
     val rest = (b.usageRowOf(slot)?.items.orEmpty().map { it.first.id } + ANYBODYS)
-        .filter { it !in held && it !in b.megaStones && it !in b.bans.items && it in b.data.itemsById && it !in b.data.notInChampionsItems && itemMakesSense(b.data, slot, it) }
-    return b.usualFirst(slot, rest, held).firstOrNull { it !in TERRAIN_SEEDS }
+        .filter { it !in held && it !in b.megaStones && (choice || it !in CHOICE_ITEMS) && it !in b.bans.items && it in b.data.itemsById && it !in b.data.notInChampionsItems && itemMakesSense(b.data, slot, it) }
+    return b.usualFirst(slot, rest, held).firstOrNull { it !in TERRAIN_SEEDS && (choice || it !in CHOICE_ITEMS) }
         ?: rest.firstOrNull { it !in TERRAIN_SEEDS }
 }
 
