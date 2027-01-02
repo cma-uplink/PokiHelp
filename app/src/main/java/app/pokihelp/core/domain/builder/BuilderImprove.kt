@@ -550,6 +550,8 @@ private class ImproveRun(
             r.task == BuilderTask.FIX -> f.note ?: "No change to a set alone solves this."
             r.task == BuilderTask.TUNE || r.style != BuilderStyle.ANY && f.note?.startsWith("No ${r.style.label}") == true -> f.note!!
             trades -> "Nothing scores clearly higher without giving something up; what you could trade is listed below."
+            // Only these foes were asked about: another choice may still find a change.
+            r.task == BuilderTask.META -> "Against ${foeWords(foes.size)}, no change adds a full point."
             ready && r.slots.all { it.speciesId != null } -> "This team is ready: no change adds a full point."
             else -> "No change adds a full point within these limits."
         }
