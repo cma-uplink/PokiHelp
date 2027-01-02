@@ -42,6 +42,7 @@ import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonPopUpBody
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.isLargeText
@@ -52,17 +53,22 @@ import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.TeamStyle
 import app.pokihelp.core.domain.brain.coreTeam
 import app.pokihelp.core.domain.brain.provenCores
+import app.pokihelp.core.domain.builder.FunTech
+import app.pokihelp.core.domain.builder.funTechs
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.topTournamentTeams
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.teams.brainui.EngineApply
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** The empty team's fourth way to start, and the dialog's title (coach item 5). */
-internal const val EMPTY_TEAM_CORE = "Start from a proven core"
-internal const val CORES_TITLE = "Proven cores"
+internal const val EMPTY_TEAM_CORE = "Proven cores and fun techs"
+internal const val CORES_TITLE = "Cores and techs"
+internal const val CORES_TAB = "Proven"
 
 /** A style needs this many top teams to show in the picker. */
 const val STYLE_MIN_TEAMS = 3
@@ -97,10 +103,11 @@ fun coresSource(file: TournamentFile?, data: GameData): String? {
 
 /**
  * The proven-core picker: the tournament teams and a brain from the app, the cores worked out off the main thread. [onPick] gets the
- * new team's slots (the core with its most used sets, the rest empty for Autofill or Fit team).
+ * new team's slots (the core with its most used sets, the rest empty for Autofill or Fit team). Beside them the fun techs (0.80.0);
+ * a team around one starts being built, and [onTech] opens its page. [cores]: real tournament teams are there; without them only the techs show.
  */
 @Composable
-internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (List<TeamSlot>) -> Unit) {
+internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, cores: Boolean = true, onTech: (main: String) -> Unit = {}, onPick: (List<TeamSlot>) -> Unit) {
     val container = LocalAppContainer.current
     val file by container.meta.tournaments.collectAsStateWithLifecycle()
     val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
@@ -109,12 +116,32 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
     }
     // A core with a Pokémon the user blocked is not a suggestion they want.
     val shown = remember(found, brain) { found?.first?.let { all -> coresAllowed(all, (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty()) } }
-    PickerDialog(CORES_TITLE, onDismiss) {
-        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain, onClose = onDismiss) { core ->
+    var techsShown by rememberSaveable { mutableStateOf(!cores) }
+    val techs by produceState<List<FunTech>?>(null, brain, techsShown) {
+        val b = brain as? DefaultTeamBrain ?: return@produceState
+        if (techsShown) value = withContext(Dispatchers.Default) { runCatching { techsOf(b) { ensureActive() } }.getOrElse { if (it is CancellationException) throw it else emptyList() } }
+    }
+    PickerDialog(if (cores) CORES_TITLE else TECHS_TITLE, onDismiss) {
+        if (cores) CoresSwitch(techsShown) { techsShown = it }
+        if (techsShown) TechsScroll(techs, data, brain is DefaultTeamBrain, onDismiss, onPick = { buildTech(container, data, it); onTech(techMain(it, data)) })
+        else ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain, onClose = onDismiss) { core ->
             (brain as? DefaultTeamBrain)?.let { onPick(coreTeam(it, core)) }
         }
     }
 }
+
+/** Kept for the brain they were worked out with: opening the page again shows them at once. */
+private var techsKept: Pair<java.lang.ref.WeakReference<DefaultTeamBrain>, List<FunTech>>? = null
+private fun techsOf(b: DefaultTeamBrain, cancel: () -> Unit): List<FunTech> =
+    techsKept?.takeIf { it.first.get() === b }?.second ?: funTechs(b, cancel).also { techsKept = java.lang.ref.WeakReference(b) to it }
+
+@Composable
+internal fun CoresSwitch(techs: Boolean, onTechs: (Boolean) -> Unit) =
+    SegmentedControl(listOf(CORES_TAB, TECHS_TITLE), if (techs) 1 else 0, { onTechs(it == 1) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = Spacing.sm))
+
+@Composable
+internal fun ColumnScope.TechsScroll(all: List<FunTech>?, data: GameData, enabled: Boolean = true, onClose: () -> Unit = {}, startOpen: String? = null, onPick: (FunTech) -> Unit) =
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) { FunTechsBody(all, data, enabled, onClose, startOpen, onPick) }
 
 /**
  * The dialog's content without the app, for screenshots: one line of styles (one choice; "+N ▾" for the rest), then the chosen style's

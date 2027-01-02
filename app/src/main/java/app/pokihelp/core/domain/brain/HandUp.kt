@@ -5,6 +5,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MOLD_BREAKERS
 import app.pokihelp.core.domain.damage.MoveDamage
+import app.pokihelp.core.domain.damage.applyStage
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import java.util.Optional
 
@@ -14,20 +15,28 @@ import java.util.Optional
  * half an answer: it takes a turn, and a Taunt or a knockout stops it.
  */
 
-/** Stat stages, one place per stat in [STAGED] order, as a cache key. */
-internal class Stages(private val by: IntArray) {
-    private val hash = by.contentHashCode()
+/**
+ * What a Pokémon fights with once it was helped, as a cache key: stat stages, one place per stat in [STAGED] order, and (fun techs, 0.80.0)
+ * another [ability] (Skill Swap, Simple Beam), the [hits] its Rage Fist counts, or attacks that always crit ([crits]: Dragon Cheer).
+ */
+internal class Stages(private val by: IntArray, val ability: String? = null, val hits: Int = 0, val crits: Boolean = false) {
+    private val hash = ((by.contentHashCode() * 31 + ability.hashCode()) * 31 + hits) * 31 + crits.hashCode()
     val map: Map<Stat, Int> by lazy(LazyThreadSafetyMode.PUBLICATION) { STAGED.indices.filter { by[it] != 0 }.associate { STAGED[it] to by[it] } }
     fun of(stat: Stat): Int = by[STAGED.indexOf(stat)]
     /** These with [others] on top, within the game's limits. */
     operator fun plus(others: Map<Stat, Int>): Map<Stat, Int> = (map.keys + others.keys).associateWith { ((map[it] ?: 0) + (others[it] ?: 0)).coerceIn(-6, 6) }
     override fun hashCode() = hash
-    override fun equals(other: Any?) = this === other || other is Stages && other.hash == hash && other.by.contentEquals(by)
+    override fun equals(other: Any?) = this === other || other is Stages && other.hash == hash && other.by.contentEquals(by) && other.ability == ability && other.hits == hits && other.crits == crits
 }
 
-/** [giver]'s [move] leaves [stages] on [taker] and costs it [cost] of its HP at the mean roll. [giver] is [taker] when its own move does it. */
-internal class HandUp(val giver: Member, val taker: Member, val move: Move, val stages: Stages, val cost: Double) {
+/**
+ * [giver]'s [move] leaves [stages] on [taker] and costs it [cost] of its HP at the mean roll. [giver] is [taker] when its own move does it.
+ * [third]: who else the plan needs, and its move (Simple Beam on Dondozo before Tatsugiri comes in).
+ */
+internal class HandUp(val giver: Member, val taker: Member, val move: Move, val stages: Stages, val cost: Double, val third: Pair<Member, Move>? = null) {
     val own: Boolean get() = giver === taker
+    /** [handUpText] says it all: no list of stages behind it. */
+    val said: Boolean get() = third != null || move.id in setOf(SPEED_SWAP, AFTER_YOU, SKILL_SWAP, DECORATE, DRAGON_CHEER) || stages.hits > 0
 }
 
 /** A hand-up that takes more of its taker's HP than this is no plan. */
@@ -56,16 +65,33 @@ internal fun reachesPartner(move: Move): Boolean = move.target in AT_PARTNER
 
 /** Whether anything a teammate does can raise [m]: most Pokémon stop here. */
 internal val Member.raisable: Boolean
-    get() = slot.item == WEAKNESS_POLICY || ability in DROP_TAKERS || ability in HIT_RAISES || ability in DRAWS || ability == ANGER_POINT
+    get() = slot.item == WEAKNESS_POLICY || RAGE_FIST in moveIds || ability in DROP_TAKERS || ability in HIT_RAISES || ability in DRAWS || ability == ANGER_POINT
 
-/** What Commander does for Dondozo. */
+internal const val RAGE_FIST = "ragefist"
+internal const val SPEED_SWAP = "speedswap"
+internal const val AFTER_YOU = "afteryou"
+internal const val SKILL_SWAP = "skillswap"
+internal const val SIMPLE_BEAM = "simplebeam"
+internal const val DECORATE = "decorate"
+internal const val DRAGON_CHEER = "dragoncheer"
+private val DOUBLE_ATTACK = setOf("purepower", "hugepower")
+
+/** Whether its own moves help any partner that wants it, whatever that partner's ability: a faster turn, a doubled Attack, +2 in both attacks. */
+internal val Member.lends: Boolean
+    get() = SPEED_SWAP in moveIds || AFTER_YOU in moveIds || DECORATE in moveIds || DRAGON_CHEER in moveIds || SKILL_SWAP in moveIds && ability in DOUBLE_ATTACK
+
+/** What Commander does for Dondozo, and for one that Simple Beam made Simple first. */
 private val COMMANDED = Stages(IntArray(STAGED.size) { 2 })
+private val COMMANDED_SIMPLE = Stages(IntArray(STAGED.size) { 4 }, ability = "simple")
 
 /** The best hand-up a teammate on [team] (or its own Contrary) gives this Pokémon, or null. */
 internal fun Member.handUpFrom(team: List<Member>): HandUp? {
     // Tatsugiri in Dondozo's mouth: all of its stats, and no turn spent on it.
-    if (slot.speciesId == DONDOZO) commanderPartner(this, team)?.let { g -> g.moves.firstOrNull()?.let { return HandUp(g, this, it, COMMANDED, 0.0) } }
-    if (!raisable) return null
+    if (slot.speciesId == DONDOZO) commanderPartner(this, team)?.let { g ->
+        val beam = team.firstNotNullOfOrNull { o -> if (o === g || o === this) null else o.moves.firstOrNull { it.id == SIMPLE_BEAM }?.let { o to it } }
+        g.moves.firstOrNull()?.let { return HandUp(g, this, it, if (beam == null) COMMANDED else COMMANDED_SIMPLE, 0.0, beam) }
+    }
+    if (!raisable && (support || team.none { it.lends })) return null
     var best: HandUp? = null
     for (g in team) {
         val up = handUps.getOrPut(g.slot) { Optional.ofNullable(handUp(g, this)) }.orElse(null) ?: continue
@@ -77,7 +103,8 @@ internal fun Member.handUpFrom(team: List<Member>): HandUp? {
 /** How much a raise helps its taker: the stat it attacks with, then Speed, then half for each defence, less what it cost. */
 private fun worth(up: HandUp): Double = worth(up.stages, up.taker) - 2 * up.cost
 private fun worth(s: Stages, m: Member): Double =
-    s.of(if (m.physical) Stat.ATK else Stat.SPA) + s.of(if (m.physical) Stat.SPA else Stat.ATK) * 0.25 + speedWorth(s.of(Stat.SPE), m) + (s.of(Stat.DEF) + s.of(Stat.SPD)) * 0.5
+    s.of(if (m.physical) Stat.ATK else Stat.SPA) + s.of(if (m.physical) Stat.SPA else Stat.ATK) * 0.25 + speedWorth(s.of(Stat.SPE), m) + (s.of(Stat.DEF) + s.of(Stat.SPD)) * 0.5 +
+        (if (s.ability in DOUBLE_ATTACK && m.physical) 2.0 else 0.0) + s.hits * 0.75 + if (s.crits) 1.0 else 0.0
 
 /** A slow Pokémon loses nothing with its Speed: it moves earlier under Trick Room. */
 private fun speedWorth(n: Int, m: Member): Double = if (n < 0 && m.slow) 0.0 else n * 0.75
@@ -92,12 +119,14 @@ private fun ownRaise(t: Member, move: Move): HandUp? =
     if (t.ability != CONTRARY || move.category == "Status") null else ownStages(move, t.ability)?.let { HandUp(t, t, move, Stages(it), 0.0) }
 
 private fun raiseBy(g: Member, t: Member, move: Move): HandUp? {
+    lent(g, t, move)?.let { return HandUp(g, t, move, it, 0.0) }
     if (!reachesPartner(move) || move.id in SELF_KO_MOVES || t.ability == "telepathy" && move.category != "Status") return null
     val mold = g.ability in MOLD_BREAKERS
     if (move.id == BEAT_UP) {
-        if (t.ability != JUSTIFIED) return null
+        if (t.ability != JUSTIFIED && RAGE_FIST !in t.moveIds) return null
         val cost = beatUpHits(g.data, move, g, t, listOf(g, t)).sumOf { it.rolls.average() } / t.stats.hp
-        return HandUp(g, t, move, raise(Stat.ATK to BEAT_UP_HITS), cost).takeIf { cost <= HAND_UP_MAX_COST }
+        val got = if (t.ability == JUSTIFIED) raise(Stat.ATK to BEAT_UP_HITS) else Stages(IntArray(STAGED.size), hits = BEAT_UP_HITS)
+        return HandUp(g, t, move, got, cost).takeIf { cost > 0 && cost <= HAND_UP_MAX_COST }
     }
     val drop = if (move.category == "Status" || g.ability != "sheerforce" && t.slot.item != app.pokihelp.core.domain.damage.COVERT_CLOAK) foeStages(move, t.ability, mold) else null
     val turned = drop != null && t.ability in DROP_TAKERS
@@ -123,6 +152,18 @@ private fun raiseBy(g: Member, t: Member, move: Move): HandUp? {
     val cost = d.hits.sumOf { it.rolls.average() } / d.defenderHp
     return if (cost > HAND_UP_MAX_COST || d.max >= d.defenderHp) null else HandUp(g, t, move, Stages(by), cost)
 }
+
+/** What a move that helps any partner ([lends]) gives [t]; null when it has no use for it. */
+private fun lent(g: Member, t: Member, move: Move): Stages? = if (t.support) null else when (move.id) {
+    // It trades Speed with a slow one, or calls it right behind itself: as many stages as still end below the giver's own Speed.
+    SPEED_SWAP, AFTER_YOU -> if (!t.slow || t.ironBall) null else (MAX_STAGE downTo 2).firstOrNull { applyStage(t.stats.spe, it) <= g.speed }?.let { raise(Stat.SPE to it) }
+    SKILL_SWAP -> if (g.ability in DOUBLE_ATTACK && t.physical && t.ability !in DOUBLE_ATTACK) Stages(IntArray(STAGED.size), ability = g.ability) else null
+    DECORATE -> raise(Stat.ATK to 2, Stat.SPA to 2).takeIf { t.ability != CONTRARY }
+    // +2 for a Dragon type and +1 from the lens: every attack is a critical hit.
+    DRAGON_CHEER -> if ("Dragon" in t.types && t.slot.item == "scopelens") Stages(IntArray(STAGED.size), crits = true) else null
+    else -> null
+}
+private const val MAX_STAGE = 6
 
 /** What one use of set-up move [move] raises, when this Pokémon attacks with it: Calm Mind for a special attacker, Iron Defense beside Body Press. */
 internal fun Member.ownSetUp(move: Move): Stages? {
@@ -154,6 +195,13 @@ internal fun withPlan(plain: DoubleArray, raised: DoubleArray?, trades: BooleanA
 internal fun handUpText(up: HandUp): String {
     val ability = up.taker.ability?.let { up.taker.data.abilitiesById[it]?.name ?: it }
     return when {
+        up.third != null -> "${up.third.second.name} from ${up.third.first.name}, then ${up.giver.name} inside ${up.taker.name} (Commander), raises all of its stats by 4"
+        up.move.id == SPEED_SWAP -> "Speed Swap from ${up.giver.name} makes ${up.taker.name} the fast one"
+        up.move.id == AFTER_YOU -> "After You from ${up.giver.name} lets ${up.taker.name} move right after it"
+        up.move.id == SKILL_SWAP -> "Skill Swap from ${up.giver.name} gives ${up.taker.name} ${up.taker.data.abilitiesById[up.stages.ability]?.name}, which doubles its Attack"
+        up.move.id == DRAGON_CHEER -> "Dragon Cheer from ${up.giver.name} makes every attack of ${up.taker.name} a critical hit"
+        up.move.id == DECORATE -> "Decorate from ${up.giver.name} raises ${up.taker.name}'s attacks by 2"
+        up.stages.hits > 0 -> "Beat Up from ${up.giver.name} takes ${up.taker.name}'s Rage Fist from 50 to ${50 + 50 * up.stages.hits} power"
         up.stages === COMMANDED -> "${up.giver.name} inside ${up.taker.name} (Commander) raises all of its stats by 2"
         up.own -> "${up.taker.name}'s ${up.move.name} raises itself ($ability)"
         up.taker.slot.item == WEAKNESS_POLICY && up.taker.ability !in DROP_TAKERS -> "${up.move.name} from ${up.giver.name} sets off ${up.taker.name}'s Weakness Policy"

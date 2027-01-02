@@ -35,7 +35,9 @@ import app.pokihelp.feature.battle.teamsToCheck
 import app.pokihelp.feature.battle.topMatchups
 import app.pokihelp.feature.teams.page.CORES_TITLE
 import app.pokihelp.feature.teams.page.GamePlanBlock
+import app.pokihelp.feature.teams.page.CoresSwitch
 import app.pokihelp.feature.teams.page.EXACT_GOALS
+import app.pokihelp.feature.teams.page.TechsScroll
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.MetaShiftBlock
 import app.pokihelp.feature.teams.page.PlanExtras
@@ -83,6 +85,12 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun provenCores() = snap("coach_proven_cores") {
         PickerDialogPreview(CORES_TITLE, look.dark) { ProvenCoresBody(CoachFixtures.cores, CoachFixtures.coresSource, CoachFixtures.data) {} }
     }
+
+    private fun techs(name: String, open: String?) = snap(name) {
+        PickerDialogPreview(CORES_TITLE, look.dark) { CoresSwitch(true) {}; TechsScroll(CoachFixtures.techs, CoachFixtures.data, startOpen = open) {} }
+    }
+    @Test fun funTechs() = techs("coach_fun_techs", null)
+    @Test fun funTechsOpen() = techs("coach_fun_techs_open", CoachFixtures.techs.first().id)
 
     @Test fun metaShift() = snap("coach_meta_shift") {
         Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true, onFix = {}) }
@@ -132,6 +140,7 @@ private object CoachFixtures {
         Spread(slot, options, chosen, makeSpread(brain, owner, slot, chosen))
     }
 
+    val techs by lazy { app.pokihelp.core.domain.builder.funTechs(brain) }
     val cores by lazy { styleCores(MetaBrainFixture.tournaments, data) }
     val coresSource by lazy { coresSource(MetaBrainFixture.tournaments, data) }
 

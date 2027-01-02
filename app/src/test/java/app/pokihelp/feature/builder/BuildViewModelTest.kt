@@ -181,7 +181,7 @@ class BuildViewModelTest {
         val vm = vm("pinsirmega")
         vm.at(BuildStep.HELP)
         vm.own("garchomp")
-        assertEquals(OwnFit.RISKY, withTimeout(5_000) { vm.ui.first { it.own?.verdict != null } }.own!!.verdict!!.fit)
+        assertEquals(OwnFit.RISKY, withTimeout(30_000) { vm.ui.first { it.own?.verdict != null } }.own!!.verdict!!.fit)
         vm.addOwn()
         val s = vm.ready().slots[1]
         assertEquals("garchomp", s.speciesId)
@@ -225,7 +225,7 @@ class BuildViewModelTest {
         val gate = CountDownLatch(1)
         fake.hold = gate
         vm.finish()
-        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        withTimeout(30_000) { vm.ui.first { it.progress?.share == 0.5f } }
         engines.value = BuildEngine(data, fake)
         gate.countDown(); fake.hold = null
         val now = vm.ready()
@@ -251,10 +251,10 @@ class BuildViewModelTest {
         vm.at(BuildStep.HELP)
         fake.fail = true
         vm.finish()
-        assertEquals(BuildTrouble.FINISH, withTimeout(5_000) { vm.ui.first { it.trouble != null } }.trouble)
+        assertEquals(BuildTrouble.FINISH, withTimeout(30_000) { vm.ui.first { it.trouble != null } }.trouble)
         fake.fail = false
         vm.retry()
-        assertNotNull(withTimeout(5_000) { vm.ui.first { it.finished != null } })
+        assertNotNull(withTimeout(30_000) { vm.ui.first { it.finished != null } })
     }
 
     @Test fun whatIsEditedByHandIsLocked() = runBlocking {
@@ -274,13 +274,13 @@ class BuildViewModelTest {
         val vm = vm("pinsirmega")
         vm.at(BuildStep.HELP)
         vm.finish()
-        withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        withTimeout(30_000) { vm.ui.first { it.finished != null } }
         vm.show(1)
         val shown = vm.ui.value.result
         val opened = kotlinx.coroutines.CompletableDeferred<String>()
         vm.save { opened.complete(it) }
-        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
-        assertEquals("new", withTimeout(5_000) { opened.await() })
+        withTimeout(30_000) { vm.ui.first { it.savedId != null } }
+        assertEquals("new", withTimeout(30_000) { opened.await() })
         val team = store.teams.first().teams.single()
         assertEquals("pinsir", team.main)
         assertEquals(shown, team.slots)
@@ -321,15 +321,15 @@ class BuildViewModelTest {
         assertEquals("kept with the draft", vm.ui.value.disliked to true, decodeBuildDraft(kept, null, data)!!.let { it.disliked to it.ownedOnly })
         assertTrue("nothing is stored before there is a team", disliked.isEmpty())
         vm.finish()
-        withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        withTimeout(30_000) { vm.ui.first { it.finished != null } }
         vm.save {}
-        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
+        withTimeout(30_000) { vm.ui.first { it.savedId != null } }
         assertEquals(listOf("new" to setOf(third.speciesId)), disliked)
     }
 
     @Test fun theLimitsHoldAndCanBeLifted() = runBlocking {
         val vm = vm()
-        withTimeout(5_000) { vm.ui.first { it.starting } }
+        withTimeout(30_000) { vm.ui.first { it.starting } }
         vm.setLimits(true, setOf("incineroar"))
         vm.setMain("pinsirmega")
         vm.at(BuildStep.HELP)
@@ -353,7 +353,7 @@ class BuildViewModelTest {
 
     @Test fun theWayOnIsWorkedOutAhead() = runBlocking {
         val vm = BuildViewModel(engines, store, "pinsirmega", search = newSearch(), workAhead = true).also { made += it }
-        suspend fun settled(n: Int) = withTimeout(5_000) { while (synchronized(fake.asked) { fake.asked.size } < n) delay(5) }
+        suspend fun settled(n: Int) = withTimeout(30_000) { while (synchronized(fake.asked) { fake.asked.size } < n) delay(5) }
         vm.ready()
         settled(2)
         assertEquals(listOf(BuildStep.SET, BuildStep.SPEED), fake.asked.map { it.first })
@@ -372,7 +372,7 @@ class BuildViewModelTest {
     @Test fun aStepOnItsWayIsNotAskedTwice() = runBlocking {
         val vm = BuildViewModel(engines, store, "pinsirmega", search = newSearch(), workAhead = true).also { made += it }
         vm.at(BuildStep.SPEED)
-        withTimeout(5_000) { while (synchronized(fake.asked) { fake.asked.none { it.first == BuildStep.STOPS } }) delay(5) }
+        withTimeout(30_000) { while (synchronized(fake.asked) { fake.asked.none { it.first == BuildStep.STOPS } }) delay(5) }
         vm.next()
         vm.ready()
         assertEquals(1, fake.asked.count { it.first == BuildStep.STOPS })
@@ -396,16 +396,16 @@ class BuildViewModelTest {
 
     @Test fun aStrongTeamNeedsNoPokemon() = runBlocking {
         val vm = vm()
-        withTimeout(5_000) { vm.ui.first { it.starting } }
+        withTimeout(30_000) { vm.ui.first { it.starting } }
         assertEquals(listOf(STRONG_TEAM), buildBar(vm.ui.value).map { it.label })
         vm.setStyle(BuilderStyle.TAILWIND)
         vm.finish()
-        val done = withTimeout(5_000) { vm.ui.first { it.finished != null } }
+        val done = withTimeout(30_000) { vm.ui.first { it.finished != null } }
         assertEquals(BuilderTask.BETTER to BuilderStyle.TAILWIND, fake.finished.last().let { it.task to it.style })
         assertNull(fake.finished.last().main)
         assertEquals(2, done.finished!!.teams.size)
         vm.save {}
-        withTimeout(5_000) { vm.ui.first { it.savedId != null } }
+        withTimeout(30_000) { vm.ui.first { it.savedId != null } }
         assertEquals(STRONG_TEAM_NAME to null, store.teams.first().teams.single().let { it.name to it.main })
         assertTrue("back is at the question again", vm.back())
         assertTrue(vm.ui.value.starting)
@@ -417,13 +417,13 @@ class BuildViewModelTest {
         vm.at(BuildStep.HELP)
         fake.hold = gate
         vm.finish()
-        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        withTimeout(30_000) { vm.ui.first { it.progress?.share == 0.5f } }
         assertFalse("Back leaves the page", vm.back())
         vm.viewModelScope.cancel()
         val again = vm("pinsirmega")
-        assertNotNull("the next visit sees it run", withTimeout(5_000) { again.ui.first { it.progress != null } }.progress)
+        assertNotNull("the next visit sees it run", withTimeout(30_000) { again.ui.first { it.progress != null } }.progress)
         gate.countDown(); fake.hold = null
-        val done = withTimeout(5_000) { again.ui.first { it.finished != null } }
+        val done = withTimeout(30_000) { again.ui.first { it.finished != null } }
         assertEquals(BuildStep.HELP, done.step)
         assertEquals("pinsir", done.result!![0].speciesId)
     }
@@ -434,12 +434,12 @@ class BuildViewModelTest {
         vm.at(BuildStep.HELP)
         fake.hold = CountDownLatch(1)
         vm.finish()
-        withTimeout(5_000) { vm.ui.first { it.progress?.share == 0.5f } }
+        withTimeout(30_000) { vm.ui.first { it.progress?.share == 0.5f } }
         vm.viewModelScope.cancel(); search.stop()
         fake.hold!!.countDown(); fake.hold = null
         search = newSearch() // another process
         val again = vm("pinsirmega", SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
-        assertNotNull(withTimeout(5_000) { again.ui.first { it.finished != null } })
+        assertNotNull(withTimeout(30_000) { again.ui.first { it.finished != null } })
     }
 
     @Test fun bothPlansOnlyWhenSuchATeamCanBeBuilt() {

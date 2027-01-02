@@ -48,7 +48,7 @@ internal fun itemSupportsSet(s: TeamSlot): Boolean {
 private fun partOfPlan(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, id: String): Boolean {
     val ms = b.membersOf(team)
     val m = ms.firstOrNull { it.slot == team[i] } ?: return false
-    if (ms.any { t -> t.handUpFrom(ms)?.let { up -> !up.own && t.ability !in SIDE_TAKERS && (up.giver === m && up.move.id == id || t === m && t.slot.item == id) } == true }) return true
+    if (ms.any { t -> t.handUpFrom(ms)?.let { up -> !up.own && (t.ability !in SIDE_TAKERS || up.said) && (up.giver === m && up.move.id == id || up.third?.first === m && up.third.second.id == id || t === m && t.slot.item == id) } == true }) return true
     return combosOf(b, ms).any { c -> c.kind in PLAN_COMBOS && (c.giver === m && c.half == id || c.taker === m && c.takerHalf == id) && offered(b, c, m) }
 }
 
