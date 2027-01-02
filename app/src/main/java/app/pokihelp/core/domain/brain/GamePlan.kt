@@ -57,6 +57,9 @@ fun styleLabel(styles: Set<TeamStyle>): String =
         .let { s -> if (s.size > 1 && TeamStyle.BALANCE in s) s - TeamStyle.BALANCE else s }
         .joinToString(" · ") { it.label }
 
+/** A team's own plan leads its Game plan when it can be played against this share of the top teams. */
+private const val PLAN_WORKS = 0.25
+
 /** Two members that start or finish together, with one line of why. [slots]: team slot indices. */
 data class PlanPair(val slots: List<Int>, val names: String, val why: String)
 
@@ -70,6 +73,8 @@ data class GamePlan(
     val style: String, val winCondition: String, val winDetail: List<String>,
     val leads: List<PlanPair>, val back: PlanPair?, val teams: Int, val threats: Int,
     val modes: List<PlanPair> = emptyList(),
+    /** What the team was built to do together ([teamPlan]); null for one that just fights. */
+    val partner: PlanTurns? = null,
 )
 
 /**
@@ -99,7 +104,14 @@ internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold
     val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
     if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList(), emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size, modes) }
     val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, hold, checkCancel) }
-    val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
+    fun startsOf(p: TeamPlan) = p.starters.map { m -> filled[ms.indexOfFirst { it.slot == m.slot }] }.sorted()
+    // A raise most top teams stop is no plan to start every game with.
+    val partner = (if (hold == null) teamPlan(b, slots, techs = true, checkCancel) else null)?.takeIf { p -> p.up == null || startsOf(p).let { s -> plans.count { it.lead.sorted() == s } } >= plans.size * PLAN_WORKS }
+    val starts = partner?.let(::startsOf)
+    val works = if (partner?.up == null) null else plans.count { it.lead.sorted() == starts }
+    // The plan the team was built for leads the list, however many teams stop it.
+    val counted = plans.groupingBy { it.lead.sorted() }.eachCount()
+    val leadCounts = (if (starts == null || starts in counted) counted else counted + (starts to 0)).entries.sortedWith(compareBy({ it.key != starts }, { -it.value }, { it.key.joinToString() }))
     fun name(slot: Int) = ms[idx.getValue(slot)].name
     val leads = leadCounts.take(2).map { (lead, n) ->
         val lm = lead.map { ms[idx.getValue(it)] }
@@ -110,11 +122,12 @@ internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold
         fun wins(m: Member) = m.cellsOn(ms, tr, b.doubles).count(::beats)
         val under = if (tr) " under it" else ""
         val why = when {
+            lead == starts -> partner!!.turns.joinToString(". ")
             jobs == null -> "attack from turn 1: ${coveredWords(th.indices.count { k -> lm.any { beats(it.cellsOn(ms, false, b.doubles).getOrElse(k) { 0.0 }) } }, th.size)} by at least one of them"
             hitters.isEmpty() -> jobs
             else -> "$jobs; ${hitters.joinToString(", ") { "${it.name} beats ${wins(it)} of the top ${th.size}" }}$under"
         }
-        PlanPair(lead, lead.joinToString(" + ") { name(it) }, "$why · best lead vs $n of ${teams.size} top teams")
+        PlanPair(lead, lead.joinToString(" + ") { name(it) }, if (lead == starts) why + (if (works == null) "" else " · it works vs $n of ${teams.size} top teams") else "$why · best lead vs $n of ${teams.size} top teams")
     }
     val first = leadCounts.firstOrNull()?.key
     val back = first?.let { f ->
@@ -127,10 +140,12 @@ internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold
         PlanPair(pair, pair.joinToString(" + ") { name(it) }, "$under${coveredWords(beat, th.size)} by at least one of them · back in $n of ${teams.size}")
     }
     // The plan's details describe the lead it recommends (coordinator 2026-12-27: no Grimmsnarl Fake Out line when Grimmsnarl is in the back).
-    val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty(), back?.slots?.map { ms[idx.getValue(it)] }.orEmpty())
+    val (usualWin, usualDetail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty(), back?.slots?.map { ms[idx.getValue(it)] }.orEmpty())
+    val (win, detail) = if (partner == null) usualWin to usualDetail else "${partner.name}: ${partner.gain}" to listOf(usualWin) + usualDetail
     // Plan B: what a Taunt on the setter leaves, as the Speed control part charges it.
     val planB = b.pairs?.let { planB(it, ms, checkCancel) }?.line
-    return GamePlan(style, win, detail + listOfNotNull(planB) + combosOf(b, ms).take(PLAN_COMBO_LINES).map { it.line }, leads, back, teams.size, th.size, modes)
+    return GamePlan(style, win, detail + listOfNotNull(planB) + combosOf(b, ms).take(PLAN_COMBO_LINES).map { it.line }, leads, back, teams.size, th.size, modes,
+        partner?.let { PlanTurns(it.name, it.turns, it.stops, it.gain, works) })
         .let { if (perish == null) it else perishLeads(it, ms, filled, perish) }
 }
 

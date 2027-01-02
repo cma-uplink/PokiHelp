@@ -48,6 +48,10 @@ import app.pokihelp.core.domain.brain.usualSlot
 import app.pokihelp.core.domain.brain.wordList
 import app.pokihelp.core.domain.displayName
 
+/** What a search takes on most phones, for the bar alone. */
+private const val USUAL_MS = 8000L
+private const val USUAL_GAPS_MS = 2500L
+
 /** How much more a foe picked by hand counts in the search of "Beat the meta" than its place in the usage gives it. */
 private const val PICKED_WEIGHT = 5.0
 /** The normal score may fall this much for foes picked by hand or a matchup's fix, and the answer then says so. */
@@ -154,10 +158,10 @@ private class ImproveRun(
         var start = team
         var timedOut = false
         if (r.style != BuilderStyle.ANY && !hasStyle(data, team, r.style) { app.pokihelp.core.domain.brain.memberFacts(data, it) }) {
-            meter.part(0.35f, IMPROVE_BUDGET_MS)
+            meter.part(0.35f, USUAL_MS)
             start = reachStyle(on, team, r.style, guard, IMPROVE_BUDGET_MS, meter.tick) ?: return Found(emptyList(), note = "No ${r.style.label} version of this team was found that keeps what you locked and stays within your limit.", timedOut = timedOut)
         }
-        meter.part(0.75f, IMPROVE_BUDGET_MS)
+        meter.part(0.75f, USUAL_MS)
         val watch = ImproveWatch()
         val done = team.indices.filterTo(HashSet()) { it !in open }
         val found = improveTeam(on, start, done, null, IMPROVE_BUDGET_MS, watch, guard) { meter.trying = watch.trying?.let { "Trying ${it.name}" }; meter.tick() }
@@ -167,7 +171,7 @@ private class ImproveRun(
         var changes = if (!styled) found.changes else applyChanges(start, found.changes).let { e -> if (hasStyle(data, e, r.style) { app.pokihelp.core.domain.brain.memberFacts(data, it) }) e else start }
             .let { e -> explained(on, team, e, changesBetween(data, team, e), found.changes) }
         val more = found.options.filterTo(ArrayList()) { played(on, applyChanges(team, changes), it) }
-        meter.part(0.9f, GAP_BUDGET_MS)
+        meter.part(0.9f, USUAL_GAPS_MS)
         val end = applyChanges(team, changes)
         // Without a full team the empty places come first; the choices of the next steps fill them.
         val gaps = if (end.count { it.speciesId != null } < app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS) null else GapCheck.fresh(on, end, null, guard).swaps(GAP_BUDGET_MS, checkCancel = meter.tick)

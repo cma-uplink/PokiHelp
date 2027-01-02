@@ -66,8 +66,8 @@ class ImproveWatch {
         internal set
 }
 
-/** Improve team's whole search runs about this long at most (as Check gaps); "Keep looking" gets this much again. */
-const val IMPROVE_BUDGET_MS = 8000L
+/** A safety stop for Improve team's whole search, which ends by itself: a slow phone takes longer and gets the same answer (0.81.0). "Keep looking" gets this much again. */
+const val IMPROVE_BUDGET_MS = 30_000L
 
 /** Partner swaps tried per slot, from the best of the gap filler's list. */
 private const val SWAP_TRIES = 4
@@ -82,7 +82,7 @@ private const val MAX_ROUNDS = 6
 /** The best single changes of a pass that are tried two at a time when no single one raises the score. */
 private const val PAIR_TOP = 12
 /** Check gaps' own fixes (one move, the ability, the nature, an item) get at most this long, out of the whole budget. */
-private const val GAP_SEED_MS = 1500L
+private const val GAP_SEED_MS = 8000L
 /** Options shown at most, one per slot. */
 private const val MAX_OPTIONS = 4
 /**

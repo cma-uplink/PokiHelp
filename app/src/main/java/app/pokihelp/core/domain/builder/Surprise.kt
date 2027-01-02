@@ -50,7 +50,7 @@ data class SurprisePlan(val turns: List<String>, val costs: List<String>, val st
 
 /** Teams ranked before the best few are scored in full; the clock is only a safety stop for a slow phone. */
 private const val SURPRISE_FULL = 6
-private const val SURPRISE_MS = 8000L
+internal const val SURPRISE_MS = 20_000L
 private const val TAKERS = 14
 private const val SLOW_PICKS = 24
 /** Above this place in use a Pokémon is no surprise under Trick Room. */
@@ -69,9 +69,9 @@ internal class Surprise(val team: List<TeamSlot>)
  * The best unusual team near one of [bases]. [stays]: species the player chose, never swapped out. [only]: the species that may come in.
  * Null when none has a plan worth the name.
  */
-internal fun surpriseTeam(b: DefaultTeamBrain, search: TeamSearch, bases: List<List<TeamSlot>>, stays: Set<String>, only: Set<String>?, exclude: Set<String>, cancel: () -> Unit): Surprise? {
+internal fun surpriseTeam(b: DefaultTeamBrain, search: TeamSearch, bases: List<List<TeamSlot>>, stays: Set<String>, only: Set<String>?, exclude: Set<String>, clockMs: Long = SURPRISE_MS, cancel: () -> Unit): Surprise? {
     if (!b.doubles) return null
-    val end = System.nanoTime() + SURPRISE_MS * 1_000_000
+    val end = System.nanoTime() + clockMs * 1_000_000
     class Found(val base: List<TeamSlot>, val team: List<TeamSlot>, val rank: Double)
     val ranked = ArrayList<Found>()
     val seen = HashSet<List<TeamSlot>>()

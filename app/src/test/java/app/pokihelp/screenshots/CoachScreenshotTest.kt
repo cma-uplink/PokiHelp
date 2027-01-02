@@ -67,6 +67,14 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
         }
     }
 
+    /** A team with a plan of its own: its turns in place of the win line, and who to lead when it is stopped. */
+    private val swapPlan by lazy {
+        val t = app.pokihelp.core.domain.builder.techsOf(app.pokihelp.core.domain.brain.MetaBrainFixture.brain).first { it.id == "speedswap" }
+        app.pokihelp.core.domain.brain.gamePlan(app.pokihelp.core.domain.brain.MetaBrainFixture.brain, t.slots + app.pokihelp.core.domain.brain.MetaBrainFixture.usualTeam("dragonite", "rillaboom", "sneasler", "garchomp"))!!
+    }
+    @Test fun ownPlan() = snap("coach_own_plan") { Body { GamePlanBlock(swapPlan, emptyList(), false, PlanExtras(), null) } }
+    @Test fun ownPlanOpen() = snap("coach_own_plan_open") { Body { GamePlanBlock(swapPlan, emptyList(), false, PlanExtras(), null, startOpen = true) } }
+
     @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), startOpen = true) } }
 
     @Test fun bringFour() = snap("coach_bring_four") { PlannerContent(CoachFixtures.data, CoachFixtures.planner, object : PlannerActions {}, CoachFixtures.roster) }

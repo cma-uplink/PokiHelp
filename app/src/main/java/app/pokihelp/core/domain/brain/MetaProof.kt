@@ -29,7 +29,7 @@ class MetaProof(private val data: GameData, private val doubles: Boolean, privat
         val plain = rowsOf(m, hampered, weather)
         fun Rows.now() = if (trickRoom && m.slow) this.trickRoom else normal
         if (!doubles) return plain.now()
-        return withPlan(plain.now(), m.handUpFrom(team)?.let { up -> rowsOf(m.raisedBy(up.stages), hampered && up.stages.ability == null, weather = null).now() }, plain.trades)
+        return withPlan(plain.now(), m.handUpFrom(team)?.takeIf { it.cost <= HAND_UP_FAIR }?.let { up -> rowsOf(m.raisedBy(up.stages), hampered && up.stages.ability == null, weather = null).now() }, plain.trades)
     }
 
     private fun rowsOf(m: Member, hampered: Boolean, weather: Weather?): Rows {

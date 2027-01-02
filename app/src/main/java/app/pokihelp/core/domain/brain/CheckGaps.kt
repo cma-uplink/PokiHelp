@@ -68,9 +68,9 @@ data class GapReport(
 }
 
 /** Own fixes (move, item, ability, nature) run at most this long (wall clock); the sheet shows them, then looks for swaps. */
-const val GAP_BUDGET_MS = 2500L
+const val GAP_BUDGET_MS = 10_000L
 /** The whole check, swaps included, runs at most about this long; "Check again" gets this much more. CheckGapsTest measures the JVM time. */
-const val GAP_TOTAL_MS = 8000L
+const val GAP_TOTAL_MS = 20_000L
 /** Check gaps runs for a team of at least this many: with fewer there is no team to judge yet. */
 const val GAPS_MIN_MEMBERS = 3
 /** Things the next Pokémon should cover, at most. */

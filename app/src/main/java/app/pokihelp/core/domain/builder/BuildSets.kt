@@ -22,6 +22,7 @@ import app.pokihelp.core.domain.brain.repairSet
 import app.pokihelp.core.domain.brain.sensible
 import app.pokihelp.core.domain.brain.setProblems
 import app.pokihelp.core.domain.brain.usualFirst
+import app.pokihelp.core.domain.brain.FIT_BUDGET_MS
 import app.pokihelp.core.domain.brain.wholeFit
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.battleSpecies
@@ -102,11 +103,11 @@ private fun filledMoves(b: DefaultTeamBrain, slot: TeamSlot, pool: List<Move>): 
  * All sets tuned together ("Finish the sets"): empty parts filled, then Fit whole team, with every lock put back. A member whose tuned set
  * no longer makes sense with its locks keeps the one it had, and a team that would score lower stays as it was. [stop]: true ends it early.
  */
-internal fun finishSets(b: DefaultTeamBrain, slots: List<TeamSlot>, cancel: () -> Unit = {}, stop: () -> Boolean = { false }, onMember: (Int, Int) -> Unit = { _, _ -> }): List<TeamSlot> {
+internal fun finishSets(b: DefaultTeamBrain, slots: List<TeamSlot>, cancel: () -> Unit = {}, stop: () -> Boolean = { false }, memberMs: Long = FIT_BUDGET_MS, onMember: (Int, Int) -> Unit = { _, _ -> }): List<TeamSlot> {
     val start = slots.toMutableList()
     start.indices.forEach { i -> cancel(); start[i] = filledSet(b, start, i) }
     start.indices.forEach { i -> start[i] = teamwise(b, start, i) }
-    val fit = wholeFit(b, start, checkCancel = cancel, stop = stop, onMember = onMember)?.slots ?: return start
+    val fit = wholeFit(b, start, memberMs, checkCancel = cancel, stop = stop, onMember = onMember)?.slots ?: return start
     val out = start.toMutableList()
     for (i in start.indices) {
         val next = restoreLocked(b, start[i], fit[i])

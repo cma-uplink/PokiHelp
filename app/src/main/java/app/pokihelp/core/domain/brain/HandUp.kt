@@ -42,6 +42,9 @@ internal class HandUp(val giver: Member, val taker: Member, val move: Move, val 
 /** A hand-up that takes more of its taker's HP than this is no plan. */
 internal const val HAND_UP_MAX_COST = 0.6
 
+/** A raise that costs its taker more HP than this wins no duel for sure: it is told, never counted. */
+internal const val HAND_UP_FAIR = 0.35
+
 /** What a duel counts as when it is only won with a hand-up, or by a trade. */
 internal const val PLAN_ANSWER = 0.5
 
@@ -112,7 +115,9 @@ private fun speedWorth(n: Int, m: Member): Double = if (n < 0 && m.slow) 0.0 els
 /** The best thing [g] can do for [t]; [g] and [t] the same build: what its own attacks do for a Contrary user. */
 internal fun handUp(g: Member, t: Member): HandUp? {
     val own = g.slot == t.slot
-    return g.moves.mapNotNull { move -> if (own) ownRaise(t, move) else raiseBy(g, t, move) }.filter { worth(it) > 0 }.maxByOrNull(::worth)
+    return g.moves.mapNotNull { move -> if (own) ownRaise(t, move) else raiseBy(g, t, move) }.filter { worth(it) > 0 }
+        // Of two that do the same for the partner, the one that hits the foes as well.
+        .maxWithOrNull(compareBy({ worth(it) }, { if (it.move.target == "allAdjacent") 1 else 0 }))
 }
 
 private fun ownRaise(t: Member, move: Move): HandUp? =
