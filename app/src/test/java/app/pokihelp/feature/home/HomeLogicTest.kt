@@ -148,7 +148,7 @@ class HomeLogicTest {
 
     /** Review I1: Home's unanswered foes are the ones no member beats one on one, worked out here duel by duel. */
     @Test fun homeNamesTheFoesNobodyBeats() {
-        val usage = parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val usage = parseUsageFile(java.io.File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         val ids = usage.pokemon.sortedBy { it.rank }.map { it.id }.filter { it in data.speciesById }.take(6)
         val t = team("whimsicott", "incineroar")
         val expected = foeThreats(data, Foes.Top(ids, null, usage)).filter { foe ->
@@ -382,7 +382,7 @@ class HomeLogicTest {
 
     /** The line says what the Threats tab counts, for each Pokémon alone and for the one it picks. */
     @Test fun theRiserAgreesWithTheThreatsTab() {
-        val usage = parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val usage = parseUsageFile(java.io.File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         val ids = usage.pokemon.map { it.id }.filter { it in data.speciesById }.take(20)
         val slots = ids.take(6).map { prefillBuild(data, it, usage)!!.first }
         val t = homeTeam(Team("t", "Rain", slots))

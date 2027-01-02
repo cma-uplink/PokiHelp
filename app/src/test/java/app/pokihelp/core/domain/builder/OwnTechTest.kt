@@ -24,6 +24,7 @@ class OwnTechTest {
         assertTrue("${t.before} to ${t.after}", t.after >= t.before + 1.0)
         assertNull(improveClash(b.data, t.to, six))
         assertTrue(six.indices.count { six[it].speciesId != t.to[it].speciesId } <= 1)
+        assertTrue(t.line, t.tech.slots.all { s -> t.to.first { it.speciesId == s.speciesId }.item != null })
         // What the line promises is what the Game plan starts with.
         assertNotNull(t.line, gamePlan(b, t.to)?.partner)
         assertTrue(t.line, '—' !in t.line && t.tech.name in t.line)

@@ -19,7 +19,7 @@ import java.io.File
  * ranks and sets (threats, swap pool, teammates), and a frozen Reg M-D tournament file gives the top teams. One brain per JVM.
  */
 object MetaBrainFixture {
-    val usageFile by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()) }
+    val usageFile by lazy { parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()) }
     /** A frozen copy: the shipped file is refreshed every week, and tests that name its numbers must not change with it (MetaAssetsTest checks the shipped one). */
     val tournaments: TournamentFile by lazy { parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()) }
     private val sample by lazy { SampleRepository { File("src/main/assets/sample/$it").readText() } }

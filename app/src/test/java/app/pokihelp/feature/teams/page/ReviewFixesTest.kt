@@ -28,7 +28,7 @@ import java.io.File
 /** The team page review of 20f524de: I2 and I3. */
 class ReviewFixesTest {
     private val data = RealData.data
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
     private val top = Foes.Top(usage.pokemon.sortedBy { it.rank }.map { it.id }.filter { it in data.speciesById }.take(8), "Smogon", usage)
 
     /** I2: a Torkoal with no ability picked brings no Sun anywhere: not to its calc side, not to turn 1, not to Threats. */

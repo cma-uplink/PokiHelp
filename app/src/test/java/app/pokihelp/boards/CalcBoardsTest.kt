@@ -123,7 +123,7 @@ class CalcBoardsTest(look: String) : BoardTest(look) {
 
     // ---- The pop-ups: opened with a tap on their field, over the tab ----
 
-    private val usageFile = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val usageFile = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
     private val lookup = SlotUsageLookup(UsageInputs(usageFile, null, null), true, data)
 
     private fun picker(vararg fields: String) {

@@ -212,7 +212,7 @@ class CheckGapsTest {
     }
 
     /** The bundled Smogon usage file's top [SWAP_POOL_RANKS] (it holds fewer), and a brain that reads it as its swap pool. */
-    private val usageFile by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()) }
+    private val usageFile by lazy { parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()) }
     private val pool by lazy { usageTop(usageFile.doubles!!, data) }
     private val pooled by lazy {
         val threats = BrainThreats(metaThreats(BrainFixtures.meta), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true, usageTop = pool)

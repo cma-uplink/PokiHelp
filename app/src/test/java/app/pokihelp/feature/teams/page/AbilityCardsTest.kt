@@ -35,7 +35,7 @@ class AbilityCardsTest {
     }
 
     @Test fun pickersReadTheChipsOwnRow() {
-        val used = mostUsedFor(TeamSlot("incineroar"), parseUsageFile(File("src/main/assets/meta/usage.json").readText()), true, data)!!
+        val used = mostUsedFor(TeamSlot("incineroar"), parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()), true, data)!!
         val u = pickerUsage(used)!!
         assertEquals(used.first.moves, u.moves); assertEquals(used.first.items, u.items); assertEquals(used.second, u.source); assertFalse(u.pairingGuessed)
         assertNull(pickerUsage(null))

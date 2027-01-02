@@ -16,7 +16,7 @@ import org.junit.Test
 class PickerRowLogicTest {
     private val data = RealData.data
     private fun sp(id: String) = data.speciesById.getValue(id)
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
 
     @Test fun pointsSayUpDownOrNothing() {
         assertEquals(true, pointsUp("+4.2")); assertEquals(true, pointsUp("+0.1"))

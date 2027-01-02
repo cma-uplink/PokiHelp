@@ -15,7 +15,7 @@ import java.io.File
 
 class PagePiecesTest {
     private val ids = listOf("garchomp", "incineroar")
-    private val smogon = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+    private val smogon = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
 
     @Test fun againstReadsTopNOrTheTeamsName() {
         assertEquals("Top 2", foesShort(Foes.Top(ids, BATTLE_DATA_NAME, null, updated = "2026-12-22")))

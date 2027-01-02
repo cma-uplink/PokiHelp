@@ -242,7 +242,7 @@ class PickerSortsTest {
         brain.fillGaps(slots.mapIndexed { i, s -> if (i == at) TeamSlot() else s }, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.first { it.candidate.speciesId == id }.candidate.slot
 
     @Test fun mostUsedCountsAMegaWithItsPokemon() {
-        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+        val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
         val used = usedNumbers(usage.doubles)
         fun share(id: String) = usage.doubles!!.pokemon.first { it.id == id }.usage
         assertEquals(percent(share("garchomp") + share("garchompmega") + share("garchompmegaz")), used.getValue("garchomp").value)

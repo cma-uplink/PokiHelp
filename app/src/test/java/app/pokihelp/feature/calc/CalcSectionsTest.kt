@@ -91,7 +91,7 @@ class CalcSectionsTest {
     }
 
     @Test fun theCheckCountsTheRealFoes() {
-        val doubles = app.pokihelp.core.data.meta.parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText())!!.doubles!!
+        val doubles = app.pokihelp.core.data.meta.parseUsageFile(java.io.File("src/test/resources/meta/usage-2026-11.json").readText())!!.doubles!!
         assertEquals(20, foesToCheck(doubles, 20))
         assertEquals(7, foesToCheck(doubles.copy(pokemon = doubles.pokemon.take(7)), 20))
         assertEquals(20, foesToCheck(null, 20))

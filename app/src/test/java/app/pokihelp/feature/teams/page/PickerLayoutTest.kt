@@ -44,7 +44,7 @@ class PickerLayoutTest {
 
     /** Owner 2026-12-29: what the phone holds shows at once; an empty team has nothing to fit yet. */
     @Test fun anEmptyTeamOpensByUseAndNoRowIsHiddenWhileFitsLoad() {
-        val usage = PickerSources(live = null, usage = app.pokihelp.core.data.meta.parseUsageFile(File("src/main/assets/meta/usage.json").readText()))
+        val usage = PickerSources(live = null, usage = app.pokihelp.core.data.meta.parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()))
         val empty = List(6) { app.pokihelp.core.data.TeamSlot() }
         assertEquals(PickSort.USED, firstOrder(empty, 0, usage))
         assertEquals(PickSort.FITS, firstOrder(empty, 0, PickerSources()))

@@ -9,22 +9,13 @@
 - Fun tech for this team. When your team already has one half of a fun tech, the Summary says so, like "Torkoal can do Fast Eruption with Alakazam".
 - One button adds the partner, and Undo takes it back. Open the line to see what to do on each turn, what it wins and what stops it.
 - It only shows when your team score goes up. Your main Pokémon, your Mega and everything you locked stay as they are.
-
-### Better
-
-- The grade counts a helper once. A Pokémon that can help one partner each turn, like Alcremie with Decorate, no longer lifts the whole team's score.
-
-## 0.81.0
-
-### 2027-01-02
-
-### New
-
 - A team keeps the plan it was built for. Save a Speed Swap or Skill Swap team, and the Game plan shows who starts and what to do on turn 1 and turn 2.
 - The Battle plan starts with that plan too. When the other team can stop it, it says how and gives you your usual start.
 
 ### Better
 
+- The grade counts a helper once. A Pokémon that can help one partner each turn, like Alcremie with Decorate, no longer lifts the whole team's score.
+- Monthly usage is now December, the first month of Regulation M-D.
 - Slow phones now build the same teams as fast ones, and Improve this team gives the same answer. It can take longer, but the search is no longer cut short.
 - All 26 fun techs were built and read through. A partner's hit that costs too much HP no longer counts as a plan that works.
 

@@ -13,7 +13,6 @@ import app.pokihelp.core.domain.brain.pickPlan
 import app.pokihelp.core.domain.brain.stapleMove
 import app.pokihelp.core.domain.brain.swapCandidates
 import app.pokihelp.core.domain.brain.teamPlan
-import app.pokihelp.core.domain.brain.usualFirst
 import app.pokihelp.feature.teams.battleSpecies
 
 /*
@@ -77,7 +76,7 @@ fun ownTech(b: DefaultTeamBrain, slots: List<TeamSlot>, main: String? = null, ca
             val held = out.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
             if (i < 0 || out[i].item != null && out[i].item !in held) continue
             if (s.locks.item) return null
-            out[i] = out[i].copy(item = b.usualFirst(out[i], emptyList(), held).firstOrNull { it !in b.megaStones })
+            out[i] = out[i].copy(item = freeItem(b, out[i], held, choice = false) ?: return null)
         }
         return out
     }

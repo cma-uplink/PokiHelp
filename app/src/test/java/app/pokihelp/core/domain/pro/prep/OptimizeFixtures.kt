@@ -17,7 +17,7 @@ import java.io.File
 /** The owner's test cases for the optimizers (2026-12-27): Camerupt and Mega Camerupt into Mega Charizard Y, and the bundled usage file's top foes. */
 object OptimizeFixtures {
     val data = RealData.data
-    val usage by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!! }
+    val usage by lazy { parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!! }
     fun top(n: Int): List<ThreatSet> = threatSets(usage, data, n)
 
     /** A foe's usual set from the usage file, as the calc's defender. */

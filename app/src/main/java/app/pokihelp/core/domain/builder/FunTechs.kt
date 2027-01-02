@@ -214,7 +214,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit, private 
         val held = w.mapNotNullTo(HashSet()) { it.item }
         if (s.item != null && s.item !in held) return w + s
         if (s.locks.item) return null
-        return w + s.copy(item = b.usualFirst(s, emptyList(), held).firstOrNull { it !in b.megaStones })
+        return w + s.copy(item = freeItem(b, s, held, choice = false))
     }
 
     /** The sets of [ids] for [p]. On a team, its own come first, also one the list doesn't name that learns the move that helps a partner. */

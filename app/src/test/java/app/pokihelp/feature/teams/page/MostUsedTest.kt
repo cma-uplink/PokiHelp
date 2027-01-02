@@ -48,7 +48,7 @@ class MostUsedTest {
     }
 
     @Test fun theSourceReadsLikeEverywhereElse() {
-        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+        val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
         assertEquals("Smogon · Reg M-C · ${monthText(usage.doubles!!.month)}", mostUsedFor(TeamSlot("sneasler"), usage, true, data)!!.second) // as the tips card names it
         assertEquals("Sample", mostUsedFor(TeamSlot("sneasler"), usage.copy(label = "Sample"), true, data)!!.second)
         assertNull(mostUsedFor(TeamSlot(), usage, true, data))

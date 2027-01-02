@@ -30,7 +30,7 @@ import java.io.File
 class CalcPolishViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val data = RealData.data
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText())
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = releaseMain()

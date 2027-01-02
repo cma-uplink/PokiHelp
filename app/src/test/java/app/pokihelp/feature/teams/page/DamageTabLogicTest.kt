@@ -146,7 +146,7 @@ class DamageTabLogicTest {
         assertEquals("Battle data · 25 Dec", sourceCaption(Foes.Top(listOf("garchomp"), "Battle data", updated = "2026-12-25")).substringBeforeLast(" 2026"))
         assertEquals("Sample sets, not real usage", sourceCaption(Foes.Top(listOf("garchomp"))))
         assertEquals("Sets from Rival", sourceCaption(Foes.Team("Rival", emptyList())))
-        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
         assertEquals("Smogon · ${monthText(usage.month)}", sourceCaption(Foes.Top(listOf("garchomp"), "Smogon", usage)))
     }
 

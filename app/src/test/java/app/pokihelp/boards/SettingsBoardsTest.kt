@@ -129,7 +129,7 @@ class SettingsBoardsTest(look: String) : BoardTest(look) {
         origins = listOf(MetaFileOrigin("usage.json", loaded = true, downloaded = true, savedAt = now - 72 * hour)), metaCheckAt = now - 2 * hour, game = GameDataFileStatus(now - 2 * hour, null),
     )
     @Composable private fun Status(open: String? = null) = DataStatusContent(
-        true, files, emptyMap(), DataCheckState.Idle, parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
+        true, files, emptyMap(), DataCheckState.Idle, parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()),
         parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), null, 202612132, "Reg M-D",
         SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591), {}, {}, {}, {}, startOpen = open,
     )

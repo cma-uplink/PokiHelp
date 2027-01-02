@@ -9,7 +9,7 @@ import java.io.File
 
 /** The team page against its biggest top list: every foe is judged, on the analysis thread, as for the top 20. */
 class FiftyFoesTest {
-    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+    private val usage = parseUsageFile(File("src/test/resources/meta/usage-2026-11.json").readText()).doubles!!
 
     private fun top(n: Int) = Foes.Top(liveThreatIds(usage, RealData.data, n), "Smogon", usage)
 
