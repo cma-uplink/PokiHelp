@@ -57,6 +57,8 @@ import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.megaInfo
 import app.pokihelp.feature.teams.teamLabel
 import kotlinx.coroutines.CancellationException
+import app.pokihelp.core.domain.builder.OwnTech
+import app.pokihelp.core.domain.builder.ownTech
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -73,7 +75,7 @@ import kotlinx.coroutines.withContext
 internal fun SummaryTab(
     analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, choices: FoeChoices = FoeChoices(), wide: Boolean = false,
-    build: TeamBuilderHost? = null, onSlot: SlotChange = { _, _, _ -> }, onDetails: () -> Unit = {},
+    build: TeamBuilderHost? = null, onSlot: SlotChange = { _, _, _ -> }, onSlots: SlotsApply = { _, _, _ -> false }, onDetails: () -> Unit = {},
     learn: (@Composable () -> Unit)? = { LearnRow(help = false) }, startOpen: Boolean = false,
     cheer: Boolean = false, onCheered: () -> Unit = {}, // the grade just went up
     against: @Composable (short: Boolean) -> Unit = {},
@@ -93,6 +95,10 @@ internal fun SummaryTab(
     val plan by rememberFound<GamePlan?>(null, coach, slots) { b -> gamePlan(b, slots) { ensureActive() } }
     val invited by rememberFound<Invites?>(null, coach, slots) { b -> invites(b, slots) { ensureActive() } }
     val combos by rememberFound(emptyList<Combo>(), coach, slots) { b -> combosOf(b, b.membersOf(slots)).take(PLAN_COMBO_LINES) }
+
+    // Last of all, and only once the grade stands: it tries the team with every tech it has one half of.
+    val graded = coach?.takeIf { part.score != null && !part.brainPending }
+    val tech by rememberFound<OwnTech?>(null, graded, slots) { b -> ownTech(b, slots, state.team.main) { ensureActive() } }
 
     val lines = headlines(analysis).flatMap { h -> if (h.tab == TeamTab.OFFENSE && h.word != CHECKING) listOfNotNull(h, part.mix?.let(::mixHeadline)) else listOf(h) }
     val pending = part.score == null && part.brainPending
@@ -142,6 +148,7 @@ internal fun SummaryTab(
                 startOpen = wide || startOpen, onFix = build?.let { b -> { i -> b.open(BuilderTask.FIX, BuilderProblem.Foe(i.foe.form.id)) } }, onOrder = { f -> onSlot(f.slot, "Applied: ${f.line}") { s -> if (s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s } },
             )
         })
+        tech?.let { t -> add(Block(1) { OwnTechBlock(t, startOpen) { onSlots(t.line, slots, t.to) } }) }
         if (part.switchIns != null && data != null) add(Block(1) { Column { SwitchInsBlock(part.switchIns, data, startOpen) } })
         if (part.jobs.isNotEmpty()) add(Block(1) {
             Column {

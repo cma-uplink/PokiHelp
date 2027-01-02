@@ -98,10 +98,20 @@ internal fun Member.handUpFrom(team: List<Member>): HandUp? {
     var best: HandUp? = null
     for (g in team) {
         val up = handUps.getOrPut(g.slot) { Optional.ofNullable(handUp(g, this)) }.orElse(null) ?: continue
+        if (up.move.id in LENT && !up.own && lendsTo(g, team) !== this) continue
         if (best == null || worth(up) > worth(best)) best = up
     }
     return best
 }
+
+/** Moves that help any partner, one at a time: a turn spent on one is not spent on the next. */
+private val LENT = setOf(SPEED_SWAP, AFTER_YOU, SKILL_SWAP, DECORATE, DRAGON_CHEER)
+
+/** Who [g] spends its turn on: the teammate that beats the most more with it. Counted for everybody, one Alcremie lifted a whole team (0.82.0). */
+private fun lendsTo(g: Member, team: List<Member>): Member? = team.filter { it !== g && !it.support }.mapNotNull { t ->
+    val up = t.handUps.getOrPut(g.slot) { Optional.ofNullable(handUp(g, t)) }.orElse(null)?.takeIf { it.move.id in LENT } ?: return@mapNotNull null
+    t to ((t.cellsRaised(up.stages)?.get(0)?.count(::beats) ?: 0) - t.cells.count(::beats))
+}.maxWithOrNull(compareBy({ it.second }, { it.first.id }))?.first
 
 /** How much a raise helps its taker: the stat it attacks with, then Speed, then half for each defence, less what it cost. */
 private fun worth(up: HandUp): Double = worth(up.stages, up.taker) - 2 * up.cost

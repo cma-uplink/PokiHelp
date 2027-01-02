@@ -41,6 +41,8 @@ import app.pokihelp.core.designsystem.components.statusInk
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Combo
+import app.pokihelp.core.domain.builder.OwnTech
+import app.pokihelp.feature.teams.brainui.scorePair
 import app.pokihelp.core.domain.brain.GamePlan
 import app.pokihelp.core.domain.brain.Invite
 import app.pokihelp.core.domain.brain.Invites
@@ -209,6 +211,37 @@ internal fun GamePlanBlock(
             PixelDivider()
             Text(it, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.caption, color = soft)
         }
+    }
+}
+
+internal const val OWN_TECH = "Fun tech for this team"
+
+/** What the one button under a team's own tech says. */
+internal fun ownTechButton(t: OwnTech): String = when { t.add == null -> "Change the sets"; t.leaves != null -> "Swap in ${t.add}"; else -> "Add ${t.add}" }
+
+/** What a team's own tech does to it: "Team score 74 to 79. Grimmsnarl leaves. New set for Torkoal." */
+internal fun ownTechCost(t: OwnTech): String {
+    val (was, now) = scorePair(t.before, t.after)
+    return listOfNotNull(
+        if (t.full) "Team score $was to $now" else "Team score $now, or $was with the best other pick", t.leaves?.let { "$it leaves" },
+        t.changed.takeIf { it.isNotEmpty() }?.let { "New set for ${it.joinToString(" and ")}" },
+    ).joinToString(". ") + "."
+}
+
+/** A tech the team has one half of already (0.82.0): closed, the one line, what it does to the score and the button; open, what to do on each turn too. */
+@Composable
+internal fun OwnTechBlock(t: OwnTech, startOpen: Boolean = false, onUse: () -> Unit) {
+    var open by rememberSaveable(t.line) { mutableStateOf(startOpen) }
+    Column(Modifier.fillMaxWidth().padding(bottom = Spacing.sm)) {
+        FoldSection(OWN_TECH, open) { open = !open }
+        Text(t.line, style = MaterialTheme.pokiType.cardTitle)
+        Text(ownTechCost(t), Modifier.padding(top = 2.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (open) Column(Modifier.padding(top = Spacing.xs)) {
+            t.tech.turns.forEachIndexed { i, x -> PlanLine("Turn ${i + 1}", x, Modifier.padding(vertical = 3.dp), lines = Int.MAX_VALUE) }
+            PlanLine("Result", t.tech.gain, Modifier.padding(vertical = 3.dp), lines = Int.MAX_VALUE)
+            PlanLine("Stops it", t.tech.stops, Modifier.padding(vertical = 3.dp), lines = Int.MAX_VALUE)
+        }
+        EndButton(ownTechButton(t), "${ownTechButton(t)}: ${t.line}", onUse, Modifier.padding(top = Spacing.sm))
     }
 }
 

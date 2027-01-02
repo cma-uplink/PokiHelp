@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.82.0
+
+### 2027-01-02
+
+### New
+
+- Fun tech for this team. When your team already has one half of a fun tech, the Summary says so, like "Torkoal can do Fast Eruption with Alakazam".
+- One button adds the partner, and Undo takes it back. Open the line to see what to do on each turn, what it wins and what stops it.
+- It only shows when your team score goes up. Your main Pokémon, your Mega and everything you locked stay as they are.
+
+### Better
+
+- The grade counts a helper once. A Pokémon that can help one partner each turn, like Alcremie with Decorate, no longer lifts the whole team's score.
+
 ## 0.81.0
 
 ### 2027-01-02

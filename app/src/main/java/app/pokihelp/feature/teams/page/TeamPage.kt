@@ -309,7 +309,7 @@ fun TeamPage(
         val tabMotion = rememberTabMotion(tab.ordinal)
         val swipe = Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
         val open: @Composable () -> Unit = {
-            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, { details = true }, { speedLine = true }, cheer, { cheer = false }, fixer, fixHost) { speedSwitches = it }
+            OpenTab(tab, analysis, pair, state, actions, data, nav, edit, putMove, onJump, damage, choices, mostUsed, speedSwitches, { foeSetKey = it.key; foeSetLast = it }, panes, build, onSlot, onSlots, { details = true }, { speedLine = true }, cheer, { cheer = false }, fixer, fixHost) { speedSwitches = it }
         }
         CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }, LocalSlotSet provides { i -> i?.let(state.team.slots::getOrNull) }) {
             // Summary and Threats stand in two panes on a wide page, each with its own scroll.
@@ -470,7 +470,7 @@ internal fun TeamBar(name: String?, onBack: () -> Unit, onRename: (() -> Unit)? 
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onMove: (slot: Int, moveId: String) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
-    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onDetails: () -> Unit, onSpeedLine: () -> Unit, cheer: Boolean, onCheered: () -> Unit, fixer: WeaknessHost?, fixHost: ((BuilderProblem?) -> FixHost)?, onSpeedSwitches: (SpeedSwitches) -> Unit,
+    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, wide: Boolean, build: TeamBuilderHost?, onSlot: SlotChange, onSlots: SlotsApply, onDetails: () -> Unit, onSpeedLine: () -> Unit, cheer: Boolean, onCheered: () -> Unit, fixer: WeaknessHost?, fixHost: ((BuilderProblem?) -> FixHost)?, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
     // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22), Damage beside "Against". Each tab puts the source line at its end.
@@ -490,7 +490,7 @@ private fun OpenTab(
         (analysis == null || !analysis.has(tab)) && tab == TeamTab.SUMMARY -> SummarySkeleton()
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, build, onSlot, onDetails, cheer = cheer, onCheered = onCheered) { againstShort(false) }
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices, wide, build, onSlot, onSlots, onDetails, cheer = cheer, onCheered = onCheered) { againstShort(false) }
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, defenseAdvice(analysis.defense, analysis.input.data.typeChart), { onEdit(it, null) }, build?.let { b -> { type -> b.open(BuilderTask.FIX, BuilderProblem.Type(type)) } }, fixer, onOpenWeakness = nav.onOpenWeakness)
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain as? DefaultTeamBrain

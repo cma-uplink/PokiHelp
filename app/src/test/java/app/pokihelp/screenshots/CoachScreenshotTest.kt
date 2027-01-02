@@ -75,6 +75,14 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun ownPlan() = snap("coach_own_plan") { Body { GamePlanBlock(swapPlan, emptyList(), false, PlanExtras(), null) } }
     @Test fun ownPlanOpen() = snap("coach_own_plan_open") { Body { GamePlanBlock(swapPlan, emptyList(), false, PlanExtras(), null, startOpen = true) } }
 
+    /** A tech the team has one half of: the one line with its button, and open with its turns. */
+    private val ownTech by lazy {
+        val t = app.pokihelp.core.domain.builder.techsOf(app.pokihelp.core.domain.brain.MetaBrainFixture.brain).first { it.id == "speedswap" }
+        app.pokihelp.core.domain.builder.OwnTech("Torkoal can do Fast Eruption with Alakazam", t, emptyList(), 74.2, 78.6, "Alakazam", "Grimmsnarl", listOf("Torkoal"))
+    }
+    @Test fun ownTech() = snap("coach_own_tech") { Body { app.pokihelp.feature.teams.page.OwnTechBlock(ownTech) {} } }
+    @Test fun ownTechOpen() = snap("coach_own_tech_open") { Body { app.pokihelp.feature.teams.page.OwnTechBlock(ownTech, startOpen = true) {} } }
+
     @Test fun gamePlanOpen() = snap("coach_game_plan_open") { Body { GamePlanBlock(CoachFixtures.plan, emptyList(), false, PlanExtras(), gamePlanSource(CoachFixtures.plan, CoachFixtures.brain.context.threatSource()), startOpen = true) } }
 
     @Test fun bringFour() = snap("coach_bring_four") { PlannerContent(CoachFixtures.data, CoachFixtures.planner, object : PlannerActions {}, CoachFixtures.roster) }
