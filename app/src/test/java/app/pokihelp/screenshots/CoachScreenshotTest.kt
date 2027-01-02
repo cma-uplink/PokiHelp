@@ -78,7 +78,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     /** A tech the team has one half of: the one line with its button, and open with its turns. */
     private val ownTech by lazy {
         val t = app.pokihelp.core.domain.builder.techsOf(app.pokihelp.core.domain.brain.MetaBrainFixture.brain).first { it.id == "speedswap" }
-        app.pokihelp.core.domain.builder.OwnTech("Torkoal can do Fast Eruption with Alakazam", t, emptyList(), 74.2, 78.6, "Alakazam", "Grimmsnarl", listOf("Torkoal"))
+        app.pokihelp.core.domain.builder.OwnTech("Torkoal can do \"Fast Eruption\" with Alakazam", t, emptyList(), 74.2, 78.6, "Alakazam", "Grimmsnarl", listOf("Torkoal"))
     }
     @Test fun ownTech() = snap("coach_own_tech") { Body { app.pokihelp.feature.teams.page.OwnTechBlock(ownTech) {} } }
     @Test fun ownTechOpen() = snap("coach_own_tech_open") { Body { app.pokihelp.feature.teams.page.OwnTechBlock(ownTech, startOpen = true) {} } }

@@ -21,7 +21,7 @@ import app.pokihelp.feature.teams.battleSpecies
  */
 
 /**
- * One tech for a team. [line]: "Torkoal can do Fast Eruption with Alakazam"; [tech]: what to do and what it wins; [to]: the team with it.
+ * One tech for a team. [line]: Torkoal can do "Fast Eruption" with Alakazam; [tech]: what to do and what it wins; [to]: the team with it.
  * [add]: who comes in, null when only sets change; [leaves]: who goes for it, null on a free place. [before], [after]: the team's score;
  * on a team that is not complete, [before] is the score with the best other pick in that place.
  */
@@ -117,7 +117,7 @@ private fun told(b: DefaultTeamBrain, t: FunTech, team: List<TeamSlot>, next: Li
     val parts = t.slots.map { s -> next.first { it.speciesId == s.speciesId } }
     val mine = parts.filter { p -> came == null || p != next[came] }.map(::name)
     val add = came?.let { name(next[it]) }
-    val line = if (add != null) "${mine.joinToString(" and ")} can do ${t.name} with $add" else "${mine.joinToString(" and ")} can do ${t.name}"
+    val line = if (add != null) "${mine.joinToString(" and ")} can do \"${t.name}\" with $add" else "${mine.joinToString(" and ")} can do \"${t.name}\""
     val changed = parts.filter { p -> came == null || p != next[came] }.filter { p -> team.none { it == p } }.map(::name)
     return OwnTech(line, t, next, before, after, add, left?.let { name(team[it]) }, changed, full)
 }
