@@ -52,11 +52,11 @@ internal const val STAPLE_SHARE = 0.75
 
 /**
  * The move in place [p] of [s] ([m]) is one no suggestion takes away (owner 2027-01-01, Grassy Glide on Rillaboom): most players run it
- * ([STAPLE_SHARE] of its sets), or it is the only attack of its own type that moves first, Grassy Glide where [team] sets Grassy Terrain.
+ * ([STAPLE_SHARE] of its sets on the ladder, in the monthly file or on tournament teams), or it is the only attack of its own type that moves first, Grassy Glide where [team] sets Grassy Terrain.
  */
 internal fun stapleMove(b: DefaultTeamBrain, team: List<Member>, s: TeamSlot, m: Member, p: Int): Boolean {
     val id = s.moves.getOrNull(p) ?: return false
-    if ((b.usageRowOf(s)?.moves?.firstOrNull { it.first.id == id }?.second ?: 0.0) >= STAPLE_SHARE) return true
+    if ((b.choice.moveShare(s, id) ?: 0.0) >= STAPLE_SHARE) return true
     val terrain = if ((team + m).any { FieldKind.GRASSY in it.sets }) Terrain.GRASSY else Terrain.NONE
     return m.firstStrikes(terrain).singleOrNull()?.id == id
 }

@@ -51,6 +51,14 @@ class BuilderViewModelTest {
         assertFalse("known already", "score" in fake.calls)
     }
 
+    @Test fun `beat the meta says when it found what better found`() = scope.runTest {
+        val vm = vm()
+        fun ask(t: BuilderTask): String? { vm.start(request.copy(task = t)); scope.advanceUntilIdle(); return vm.done().result.verdict }
+        assertTrue(ask(BuilderTask.META) != SAME_AS_BETTER)
+        assertTrue(ask(BuilderTask.BETTER) != SAME_AS_BETTER)
+        assertEquals(SAME_AS_BETTER, ask(BuilderTask.META))
+    }
+
     @Test fun `what a search needs is fetched first and a failure does not stop it`() = scope.runTest {
         val asked = ArrayList<Int?>()
         val vm = BuilderViewModel(flowOf(fake), SavedStateHandle(), main, prepare = { asked += it.top; error("offline") })

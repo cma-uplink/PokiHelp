@@ -121,7 +121,7 @@ class LossSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, pri
     private fun spreadFix(m: FoeMatchup, end: Long, checkCancel: () -> Unit): MatchupFix? {
         val before = brain.membersOf(team)
         val start = brain.score(team).total
-        val rules = ImproveRules(data, team, brain::member, brain.bans)
+        val rules = ImproveRules(data, team, brain::member, brain.bans, brain = brain)
         val trickRoom = before.any { Role.TRICK_ROOM in it.roles }
         val k = m.rank - 1
         return team.indices.filter { i -> team[i].speciesId != null && team[i].keep.isEmpty() && m.beatenBy.none { it.slot == team[i] } }.flatMap { i ->

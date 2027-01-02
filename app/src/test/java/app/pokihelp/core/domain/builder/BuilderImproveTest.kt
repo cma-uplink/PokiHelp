@@ -99,9 +99,9 @@ class BuilderImproveTest {
         sound(r, o)
         assertEquals(o.changes.size, o.changes.map { it.slot }.distinct().size)
         assertTrue(o.changes.none { it.kind == ChangeKind.SWAP } && o.more.isEmpty())
-        assertTrue("no row that costs points", o.changes.all { it.gain >= -1e-6 })
-        // The same judge as Fit whole team, which never ends below Optimize vs meta.
-        assertTrue(o.after.total >= wholeFit(brain, ownerTeam)!!.after - WHOLE_FIT_MIN)
+        assertTrue("no row under a point: ${o.changes.map { it.gain }}", o.changes.all { it.gain >= 1.0 || app.pokihelp.core.domain.brain.setProblems(data, ownerTeam[it.slot]).isNotEmpty() })
+        // The same judge as Fit whole team, which never ends below Optimize vs meta; each set left alone was worth less than a point.
+        assertTrue(o.after.total >= wholeFit(brain, ownerTeam)!!.after - WHOLE_FIT_MIN - (ownerTeam.size - o.changes.size))
         val one = run(BuilderRequest(BuilderTask.TUNE, ownerTeam, onlySlot = 5))
         assertTrue(one.changes.all { it.slot == 5 })
         assertTrue(one.changes.isNotEmpty() || "Primarina" in one.verdict!!)

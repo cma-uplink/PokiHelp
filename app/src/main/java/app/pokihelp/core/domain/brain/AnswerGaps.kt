@@ -193,7 +193,7 @@ internal fun answerMoveOptions(
             val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
             val place = answerPlace(b, ms, s, m) ?: continue
             val tries = b.builds.learnable(species).asSequence()
-                .filter { mv -> mv.id !in s.moves && !repeatsType(data, m, s, place, mv) && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
+                .filter { mv -> mv.id !in s.moves && worthTrying(b, ms, s, mv.id) && !repeatsType(data, m, s, place, mv) && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
                 .mapNotNull { mv -> moveAnswer(model, m, g.foe, mv)?.let { mv to it } }
                 .sortedWith(compareBy(ANSWER_ORDER) { it.second }).take(ANSWER_MOVES_PER_MEMBER).toList()
             for ((mv, hit) in tries) {
@@ -201,7 +201,7 @@ internal fun answerMoveOptions(
                 val next = s.copy(moves = s.moves.toMutableList().also { it[place] = mv.id })
                 if (!rules.problems(s).containsAll(rules.problems(next))) continue
                 val team = end.toMutableList().also { it[i] = next }
-                if (improveClash(data, team, end) != null) continue
+                if (improveClash(data, team, end) != null || oddChange(b, end, team, i) != null) continue
                 val after = b.score(team)
                 val gain = after.total - final.total
                 if (gain < (if (g.rank <= TOP_FIX) -OPTION_SLACK else OPTION_MIN)) continue

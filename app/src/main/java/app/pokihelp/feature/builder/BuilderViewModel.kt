@@ -8,6 +8,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.applyChanges
+import app.pokihelp.core.domain.brain.key
 import app.pokihelp.core.domain.builder.BuilderCheck
 import app.pokihelp.core.domain.builder.BuilderChoice
 import app.pokihelp.core.domain.builder.BuilderProgress
@@ -76,6 +77,8 @@ sealed interface BuilderUi {
 
     data class Failed(override val request: BuilderRequest, override val place: Int? = null) : BuilderUi
 }
+
+internal const val SAME_AS_BETTER = "These are the changes Make the team better found too: they help most against the meta as well."
 
 /** The player's own Pokémon: [verdict] null while it is worked out, or when that [failed]. */
 data class OwnUi(val speciesId: String, val verdict: OwnVerdict? = null, val failed: Boolean = false)
@@ -149,11 +152,22 @@ class BuilderViewModel(
                 val progress = { p: BuilderProgress -> _ui.update { u -> if (u is BuilderUi.Working && me?.isActive == true) u.copy(progress = p) else u } }
                 if (at != null) forPlace(b, request, at, cancel)
                 else if (request.task == BuilderTask.AROUND || request.slots.none { it.speciesId != null }) BuilderUi.Teams(request, betterTeams((before as? BuilderUi.Teams)?.result, b.finish(request, cancel, progress)))
-                else done(request, betterOf((before as? BuilderUi.Done)?.result, b.improve(request, cancel, progress)))
+                else done(request, sameAsBetter(request, betterOf((before as? BuilderUi.Done)?.result, b.improve(request, cancel, progress))))
             } ?: before ?: BuilderUi.Failed(request, at)
             _ui.value = next
             if (next is BuilderUi.Done && next.score == null) rescore()
         }
+    }
+
+    /** What "Make the team better" last found, and for which team. */
+    private var better: Pair<List<TeamSlot>, Set<String>>? = null
+
+    /** "Beat the meta" that ends where "Make the team better" did says so: two buttons with one answer look broken otherwise. */
+    private fun sameAsBetter(request: BuilderRequest, r: BuilderResult): BuilderResult {
+        val found = r.changes.mapTo(HashSet()) { it.key }
+        if (request.task == BuilderTask.BETTER) better = request.slots to found
+        val same = request.task == BuilderTask.META && found.isNotEmpty() && better?.let { it.first == request.slots && it.second == found } == true
+        return if (same) r.copy(verdict = SAME_AS_BETTER) else r
     }
 
     /** [work] with the builder off the main thread; null when it failed. */

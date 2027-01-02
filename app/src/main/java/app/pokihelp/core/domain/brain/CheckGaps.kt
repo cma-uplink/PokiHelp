@@ -459,7 +459,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     fun candidates(g: Gap): List<Option> {
         val out = ArrayList<Option>()
         fun allowed(i: Int) = g.slots == null || i in g.slots
-        fun ruleOk(i: Int, s: TeamSlot) = guard?.allows(with(i, s)) != false && !b.bans.adds(team[i], s) && noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
+        fun ruleOk(i: Int, s: TeamSlot) = guard?.allows(with(i, s)) != false && !b.bans.adds(team[i], s) && noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s) && oddChange(b, team, with(i, s), i) == null
         g.moveFits?.let { fits ->
             val moves = ArrayList<Pair<Option, Double>>()
             for (i in filled) {
@@ -472,7 +472,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 // Fake Out fits any set ([FitRules.onSide]): its flinch is the point, not its damage.
                 val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
                 val pool = b.builds.learnable(species).filter {
-                    it.id !in s.moves && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || it.id == FAKE_OUT || kinds.size != 1 || it.category in kinds)
+                    it.id !in s.moves && worthTrying(b, ms, s, it.id) && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || it.id == FAKE_OUT || kinds.size != 1 || it.category in kinds)
                 }
                     .map { it to b.builds.valueOnSlot(s, it, needs) }.sortedByDescending { it.second }.take(MOVES_PER_MEMBER).map { it.first }
                 for (m in pool) for (p in s.moves.indices) {

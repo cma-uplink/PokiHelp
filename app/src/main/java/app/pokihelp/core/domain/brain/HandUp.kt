@@ -58,8 +58,13 @@ internal fun reachesPartner(move: Move): Boolean = move.target in AT_PARTNER
 internal val Member.raisable: Boolean
     get() = slot.item == WEAKNESS_POLICY || ability in DROP_TAKERS || ability in HIT_RAISES || ability in DRAWS || ability == ANGER_POINT
 
+/** What Commander does for Dondozo. */
+private val COMMANDED = Stages(IntArray(STAGED.size) { 2 })
+
 /** The best hand-up a teammate on [team] (or its own Contrary) gives this Pokémon, or null. */
 internal fun Member.handUpFrom(team: List<Member>): HandUp? {
+    // Tatsugiri in Dondozo's mouth: all of its stats, and no turn spent on it.
+    if (slot.speciesId == DONDOZO) commanderPartner(this, team)?.let { g -> g.moves.firstOrNull()?.let { return HandUp(g, this, it, COMMANDED, 0.0) } }
     if (!raisable) return null
     var best: HandUp? = null
     for (g in team) {
@@ -149,6 +154,7 @@ internal fun withPlan(plain: DoubleArray, raised: DoubleArray?, trades: BooleanA
 internal fun handUpText(up: HandUp): String {
     val ability = up.taker.ability?.let { up.taker.data.abilitiesById[it]?.name ?: it }
     return when {
+        up.stages === COMMANDED -> "${up.giver.name} inside ${up.taker.name} (Commander) raises all of its stats by 2"
         up.own -> "${up.taker.name}'s ${up.move.name} raises itself ($ability)"
         up.taker.slot.item == WEAKNESS_POLICY && up.taker.ability !in DROP_TAKERS -> "${up.move.name} from ${up.giver.name} sets off ${up.taker.name}'s Weakness Policy"
         else -> "${up.move.name} from ${up.giver.name} raises ${up.taker.name} ($ability)"
