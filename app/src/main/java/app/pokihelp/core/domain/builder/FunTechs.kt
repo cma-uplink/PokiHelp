@@ -260,7 +260,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit, private 
             { learners(SIMPLE_BEAM) }) { ms -> raised(ms, 1, { it.third != null }) },
         tech("ragefist", "Angry Rage Fist", "{1}'s Rage Fist goes from 50 to 250 power in one turn.", 1,
             listOf(parts(listOf("whimsicott", "weavile", "maushold"), Part(listOf(BEAT_UP), fast = true)), parts(listOf("annihilape"), Part(listOf(RAGE_FIST)))),
-            { (g, t) -> listOf("$g uses Beat Up on $t: four light hits", "$t uses Rage Fist, and it stays this strong") }, { (_, t) -> "Normal types, Protect, and swapping $t out, which takes the power away" },
+            { (g, t) -> listOf("$g uses Beat Up on $t: four light hits, and each one adds 50 power to Rage Fist", "$t uses Rage Fist, and it stays this strong") }, { (_, t) -> "Normal types, Protect, and swapping $t out, which takes the power away" },
             { learners(BEAT_UP) }) { ms -> raised(ms, 1, { it.stages.hits > 0 }) },
         tech("beatup", "Four times angry", "{1}'s Attack goes up by 4 in one turn.", 1,
             listOf(parts(listOf("whimsicott", "weavile", "maushold"), Part(listOf(BEAT_UP), fast = true)), parts(listOf("terrakion", "gallade", "lucario", "cobalion"), Part(ability = "justified"))),
