@@ -15,6 +15,7 @@ import app.pokihelp.core.domain.brain.DONDOZO
 import app.pokihelp.core.domain.brain.DRAGON_CHEER
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.FAKE_OUT
+import app.pokihelp.core.domain.brain.HAND_UP_FAIR
 import app.pokihelp.core.domain.brain.HandUp
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.PROTECT_MOVES
@@ -70,6 +71,11 @@ private const val ALSO_SHOWN = 4
 fun funTechs(b: DefaultTeamBrain, cancel: () -> Unit = {}): List<FunTech> =
     if (!b.doubles || b.threats.isEmpty()) emptyList() else TechBook(b, cancel).all().sortedBy { !it.works }
 
+/** Kept for the brain they were worked out with: the page opens with them at once, and a saved team knows its tech. */
+@Volatile private var techsKept: Pair<java.lang.ref.WeakReference<DefaultTeamBrain>, List<FunTech>>? = null
+internal fun techsOf(b: DefaultTeamBrain, cancel: () -> Unit = {}): List<FunTech> =
+    techsKept?.takeIf { it.first.get() === b }?.second ?: funTechs(b, cancel).also { techsKept = java.lang.ref.WeakReference(b) to it }
+
 /** Up to three teams of six with [t] in them: its own sets come back as the plan has them, an empty move place too (Last Resort with two moves). */
 fun finishTech(builder: TeamBuilder, r: BuilderRequest, t: FunTech, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams {
     val found = builder.finish(r, cancel, onProgress)
@@ -113,7 +119,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
         val moves: MutableList<String?> = if (p.only) MutableList(4) { p.moves.getOrNull(it) } else usual.moves.toMutableList().also { while (it.size < 4) it += null }
         if (!p.only) for (mv in p.moves) if (mv !in moves) {
             // An empty place, else the last one in use that is no part of the plan, no Protect and not its last attack.
-            val at = moves.indexOf(null).takeIf { it >= 0 }
+            val at = moves.indexOf(null).takeIf { it >= 0 } ?: moves.indexOf("trickroom").takeIf { it >= 0 && p.fast }
                 ?: moves.indices.reversed().firstOrNull { i -> moves[i] !in p.moves && moves[i] !in PROTECT_MOVES && (attack(moves[i]) == null || moves.count { attack(it) != null } > 1) }
                 ?: moves.indices.reversed().firstOrNull { moves[it] !in p.moves } ?: return null
             moves[at] = mv
@@ -149,7 +155,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
         val up = ms[star].handUpFrom(ms)?.takeIf { !it.own && want(it) } ?: return null
         val cost = if (up.cost > 0.005) ". It costs ${ms[star].name} about ${Math.round(up.cost * 100)}% of its HP" else ""
         val after = ms[star].cellsRaised(up.stages)?.get(if (room) 1 else 0)?.count(::beats) ?: return null
-        return duels(after, ms[star].cells.count(::beats)).let { Worth(it.after, it.before, it.say + cost, it.enough) }
+        return duels(after, ms[star].cells.count(::beats)).let { Worth(it.after, it.before, it.say + cost, it.enough && up.cost <= HAND_UP_FAIR) }
     }
     private fun staged(m: Member, by: Map<Stat, Int>): Int = m.cellsRaised(Stages(IntArray(STAGED.size) { by[STAGED[it]] ?: 0 }))?.get(0)?.count(::beats) ?: 0
 
@@ -296,7 +302,7 @@ private class TechBook(val b: DefaultTeamBrain, val cancel: () -> Unit) {
             listOf(parts(listOf("raichumegay"), Part(listOf("zapcannon")))),
             { (r) -> listOf("$r Mega Evolves and uses Zap Cannon", "What is left of the foe is paralyzed and slow") }, { "Ground types, Lightning Rod, and every attack on it always hits too" }) { ms -> big(ms[0], "zapcannon", "and paralyzes what is left") },
         tech("specs", "Fastest hit in the game", "{0} moves before everything and hits hard at once.", 0,
-            listOf(parts(listOf("regieleki"), Part(listOf("thunderbolt"), item = "choicespecs", fast = true))),
+            listOf(parts(listOf("regieleki"), Part(listOf("thunderbolt", "voltswitch", "electroweb", "ancientpower"), item = "choicespecs", fast = true, only = true))),
             { (r) -> listOf("$r uses Thunderbolt, before any foe", "Swap it out when a Ground type comes in") }, { "Ground types, Lightning Rod, priority moves, and being stuck in one move" }) { ms -> data.movesById["thunderbolt"]?.let { m -> ko(kos(ms[0], m), b.threats.count { sure(calcMoveDamage(ms[0].attacker.copy(item = null), it.defender, m, Field(doubles = true), data.typeChart)) }, "before they move") } },
         tech("destinybond", "If I go, you go", "Whoever knocks {0} out faints too.", 0,
             listOf(parts(listOf("banettemega"), Part(listOf("destinybond")))),

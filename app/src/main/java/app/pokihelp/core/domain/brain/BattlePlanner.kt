@@ -14,9 +14,11 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private val leadSize = if (doubles) LEAD_DOUBLES else LEAD_SINGLES
 
     /** My filled slots, their filled slots and every duel between them. */
-    private class Board(val mine: List<Pair<Int, Member>>, val opp: List<Pair<Int, Member>>, val cells: Array<Array<DuelResult>>, val trickRoom: Boolean = false) {
+    private class Board(val mine: List<Pair<Int, Member>>, val opp: List<Pair<Int, Member>>, val cells: Array<Array<DuelResult>>, val trickRoom: Boolean = false, val plan: TeamPlan? = null, val stopped: String? = null, val raised: BooleanArray? = null) {
         /** Cell [a] vs [j] under the team's plan: under its own Trick Room when the team plays Trick Room (coach 2026-12-27). */
-        fun v(a: Int, j: Int): Double = if (trickRoom) cells[a][j].trValue else cells[a][j].value
+        fun v(a: Int, j: Int): Double = (if (trickRoom) cells[a][j].trValue else cells[a][j].value).let { if (raised != null && raised[j] && mine[a].second === plan?.up?.taker) maxOf(it, PLAN_ANSWER) else it }
+        /** The places of the plan's Pokémon when it can be played here, its starters first. */
+        val planned: List<Int> = if (plan == null || stopped != null) emptyList() else (plan.starters + plan.back).map { m -> mine.indexOfFirst { it.second === m } }
         fun m(a: Int, j: Int): Matchup = if (trickRoom) cells[a][j].trMatchup else cells[a][j].matchup
         fun s(set: List<Int>, j: Int) = answerLevel(set.sumOf { v(it, j) })
         /** The Trick Room setters among [mine] (indices); a Trick Room plan always brings one. */
@@ -30,7 +32,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         return data.speciesById[o.speciesId]?.let { brain.rawBuilds.propose(slotWithSpecies(TeamSlot(), it), emptyList()).slot.copy(item = o.item) } ?: o
     }
 
-    private fun board(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): Board {
+    private fun board(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit, plan: TeamPlan? = teamPlan(brain, slots)): Board {
         val mine = slots.indices.mapNotNull { i -> brain.member(slots[i])?.let { i to it } }
         val opp = opponents.indices.mapNotNull { j -> opponents[j].takeIf { it.speciesId != null }?.let { memberFacts(data, opponentSlot(it)) }?.let { j to it } }
         // A drawback (Slow Start, Truant) holds in a duel unless a teammate on that side removes it.
@@ -41,7 +43,16 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val myTeam = mine.map { it.second }
         val theirTeam = opp.map { it.second }
         val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles, mineH[a], oppH[b], teamWeather(myTeam, theirTeam, mine[a].second, opp[b].second)) } }
-        return Board(mine, opp, cells, speedPlan(mine.map { it.second }) == SpeedPlan.TRICK_ROOM)
+        val trickRoom = speedPlan(myTeam) == SpeedPlan.TRICK_ROOM
+        val up = plan?.up
+        if (up == null || opp.isEmpty()) return Board(mine, opp, cells, trickRoom)
+        val star = myTeam.indexOfFirst { it === up.taker }
+        if (star < 0) return Board(mine, opp, cells, trickRoom)
+        val lifted = up.taker.raisedBy(up.stages)
+        fun wins(d: DuelResult) = (if (trickRoom) d.trMatchup else d.matchup) == Matchup.WINS
+        val raised = BooleanArray(opp.size) { b -> checkCancel(); wins(duel(data, lifted, opp[b].second, doubles, mineH[star] && up.stages.ability == null, oppH[b], teamWeather(myTeam, theirTeam, up.taker, opp[b].second))) }
+        val stopped = planStopped(brain, plan, theirTeam, raised.count { it }, cells[star].count(::wins))
+        return Board(mine, opp, cells, trickRoom, plan, stopped, raised.takeIf { stopped == null })
     }
 
     /** Spec 5.12 bring-set value; [set] holds indices into [Board.mine]. */
@@ -164,7 +175,9 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
             .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices))
 
     private fun plan(b: Board, set: List<Int>, value: Double, alternatives: List<BringPlan>, hold: RoleHold? = null): BringPlan {
-        val lead = leadOf(b, set, hold)
+        // The plan the team was built for starts the game wherever it can be played.
+        val planned = b.planned.take(leadSize).takeIf { it.size == leadSize && hold == null && b.planned.all { p -> p in set } }
+        val lead = planned?.sorted() ?: leadOf(b, set, hold)
         val name = { a: Int -> b.mine[a].second.name }
         val oppMs = b.opp.map { it.second }
         val reasons = mutableListOf<Reason>()
@@ -180,7 +193,9 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
             if (job == null && facts.isEmpty()) reasons += Reason("bring:${m.id}", "Bring ${m.name}: ${coverWords(b, a, set)}", 0.0, Tone.GOOD)
         }
         val leadMs = lead.map { b.mine[it].second }
-        reasons += Reason("lead:${leadMs.joinToString("+") { it.id }}", "Lead ${lead.joinToString(" and ") { name(it) }}: ${leadWhy(b, lead)}", 0.0, Tone.GOOD)
+        reasons += Reason("lead:${leadMs.joinToString("+") { it.id }}", "Lead ${lead.joinToString(" and ") { name(it) }}: ${if (planned != null) b.plan!!.turns.first() else leadWhy(b, lead)}", 0.0, Tone.GOOD)
+        if (planned != null) b.plan!!.turns.drop(1).forEachIndexed { n, t -> reasons += Reason("lead:plan:$n", "Lead: $t", 0.0, Tone.GOOD) }
+        else if (b.stopped != null && hold == null) reasons += Reason("lead:plan", "Lead: ${b.plan!!.name} stays home here: ${b.stopped}", 0.0, Tone.INFO)
         val back = set.filter { it !in lead }
         if (back.isNotEmpty()) {
             val beat = b.opp.indices.filter { j -> back.any { b.m(it, j) == Matchup.WINS } }.take(3).map { oppMs[it].name }
@@ -205,7 +220,8 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
 
     private fun bring(b: Board, others: Int = 2, hold: RoleHold? = null): BringPlan {
         if (b.mine.isEmpty()) return BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList())
-        val sets = ranked(b, hold)
+        // The fours with the plan in them come first where it can be played.
+        val sets = ranked(b, hold).let { all -> if (b.planned.isEmpty() || hold != null) all else all.sortedByDescending { (set, _) -> set.containsAll(b.planned) } }
         val alternatives = sets.drop(1).take(others).map { (set, v) -> plan(b, set, v, emptyList(), hold) }
         val board = DuelBoard(b.mine.map { it.first }, b.opp.map { it.first }, b.cells.map { it.toList() })
         val foes = b.opp.map { it.second }
@@ -228,9 +244,9 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     internal fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, others: Int = 2, hold: RoleHold? = null, checkCancel: () -> Unit): BringPlan =
         bring(board(slots, opponents, checkCancel), others, hold)
 
-    fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> = brain.context.metaTeams.mapIndexed { index, team ->
+    fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> = teamPlan(brain, slots).let { mine -> brain.context.metaTeams.mapIndexed { index, team ->
         checkCancel()
-        val b = board(slots, team.slots, checkCancel)
+        val b = board(slots, team.slots, checkCancel, mine)
         val plan = bring(b)
         val set = plan.bring.map { s -> b.mine.indexOfFirst { it.first == s } }
         val meanS = if (b.opp.isEmpty() || set.isEmpty()) 0.0 else b.opp.indices.sumOf { b.s(set, it) } / b.opp.size
@@ -253,7 +269,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         // under two green lines while the Battle plan showed every foe beaten).
         val reasons = if (verdict == MatchVerdict.GOOD) good + unanswered + held else unanswered + held + good
         MetaMatchup(index, team, verdict, value, reasons, plan)
-    }
+    } }
 }
 
 /** Every [k]-subset of [items], in lexicographic order (15 bring sets of 4 from 6, 20 of 3). */

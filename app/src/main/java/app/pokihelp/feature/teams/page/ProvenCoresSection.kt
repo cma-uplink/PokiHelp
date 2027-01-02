@@ -54,7 +54,7 @@ import app.pokihelp.core.domain.brain.TeamStyle
 import app.pokihelp.core.domain.brain.coreTeam
 import app.pokihelp.core.domain.brain.provenCores
 import app.pokihelp.core.domain.builder.FunTech
-import app.pokihelp.core.domain.builder.funTechs
+import app.pokihelp.core.domain.builder.techsOf
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.topTournamentTeams
 import app.pokihelp.feature.meta.dateText
@@ -129,11 +129,6 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, cores: Boo
         }
     }
 }
-
-/** Kept for the brain they were worked out with: opening the page again shows them at once. */
-private var techsKept: Pair<java.lang.ref.WeakReference<DefaultTeamBrain>, List<FunTech>>? = null
-private fun techsOf(b: DefaultTeamBrain, cancel: () -> Unit): List<FunTech> =
-    techsKept?.takeIf { it.first.get() === b }?.second ?: funTechs(b, cancel).also { techsKept = java.lang.ref.WeakReference(b) to it }
 
 @Composable
 internal fun CoresSwitch(techs: Boolean, onTechs: (Boolean) -> Unit) =

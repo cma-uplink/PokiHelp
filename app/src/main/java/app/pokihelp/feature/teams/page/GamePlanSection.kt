@@ -47,6 +47,7 @@ import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.OrderFix
 import app.pokihelp.core.domain.brain.OwnOrder
+import app.pokihelp.core.domain.brain.PlanTurns
 import app.pokihelp.feature.meta.dateText
 
 /** The section's label (coach item 1). */
@@ -71,6 +72,7 @@ private fun String.sentence() = trimEnd('.') + "."
  * has stands behind the step it belongs to; [told]: lines the page already shows by themselves. Perish Song keeps its own three turns.
  */
 internal fun planSteps(plan: GamePlan, told: Set<String> = emptySet()): List<PlanStep> {
+    plan.partner?.let { return partnerSteps(plan, it, told) }
     val lead = plan.leads.getOrNull(0)
     val other = plan.leads.getOrNull(1)?.let { "Or lead ${it.names}: ${it.why}" }
     val back = plan.back
@@ -99,6 +101,25 @@ internal fun planSteps(plan: GamePlan, told: Set<String> = emptySet()): List<Pla
         else -> null
     }
     return listOfNotNull(turn1, turn2, end)
+}
+
+/** The steps of a team with a plan of its own ([PlanTurns]): its turns as they are played, then who finishes. Every reason stands behind one of them. */
+private fun partnerSteps(plan: GamePlan, p: PlanTurns, told: Set<String>): List<PlanStep> {
+    val details = plan.winDetail - told
+    val late = details.firstOrNull { lateLine(it) != null }
+    val lead = plan.leads.firstOrNull()
+    val other = plan.leads.getOrNull(1)?.let { "When they stop it, lead ${it.names}: ${it.why}" }
+    val last = p.turns.lastIndex
+    val turns = p.turns.mapIndexed { i, t ->
+        val text = (if (i == 0 && lead != null) "Lead ${lead.names}. " else "") + t.sentence() + (if (i == last && i > 0 && plan.back != null) " In the back: ${plan.back.names}." else "")
+        PlanStep("Turn ${i + 1}", text, when (i) {
+            0 -> listOfNotNull(lead?.why, "What stops it: ${p.stops}", other)
+            last -> listOf(plan.winCondition) + details.filter { it != late } + listOfNotNull(plan.back?.let { "${it.names}: ${it.why}" })
+            else -> emptyList()
+        })
+    }
+    val end = late?.let { l -> BEATS.find(lateLine(l)!!)?.destructured?.let { (who, n, of) -> PlanStep("Late game", "Keep $who healthy: it beats $n of the top $of by itself.", listOf(l)) } ?: PlanStep("Late game", lateLine(l)!!.sentence(), emptyList()) }
+    return turns + listOfNotNull(end)
 }
 
 /** A closed plan's row: the [label] and its [value], one line. */
@@ -158,7 +179,9 @@ internal fun GamePlanBlock(
             Column(Modifier.padding(bottom = Spacing.sm)) {
                 PlanLine("Style", style, Modifier.padding(vertical = 3.dp))
                 plan?.leads?.firstOrNull()?.let { PlanLine("Lead", it.names, Modifier.padding(vertical = 3.dp), lines = 2) }
-                plan?.let { PlanLine("Win", winShort(it.winCondition), Modifier.padding(vertical = 3.dp), lines = 2) }
+                val own = plan?.partner
+                if (own != null) own.turns.take(2).forEachIndexed { i, t -> PlanLine("Turn ${i + 1}", t, Modifier.padding(vertical = 3.dp), lines = 3) }
+                else plan?.let { PlanLine("Win", winShort(it.winCondition), Modifier.padding(vertical = 3.dp), lines = 2) }
                 if (plan == null && working) Text(GAME_PLAN_WORKING, Modifier.padding(vertical = 3.dp), style = MaterialTheme.pokiType.caption, color = soft)
             }
             return@Column

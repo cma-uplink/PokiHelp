@@ -38,12 +38,18 @@ import app.pokihelp.feature.teams.inWords
 
 /** How many teams "Finish it for me" shows. */
 private const val TEAMS = 3
-/** A search for a team that plays differently: one plan, a third of a full search's scores. */
-private val OTHER_TUNING = SearchTuning(maxEvals = 1500, budgetMs = 2000, maxPlans = 1)
+/** Full scores the main search may run: more never found a better team (0.81.0, eight Pokémon measured). */
+private const val MAIN_EVALS = 1800
+/**
+ * The clocks of a build, in ms: safety stops alone. What ends each part is its own work, so a phone five times slower than a PC builds the
+ * same teams, only later. [search]: the main search; [other]: each one for another way to play; [fit]: the sets of one member; [sets]: no
+ * further member after this.
+ */
+internal class BuildClocks(val search: Long = 30_000, val other: Long = 10_000, val surprise: Long = SURPRISE_MS, val fit: Long = 8_000, val sets: Long = 40_000)
+/** A search for a team that plays differently: one plan, fewer scores. */
+private const val OTHER_EVALS = 1500
 /** Where the three searches and the tuning of the sets stand on the bar. */
 private const val SEARCH_PART = 0.6f
-/** The tuning of all sets stops before the next member after this; the sets found so far stay. */
-private const val SETS_BUDGET_MS = 9000L
 /** Top foes named as a risk. */
 private const val RISKS = 2
 
@@ -51,16 +57,18 @@ private val WEATHERS = mapOf(FieldKind.SUN to TeamStyle.SUN, FieldKind.RAIN to T
 /** The other ways to play, in the order they are tried for the second and third team. */
 private val OTHER_STYLES = listOf(TeamStyle.TAILWIND, TeamStyle.TRICK_ROOM, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE)
 
-fun builderFinish(brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams {
+fun builderFinish(brain: DefaultTeamBrain, r: BuilderRequest, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams = builderFinish(brain, r, BuildClocks(), cancel, onProgress)
+
+internal fun builderFinish(brain: DefaultTeamBrain, r: BuilderRequest, clocks: BuildClocks, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams {
     if (r.ownedOnly) {
         val kept = r.slots.mapNotNullTo(HashSet()) { it.speciesId }
         val can = (brain.ownedIds - r.exclude - brain.bans.pokemon + kept + setOfNotNull(r.main?.let { app.pokihelp.core.domain.brain.anchorTarget(brain.data, it)?.speciesId })).size
         if (can < TEAM_SIZE) return FinishedTeams(emptyList(), "A team needs six Pokémon, and only $can of yours can be used here.")
     }
-    return Finish(brain, r, cancel, onProgress).run()
+    return Finish(brain, r, clocks, cancel, onProgress).run()
 }
 
-private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel: () -> Unit, val onProgress: (BuilderProgress) -> Unit) {
+private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val clocks: BuildClocks, val cancel: () -> Unit, val onProgress: (BuilderProgress) -> Unit) {
     val start = withMain(b, r).let { s -> s.indices.fold(s) { acc, i -> acc.toMutableList().also { it[i] = filledSet(b, acc, i) } } }
     val kept = start.filter { it.speciesId != null }
     val at = if (r.main == null && r.task != BuilderTask.AROUND) null else centrePlace(b, start, r.main)
@@ -74,7 +82,7 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
     fun run(): FinishedTeams {
         if (kept.size == TEAM_SIZE) return finished(listOf(start))
         val wish = wish()
-        if (kept.isEmpty() && wish.isEmpty() && r.style == BuilderStyle.ANY) bestSix() else searched(wish, r.exclude, SearchTuning(results = TEAMS), 0f, 0.35f)
+        if (kept.isEmpty() && wish.isEmpty() && r.style == BuilderStyle.ANY) bestSix() else searched(wish, r.exclude, SearchTuning(maxEvals = MAIN_EVALS, budgetMs = clocks.search, results = TEAMS), 0f, 0.35f)
         if (picked().size < TEAMS) others(wish)
         if (found.isEmpty()) filled()?.let { found += it }
         val teams = picked()
@@ -140,7 +148,7 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
             cancel()
             val keep = kept.mapNotNullTo(HashSet()) { it.speciesId }
             val used = now.flatMap { t -> t.mapNotNull { it.speciesId }.filter { it !in keep }.sortedBy { b.usageRank(it) ?: Int.MAX_VALUE }.take(TEAM_SIZE - BEST_KINDS_SHARED) }
-            searched(styles, r.exclude + used, OTHER_TUNING, 0.35f + 0.25f * n / tries.size, 0.35f + 0.25f * (n + 1) / tries.size)
+            searched(styles, r.exclude + used, SearchTuning(maxEvals = OTHER_EVALS, budgetMs = clocks.other, maxPlans = 1), 0.35f + 0.25f * n / tries.size, 0.35f + 0.25f * (n + 1) / tries.size)
         }
     }
 
@@ -200,16 +208,16 @@ private class Finish(val b: DefaultTeamBrain, val r: BuilderRequest, val cancel:
         // All six chosen: the player wants these Pokémon, so nothing is swapped for a surprise.
         val odd = if (kept.size == TEAM_SIZE) null else {
             progress(SEARCH_PART, null)
-            surpriseTeam(b, search, safe, kept.mapNotNullTo(HashSet()) { it.speciesId }, only, r.exclude, cancel)?.team
+            surpriseTeam(b, search, safe, kept.mapNotNullTo(HashSet()) { it.speciesId }, only, r.exclude, clocks.surprise, cancel)?.team
         }
         val teams = safe + listOfNotNull(odd)
-        val end = System.nanoTime() + SETS_BUDGET_MS * 1_000_000
+        val end = System.nanoTime() + clocks.sets * 1_000_000
         // The teams have nothing to do with each other, so their sets are finished side by side; the bar counts the members of all of them.
         val begun = java.util.concurrent.atomic.AtomicInteger()
         val bar = Any()
         val tried = teams.readTogether(cancel) { t ->
             runCatching {
-                val sets = finishSets(b, t, cancel, { System.nanoTime() > end }) { i, _ ->
+                val sets = finishSets(b, t, cancel, { System.nanoTime() > end }, clocks.fit) { i, _ ->
                     synchronized(bar) {
                         val at = SEARCH_PART + (1 - SEARCH_PART) * begun.getAndIncrement() / (teams.size * TEAM_SIZE)
                         onProgress(BuilderProgress(at, t.filter { it.speciesId != null }.getOrNull(i - 1)?.speciesId?.let { "Finishing ${displayName(b.data, it)}" }))

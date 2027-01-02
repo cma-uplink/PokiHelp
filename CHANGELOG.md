@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.81.0
+
+### 2027-01-02
+
+### New
+
+- A team keeps the plan it was built for. Save a Speed Swap or Skill Swap team, and the Game plan shows who starts and what to do on turn 1 and turn 2.
+- The Battle plan starts with that plan too. When the other team can stop it, it says how and gives you your usual start.
+
+### Better
+
+- Slow phones now build the same teams as fast ones, and Improve this team gives the same answer. It can take longer, but the search is no longer cut short.
+- All 26 fun techs were built and read through. A partner's hit that costs too much HP no longer counts as a plan that works.
+
+### Fixed
+
+- The Surprise team no longer names a start that has nothing to do with its plan.
+- Gengar no longer brings Trick Room to a plan that needs it to be fast, and Choice Specs Regieleki no longer brings Protect.
+
 ## 0.80.0
 
 ### 2027-01-02
