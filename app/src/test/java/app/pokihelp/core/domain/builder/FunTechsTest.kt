@@ -63,6 +63,7 @@ class FunTechsTest {
             assertTrue(id, teams.isNotEmpty())
             for (team in teams) {
                 assertEquals(id, TEAM_SIZE, team.slots.count { it.speciesId != null })
+                if (team.surprise == null) assertTrue("$id ${team.plays}", "Turn 1: ${t.turns[0]}." in team.plays && "start with" !in team.plays)
                 for (s in t.slots) {
                     val now = team.slots.first { it.speciesId == s.speciesId }
                     assertTrue("$id $now", s.keep.all { s.moves[it] in now.moves } && (!s.locks.item || now.item == s.item))

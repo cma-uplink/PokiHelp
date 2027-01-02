@@ -74,8 +74,11 @@ fun funTechs(b: DefaultTeamBrain, cancel: () -> Unit = {}): List<FunTech> =
 fun finishTech(builder: TeamBuilder, r: BuilderRequest, t: FunTech, cancel: () -> Unit = {}, onProgress: (BuilderProgress) -> Unit = {}): FinishedTeams {
     val found = builder.finish(r, cancel, onProgress)
     val short = t.slots.filter { s -> s.moves.any { it == null } }
-    if (short.isEmpty()) return found
-    return found.copy(teams = found.teams.map { team ->
+    // How to play it is the tech itself, not the pair most other games start with.
+    val turns = t.turns.withIndex().joinToString(" ") { (i, x) -> "Turn ${i + 1}: $x." }
+    val told = found.copy(teams = found.teams.map { if (it.surprise != null) it else it.copy(plays = "${it.plays.substringBefore(": ")}. $turns") })
+    if (short.isEmpty()) return told
+    return told.copy(teams = told.teams.map { team ->
         val slots = team.slots.map { s -> short.firstOrNull { it.speciesId == s.speciesId }?.let { s.copy(moves = it.moves) } ?: s }
         team.copy(slots = slots, score = builder.scoreOf(slots, emptyList(), cancel))
     })
