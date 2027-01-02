@@ -118,7 +118,7 @@ class FixSearch(
         val foe = brain.threats[k]
         val before = brain.membersOf(team)
         if (before.isEmpty()) return null
-        val rules = ImproveRules(data, team, brain::member, brain.bans)
+        val rules = ImproveRules(data, team, brain::member, brain.bans, brain = brain)
         val crowded = crowdedJobs(before.map(::limitedJobs))
 
         /** How the changed member [i] beats the foe, or null when it doesn't, or did before, or for no reason that can be named. */

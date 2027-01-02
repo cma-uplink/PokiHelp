@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.78.0
+
+### 2027-01-02
+
+### New
+
+- Dondozo and Tatsugiri count as the pair they are: Commander raises the grade, and no suggestion takes one without the other.
+
+### Better
+
+- Improve this team only lists changes that add at least a full point. When there is none it says your team is ready and names its biggest risk.
+- Beat the meta goes after your worst matchups first, and looks for a second Pokémon that beats a foe only one of yours beats now.
+- When Beat the meta finds the same changes as Make the team better, it says so.
+- A swap names who really leaves and who joins. A Pokémon that stays no longer shows up as leaving one place for another.
+
+### Fixed
+
+- No suggestion brings in a move or item that hardly anyone runs on that Pokémon, unless it is part of a plan with a partner.
+- Moves that most players run stay, on tournament teams too, such as Helping Hand on Indeedee.
+- Items that the rest of the set needs stay, such as Light Clay beside Aurora Veil.
+
 ## 0.77.1
 
 ### 2027-01-01

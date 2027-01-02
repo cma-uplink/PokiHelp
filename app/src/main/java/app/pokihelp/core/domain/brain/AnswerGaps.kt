@@ -201,7 +201,7 @@ internal fun answerMoveOptions(
                 val next = s.copy(moves = s.moves.toMutableList().also { it[place] = mv.id })
                 if (!rules.problems(s).containsAll(rules.problems(next))) continue
                 val team = end.toMutableList().also { it[i] = next }
-                if (improveClash(data, team, end) != null) continue
+                if (improveClash(data, team, end) != null || oddChange(b, end, team, i) != null) continue
                 val after = b.score(team)
                 val gain = after.total - final.total
                 if (gain < (if (g.rank <= TOP_FIX) -OPTION_SLACK else OPTION_MIN)) continue

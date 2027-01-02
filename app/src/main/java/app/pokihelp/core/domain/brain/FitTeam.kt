@@ -509,6 +509,31 @@ private class FitSearch(
             val back = x.copy(item = now.item)
             if (ok(back)) x = back
         }
+        return asPlayed(x)
+    }
+
+    /**
+     * [start] as a player would run it (0.78.0): a move hardly anyone runs gives way to the user's own, a staple the user had comes back in the
+     * place of one that is none, and the user's item returns when the new one is odd or the set needs the old one.
+     */
+    fun asPlayed(start: TeamSlot): TeamSlot {
+        if (now.moves.all { it == null }) return start
+        var x = start
+        fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
+        val before = b.membersOf(team)
+        val me = b.member(now) ?: return x
+        fun staple(id: String?) = id != null && now.moves.indexOf(id).let { it >= 0 && stapleMove(b, before, now, me, it) }
+        for ((p, old) in swapped(x)) {
+            if (!oddMove(b, on(x), index, x.moves[p]!!)) continue
+            x = (listOf(old) + usage?.moves.orEmpty().map { it.first.id }.filter { it !in x.moves && it in species.learnset && !oddMove(b, team, index, it) }).map { putBack(x, p, it) }.firstOrNull(::ok) ?: putBack(x, p, old)
+        }
+        for (id in now.moves.filterNotNull().filter { it !in x.moves && staple(it) }) {
+            val free = x.moves.indices.filter { it !in now.keep && !staple(x.moves[it]) }.sortedBy { p -> x.moves[p]?.let(data.movesById::get)?.let { moveValue(x, it) } ?: 0.0 }
+            x = (free.firstOrNull { ok(putBack(x, it, id)) } ?: continue).let { putBack(x, it, id) }
+        }
+        if (x.item != now.item && now.item != null && now.item !in held && megaStone == null && (oddItem(b, on(x), index, now.item) || itemSupportsSet(now) && itemSupportsSet(x.copy(item = now.item)))) {
+            x = x.copy(item = now.item).takeIf(::ok) ?: x
+        }
         return x
     }
 
@@ -575,7 +600,7 @@ private class FitSearch(
         // The Optimize sets pass Fit's own move rules first ([keepJobs]: key moves, no less accurate attack of the same type…).
         val floor = if (now.moves.any { it != null }) metaSets.map(::keepJobs).distinct() else metaSets
         floor.map { it to value(it) }.maxByOrNull { it.second }?.let { (s, v) -> if (v > curValue + 1e-9) cur = s }
-        cur = sound(cur)
+        cur = hold(asPlayed(sound(cur)))
         val after = b.score(on(cur))
         // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
         val base = if (now.moves.all { it == null }) mostUsed else null

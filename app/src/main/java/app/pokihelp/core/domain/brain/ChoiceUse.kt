@@ -20,6 +20,10 @@ const val CHOICE_SHARE_MIN = 0.10
 /** One tournament team is one player's idea: it takes this many. */
 private const val CHOICE_TEAMS_MIN = 2
 
+/** Tournament sets of one Pokémon that are enough to read its moves from, and moves a usage list must hold. */
+private const val MOVE_TEAMS_MIN = 4
+private const val MOVE_LIST_MIN = 8
+
 /** An item is usual on a Pokémon from this share of its ladder or tournament sets on. */
 const val USUAL_ITEM_SHARE = 0.05
 
@@ -51,6 +55,31 @@ internal class ChoiceUse(private val context: BrainContext) {
         val teams = items.filterNotNull().groupingBy { it }.eachCount().filterValues { it >= CHOICE_TEAMS_MIN && it >= USUAL_ITEM_SHARE * items.size }.keys
         usualItems(context.usageFor(formId)) + usualItems((context.usageFor as? SlotUsageLookup)?.fromFile(formId)) + teams
     }
+
+    /** How often each move is on a battle form, the highest of every source; [known]: some source lists enough to say a move is rare. */
+    private class MoveUse(val shares: Map<String, Double>, val known: Boolean)
+    private val moveUse = ConcurrentHashMap<String, MoveUse>()
+
+    private fun movesOn(formId: String, speciesId: String): MoveUse = moveUse.getOrPut(formId) {
+        val file = context.usageFor as? SlotUsageLookup
+        val rows = listOfNotNull(context.usageFor(formId) ?: context.usageFor(speciesId), file?.let { it.fromFile(formId) ?: it.fromFile(speciesId) })
+        val teams = setsOf(formId)
+        val shares = HashMap<String, Double>()
+        for (u in rows) for ((m, p) in u.moves) shares.merge(m.id, p, ::maxOf)
+        if (teams.size >= MOVE_TEAMS_MIN) teams.flatMap { it.moves.filterNotNull().distinct() }.groupingBy { it }.eachCount().forEach { (id, n) -> shares.merge(id, n.toDouble() / teams.size, ::maxOf) }
+        // A list that stops above the line says nothing about what is below it.
+        MoveUse(shares, teams.size >= MOVE_TEAMS_MIN || rows.any { u -> u.moves.size >= MOVE_LIST_MIN && u.moves.minOf { it.second } < USUAL_ITEM_SHARE })
+    }
+
+    /** The share of [slot]'s battle form that runs [move], the highest on the ladder, in the monthly file or on tournament teams; null when nobody knows. */
+    fun moveShare(slot: TeamSlot, move: String): Double? {
+        val id = slot.speciesId ?: return null
+        val use = movesOn(battleSpecies(context.data, slot)?.id ?: id, id)
+        return use.shares[move] ?: if (use.known) 0.0 else null
+    }
+
+    /** True when every source has [move] on under [USUAL_ITEM_SHARE] of [slot]'s sets. */
+    fun rareMove(slot: TeamSlot, move: String): Boolean = moveShare(slot, move)?.let { it < USUAL_ITEM_SHARE } == true
 
     /** The tournament sets that fight as [formId]: a Mega's hold its stone, a plain form's hold none. */
     private fun setsOf(formId: String): List<TeamSlot> {

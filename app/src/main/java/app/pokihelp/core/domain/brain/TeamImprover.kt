@@ -123,6 +123,8 @@ private class TimeUp : RuntimeException(null, null, false, false)
 /** What a change to the team [start] must keep, in Improve team and in a matchup's one fix ([fixFor]). [facts]: member facts, no duels needed. */
 internal class ImproveRules(
     private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?, private val bans: Bans = Bans.NONE, private val maxSwaps: Int = MAX_MEMBER_SWAPS,
+    /** Knows what players run ([oddChange]); null: no opinion. */
+    private val brain: DefaultTeamBrain? = null,
 ) {
     private val startPlan = archetypeOf(data, start)
     val megaAt: Int? = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
@@ -139,6 +141,7 @@ internal class ImproveRules(
         if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > maxSwaps) return false
         // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
         if (archetypeOf(data, next) != startPlan) return false
+        if (brain != null && next.indices.any { oddChange(brain, start, next, it) != null }) return false
         for (j in next.indices) {
             if (next[j] == start[j] || start[j].speciesId == null || next[j].speciesId == null) continue
             if (jobBreak(next.toMutableList().also { it[j] = start[j] }, j, next[j], facts) != null) return false
@@ -184,7 +187,7 @@ fun improveTeam(
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
     val maxSwaps = guard?.maxSwaps ?: MAX_MEMBER_SWAPS
-    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE, maxSwaps)
+    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE, maxSwaps, brain as? DefaultTeamBrain)
     val megaAt = rules.megaAt
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true) = guard?.allows(next) != false && rules.allowed(next, capSwaps)
     // Every change scored in the running pass: when the pass kept none, all of them were scored against the team as it is.
@@ -309,6 +312,9 @@ fun improveTeam(
             }
         }
     }
+
+    // A Pokémon that stays is a Pokémon that stays, not one that leaves here and joins there.
+    inOldPlaces(start, team).let { l -> if (l != team.toList() && allowed(l, capSwaps = false)) l.forEachIndexed { i, s -> team[i] = s } }
 
     val b = brain as? DefaultTeamBrain
     val trickRoom = team.any { "trickroom" in it.moves }
