@@ -79,6 +79,10 @@ internal fun withMain(brain: DefaultTeamBrain, r: BuilderRequest): List<TeamSlot
         if (free >= 0) six[free] = TeamSlot(target.speciesId, item = target.megaStone)
     }
     val at = centrePlace(brain, six, r.main) ?: return six
+    val s = six[at]
+    // Most players bring Charizard as its Mega, so picking Charizard means that one. A set the player began, or another Mega on the team, decides for itself.
+    val bare = r.main != null && s.item == null && !s.locks.item && s.moves.all { it == null } && six.withIndex().none { (i, o) -> i != at && battleSpecies(brain.data, o)?.isMega == true }
+    if (bare) brain.usualMega(s.speciesId!!)?.let { six[at] = s.copy(item = it) }
     six[at] = filledSet(brain, six, at)
     return six
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.79.0
+
+### 2027-01-02
+
+### Better
+
+- Pick a Pokémon that most players bring as its Mega, such as Charizard or Metagross, and the team is built around the Mega.
+- When you fill a place on your team, the Pokémon that adds the most points comes first.
+- A new team is checked once more before you see it, so Improve this team has nothing left to fix right away.
+- The Surprise team has at least two Pokémon that the other teams do not have. When there is no good one, none is shown.
+
+### Fixed
+
+- A team with Tatsugiri is offered Dondozo first, and the other way round.
+- A Pokémon that players only bring as its Mega, such as Salamence, is no longer suggested without its stone beside another Mega.
+
 ## 0.78.0
 
 ### 2027-01-02
