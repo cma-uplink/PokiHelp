@@ -56,6 +56,14 @@ class FunTechsTest {
         }
     }
 
+    /** Haze and Knock Off do nothing to a Speed Swap or a Skill Swap. */
+    @Test fun aSurpriseSaysWhatReallyStopsASwap() {
+        for (id in listOf("speedswap", "skillswap")) {
+            val stops = surprisePlan(b, tech(id).slots)!!.stops
+            assertTrue("$id $stops", stops.any { it.startsWith("A Taunt on ") } && stops.none { "Haze" in it || "Knock Off" in it })
+        }
+    }
+
     @Test fun theBuiltTeamsKeepTheTech() {
         for (id in listOf("simplebeam", "lastresort")) {
             val t = tech(id)

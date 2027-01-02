@@ -7,6 +7,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.AFTER_YOU
 import app.pokihelp.core.domain.brain.BEAT_UP
 import app.pokihelp.core.domain.brain.DECORATE
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
@@ -277,7 +278,9 @@ internal fun surprisePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, safe: List
         "A knockout on ${star.name} before it moves",
         when {
             up == null -> null
-            star.slot.item == WEAKNESS_POLICY -> "Knock Off, which takes its Weakness Policy, and Haze"
+            // No stages to take away: the swap itself has to be stopped.
+            up.move.id in setOf(SPEED_SWAP, AFTER_YOU, SKILL_SWAP) -> "A Taunt on ${up.giver.name} before it moves"
+            star.slot.item == WEAKNESS_POLICY && !up.said -> "Knock Off, which takes its Weakness Policy, and Haze"
             else -> "Haze or Clear Smog, which take the raise away"
         },
         if (roomy) "Their own Trick Room, or Protect until it ends" else null,
